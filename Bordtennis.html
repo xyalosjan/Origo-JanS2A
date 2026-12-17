@@ -2,7 +2,7 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <style>*{box-sizing:border-box}body{margin:0;background:#080e18;color:#d9e7ef;font:14px system-ui}header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 2vw}h1{font-size:18px;margin:0 auto 0 0}a{color:#86c9ee}button,input,select{font:inherit;color:inherit;background:#182a3b;border:1px solid #39536d;border-radius:6px;padding:8px;max-width:180px}button{cursor:pointer}#wrap{width:min(96vw,1600px);aspect-ratio:16/9;position:relative;margin:8px auto;background:#050a10;overflow:hidden;border-radius:8px}#wrap:fullscreen{width:100vw;height:100vh;margin:0}canvas{display:block;width:100%;height:100%;object-fit:contain}#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 6px #000}#score,#msg{text-align:center;margin:14px}#score{font-size:25px}#msg{color:#ffdc88}#stats{position:absolute;bottom:10px;left:12px;font-size:12px}#power{position:absolute;bottom:24px;left:38%;width:24%;height:9px;background:#ffffff30;border-radius:8px;overflow:hidden}#bar{height:100%;width:0;background:linear-gradient(90deg,#50e5ba,#ffde80,#f26463)}#lock{position:absolute;inset:0;display:grid;place-items:center;background:#02071080;pointer-events:none;text-align:center}#status,#help,details{margin:8px auto;max-width:1100px;padding:0 16px;text-align:center;line-height:1.6}#help,details{font-size:12px;color:#99adbf}pre{white-space:pre-wrap;text-align:left}#error{color:#ffb6ad;text-align:center}</style></head><body><header><a href="index.html">Tilbake</a><h1>JanS2A / TABLE TENNIS</h1><button id="bot">1 mot bot</button><button id="host">Opprett rom</button><input id="code" placeholder="Romkode" aria-label="Romkode"><button id="join">Bli med</button><select id="quality" aria-label="Grafikk"><option value="auto">Adaptiv / ytelse</option><option value="1440">Ultra / 1440p</option><option value="2160">Ultra / 4K</option><option value="low">Lav / 720p</option></select><label>FOV <input id="fov" type="range" min="60" max="100" value="75" style="width:75px"></label><button id="full">Fullskjerm</button></header>
-<div id="status">Velg modus. Online krever at begge bruker denne versjonen.</div><div id="wrap"><div id="hud"><div id="score"></div><div id="msg"></div><div id="stats"></div><div id="power"><div id="bar"></div></div></div><div id="lock">Velg modus, klikk på banen. Esc frigjør musen.</div></div><div id="help">WASD: bevegelse · Shift + WASD: sprint · Mus: racket og sikting · Hjul: strekk racketen over bordet · Venstre: backhand · Høyre: forehand · Begge samtidig: fast 50 % kraft, slipp begge for ett slag · Hold én knapp: lad kraft · Høy ball + over 55 %: smash · R: ny kamp (vert). Høydeassistert sikting. 4K er renderoppløsning, ikke fotorealisme.</div><div id="error"></div>
+<div id="status">Velg modus. Online krever at begge bruker denne versjonen.</div><div id="wrap"><div id="hud"><div id="score"></div><div id="msg"></div><div id="stats"></div><div id="power"><div id="bar"></div></div></div><div id="lock">Velg modus, klikk på banen. Esc frigjør musen.</div></div><div id="help">WASD: bevegelse · Shift + WASD: sprint · Mus: flytt racketen og slå uten knapper · Raskere musebevegelse: mer kraft · Hold racketen i ballbanen: rolig blokk · Serve: vent på klar-meldingen og gjør en tydelig musebevegelse · Hjul: strekk racketen over bordet · Ett klikk på banen aktiverer musen, Esc frigjør den · R: ny kamp (vert). Høydeassistert sikting.</div><div id="error"></div>
 <details><summary>Nettverk / valgfri TURN-reléserver</summary><p>Hvis direkte forbindelse feiler, kreves en gyldig TURN-tjeneste. Fyll inn på begge maskiner før dere oppretter nytt rom. Opplysningene lagres ikke.</p><input id="turnurl" placeholder="turn:din-server:3478" aria-label="TURN-adresse"><input id="turnuser" placeholder="TURN-brukernavn" aria-label="TURN-brukernavn"><input id="turnpass" type="password" placeholder="TURN-passord" aria-label="TURN-passord"></details><details><summary>Kilder, modeller og lisenser</summary><p>Menneskemodell: Quaternius Ultimate Modular Men / Casual, CC0. Lastes eksternt fra en fast versjon av trebeljahr/quaternius-showcase. Lokal reservemodell vises dersom nedlasting feiler. Logoer lastes fra logo.svg og logo2.svg i dette prosjektet. Three.js og PeerJS: MIT.</p><p>Bevegelse og animasjonsoverganger er inspirert av tamani-coding/threejs-character-controls-example (MIT). Spillets bordtennisfysikk og kontrollsystem er tilpasset separat.</p><pre>MIT License
 Copyright (c) 2021 tamani-coding
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
@@ -66,7 +66,7 @@ if(f.valid)atx-=(f.bb.x-tx);else break;
 }
 return best;
 }
-const mkPl=()=>({x:0,y:1.05,d:0.5,ax:0,az:0.7,ch:false,t0:0,pw:0,sw:0,swDur:0.32,swPow:0,btn:0,done:true,mvx:0,rx:0,rz:.45,mask:0,half:false,cancel:false});
+const mkPl=()=>({x:0,y:1.05,d:0.5,ax:0,az:0.7,ch:false,t0:0,pw:0,sw:0,swDur:0.32,swPow:0,btn:0,done:true,mvx:0,rx:0,rz:.45,mask:0,half:false,cancel:false,active:false,mvy:0,lastInput:-99,armAt:0});
 function newGame(){return {ph:'wait',pt:0,time:0,score:[0,0],match:0,srv:0,b:{x:0,y:1,z:0,vx:0,vy:0,vz:0,wx:0,wy:0,wz:0},h:-1,stage:0,pl:[mkPl(),mkPl()],win:-1,ev:[],last:-1,aiT:0,rally:0};}
 function pPos(g,p){const pl=g.pl[p],s=SG[p];return {x:s*(pl.x+pl.rx),y:pl.y,z:s*Math.max(.13,TZ+pl.d-pl.rz)};}
 function serverOf(sc){const t=sc[0]+sc[1];return t<20?Math.floor(t/2)%2:t%2;}
@@ -101,7 +101,7 @@ function hitBall(g,p,dist){
 const pl=g.pl[p],b=g.b,s=SG[p],power=pl.swPow,btn=pl.btn;
 const smash=(b.y-TY>0.30)&&power>0.55;
 const [tx0,tz0]=target(g,p,pl);
-const sg=0.03+0.28*power*power+1.0*dist+(smash?0.14:0);
+const sg=0.025+0.16*power*power+.45*dist+(smash?0.08:0);
 const x=tx0+rnd()*sg;
 const zt=s>0?clamp(tz0+rnd()*sg*0.8,-1.3,-0.12):clamp(tz0+rnd()*sg*0.8,0.12,1.3);
 const speed=smash?8+7*power:2.8+6.5*power;
@@ -115,21 +115,10 @@ b.vx=r.vx;b.vy=r.vy;b.vz=r.vz;b.wx=r.wx;b.wy=r.wy;b.wz=r.wz;
 g.h=p;g.stage=1;pl.done=true;g.rally++;
 g.ev.push(['hit',power,smash]);
 }
-function inputDown(g,p,btn){
-const pl=g.pl[p];if(!['serve','rally'].includes(g.ph)||(btn!==0&&btn!==1))return;
-const bit=1<<btn;if(pl.mask&bit)return;
-if(!pl.mask){pl.ch=true;pl.t0=g.time;pl.btn=btn;pl.half=false;pl.cancel=false;}
-pl.mask|=bit;if(pl.mask===3){pl.half=true;pl.pw=.5;}
-}
-function cancelInput(g,p){const pl=g.pl[p];pl.mask=0;pl.ch=false;pl.pw=0;pl.half=false;}
-function inputUp(g,p,btn){
-const pl=g.pl[p],bit=1<<btn;if(!(pl.mask&bit))return;
-pl.mask&=~bit;if(pl.mask)return;
-const power=pl.half?.5:clamp((g.time-pl.t0)/.9,.12,1);
-pl.ch=false;pl.pw=0;pl.half=false;
-if(g.ph==='serve'&&g.srv===p)serveBall(g,p,pl.btn,power);
-else if(g.ph==='rally'){pl.sw=pl.swDur;pl.swPow=power;pl.done=false;}
-}
+function cancelInput(g,p){const pl=g.pl[p];pl.mask=0;pl.ch=false;pl.pw=0;pl.half=false;pl.active=false;pl.mvx=pl.mvy=0;pl.armAt=g.time+.6;}
+function motionPower(pl){return clamp(.24+Math.hypot(pl.mvx,pl.mvy)*.22,.24,.92);}
+function motionReady(g,pl){return pl.active&&g.time>=pl.armAt&&g.time-pl.lastInput<.75;}
+function motionShot(g,p){const pl=g.pl[p];pl.sw=pl.swDur;pl.swPow=motionPower(pl);pl.btn=pl.mvx<-.08?1:0;pl.done=false;}
 function stepGame(g,dt){
 g.time+=dt;
 for(let p=0;p<2;p++){const pl=g.pl[p];if(pl.ch)pl.pw=pl.half?.5:Math.min(1,(g.time-pl.t0)/0.9);if(pl.sw>0)pl.sw=Math.max(0,pl.sw-dt);}
@@ -137,14 +126,16 @@ const b=g.b;
 if(g.ph==='serve'){
 const p=g.srv,pp=pPos(g,p);
 b.x=pp.x;b.y=Math.max(TY+0.28,pp.y+0.1);b.z=SG[p]*Math.max(TZ+.08,Math.abs(pp.z)-.12);b.vx=b.vy=b.vz=b.wx=b.wy=b.wz=0;
+const pl=g.pl[p];if(motionReady(g,pl)&&g.time>g.aiT&&Math.hypot(pl.mvx,pl.mvy)>.3){motionShot(g,p);serveBall(g,p,pl.btn,clamp(pl.swPow,.24,.65));}
 }else if(g.ph==='rally'||g.ph==='point'){
 stepBall(b,dt,g.ph==='rally'?(t,d)=>{if(t==='bounce')onBounce(g,d);else if(t==='net')g.ev.push(['net']);}:null);
 if(g.ph==='rally'){
 for(let p=0;p<2;p++){
 const pl=g.pl[p];
-if(pl.sw>0&&!pl.done&&g.stage===2&&g.h!==p){
+const human=mode!=='ai'||p===0;
+if(g.stage===2&&g.h!==p&&(human?motionReady(g,pl):pl.sw>0&&!pl.done)){
 const pp=pPos(g,p),d=Math.hypot(b.x-pp.x,b.y-pp.y,b.z-pp.z);
-if(d<0.19&&b.vz*SG[p]>0)hitBall(g,p,d);
+if(d<(human?.27:.19)&&b.vz*SG[p]>0){if(human)motionShot(g,p);hitBall(g,p,Math.max(0,d-.07));}
 }
 }
 if(g.ph==='rally'&&(b.y<0.3||Math.abs(b.z)>6||Math.abs(b.x)>6))endPoint(g,g.stage===2?g.h:1-g.h);
@@ -269,20 +260,19 @@ function send(d,transient=false){if(!conn?.open)return;if(transient&&conn.dataCh
 function resetSession(){epoch++;netReady=false;clearTimeout(netTimer);clearTimeout(signalTimer);if(document.pointerLockElement)document.exitPointerLock();if(conn){conn.close();conn=null}if(peer){peer.destroy();peer=null}keys.clear();bodyVx=bodyVz=mouseX=mouseY=0;outEv=[];}
 function begin(m){resetSession();mode=m;me=m==='guest'?1:0;g=newGame();lastPacket=performance.now();camera.position.set(0,1.65,SG[me]*3.2);$('lock').style.display='grid';if(m==='ai')startMatch(g)}
 function fail(text){status.textContent=text;}
-function validInput(d){return ['x','y','d','rx','rz','ax','az','mvx'].every(k=>Number.isFinite(d[k]))}
+function validInput(d){return ['x','y','d','rx','rz','ax','az','mvx','mvy'].every(k=>Number.isFinite(d[k]))}
 function connection(c,token){
  conn=c;netReady=false;fail('Kobler til motspiller …');clearTimeout(netTimer);netTimer=setTimeout(()=>{if(token!==epoch||netReady)return;fail('Tilkobling tidsavbrutt. Kontroller romkode og spillversjon. Blokkert direkteforbindelse kan kreve TURN-relé under Nettverk.');conn=null;c.close();},20000);
- c.on('open',()=>{if(token!==epoch||conn!==c)return;c.send({k:'hello',v:4});});
+ c.on('open',()=>{if(token!==epoch||conn!==c)return;c.send({k:'hello',v:5});});
  c.on('data',d=>{if(token!==epoch||conn!==c||!d||typeof d!=='object')return;
- if(d.k==='hello'){if(d.v!==4){clearTimeout(netTimer);conn=null;fail('Ulik spillversjon. Begge må laste siden på nytt.');c.close();return;}if(!netReady){netReady=true;clearTimeout(netTimer);fail('Online: begge spillere tilkoblet (v4).');if(mode==='host')startMatch(g);}return;}if(!netReady)return;
+ if(d.k==='hello'){if(d.v!==5){clearTimeout(netTimer);conn=null;fail('Ulik spillversjon. Begge må laste siden på nytt.');c.close();return;}if(!netReady){netReady=true;clearTimeout(netTimer);fail('Online: begge spillere tilkoblet (v5).');if(mode==='host')startMatch(g);}return;}if(!netReady)return;
  if(mode==='guest'&&d.k==='state'){
   if(!d.b||!['x','y','z','vx','vy','vz','wx','wy','wz'].every(k=>Number.isFinite(d.b[k]))||!Array.isArray(d.pl)||d.pl.length!==2)return;
   if(d.match!==g.match){g.match=d.match;g.pl[1]={...d.pl[1]};bodyVx=bodyVz=0;}Object.assign(g.b,d.b);g.pl[0]={...d.pl[0]};let p=g.pl[1],remote=d.pl[1];for(const k of ['sw','swPow','btn','ch','pw','done','half','mask'])p[k]=remote[k];g.score=d.score;g.ph=d.ph;g.srv=d.srv;g.win=d.win;g.last=d.last;g.h=d.h;g.stage=d.stage;lastPacket=performance.now();if(Array.isArray(d.ev))d.ev.slice(0,30).forEach(sound);
  }else if(mode==='host'){
-  if(d.k==='in'&&validInput(d)){let p=g.pl[1];const safe=moveBody(p.x,p.d,clamp(d.x,-2.4,2.4)-p.x,clamp(d.d,-1.12,2.4)-p.d);p.x=safe.x;p.d=safe.d;p.y=clamp(d.y,.8,1.6);p.rx=clamp(d.rx,-.65,.65);p.rz=clamp(d.rz,.15,1.3);p.ax=clamp(d.ax,-.77,.77);p.az=clamp(d.az,.14,1.32);p.mvx=clamp(d.mvx,-5,5)}
+  if(d.k==='in'&&validInput(d)&&typeof d.active==='boolean'){let p=g.pl[1];const safe=moveBody(p.x,p.d,clamp(d.x,-2.4,2.4)-p.x,clamp(d.d,-1.12,2.4)-p.d);p.x=safe.x;p.d=safe.d;p.y=clamp(d.y,.8,1.6);p.rx=clamp(d.rx,-.65,.65);p.rz=clamp(d.rz,.15,1.3);p.ax=clamp(d.ax,-.77,.77);p.az=clamp(d.az,.14,1.32);p.mvx=clamp(d.mvx,-5,5);p.mvy=clamp(d.mvy,-5,5);if(d.active&&!p.active)p.armAt=g.time+.6;p.active=d.active;p.lastInput=g.time}
   else if(d.k==='cancel')cancelInput(g,1);
-  else if(d.k==='down'&&(d.b===0||d.b===1))inputDown(g,1,d.b);
-  else if(d.k==='up'&&(d.b===0||d.b===1))inputUp(g,1,d.b);
+
  }});
  c.on('close',()=>{if(token!==epoch||conn!==c)return;clearTimeout(netTimer);netReady=false;conn=null;g.ph='wait';fail('Forbindelsen ble avsluttet. Opprett eller bli med i et nytt rom.')});c.on('error',e=>{if(token===epoch&&conn===c)fail('Dataforbindelse feilet: '+e.message+' — direkteforbindelse kan kreve TURN-relé.');});
 }
@@ -293,12 +283,10 @@ $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();e
 renderer.domElement.addEventListener('click',()=>{if(!g)return;try{audioContext??=new AudioContext();audioContext.resume()}catch(e){}const req=renderer.domElement.requestPointerLock();if(req&&req.catch)req.catch(e=>fail('Muselås: '+e.message))});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function release(){keys.clear();if(g){cancelInput(g,me);if(mode==='guest'&&conn?.open)conn.send({k:'cancel'})}bodyVx=bodyVz=0;mouseX=mouseY=0;}
-document.addEventListener('pointerlockchange',()=>{$('lock').style.display=locked()?'none':'grid';if(!locked())release()});window.addEventListener('blur',release);
+document.addEventListener('pointerlockchange',()=>{$('lock').style.display=locked()?'none':'grid';release()});window.addEventListener('blur',release);
 window.addEventListener('keydown',e=>{if(!locked())return;keys.add(e.code);if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&g.ph==='over'&&mode!=='guest')startMatch(g)});
 window.addEventListener('keyup',e=>keys.delete(e.code));
 document.addEventListener('mousemove',e=>{if(locked()){mouseX+=e.movementX;mouseY+=e.movementY}});
-function button(e,down){if(!g||!locked()||(e.button!==0&&e.button!==2))return;e.preventDefault();const b=e.button===0?1:0;if(mode==='guest'&&conn?.open){conn.send({k:down?'down':'up',b});if(down)inputDown(g,me,b);else{const p=g.pl[me];p.mask&=~(1<<b);if(!p.mask){p.ch=false;p.pw=0;}}}else if(mode!=='guest'){if(down)inputDown(g,me,b);else inputUp(g,me,b)}}
-document.addEventListener('mousedown',e=>button(e,true));document.addEventListener('mouseup',e=>button(e,false));
 wrap.addEventListener('wheel',e=>{if(g&&locked()){e.preventDefault();g.pl[me].rz=clamp(g.pl[me].rz-Math.sign(e.deltaY)*.08,.15,1.3)}},{passive:false});
 function moveBody(x,d,dx,dd){
  let z=TZ+d;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dd)/.045));for(let i=0;i<steps;i++){
@@ -307,17 +295,17 @@ function moveBody(x,d,dx,dd){
  }return {x,d:z-TZ};
 }
 function controls(dt){
- const p=g.pl[me];if(!locked()){mouseX=mouseY=0;return}
+ const p=g.pl[me];if(!locked()){p.active=false;p.mvx=p.mvy=0;mouseX=mouseY=0;return}if(!p.active)p.armAt=g.time+.6;p.active=true;p.lastInput=g.time;
  const ax=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),az=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0),len=Math.hypot(ax,az)||1,sprint=keys.has('ShiftLeft')||keys.has('ShiftRight'),speed=sprint?3.9:2.1;
  const k=1-Math.exp(-dt*18);bodyVx+=(ax/len*speed-bodyVx)*k;bodyVz+=(az/len*speed-bodyVz)*k;
  Object.assign(p,moveBody(p.x,p.d,bodyVx*dt,bodyVz*dt));
- const dx=mouseX*.0017;p.rx=clamp(p.rx+dx,-.65,.65);p.y=clamp(p.y-mouseY*.0017,.8,1.6);p.ax=clamp(p.rx*1.35,-.77,.77);p.az=clamp(.8+(1.15-p.y)*1.6,.14,1.32);p.mvx=clamp(dx/Math.max(.001,dt),-5,5);mouseX=mouseY=0;
+ const dx=mouseX*.0017,dy=-mouseY*.0017;p.rx=clamp(p.rx+dx,-.65,.65);p.y=clamp(p.y+dy,.8,1.6);p.ax=clamp(p.rx*1.35,-.77,.77);p.az=clamp(.8+(1.15-p.y)*1.6,.14,1.32);const decay=Math.exp(-dt*20);p.mvx=clamp(dx?dx/Math.max(.001,dt):p.mvx*decay,-5,5);p.mvy=clamp(dy?dy/Math.max(.001,dt):p.mvy*decay,-5,5);p.ax=clamp(p.ax+p.mvx*.035,-.77,.77);mouseX=mouseY=0;
 }
 let acc=0,last=performance.now(),fps=60,statsAt=0,simAge=0;
-function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;let dt=Math.min(.05,elapsed);last=now;if(!document.hidden&&elapsed>0&&elapsed<.5&&$('quality').value==='auto'){perfTime+=elapsed;perfFrames++;if(perfTime>=3){if(perfFrames/perfTime<45&&autoScale>.6){autoScale=Math.max(.6,autoScale*.8);resize();}perfTime=perfFrames=0;}}fps+=(1/Math.max(.001,dt)-fps)*.04;
+function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;let dt=Math.min(.05,elapsed);last=now;if(!document.hidden&&elapsed>0&&elapsed<.5&&$('quality').value==='auto'){perfTime+=elapsed;perfFrames++;if(perfTime>=3){if(perfFrames/perfTime<45&&autoScale>.6){autoScale=Math.max(.6,autoScale*.8);resize();}perfTime=perfFrames=0;}}fps+=(1/Math.max(.001,elapsed)-fps)*.04;
  if(g){controls(dt);
  if(mode==='guest'){
-  if(netReady&&conn?.open&&now-sendAt>50){sendAt=now;send({k:'in',...Object.fromEntries(['x','y','d','rx','rz','ax','az','mvx'].map(k=>[k,g.pl[me][k]]))},true)}
+  if(netReady&&conn?.open&&now-sendAt>50){sendAt=now;send({k:'in',...Object.fromEntries(['x','y','d','rx','rz','ax','az','mvx','mvy','active'].map(k=>[k,g.pl[me][k]]))},true)}
   g.time+=dt;if(g.pl[me].ch)g.pl[me].pw=g.pl[me].half?.5:Math.min(1,(g.time-g.pl[me].t0)/.9);
   if(g.ph==='rally'&&now-lastPacket<80)stepBall(g.b,dt,null);
   g.pl.forEach(p=>p.sw=Math.max(0,p.sw-dt));
@@ -331,8 +319,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;l
  camera.position.lerp(vec(s*p.x,1.69+bob,s*(TZ+p.d+.15)),1-Math.exp(-dt*18));camera.lookAt(s*p.x*.3,1.02,-s*.35);
  mark.visible=g.ph==='serve'||g.ph==='rally';mark.position.set(s*p.ax,TY+.002,-s*p.az);
  $('score').textContent='DU '+g.score[me]+' : '+g.score[1-me]+' MOTSTANDER';
- $('msg').textContent=g.ph==='serve'?(g.srv===me?'Din serve — hold og slipp museknappen':'Motstanderen serverer'):g.ph==='point'?(g.last===me?'Ditt poeng':'Motstanderens poeng'):g.ph==='over'?(g.win===me?'Du vant! R for ny kamp':'Motstanderen vant. R for ny kamp'):g.ph==='wait'?'Venter på motspiller':'';
- $('bar').style.width=(g.pl[me].pw*100)+'%';
+ $('msg').textContent=g.ph==='serve'?(g.srv===me?(g.time<g.aiT||g.time<p.armAt?'Gjør deg klar til serve …':'Din serve — beveg musen for å slå'):'Motstanderen serverer'):g.ph==='point'?(g.last===me?'Ditt poeng':'Motstanderens poeng'):g.ph==='over'?(g.win===me?'Du vant! R for ny kamp':'Motstanderen vant. R for ny kamp'):g.ph==='wait'?'Venter på motspiller':'';
+ $('bar').style.width=(motionReady(g,p)?Math.round(motionPower(p)*100):0)+'%';
  }else{camera.position.set(Math.sin(now*.00008)*.3,1.65,3.2);camera.lookAt(0,1,-.4);mark.visible=false;ball.position.set(0,TY+R,.3)}
  if(now-statsAt>400){statsAt=now;$('stats').textContent=resW+' × '+resH+' render · '+Math.round(fps)+' FPS · '+(mode==='guest'?'online gjest':mode==='host'?'online vert':mode==='ai'?'1 mot bot':'forhåndsvisning')}
  renderer.render(scene,camera);
