@@ -117,12 +117,12 @@ const roundSpins=()=>7+(has('food')?2:0);
 const rate=()=>.07+(has('purse')?.05:0);
 const interest=()=>Math.min(12,Math.floor(st.coins*rate()));
 function symVal(k){let v=SYM[k].v;if(k==='v'&&has('clover'))v+=2;if(k==='c'&&has('basket'))v+=1;if(k==='d'&&has('ring'))v*=2;return v;}
-function newState(){return{deadline:1,round:1,spinNo:0,spinsLeft:7,debt:debtFor(1),paid:0,coins:25,tickets:4,charms:[],offers:[],busy:false,duel:false,over:false,final:false,count:0,falling:false,phoneUsed:false};}
+function newState(){return{deadline:1,round:1,spinNo:0,spinsLeft:7,debt:debtFor(1),paid:0,coins:25,tickets:4,charms:[],offers:[],busy:false,duel:false,over:false,final:false,count:0,falling:false,phoneUsed:false,seated:false};}
 
 let toastT=0;
 function toast(t,ms=2400){$('toast').textContent=t;toastT=performance.now()+ms;}
 function hud(){
- $('hud').innerHTML='🪙 Mynter <b>'+st.coins+'</b><br>🎟️ Billetter <b>'+st.tickets+'</b><br>Spinn igjen <b>'+st.spinsLeft+'</b><br>Rente <b>'+Math.round(rate()*100)+'%</b> (+'+interest()+')';
+ $('hud').innerHTML=(st.duel&&D)?duelHudHTML():'🪙 Mynter <b>'+st.coins+'</b><br>🎟️ Billetter <b>'+st.tickets+'</b><br>Spinn igjen <b>'+st.spinsLeft+'</b><br>Rente <b>'+Math.round(rate()*100)+'%</b> (+'+interest()+')';
  $('debt').innerHTML='Frist <b>'+st.deadline+'</b> · Runde <b>'+Math.min(st.round,3)+'/3</b><br>Gjeld <b>'+st.debt+'</b><br>Innbetalt <b>'+st.paid+'</b><br><span style="color:#8a7a60">Rekord: frist '+hi()+'</span>';
  drawATM();drawBoards();
 }
@@ -176,7 +176,7 @@ const pitLight=new THREE.PointLight(0xff3a12,9,9,2);pitLight.position.set(0,-1.4
 const HW=2.6,HL=5;
 const wallR=M(rust(5,1.6)),wallL=M(rust(5,1.6)),wallN=M(rust(2.6,1.6)),wallS=M(rust(2.6,1.6));
 box(.2,3.4,2*HL,wallL,-HW-.1,1.7,0);box(.2,3.4,2*HL,wallR,HW+.1,1.7,0);
-box(2*HW+.4,3.4,.2,wallN,0,1.7,-HL-.1);box(2*HW+.4,3.4,.2,wallS,0,1.7,HL+.1);
+box(2*HW+.4,3.4,.2,wallN,0,1.7,-HL-.1);box(2.05,3.4,.2,wallS,-1.775,1.7,HL+.1);box(2.05,3.4,.2,wallS,1.775,1.7,HL+.1);box(1.5,.9,.2,wallS,0,2.95,HL+.1);
 const ce=plane(2*HW,2*HL,M(concrete(3,5),0xbbbbbb),0,3.4,0);ce.rotation.x=Math.PI/2;
 const floorM=new THREE.Mesh(new THREE.PlaneGeometry(2*HW,2*HL),SNAP(new THREE.MeshLambertMaterial({map:grate,transparent:true,alphaTest:.5,side:THREE.DoubleSide})));floorM.rotation.x=-Math.PI/2;floorM.position.y=0;scene.add(floorM);
 const pit1=plane(2*HW,2*HL,B(0x240804),0,-1.3,0);pit1.rotation.x=-Math.PI/2;
@@ -245,7 +245,7 @@ const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.24,.17,.4,8),M(metal('#8a8
 box(.5,.55,.2,M(metal('#8a8a80')),0,.6,-.25,toiletG);
 
 const doorM=box(1.5,2.5,.12,M(metal('#3a3028')),0,1.25,HL-.05);
-box(.5,.14,.04,B(0x0a0a0a),0,1.9,HL-.12);
+box(.5,.14,.04,B(0x0a0a0a),0,.65,-.07,doorM);
 const exitL=label('UTGANG','#ff5a4a',1.0);exitL.position.set(0,2.8,HL-.3);
 const doorLamp=new THREE.PointLight(0xff2010,0,5,2);doorLamp.position.set(0,2.5,HL-.8);scene.add(doorLamp);
 
@@ -360,7 +360,7 @@ async function pull(){
   toast(ev.count+' mønster'+(ev.count===1?'':'e')+': +'+total+' mynter',2000);
  }else if(ev.lines.length){drawScreen();await sleep(500);}else{drawScreen();toast('Ingen mønstre.',1400);}
  hud();
- if(ev.buck){await sleep(900);startDuel();}
+ if(ev.buck){await sleep(900);await startDuel();}
  st.busy=false;
  if(st.spinsLeft<=0&&!st.duel)endRound();
 }
@@ -428,35 +428,172 @@ function openCharms(){
  panel(h+'<button class="btn" id="cl">Lukk (Esc)</button>');$('cl').onclick=()=>closePanel();
 }
 
-function reload(){const live=2+Math.floor(Math.random()*3),a=Array(6).fill(false);for(let i=0;i<live;i++)a[i]=true;
- for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}D.mag=a;D.info=live+' live, '+(6-live)+' blanke';}
-function startDuel(){
- st.duel=true;D={p:3,d:3,turn:'p',mag:[],pot:Math.max(60,st.debt),lup:1,known:null,log:'SKULL SKULL SKULL! Dealeren setter seg ned. Ingen vei ut.',info:''};reload();duelUI();
+const tileTex=(rx,ry,dark)=>ctex(64,64,(gg,w,h)=>{gg.fillStyle=dark?'#3a3d38':'#8a9088';gg.fillRect(0,0,w,h);
+ for(let i=0;i<500;i++){const s=Math.floor(Math.random()*40-20);gg.fillStyle='rgba('+(120+s)+','+(126+s)+','+(116+s)+','+(dark?.15:.4)+')';gg.fillRect(Math.random()*w,Math.random()*h,2,2);}
+ gg.strokeStyle='#2c2f2a';gg.lineWidth=2;gg.strokeRect(0,0,w,h);gg.beginPath();gg.moveTo(w/2,0);gg.lineTo(w/2,h);gg.moveTo(0,h/2);gg.lineTo(w,h/2);gg.stroke();
+ for(let y=Math.floor(h*.55);y<h;y++){gg.fillStyle='rgba(20,22,10,'+((y-h*.55)/h*.9)+')';gg.fillRect(0,y,w,1);}},rx,ry);
+const Z0=HL+.1,ZC=9.1,ZE=13.2;
+box(.2,3.4,8.2,M(tileTex(4,1.6)),-HW-.1,1.7,ZC);box(.2,3.4,8.2,M(tileTex(4,1.6)),HW+.1,1.7,ZC);box(2*HW+.4,3.4,.2,M(tileTex(2.6,1.6)),0,1.7,ZE);
+const fl2=plane(2*HW,8.2,M(tileTex(3,5,true)),0,0,ZC);fl2.rotation.x=-Math.PI/2;
+const ce2=plane(2*HW,8.2,M(concrete(3,4),0x777777),0,3.4,ZC);ce2.rotation.x=Math.PI/2;
+const duelLight=new THREE.PointLight(0xff5a30,0,9,2);duelLight.position.set(0,2.7,8.3);scene.add(duelLight);
+const tubeLight=new THREE.PointLight(0xb8ffd0,0,7,2);tubeLight.position.set(0,3.0,7.0);scene.add(tubeLight);
+box(1.2,.1,.4,B(0xcfffe0),0,3.35,7.0);
+const tableG=grp(0,0,8.3,0);
+box(1.9,.1,1.3,M(metal('#4a3320')),0,.88,0,tableG);box(.12,.88,.12,L(0x2a1c10),-.85,.44,-.55,tableG);box(.12,.88,.12,L(0x2a1c10),.85,.44,-.55,tableG);box(.12,.88,.12,L(0x2a1c10),-.85,.44,.55,tableG);box(.12,.88,.12,L(0x2a1c10),.85,.44,.55,tableG);
+box(.6,.08,.6,L(0x2a2218),0,.45,-1.6);box(.6,.8,.08,L(0x2a2218),0,.85,-1.9);box(.08,.45,.08,L(0x1a1410),-.25,.22,-1.35);box(.08,.45,.08,L(0x1a1410),.25,.22,-1.35);
+const gunG=grp(0,.97,8.3,Math.PI/2);
+{const bar=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.1,8),L(0x2a2a2a));bar.rotation.x=Math.PI/2;bar.position.set(0,0,.55);gunG.add(bar);
+ const tube=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.8,8),L(0x3a3a3a));tube.rotation.x=Math.PI/2;tube.position.set(0,-.05,.4);gunG.add(tube);
+ box(.1,.12,.5,L(0x5a3a1c),0,-.02,-.2,gunG);box(.12,.09,.3,L(0x4a2f16),0,-.07,.38,gunG);box(.08,.1,.2,L(0x2a2a2a),0,0,.05,gunG);gunG.userData.tag='gun';}
+const muzzle=new THREE.PointLight(0xffc060,0,6,2);muzzle.position.set(0,.2,1.2);gunG.add(muzzle);
+const dealerG=grp(0,0,9.9,Math.PI);
+box(.9,.95,.42,L(0x151515),0,1.1,0,dealerG);box(.3,.5,.12,L(0xd8d4c8),0,1.2,.22,dealerG);box(.2,.2,.2,L(0xcfc8b8),0,1.65,0,dealerG);
+const dHead=new THREE.Group();dHead.position.set(0,1.85,0);dealerG.add(dHead);
+box(.5,.58,.46,L(0xd8d2c4),0,0,0,dHead);
+const mask=canvasPlane(.5,.58,64,72,0,0,.235,0,dHead);
+{const gg=mask.c.getContext('2d');gg.fillStyle='#e6e0d0';gg.fillRect(0,0,64,72);gg.fillStyle='#050505';gg.fillRect(11,16,16,14);gg.fillRect(37,16,16,14);gg.fillStyle='#ff2a1a';gg.fillRect(17,22,4,4);gg.fillRect(43,22,4,4);
+ gg.fillStyle='#050505';gg.beginPath();gg.moveTo(8,44);gg.quadraticCurveTo(32,66,56,44);gg.lineTo(56,50);gg.quadraticCurveTo(32,72,8,50);gg.fill();gg.fillStyle='#fff';for(let k=0;k<7;k++){gg.fillRect(11+k*7,47+(k===0||k===6?-1:Math.sin(k/6*Math.PI)*5),4,4);}mask.t.needsUpdate=true;}
+box(.16,.14,.7,L(0xd8d2c4),-.3,1.0,.6,dealerG);box(.16,.14,.7,L(0xd8d2c4),.3,1.0,.6,dealerG);
+const hpL={p:[],d:[]};
+for(let k=0;k<4;k++){['p','d'].forEach(w=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),new THREE.MeshBasicMaterial({color:0x22ff66}));m.position.set(w==='p'?-.82:.82,.98,w==='p'?8.3-.5+k*.22:8.3+.5-k*.22);scene.add(m);hpL[w].push(m);});}
+const ITM={lupe:{e:'🔍',n:'Lupe'},beer:{e:'🍺',n:'Øl'},cig:{e:'🚬',n:'Sigarett'},cuffs:{e:'⛓️',n:'Håndjern'},saw:{e:'🪚',n:'Sag'}};
+const ITK=Object.keys(ITM);
+let itemSp={p:[],d:[]},shellSp=[];
+const raycaster=new THREE.Raycaster();
+let gunYaw=Math.PI/2,gunTarget=Math.PI/2,doorT=0,doorTarget=0,dFlinch=0,dDead=0;
+const doorMesh=doorM;
+
+let musicT=null,mStep=0;
+function kick(){beep(130,.2,'sine',.14,-100);}
+function musicStart(){if(musicT||!AC)return;mStep=0;
+ musicT=setInterval(()=>{const s=mStep++%32;
+  if(s%4===0)kick();if(s%8===4){noise(.12,.05);}if(s%2===1)noise(.02,.025);
+  const bass=[55,55,65.4,55,49,49,58.3,46.2];if(s%2===0)beep(bass[(s>>1)%8],.22,'sawtooth',.05);
+  const arp=[440,523.3,659.3,622.3,587.3,523.3,415.3,392];if(s%4===2)beep(arp[(s>>2)%8]/2,.28,'triangle',.022);
+  if(s===0)beep(41.2,2.0,'sawtooth',.03);
+ },135);}
+function musicStop(){if(musicT){clearInterval(musicT);musicT=null;}}
+function weightedHP(){return [2,3,4][D.round-1];}
+function lampsUpdate(){['p','d'].forEach(w=>hpL[w].forEach((m,i)=>{m.visible=i<D.max;m.material.color.set(i<D[w]?0x22ff66:0x551010);}));}
+function itemsUpdate(){['p','d'].forEach(w=>{itemSp[w].forEach(s=>scene.remove(s));itemSp[w]=[];
+ D.items[w].forEach((id,i)=>{const s=emojiSprite(ITM[id].e,.24);const x=w==='p'?-.45+i*.2:.55-i*.2,z=w==='p'?8.3-.4:8.3+.4;s.position.set(x,1.08,z);s.userData={tag:'item',id,idx:i};itemSp[w].push(s);});});}
+async function glide(tx,ty,tz,tyaw,tpitch,ms){
+ const p0=camera.position.clone(),y0=yaw,pt0=pitch,t0=performance.now();let k=0;
+ while(k<1){k=Math.min(1,(performance.now()-t0)/ms);const e=k*k*(3-2*k);camera.position.set(p0.x+(tx-p0.x)*e,p0.y+(ty-p0.y)*e,p0.z+(tz-p0.z)*e);yaw=y0+(tyaw-y0)*e;pitch=pt0+(tpitch-pt0)*e;await sleep(16);}
 }
-function duelUI(){
- const my=D.turn==='p';
- panel('<h2 style="color:#c0392b">DEALERENS RUNDE</h2><p>Pott: <b style="color:#ffd24a">'+D.pot+'</b> mynter</p><p style="font-size:30px">💀 Dealer '+('❤️'.repeat(Math.max(D.d,0))||'—')+'<br>🧑 Du '+('❤️'.repeat(Math.max(D.p,0))||'—')+'</p><p>Hagle: '+D.mag.length+' skudd igjen – '+D.info+'</p><div><button class="btn" id="sd" '+(my?'':'disabled')+'>Skyt Dealer</button><button class="btn" id="ss" '+(my?'':'disabled')+'>Skyt deg selv</button><button class="btn" id="lp" '+(my&&D.lup>0&&D.known===null?'':'disabled')+'>🔍 Lupe ('+D.lup+')</button></div><p style="min-height:3em">'+D.log+'</p>');
- $('sd').onclick=()=>fire('p','d');$('ss').onclick=()=>fire('p','p');
- $('lp').onclick=()=>{D.lup--;D.known=D.mag[0];D.log='Lupa viser: '+(D.mag[0]?'LIVE':'blank');duelUI();};
+const SAY=['Sitt. Spillet er enkelt.','Din tur.','Hm... la oss se.','Heldig? Kanskje.','Ikke rør hagla uten grunn.','Ett skudd om gangen.'];
+function duelHudHTML(){if(!D)return '';return 'Runde <b>'+D.round+'/3</b><br>Du <b>'+'⚡'.repeat(Math.max(D.p,0))+'</b><br>Dealer <b>'+'⚡'.repeat(Math.max(D.d,0))+'</b><br>Skudd igjen <b>'+D.mag.length+'</b>'+(D.known===null?'':' (kjent)')+(D.sawed?'<br>🪚 Sagd av':'')+'<br>Pott <b>'+D.pot+'</b>';}
+async function startDuel(){
+ st.duel=true;st.busy=true;D={round:1,p:0,d:0,max:0,turn:'p',mag:[],known:null,sawed:false,cuff:{p:false,d:false},items:{p:[],d:[]},busy:true,over:false,pot:Math.max(60,st.debt)};
+ hud();toast('Dealeren venter...',3000);sfx.thud();shake=.06;
+ doorTarget=1;await sleep(1000);
+ duelLight.intensity=14;tubeLight.intensity=6;
+ let dy=((Math.PI-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;const ty=yaw+dy;
+ st.seated=true;
+ await glide(0,1.6,4.0,ty*.5+yaw*.5,0,700);await glide(0,1.6,6.2,ty,0,1000);await glide(0,1.2,7.0,ty,-.1,900);yaw=Math.PI;pitch=-.1;
+ musicStart();toast(SAY[0],2500);await sleep(1200);
+ await startRound();
 }
-function fire(by,at){
- const live=D.mag.shift(),who=by==='p'?'Du':'Dealeren',tgt=at===by?'seg selv':(by==='p'?'Dealeren':'deg');
- sfx.shot();if(live){if(at==='d')D.d--;else D.p--;shake=.08;}
- D.log=who+' skjøt '+tgt+': '+(live?'LIVE!':'blank.');D.known=null;
- if(D.d<=0)return duelEnd(true);if(D.p<=0)return duelEnd(false);
- if(!(!live&&at===by))D.turn=by==='p'?'d':'p';
- if(D.mag.length===0){reload();D.log+=' Ny lading.';}
- duelUI();
- if(D.turn==='d')setTimeout(()=>{if(!st.duel)return;const l=D.mag.filter(x=>x).length/D.mag.length;fire('d',(D.mag[0]===true||l>=.5)?'p':'d');},1300);
+async function startRound(){
+ D.max=weightedHP();D.p=D.max;D.d=D.max;D.turn='p';D.cuff={p:false,d:false};D.sawed=false;D.known=null;
+ lampsUpdate();hud();toast('RUNDE '+D.round+' – '+D.max+' ladninger',2200);await sleep(1500);
+ await loadShells();dealItems();
+ D.busy=false;promptPlayer();
 }
-function duelEnd(won){
- st.duel=false;
- if(won){st.coins+=D.pot;toast('Du slo Dealeren! Pott +'+D.pot,3000);sfx.big();}
- else{const loss=Math.floor(st.coins/2);st.coins-=loss;toast('Dealeren vant. Du mistet '+loss+' mynter.',3000);}
- hud();closePanel(true);
+async function loadShells(){
+ const live=1+Math.floor(Math.random()*3)+(D.round>1?1:0),blank=1+Math.floor(Math.random()*3)+(D.round>1?1:0);
+ const a=[];for(let i=0;i<live;i++)a.push(true);for(let i=0;i<blank;i++)a.push(false);
+ shellSp.forEach(s=>scene.remove(s));shellSp=[];
+ const sorted=a.slice().sort((x,y)=>y-x);
+ sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xcc2a1a:0x4a5a7a,emissive:l?0x330000:0x0a1020}));m.position.set(-.35+i*.1,.97,8.35);scene.add(m);shellSp.push(m);});
+ toast(live+' LIVE (rød) · '+blank+' BLANK (blå)',3000);for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
+ await sleep(1800);
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+ D.mag=a;D.known=null;shellSp.forEach(s=>scene.remove(s));shellSp=[];noise(.15,.1);beep(220,.1,'square',.05);hud();
+}
+function dealItems(){
+ const n=[0,2,4][D.round-1];D.items={p:[],d:[]};
+ for(let i=0;i<n;i++){D.items.p.push(ITK[Math.floor(Math.random()*ITK.length)]);D.items.d.push(ITK[Math.floor(Math.random()*ITK.length)]);}
+ itemsUpdate();
+}
+function promptPlayer(){toast('Din tur – klikk dealeren for å skyte ham, F for å skyte deg selv',3500);}
+async function useItem(who,id){
+ const arr=D.items[who],ix=arr.indexOf(id);if(ix<0)return;arr.splice(ix,1);itemsUpdate();const other=who==='p'?'d':'p';
+ const nm=who==='p'?'Du':'Dealeren';
+ if(id==='lupe'){D.known=D.mag[0];toast(who==='p'?'Lupe: neste skudd er '+(D.mag[0]?'LIVE':'BLANK'):'Dealeren kikker i kammeret...',2200);beep(1000,.1,'triangle',.05);}
+ else if(id==='beer'){const e=D.mag.shift();D.known=null;toast(nm+' kastet ut en '+(e?'LIVE':'blank')+' skall',2200);noise(.2,.1);beep(300,.2,'square',.05);}
+ else if(id==='cig'){if(D[who]<D.max)D[who]++;lampsUpdate();toast(nm+' røykte: +1 ladning',2200);sfx.charm();}
+ else if(id==='cuffs'){D.cuff[other]=true;toast(nm+' satte håndjern på '+(who==='p'?'dealeren':'deg')+': hopper over neste tur',2600);beep(500,.05,'square',.06);beep(450,.05,'square',.06,0,.08);}
+ else if(id==='saw'){D.sawed=true;toast(nm+' sagde av løpet: dobbel skade',2200);noise(.35,.12);}
+ hud();await sleep(900);
+ if(!D.mag.length&&!D.over){await loadShells();dealItems();}
+}
+async function shoot(by,at){
+ D.busy=true;gunTarget=at==='d'?0:Math.PI;await sleep(700);
+ const live=D.mag.shift(),dmg=D.sawed?2:1;D.sawed=false;D.known=null;
+ if(live){sfx.shot();muzzle.intensity=60;setTimeout(()=>{muzzle.intensity=0;},90);shake=.12;flash(.7,'#fff3c0');D[at]=Math.max(0,D[at]-dmg);lampsUpdate();
+  if(at==='d')dFlinch=1;else{shake=.2;flash(.8,'#ff2a1a');}toast((at==='p'?'Du ble':'Dealeren ble')+' truffet! LIVE',2000);}
+ else{beep(1300,.04,'square',.07);noise(.06,.05);toast('*klikk* Blank',1600);}
+ hud();await sleep(1100);
+ if(D.d<=0||D.p<=0)return roundEnd(D.d<=0);
+ if(!D.mag.length){await loadShells();dealItems();}
+ let keep=!live&&at===by;let nxt=keep?by:(by==='p'?'d':'p');
+ if(!keep&&D.cuff[nxt]){D.cuff[nxt]=false;toast((nxt==='p'?'Du':'Dealeren')+' er i håndjern – hopper over',2200);await sleep(900);nxt=by;}
+ D.turn=nxt;gunTarget=Math.PI/2;D.busy=false;
+ if(D.turn==='d')await dealerTurn();else promptPlayer();
+}
+async function dealerTurn(){
+ if(!D||D.over)return;D.busy=true;await sleep(900);toast(SAY[Math.floor(Math.random()*SAY.length)],1600);await sleep(900);
+ const it=()=>D.items.d;
+ if(it().includes('cig')&&D.d<D.max)await useItem('d','cig');
+ if(D.known===null&&it().includes('lupe')&&D.mag.length>1)await useItem('d','lupe');
+ if(!D.cuff.p&&it().includes('cuffs'))await useItem('d','cuffs');
+ if(D.known===false&&it().includes('beer'))await useItem('d','beer');
+ if(D.over)return;
+ const lv=D.mag.filter(x=>x).length/D.mag.length;let at;
+ if(D.known===true){at='p';if(it().includes('saw'))await useItem('d','saw');}
+ else if(D.known===false)at='d';
+ else at=lv>=.5?'p':'d';
+ await shoot('d',at);
+}
+async function playerShoot(at){
+ if(!D||D.over||D.busy||D.turn!=='p')return;
+ await shoot('p',at);
+}
+async function playerItem(id){
+ if(!D||D.over||D.busy||D.turn!=='p')return;D.busy=true;await useItem('p',id);D.busy=false;
+}
+function duelClick(){
+ if(!D||D.over||D.busy||D.turn!=='p')return;
+ raycaster.setFromCamera({x:0,y:0},camera);
+ const hits=raycaster.intersectObjects([dealerG,gunG,...itemSp.p],true);
+ for(const h of hits){let o=h.object;while(o){if(o.userData&&o.userData.tag){const t=o.userData.tag;
+  if(t==='item'){playerItem(o.userData.id);return;}if(t==='gun'){toast('Hagla: klikk dealeren for å skyte ham, F for å skyte deg selv',2200);return;}}o=o.parent;}
+  if(isDealerObj(h.object)){playerShoot('d');return;}}
+}
+function isDealerObj(o){while(o){if(o===dealerG)return true;o=o.parent;}return false;}
+function duelHover(){
+ if(!D||D.over)return '';if(D.busy||D.turn!=='p')return 'Vent...';
+ raycaster.setFromCamera({x:0,y:0},camera);
+ const hits=raycaster.intersectObjects([dealerG,gunG,...itemSp.p],true);
+ for(const h of hits){let o=h.object;while(o){if(o.userData&&o.userData.tag==='item')return 'Klikk: bruk '+ITM[o.userData.id].n;if(o.userData&&o.userData.tag==='gun')return 'F: skyt deg selv';o=o.parent;}
+  if(isDealerObj(h.object))return 'Klikk: skyt dealeren';}
+ return 'Klikk dealeren: skyt ham · F: skyt deg selv';
+}
+async function roundEnd(won){
+ D.busy=true;
+ if(won&&D.round<3){toast('Du vant runde '+D.round+'!',2500);sfx.big();dDead=0;D.round++;await sleep(2200);await startRound();return;}
+ D.over=true;musicStop();
+ if(won){dDead=1;toast('Du slo Dealeren! Pott +'+D.pot,3500);sfx.big();st.coins+=D.pot;}
+ else{const loss=Math.floor(st.coins/2);st.coins-=loss;toast('Dealeren vant. Du mistet '+loss+' mynter.',3500);sfx.fall();}
+ hud();await sleep(2600);
+ itemSp.p.concat(itemSp.d).forEach(s=>scene.remove(s));itemSp={p:[],d:[]};
+ await glide(0,1.6,6.2,Math.PI,0,900);await glide(0,1.6,3.6,0,0,1300);
+ st.seated=false;doorTarget=0;duelLight.intensity=0;tubeLight.intensity=0;dDead=0;dFlinch=0;gunTarget=Math.PI/2;
+ st.duel=false;st.busy=false;D=null;hud();
  if(st.spinsLeft<=0&&!st.final)setTimeout(endRound,800);
 }
-
 function panel(h){$('panel').innerHTML=h;$('panel').style.display='flex';if(document.pointerLockElement)document.exitPointerLock();}
 function closePanel(force){if(st.duel&&!force)return;$('panel').style.display='none';}
 function panelOpen(){return $('panel').style.display==='flex';}
@@ -465,12 +602,13 @@ function newRun(){st=newState();st.spinsLeft=roundSpins();grid=['c','l','v','b',
 let yaw=Math.PI/2,pitch=0,locked=false,phoneRing=0,started=false;let vx=0,vz=0;const keys={};
 function lock(){cv.requestPointerLock();}
 $('start').onclick=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();started=true;lock();};
-cv.addEventListener('click',()=>{if(!panelOpen())lock();});
+cv.addEventListener('click',()=>{if(!locked){if(!panelOpen())lock();return;}if(st.duel)duelClick();});cv.addEventListener('contextmenu',e=>{e.preventDefault();if(st.duel&&locked)playerShoot('p');});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;if(started)$('startTxt').textContent='Pause – klikk for å fortsette';$('start').style.display=(locked||panelOpen())?'none':'flex';});
-document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.0022));});
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.0022));if(st.seated&&!(D&&D.busy&&D.over)){yaw=Math.max(Math.PI-1.1,Math.min(Math.PI+1.1,yaw));pitch=Math.max(-.7,Math.min(.5,pitch));}});
 document.addEventListener('keydown',e=>{
  keys[e.code]=true;
- if(e.code==='KeyE'&&locked&&!panelOpen()){const n=nearest();if(n)n.a();}
+ if(e.code==='KeyE'&&locked&&!panelOpen()&&!st.duel){const n=nearest();if(n)n.a();}
+ if(e.code==='KeyF'&&locked&&st.duel)playerShoot('p');
  if(e.code==='KeyB'&&locked&&!panelOpen()&&!st.duel&&!st.busy&&!st.over)startDuel();
  if(e.code==='Escape'&&panelOpen()&&!st.duel&&!st.over)closePanel();
 });
@@ -481,13 +619,16 @@ newRun();
 const clock=new THREE.Clock();let tAcc=0;
 function loop(){
  const dt=Math.min(clock.getDelta(),.05);tAcc+=dt;
- if(locked&&!panelOpen()&&!st.falling){
+ if(locked&&!panelOpen()&&!st.falling&&!st.seated){
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);const sp=(keys.ShiftLeft?4.5:2.8);
   const tx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,tz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp,kk=1-Math.exp(-12*dt);
   vx+=(tx-vx)*kk;vz+=(tz-vz)*kk;camera.position.x+=vx*dt;camera.position.z+=vz*dt;
   camera.position.x=Math.max(-1.25,Math.min(1.5,camera.position.x));camera.position.z=Math.max(-4.2,Math.min(4.2,camera.position.z));
  }
- if(st.falling)camera.position.y-=dt*7;else if(camera.position.y<1.5||camera.position.y>1.7)camera.position.y=1.6;
+ if(st.falling)camera.position.y-=dt*7;else if(!st.seated&&(camera.position.y<1.5||camera.position.y>1.7))camera.position.y=1.6;
+ gunYaw+=(gunTarget-gunYaw)*(1-Math.exp(-9*dt));gunG.rotation.y=gunYaw;
+ doorT+=(doorTarget-doorT)*(1-Math.exp(-3.5*dt));doorMesh.position.y=1.25+doorT*2.4;doorMesh.visible=doorT<.97;
+ dFlinch=Math.max(0,dFlinch-dt*2);dHead.rotation.x=-dFlinch*.5+Math.sin(tAcc*1.6)*.03;dHead.position.y=1.85+Math.sin(tAcc*1.3)*.012;dealerG.rotation.x=(dDead?Math.min(1.2,(dealerG.rotation.x||0)+dt*1.2):0);
  const sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;shake*=.9;if(shake<.001)shake=0;
  camera.rotation.set(pitch+sy,yaw+sx,0);
  bulbG.rotation.z=Math.sin(tAcc*1.1)*.07;bulbG.rotation.x=Math.cos(tAcc*.9)*.06;
@@ -503,7 +644,9 @@ function loop(){
  if(st.final&&!st.over&&st.count>0&&!st.busy){st.count-=dt;$('count').style.display='block';$('count').textContent=Math.ceil(st.count);if(st.count<=0){$('count').style.display='none';gameOver();}}
  else if(!st.final)$('count').style.display='none';
  if(toastT&&performance.now()>toastT){$('toast').textContent='';toastT=0;}
- const n=nearest();const p=$('prompt');if(n&&locked&&!panelOpen()){p.style.display='block';p.textContent=n.t();}else p.style.display='none';
+ const p=$('prompt');
+ if(st.seated&&D&&!D.over){const hv=duelHover();if(hv&&locked){p.style.display='block';p.textContent=hv;}else p.style.display='none';}
+ else{const n=nearest();if(n&&locked&&!panelOpen()&&!st.duel){p.style.display='block';p.textContent=n.t();}else p.style.display='none';}
  renderer.render(scene,camera);requestAnimationFrame(loop);
 }
 loop();
