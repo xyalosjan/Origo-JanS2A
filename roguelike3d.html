@@ -25,6 +25,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Cour
 .btn{background:#4a1a12;border:3px solid #b8862b;color:#f3e6c8;padding:8px 14px;margin:4px;font:bold 15px 'Courier New',monospace;cursor:pointer;max-width:92vw}
 .btn:disabled{opacity:.4;cursor:default}
 .card{border:2px solid #b8862b;background:#1a120c;padding:8px 12px;margin:5px;max-width:92vw;width:420px;text-align:left}
+#duelui{top:8px;left:50%;transform:translateX(-50%);display:none;background:rgba(10,8,6,.82);border:2px solid #b8862b;padding:8px 14px;font-size:15px;text-align:center;min-width:420px}
+#duelui .row{display:flex;gap:18px;align-items:center;justify-content:center}
+#duelui .pl{min-width:110px;font-size:14px}#duelui .bolt{color:#ffe14a;font-size:24px;text-shadow:0 0 6px #ffb300}#duelui .lost{color:#4a2a2a;font-size:24px}
+#duelui .turn{font-size:20px;font-weight:bold;padding:2px 10px;margin-bottom:3px}#duelui .mine{background:#2a5a2a;color:#c8ffc8}#duelui .theirs{background:#5a1a1a;color:#ffc8c8}
+#duelui .liv{color:#ff7a6a}#duelui .bla{color:#7ab4ff}#duelui .note{font-size:13px;color:#ffd24a}
+#help{bottom:3%;left:50%;transform:translateX(-50%);display:none;white-space:nowrap}
+#help .chip{display:inline-block;background:rgba(10,8,6,.82);border:2px solid #6b4a1e;padding:5px 10px;margin:0 4px;font-size:14px}#help .chip b{color:#ffd24a}#help.dim{opacity:.4}
+#rules{top:34%;left:50%;transform:translateX(-50%);display:none;background:rgba(10,8,6,.9);border:2px solid #c0392b;padding:12px 18px;font-size:16px;line-height:1.6;max-width:560px;text-align:left}
+#rules b{color:#ffd24a}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -33,6 +42,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Cour
 <div id="vig" class="ov"></div><div id="scan" class="ov"></div><div id="flash" class="ov"></div>
 <div id="hud" class="ov"></div><div id="debt" class="ov"></div>
 <div id="toast" class="ov"></div><div id="count" class="ov"></div>
+<div id="duelui" class="ov"></div><div id="help" class="ov"></div><div id="rules" class="ov"></div>
 <div id="prompt" class="ov"></div><div id="cross" class="ov"></div>
 <div id="panel"></div>
 <div id="start"><h1>S2A CASINO 3D</h1><p>Gjeldsspiral &ndash; kun lekepenger, ingen ekte penger.</p>
@@ -457,7 +467,7 @@ const mask=canvasPlane(.5,.58,64,72,0,0,.235,0,dHead);
 box(.16,.14,.7,L(0xd8d2c4),-.3,1.0,.6,dealerG);box(.16,.14,.7,L(0xd8d2c4),.3,1.0,.6,dealerG);
 const hpL={p:[],d:[]};
 for(let k=0;k<4;k++){['p','d'].forEach(w=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),new THREE.MeshBasicMaterial({color:0x22ff66}));m.position.set(w==='p'?-.82:.82,.98,w==='p'?8.3-.5+k*.22:8.3+.5-k*.22);scene.add(m);hpL[w].push(m);});}
-const ITM={lupe:{e:'🔍',n:'Lupe'},beer:{e:'🍺',n:'Øl'},cig:{e:'🚬',n:'Sigarett'},cuffs:{e:'⛓️',n:'Håndjern'},saw:{e:'🪚',n:'Sag'}};
+const ITM={lupe:{e:'🔍',n:'Lupe',d:'viser om neste skall er live eller blank'},beer:{e:'🍺',n:'Øl',d:'kaster ut neste skall uten å skyte'},cig:{e:'🚬',n:'Sigarett',d:'gir deg +1 ladning'},cuffs:{e:'⛓️',n:'Håndjern',d:'dealeren hopper over neste tur'},saw:{e:'🪚',n:'Sag',d:'neste skudd gjør dobbel skade'}};
 const ITK=Object.keys(ITM);
 let itemSp={p:[],d:[]},shellSp=[];
 const raycaster=new THREE.Raycaster();
@@ -477,13 +487,13 @@ function musicStop(){if(musicT){clearInterval(musicT);musicT=null;}}
 function weightedHP(){return [2,3,4][D.round-1];}
 function lampsUpdate(){['p','d'].forEach(w=>hpL[w].forEach((m,i)=>{m.visible=i<D.max;m.material.color.set(i<D[w]?0x22ff66:0x551010);}));}
 function itemsUpdate(){['p','d'].forEach(w=>{itemSp[w].forEach(s=>scene.remove(s));itemSp[w]=[];
- D.items[w].forEach((id,i)=>{const s=emojiSprite(ITM[id].e,.24);const x=w==='p'?-.45+i*.2:.55-i*.2,z=w==='p'?8.3-.4:8.3+.4;s.position.set(x,1.08,z);s.userData={tag:'item',id,idx:i};itemSp[w].push(s);});});}
+ D.items[w].forEach((id,i)=>{const s=emojiSprite(ITM[id].e,.32);const x=w==='p'?-.45+i*.2:.55-i*.2,z=w==='p'?8.3-.4:8.3+.4;s.position.set(x,1.12,z);s.userData={tag:'item',id,idx:i};itemSp[w].push(s);});});}
 async function glide(tx,ty,tz,tyaw,tpitch,ms){
  const p0=camera.position.clone(),y0=yaw,pt0=pitch,t0=performance.now();let k=0;
  while(k<1){k=Math.min(1,(performance.now()-t0)/ms);const e=k*k*(3-2*k);camera.position.set(p0.x+(tx-p0.x)*e,p0.y+(ty-p0.y)*e,p0.z+(tz-p0.z)*e);yaw=y0+(tyaw-y0)*e;pitch=pt0+(tpitch-pt0)*e;await sleep(16);}
 }
 const SAY=['Sitt. Spillet er enkelt.','Din tur.','Hm... la oss se.','Heldig? Kanskje.','Ikke rør hagla uten grunn.','Ett skudd om gangen.'];
-function duelHudHTML(){if(!D)return '';return 'Runde <b>'+D.round+'/3</b><br>Du <b>'+'⚡'.repeat(Math.max(D.p,0))+'</b><br>Dealer <b>'+'⚡'.repeat(Math.max(D.d,0))+'</b><br>Skudd igjen <b>'+D.mag.length+'</b>'+(D.known===null?'':' (kjent)')+(D.sawed?'<br>🪚 Sagd av':'')+'<br>Pott <b>'+D.pot+'</b>';}
+function duelHudHTML(){if(D)return 'Pott <b>'+D.pot+'</b><br>Mynter <b>'+st.coins+'</b>';if(!D)return '';return 'Runde <b>'+D.round+'/3</b><br>Du <b>'+'⚡'.repeat(Math.max(D.p,0))+'</b><br>Dealer <b>'+'⚡'.repeat(Math.max(D.d,0))+'</b><br>Skudd igjen <b>'+D.mag.length+'</b>'+(D.known===null?'':' (kjent)')+(D.sawed?'<br>🪚 Sagd av':'')+'<br>Pott <b>'+D.pot+'</b>';}
 async function startDuel(){
  st.duel=true;st.busy=true;D={round:1,p:0,d:0,max:0,turn:'p',mag:[],known:null,sawed:false,cuff:{p:false,d:false},items:{p:[],d:[]},busy:true,over:false,pot:Math.max(60,st.debt)};
  hud();toast('Dealeren venter...',3000);sfx.thud();shake=.06;
@@ -491,8 +501,8 @@ async function startDuel(){
  duelLight.intensity=14;tubeLight.intensity=6;
  let dy=((Math.PI-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;const ty=yaw+dy;
  st.seated=true;
- await glide(0,1.6,4.0,ty*.5+yaw*.5,0,700);await glide(0,1.6,6.2,ty,0,1000);await glide(0,1.2,7.0,ty,-.1,900);yaw=Math.PI;pitch=-.1;
- musicStart();toast(SAY[0],2500);await sleep(1200);
+ await glide(0,1.6,4.0,ty*.5+yaw*.5,0,700);await glide(0,1.6,6.2,ty,0,1000);await glide(0,1.55,7.0,ty,-.25,900);yaw=Math.PI;pitch=-.25;
+ musicStart();toast(SAY[0],2500);showRules();await sleep(1200);
  await startRound();
 }
 async function startRound(){
@@ -510,19 +520,37 @@ async function loadShells(){
  toast(live+' LIVE (rød) · '+blank+' BLANK (blå)',3000);for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
  await sleep(1800);
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
- D.mag=a;D.known=null;shellSp.forEach(s=>scene.remove(s));shellSp=[];noise(.15,.1);beep(220,.1,'square',.05);hud();
+ D.mag=a;D.liveN=live;D.blankN=blank;D.seenL=0;D.seenB=0;D.known=null;shellSp.forEach(s=>scene.remove(s));shellSp=[];noise(.15,.1);beep(220,.1,'square',.05);hud();
 }
 function dealItems(){
  const n=[0,2,4][D.round-1];D.items={p:[],d:[]};
  for(let i=0;i<n;i++){D.items.p.push(ITK[Math.floor(Math.random()*ITK.length)]);D.items.d.push(ITK[Math.floor(Math.random()*ITK.length)]);}
  itemsUpdate();
 }
+let duelUIs='',rulesT=0;
+function bolts(n){n=Math.max(n,0);return '<span class="bolt">'+'⚡'.repeat(n)+'</span><span class="lost">'+'⚡'.repeat(Math.max(D.max-n,0))+'</span>';}
+function duelUI(){
+ const el=$('duelui'),hp=$('help');
+ if(!(st.duel&&D&&st.seated)){if(duelUIs!=='off'){el.style.display='none';hp.style.display='none';$('rules').style.display='none';$('debt').style.display='block';duelUIs='off';}return;}
+ const mine=D.turn==='p'&&!D.busy&&!D.over,turn=D.over?'':(D.turn==='p'?(D.busy?'...':'DIN TUR'):'DEALERENS TUR');
+ const Lk=D.liveN===undefined?'?':D.liveN-D.seenL,Bk=D.blankN===undefined?'?':D.blankN-D.seenB;
+ let h='<div class="row"><div class="pl"><b>DU</b><br>'+bolts(D.p)+'</div><div><div class="turn '+(D.turn==='p'?'mine':'theirs')+'">'+turn+'</div><div>Runde '+D.round+'/3 · '+D.mag.length+' skall igjen</div><div>Fortsatt i hagla: <span class="liv">🔴 '+Lk+' live</span> · <span class="bla">🔵 '+Bk+' blank</span></div></div><div class="pl"><b>DEALER</b><br>'+bolts(D.d)+'</div></div>';
+ if(D.sawed)h+='<div class="note">🪚 Neste skudd gjør dobbel skade</div>';
+ if(D.knownBy==='p'&&D.known!==null)h+='<div class="note">🔍 Du vet at neste skall er '+(D.known?'LIVE':'BLANK')+'</div>';
+ if(D.cuff.d)h+='<div class="note">⛓️ Dealeren er i håndjern</div>';
+ if(D.cuff.p)h+='<div class="note">⛓️ Du er i håndjern</div>';
+ const key=h+mine;
+ if(key!==duelUIs){duelUIs=key;el.innerHTML=h;el.style.display='block';$('debt').style.display='none';
+  hp.innerHTML='<span class="chip"><b>KLIKK</b> på dealeren = skyt ham</span><span class="chip"><b>F</b> eller høyreklikk = skyt deg selv</span><span class="chip"><b>KLIKK</b> på gjenstand = bruk den</span>';
+  hp.style.display='block';hp.className='ov'+(mine?'':' dim');}
+}
+function showRules(){$('rules').innerHTML='<b>SLIK SPILLER DU</b><br>Hagla har <span style="color:#ff7a6a">live</span> (røde) og <span style="color:#7ab4ff">blanke</span> (blå) skall i tilfeldig rekkefølge.<br>• <b>Skyt dealeren</b>: live tar en ladning fra ham.<br>• <b>Skyt deg selv</b>: blank = du får en ny tur, live = du mister en ladning.<br>• Den som går tom for ladninger (⚡) taper runden.<br>• Gjenstandene på bordet hjelper deg – pek på dem for å se hva de gjør.';$('rules').style.display='block';rulesT=performance.now()+14000;}
 function promptPlayer(){toast('Din tur – klikk dealeren for å skyte ham, F for å skyte deg selv',3500);}
 async function useItem(who,id){
  const arr=D.items[who],ix=arr.indexOf(id);if(ix<0)return;arr.splice(ix,1);itemsUpdate();const other=who==='p'?'d':'p';
  const nm=who==='p'?'Du':'Dealeren';
- if(id==='lupe'){D.known=D.mag[0];toast(who==='p'?'Lupe: neste skudd er '+(D.mag[0]?'LIVE':'BLANK'):'Dealeren kikker i kammeret...',2200);beep(1000,.1,'triangle',.05);}
- else if(id==='beer'){const e=D.mag.shift();D.known=null;toast(nm+' kastet ut en '+(e?'LIVE':'blank')+' skall',2200);noise(.2,.1);beep(300,.2,'square',.05);}
+ if(id==='lupe'){D.known=D.mag[0];D.knownBy=who;toast(who==='p'?'Lupe: neste skudd er '+(D.mag[0]?'LIVE':'BLANK'):'Dealeren kikker i kammeret...',2200);beep(1000,.1,'triangle',.05);}
+ else if(id==='beer'){const e=D.mag.shift();if(e)D.seenL++;else D.seenB++;D.known=null;toast(nm+' kastet ut en '+(e?'LIVE':'blank')+' skall',2200);noise(.2,.1);beep(300,.2,'square',.05);}
  else if(id==='cig'){if(D[who]<D.max)D[who]++;lampsUpdate();toast(nm+' røykte: +1 ladning',2200);sfx.charm();}
  else if(id==='cuffs'){D.cuff[other]=true;toast(nm+' satte håndjern på '+(who==='p'?'dealeren':'deg')+': hopper over neste tur',2600);beep(500,.05,'square',.06);beep(450,.05,'square',.06,0,.08);}
  else if(id==='saw'){D.sawed=true;toast(nm+' sagde av løpet: dobbel skade',2200);noise(.35,.12);}
@@ -531,7 +559,7 @@ async function useItem(who,id){
 }
 async function shoot(by,at){
  D.busy=true;gunTarget=at==='d'?0:Math.PI;await sleep(700);
- const live=D.mag.shift(),dmg=D.sawed?2:1;D.sawed=false;D.known=null;
+ $('rules').style.display='none';const live=D.mag.shift(),dmg=D.sawed?2:1;if(live)D.seenL++;else D.seenB++;D.sawed=false;D.known=null;
  if(live){sfx.shot();muzzle.intensity=60;setTimeout(()=>{muzzle.intensity=0;},90);shake=.12;flash(.7,'#fff3c0');D[at]=Math.max(0,D[at]-dmg);lampsUpdate();
   if(at==='d')dFlinch=1;else{shake=.2;flash(.8,'#ff2a1a');}toast((at==='p'?'Du ble':'Dealeren ble')+' truffet! LIVE',2000);}
  else{beep(1300,.04,'square',.07);noise(.06,.05);toast('*klikk* Blank',1600);}
@@ -577,7 +605,7 @@ function duelHover(){
  if(!D||D.over)return '';if(D.busy||D.turn!=='p')return 'Vent...';
  raycaster.setFromCamera({x:0,y:0},camera);
  const hits=raycaster.intersectObjects([dealerG,gunG,...itemSp.p],true);
- for(const h of hits){let o=h.object;while(o){if(o.userData&&o.userData.tag==='item')return 'Klikk: bruk '+ITM[o.userData.id].n;if(o.userData&&o.userData.tag==='gun')return 'F: skyt deg selv';o=o.parent;}
+ for(const h of hits){let o=h.object;while(o){if(o.userData&&o.userData.tag==='item')return 'Klikk: bruk '+ITM[o.userData.id].n+' – '+ITM[o.userData.id].d;if(o.userData&&o.userData.tag==='gun')return 'F: skyt deg selv';o=o.parent;}
   if(isDealerObj(h.object))return 'Klikk: skyt dealeren';}
  return 'Klikk dealeren: skyt ham · F: skyt deg selv';
 }
@@ -645,6 +673,8 @@ function loop(){
  if(st.final&&!st.over&&st.count>0&&!st.busy){st.count-=dt;$('count').style.display='block';$('count').textContent=Math.ceil(st.count);if(st.count<=0){$('count').style.display='none';gameOver();}}
  else if(!st.final)$('count').style.display='none';
  if(toastT&&performance.now()>toastT){$('toast').textContent='';toastT=0;}
+ if(rulesT&&performance.now()>rulesT){$('rules').style.display='none';rulesT=0;}
+ duelUI();
  const p=$('prompt');
  if(st.seated&&D&&!D.over){const hv=duelHover();if(hv&&locked){p.style.display='block';p.textContent=hv;}else p.style.display='none';}
  else{const n=nearest();if(n&&locked&&!panelOpen()&&!st.duel){p.style.display='block';p.textContent=n.t();}else p.style.display='none';}
