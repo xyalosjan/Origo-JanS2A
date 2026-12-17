@@ -222,13 +222,20 @@ const avatars=[avatar(0x783c36,1),avatar(0x244e62,-1)];
 const assetURL='https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb/modular_men/Casual.glb';
 new GLTFLoader().load(assetURL,data=>{
  for(const a of avatars){
-  const model=clone(data.scene),bounds=new T.Box3().setFromObject(model),sz=bounds.getSize(vec(0,0,0)),center=bounds.getCenter(vec(0,0,0)),scale=1.76/Math.max(.01,sz.y);
-  const pivot=new T.Group();a.group.add(pivot);pivot.rotation.y=Math.PI;model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);pivot.add(model);a.model=model;a.fallback.visible=false;
+  const model=clone(data.scene);
   model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}if(o.isBone){const n=o.name.toLowerCase().replace(/[^a-z]/g,'');if(/righthand$|handr$/.test(n))a.hand=o;}});
   if(a.hand){let b=a.hand.parent;for(let n=0;b&&b.isBone&&n<2;n++,b=b.parent)a.chain.push(b);}
   a.mixer=new T.AnimationMixer(model);
   for(const [key,rx] of Object.entries({Idle:/idle|standing/i,Walk:/walk/i,Run:/run|sprint/i})){const src=data.animations.find(c=>rx.test(c.name));if(src){const clip=src.clone();for(const t of clip.tracks){if(t.name.endsWith('.position')&&/root|hips|armature/i.test(t.name)){for(let j=0;j<t.values.length;j+=3){t.values[j]=t.values[0];t.values[j+2]=t.values[2];}}}a.actions[key]=a.mixer.clipAction(clip);}}
-  const first=a.actions.Idle||Object.values(a.actions)[0];if(first){a.active=first;first.play();}
+  const first=a.actions.Idle||Object.values(a.actions)[0];if(first){a.active=first;first.play();a.mixer.update(0);}
+  model.updateWorldMatrix(true,true);
+  const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;
+  if(!Number.isFinite(height)||height<=0){a.mixer.stopAllAction();a.mixer=null;a.hand=null;a.chain=[];continue;}
+  const center=bounds.getCenter(vec(0,0,0)),scale=1.76/height;
+  const pivot=new T.Group(),sizeRoot=new T.Group(),offset=new T.Group();
+  pivot.rotation.y=Math.PI;sizeRoot.scale.setScalar(scale);offset.position.set(-center.x,-bounds.min.y,-center.z);
+  offset.add(model);sizeRoot.add(offset);pivot.add(sizeRoot);a.group.add(pivot);
+  a.model=model;a.fallback.visible=false;
  }
 },undefined,()=>{$('error').textContent='Ekstern menneskemodell kunne ikke lastes. Reservemodellen brukes.';});
 function solveArm(a,target){if(!a.hand)return;for(let k=0;k<3;k++)for(const joint of a.chain){const jp=joint.getWorldPosition(vec(0,0,0)),hp=a.hand.getWorldPosition(vec(0,0,0)),v=hp.sub(jp).normalize(),u=target.clone().sub(jp).normalize();if(v.lengthSq()<.5||u.lengthSq()<.5)continue;const q=new T.Quaternion().setFromUnitVectors(v,u),parent=joint.parent.getWorldQuaternion(new T.Quaternion());joint.quaternion.premultiply(parent.clone().invert().multiply(q).multiply(parent));joint.updateWorldMatrix(true,true);}}
