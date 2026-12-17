@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S2A Casino: Gjeldsspiral</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{background:#0b0610;font-family:'Courier New',monospace;image-rendering:pixelated}
+.crt::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+.cell{width:84px;height:84px;font-size:44px;display:flex;align-items:center;justify-content:center;background:#1c1226;border:3px solid #3a2550}
+.cell.win{border-color:#facc15;background:#3a2a05}
+.btn{background:#7f1d1d;border:3px solid #ef4444;padding:10px 16px;font-weight:bold}
+.btn:disabled{opacity:.4}
+.btn:active{transform:scale(.96)}
+</style>
+</head>
+<body class="crt text-red-100 min-h-screen flex flex-col items-center p-3">
+<h1 class="text-2xl font-bold text-red-500 tracking-widest">S2A CASINO</h1>
+<p class="text-[10px] text-slate-400 mb-2">Gjeldsspiral – kun lekepenger, ingen ekte penger.</p>
+
+<div id="hud" class="grid grid-cols-2 gap-x-6 text-sm mb-2 bg-black/40 p-2 border border-red-900 w-full max-w-sm">
+<div>Runde: <b id="round">1</b></div><div>Highscore: <b id="hi">1</b></div>
+<div>Mynter: <b id="coins" class="text-yellow-400">0</b></div><div>Spinn igjen: <b id="spins">0</b></div>
+<div class="col-span-2">Kvote: <b id="quota" class="text-red-400">0</b> <span class="text-slate-400">(betales etter siste spinn)</span></div>
+</div>
+
+<div id="game" class="flex flex-col items-center w-full max-w-sm">
+<div id="grid" class="grid grid-cols-3 gap-1 mb-3"></div>
+<button id="spinBtn" class="btn text-xl">SPIN</button>
+<p id="msg" class="mt-3 text-center min-h-[3rem] text-sm"></p>
+<p id="charms" class="text-[11px] text-slate-400 text-center"></p>
+</div>
+
+<div id="shop" class="hidden w-full max-w-sm">
+<h2 class="text-lg text-yellow-400 mb-2">Butikken</h2>
+<div id="shopItems" class="flex flex-col gap-2"></div>
+<button id="nextBtn" class="btn mt-4 w-full">NESTE RUNDE</button>
+</div>
+
+<div id="duel" class="hidden w-full max-w-sm text-center">
+<h2 class="text-xl text-red-500 mb-1">DEALERENS RUNDE</h2>
+<p class="text-xs mb-2">Pott: <b id="pot" class="text-yellow-400"></b> mynter</p>
+<div class="text-3xl my-2">💀 Dealer: <span id="dHp"></span></div>
+<div class="text-3xl my-2">🧑 Du: <span id="pHp"></span></div>
+<p class="text-xs mb-2">Hagle: <b id="shells"></b> skudd igjen – <span id="info"></span></p>
+<div class="flex gap-2 justify-center flex-wrap">
+<button id="shootD" class="btn">Skyt Dealer</button>
+<button id="shootS" class="btn">Skyt deg selv</button>
+<button id="lupe" class="btn">🔍 Lupe</button>
+</div>
+<p id="dmsg" class="mt-3 min-h-[3rem] text-sm"></p>
+</div>
+
+<div id="over" class="hidden text-center mt-6">
+<h2 class="text-3xl text-red-600 mb-2">GJELDEN VANT</h2>
+<p id="overTxt" class="mb-4"></p>
+<button class="btn" onclick="newRun()">PRØV IGJEN</button>
+</div>
+
+<p class="text-[10px] text-slate-500 mt-6">Tips: trykk B for å teste BUCK-runden.</p>
+
+<script>
+const $=id=>document.getElementById(id);
+const SYM=[
+ {s:'🍒',w:10,pay:10},{s:'🍋',w:9,pay:15},{s:'🔔',w:7,pay:25},
+ {s:'⭐',w:4,pay:40},{s:'7️⃣',w:2,pay:100},{s:'BUCK',w:2,pay:0}
+];
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]];
+let st;
+function newState(){return{round:1,coins:30,spins:6,quota:60,mult:1,cherry:0,buckW:0,extraSpins:0,charms:[],busy:false,inDuel:false,lupes:0};}
+function hi(){return +localStorage.getItem('s2a_hi')||1}
+function newRun(){st=newState();['over','shop','duel'].forEach(i=>$(i).classList.add('hidden'));$('game').classList.remove('hidden');$('hud').classList.remove('hidden');$('msg').textContent='Nå kvoten for å overleve.';buildGrid(['🍒','🍋','🔔','⭐','7️⃣','🍒','🍋','🔔','⭐']);hud();}
+function buildGrid(a){$('grid').innerHTML='';a.forEach((s,i)=>{const d=document.createElement('div');d.className='cell';d.id='c'+i;d.textContent=s==='BUCK'?'💀':s;d.dataset.s=s;$('grid').appendChild(d);});}
+function hud(){$('round').textContent=st.round;$('hi').textContent=hi();$('coins').textContent=st.coins;$('spins').textContent=st.spins;$('quota').textContent=st.quota;$('charms').textContent=st.charms.length?'Sjarmer: '+st.charms.join(' · '):'';}
+function pick(){
+ const t=SYM.map(x=>({...x,w:x.w+(x.s==='🍒'?st.cherry:0)+(x.s==='BUCK'?st.buckW:0)}));
+ let r=Math.random()*t.reduce((a,x)=>a+x.w,0);
+ for(const x of t){if((r-=x.w)<0)return x}return t[0];
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function spin(){
+ if(st.busy||st.inDuel||st.spins<=0)return;
+ st.busy=true;st.spins--;hud();$('msg').textContent='';
+ for(let i=0;i<9;i++)$('c'+i).classList.remove('win');
+ for(let t=0;t<12;t++){for(let i=0;i<9;i++){$('c'+i).textContent=SYM[Math.floor(Math.random()*5)].s}await sleep(70);}
+ const res=Array.from({length:9},pick);
+ res.forEach((x,i)=>{const c=$('c'+i);c.textContent=x.s==='BUCK'?'💀':x.s;c.dataset.s=x.s});
+ let win=0,buck=false;
+ for(const L of LINES){
+  const [a,b,c]=L.map(i=>res[i]);
+  if(a.s===b.s&&b.s===c.s){
+   if(a.s==='BUCK'){buck=true;L.forEach(i=>$('c'+i).classList.add('win'));}
+   else{win+=Math.round(a.pay*st.mult);L.forEach(i=>$('c'+i).classList.add('win'));}
+  }else if(a.s==='🍒'&&b.s==='🍒'){win+=Math.round(3*st.mult);}
+ }
+ st.coins+=win;hud();
+ $('msg').textContent=win?('Gevinst: +'+win):'Ingen gevinst.';
+ if(buck){await sleep(900);startDuel();st.busy=false;return;}
+ st.busy=false;
+ if(st.spins<=0)endRound();
+}
+function endRound(){
+ if(st.coins>=st.quota){
+  st.coins-=st.quota;
+  $('msg').innerHTML='Kvoten på '+st.quota+' er betalt. Du lever videre.';
+  hud();setTimeout(openShop,1200);
+ }else gameOver();
+}
+function gameOver(){
+ const r=st.round;if(r>hi())localStorage.setItem('s2a_hi',r);
+ $('game').classList.add('hidden');$('shop').classList.add('hidden');$('duel').classList.add('hidden');
+ $('over').classList.remove('hidden');
+ $('overTxt').textContent='Du kom til runde '+r+'. Highscore: '+hi()+'.';hud();
+}
+const ITEMS=[
+ {n:'Ekstra spinn +1',c:35,f:()=>{st.extraSpins++}},
+ {n:'Kirsebærsjarm (mer 🍒)',c:30,f:()=>{st.cherry+=4;st.charms.push('🍒+')}},
+ {n:'Gullkløver (+25% gevinst)',c:50,f:()=>{st.mult+=.25;st.charms.push('☘️')}},
+ {n:'Dødningehodet (mer BUCK)',c:45,f:()=>{st.buckW+=2;st.charms.push('💀+')}},
+ {n:'Lupe til Dealerens runde',c:25,f:()=>{st.lupes++}}
+];
+function openShop(){
+ $('game').classList.add('hidden');$('shop').classList.remove('hidden');renderShop();
+}
+function renderShop(){
+ $('shopItems').innerHTML='';
+ ITEMS.forEach(it=>{
+  const b=document.createElement('button');b.className='btn text-left';
+  b.textContent=it.n+' – '+it.c+' mynter';b.disabled=st.coins<it.c;
+  b.onclick=()=>{st.coins-=it.c;it.f();hud();renderShop();};
+  $('shopItems').appendChild(b);
+ });
+}
+$('nextBtn').onclick=()=>{
+ st.round++;st.quota=Math.round(st.quota*1.7);st.spins=6+st.extraSpins;
+ $('shop').classList.add('hidden');$('game').classList.remove('hidden');
+ $('msg').textContent='Runde '+st.round+'. Ny kvote: '+st.quota;hud();
+};
+let D;
+function reload(){
+ const n=6,live=2+Math.floor(Math.random()*3);
+ const a=Array(n).fill(false);for(let i=0;i<live;i++)a[i]=true;
+ for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ D.mag=a;D.known=null;$('info').textContent=live+' live, '+(n-live)+' blanke';
+}
+function startDuel(){
+ st.inDuel=true;
+ D={p:3,d:3,turn:'p',mag:[],known:null,pot:Math.max(100,st.quota*2),lup:st.lupes};
+ $('pot').textContent=D.pot;
+ $('game').classList.add('hidden');$('duel').classList.remove('hidden');
+ $('dmsg').textContent='BUCK BUCK BUCK! Dealeren setter seg ned. Ingen vei ut.';
+ reload();duelHud();
+}
+function duelHud(){
+ $('dHp').textContent='❤️'.repeat(Math.max(D.d,0))||'—';
+ $('pHp').textContent='❤️'.repeat(Math.max(D.p,0))||'—';
+ $('shells').textContent=D.mag.length;
+ const my=D.turn==='p';
+ $('shootD').disabled=!my;$('shootS').disabled=!my;$('lupe').disabled=!my||D.lup<=0||D.known!==null;
+ $('lupe').textContent='🔍 Lupe ('+D.lup+')';
+}
+function fire(by,at){
+ const live=D.mag.shift();let t='';
+ if(live){if(at==='d')D.d--;else D.p--;t=(by==='p'?'Du':'Dealeren')+' skjøt '+(at===by?'seg selv':(by==='p'?'Dealeren':'deg'))+': LIVE!';}
+ else t=(by==='p'?'Du':'Dealeren')+' skjøt '+(at===by?'seg selv':(by==='p'?'Dealeren':'deg'))+': blank.';
+ D.known=null;
+ $('dmsg').textContent=t;
+ if(D.d<=0)return duelEnd(true);
+ if(D.p<=0)return duelEnd(false);
+ if(!live&&at===by){}else D.turn=by==='p'?'d':'p';
+ if(D.mag.length===0){reload();$('dmsg').textContent+=' Ny lading.';}
+ duelHud();
+ if(D.turn==='d')setTimeout(dealer,1100);
+}
+function dealer(){
+ if(!st.inDuel)return;
+ const live=D.mag.filter(x=>x).length,p=live/D.mag.length;
+ let at;
+ if(D.mag[0]===true)at='p';else if(p>=0.5)at='p';else at='d';
+ fire('d',at);
+}
+$('shootD').onclick=()=>fire('p','d');
+$('shootS').onclick=()=>fire('p','p');
+$('lupe').onclick=()=>{D.lup--;st.lupes=Math.max(0,st.lupes-1);D.known=D.mag[0];$('dmsg').textContent='Lupa viser: '+(D.mag[0]?'LIVE':'blank');duelHud();$('lupe').disabled=true;};
+function duelEnd(won){
+ st.inDuel=false;
+ if(won){st.coins+=D.pot;$('msg').textContent='Du slo Dealeren! Pott: +'+D.pot;}
+ else{const loss=Math.floor(st.coins/2);st.coins-=loss;$('msg').textContent='Dealeren vant. Du mistet '+loss+' mynter.';}
+ $('duel').classList.add('hidden');$('game').classList.remove('hidden');hud();
+ if(st.spins<=0)setTimeout(endRound,1200);
+}
+$('spinBtn').onclick=spin;
+document.addEventListener('keydown',e=>{
+ if(e.key==='b'||e.key==='B'){if(st&&!st.inDuel&&!st.busy)startDuel();}
+ if(e.code==='Space'){e.preventDefault();spin();}
+});
+newRun();
+</script>
+</body>
+</html>
