@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S2A Casino 3D: Gjeldsspiral</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Courier New',monospace;color:#e7dccb}
+#gl{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.ov{position:fixed;pointer-events:none}
+#vig{inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)}
+#scan{inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+#flash{inset:0;background:#ffd24a;opacity:0}
+#hud{top:8px;left:8px;background:rgba(10,8,6,.7);border:2px solid #6b4a1e;padding:8px 10px;font-size:15px;line-height:1.5}
+#hud b{color:#ffd24a}
+#debt{top:8px;right:8px;background:rgba(10,8,6,.7);border:2px solid #6b1e1e;padding:8px 10px;font-size:15px;line-height:1.5;text-align:right}
+#debt b{color:#ff6b5a}
+#toast{top:16%;left:50%;transform:translateX(-50%);font-size:20px;text-align:center;text-shadow:2px 2px #000;max-width:80vw}
+#prompt{bottom:12%;left:50%;transform:translateX(-50%);font-size:18px;background:rgba(10,8,6,.75);padding:6px 14px;border:2px solid #b8862b;display:none}
+#cross{top:50%;left:50%;width:4px;height:4px;margin:-2px;background:#fff;opacity:.7}
+#count{top:46%;left:50%;transform:translateX(-50%);font-size:44px;color:#ff3b30;text-shadow:3px 3px #000;display:none}
+#start{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:16px}
+#start h1{color:#c0392b;letter-spacing:6px;margin:6px}
+#panel{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;overflow:auto}
+.btn{background:#4a1a12;border:3px solid #b8862b;color:#f3e6c8;padding:8px 14px;margin:4px;font:bold 15px 'Courier New',monospace;cursor:pointer;max-width:92vw}
+.btn:disabled{opacity:.4;cursor:default}
+.card{border:2px solid #b8862b;background:#1a120c;padding:8px 12px;margin:5px;max-width:92vw;width:420px;text-align:left}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vig" class="ov"></div><div id="scan" class="ov"></div><div id="flash" class="ov"></div>
+<div id="hud" class="ov"></div><div id="debt" class="ov"></div>
+<div id="toast" class="ov"></div><div id="count" class="ov"></div>
+<div id="prompt" class="ov"></div><div id="cross" class="ov"></div>
+<div id="panel"></div>
+<div id="start"><h1>S2A CASINO 3D</h1><p>Gjeldsspiral &ndash; kun lekepenger, ingen ekte penger.</p>
+<p>WASD = gå &middot; Shift = løp &middot; Mus = se &middot; E = bruk &middot; Esc = lukk meny</p>
+<p>Spinn automaten, betal gjelden i minibanken før fristen går ut, og kjøp sjarmer i butikken.</p>
+<p><b id="startTxt">Klikk for å starte</b></p></div>
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+let AC=null;
+function beep(f,d=.1,type='square',v=.04,slide=0,delay=0){
+ if(!AC)return;try{const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+ if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);}catch(e){}
+}
+function noise(d=.3,v=.15){
+ if(!AC)return;try{const n=AC.sampleRate*d,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);
+ for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);
+ const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=v;s.connect(g);g.connect(AC.destination);s.start();}catch(e){}
+}
+const sfx={
+ tick:()=>beep(220+Math.random()*80,.05,'square',.025),
+ coin:()=>{beep(988,.08,'square',.04);beep(1319,.15,'square',.04,0,.07);},
+ win:n=>{for(let i=0;i<Math.min(6,2+n);i++)beep(520+i*110,.12,'triangle',.05,0,i*.07);},
+ big:()=>{for(let i=0;i<8;i++)beep(440+i*90,.15,'square',.05,0,i*.06);},
+ thud:()=>{beep(70,.4,'sawtooth',.12,-40);noise(.25,.12);},
+ charm:()=>{beep(784,.1,'triangle',.05);beep(1175,.2,'triangle',.05,0,.09);},
+ buy:()=>{beep(660,.08,'square',.04);beep(880,.12,'square',.04,0,.08);},
+ no:()=>beep(130,.2,'sawtooth',.06),
+ lever:()=>{beep(180,.25,'sawtooth',.04,120);},
+ shot:()=>{noise(.35,.3);beep(90,.3,'sawtooth',.1,-50);},
+ click:()=>beep(1500,.02,'square',.03),
+ ring:()=>{for(let i=0;i<6;i++){beep(1400,.07,'square',.04,0,i*.12);beep(1100,.07,'square',.04,0,i*.12+.06);}},
+ fall:()=>beep(600,1.2,'sawtooth',.07,-560)
+};
+
+const SYM={c:{e:'🍒',w:12,v:3},l:{e:'🍋',w:10,v:5},v:{e:'🍀',w:7,v:8},b:{e:'🔔',w:5,v:12},d:{e:'💎',w:3,v:25},s:{e:'7️⃣',w:2,v:50},k:{e:'💀',w:2.5,v:0}};
+const KEYS=Object.keys(SYM);
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const CHARMS=[
+ {id:'cat',e:'🐱',n:'Lucky Cat',cost:3,d:'Når 3+ mønstre treffer i ett spinn, tjener du mynter lik renten din.'},
+ {id:'food',e:'🥫',n:'Kattemat',cost:4,d:'+2 spinn per runde.'},
+ {id:'fcoin',e:'🪙',n:'Falsk mynt',cost:2,d:'Tilfeldig (10 %): +1 ekstra spinn og Luck +4 i det spinnet.'},
+ {id:'shoe',e:'🐴',n:'Hestesko',cost:3,d:'Sjarmer som utløses tilfeldig, utløses dobbelt så ofte.'},
+ {id:'pepper',e:'🌶️',n:'Grønn pepper',cost:2,d:'Tilfeldig (15 %): Luck +7 i dette spinnet.'},
+ {id:'d4',e:'🎲',n:'D4',cost:2,d:'Tilfeldig (30 %): omkast alle symboler utenfor mønstre.'},
+ {id:'clover',e:'🍀',n:'Kløverbilde',cost:3,d:'Kløver er permanent verdt +2 mer.'},
+ {id:'bellp',e:'🔔',n:'Klokkebilde',cost:3,d:'Bjeller dukker opp oftere.'},
+ {id:'purse',e:'👛',n:'Bestemors pung',cost:3,d:'Renten øker med +5 prosentpoeng.'},
+ {id:'hamsa',e:'🪬',n:'Hamsa',cost:3,d:'Mønstre utløses to ganger i første spinn av hver runde.'},
+ {id:'rhamsa',e:'🧿',n:'Snudd Hamsa',cost:3,d:'Luck +7 i siste spinn av hver runde.'},
+ {id:'skullc',e:'☠️',n:'Dødningehodet',cost:4,d:'BUCK-symbolet dukker opp oftere. Tre på rad starter Dealerens runde.'},
+ {id:'ring',e:'💍',n:'Diamantring',cost:5,d:'Diamanter er verdt dobbelt.'},
+ {id:'basket',e:'🧺',n:'Kirsebærkurv',cost:2,d:'Kirsebær dukker opp oftere og er verdt +1.'}
+];
+const cInfo=id=>CHARMS.find(c=>c.id===id);
+const debtFor=n=>[40,80,140,230,370,580,900][n-1]||Math.round(900*Math.pow(1.6,n-7));
+
+let st,D,grid=['c','l','v','b','d','c','l','v','b'],winCells=[],spinning=[false,false,false],pulse=0;
+const hi=()=>+localStorage.getItem('s2a_hi')||1;
+const has=id=>st.charms.includes(id);
+const roundSpins=()=>7+(has('food')?2:0);
+const rate=()=>.07+(has('purse')?.05:0);
+const interest=()=>Math.min(12,Math.floor(st.coins*rate()));
+function symVal(k){let v=SYM[k].v;if(k==='v'&&has('clover'))v+=2;if(k==='c'&&has('basket'))v+=1;if(k==='d'&&has('ring'))v*=2;return v;}
+function newState(){return{deadline:1,round:1,spinNo:0,spinsLeft:7,debt:debtFor(1),paid:0,coins:25,tickets:4,charms:[],offers:[],busy:false,duel:false,over:false,final:false,count:0,falling:false,lupes:0};}
+
+let toastT=0;
+function toast(t,ms=2400){$('toast').textContent=t;toastT=performance.now()+ms;}
+function hud(){
+ $('hud').innerHTML='🪙 Mynter <b>'+st.coins+'</b><br>🎟️ Billetter <b>'+st.tickets+'</b><br>Spinn igjen <b>'+st.spinsLeft+'</b><br>Rente <b>'+Math.round(rate()*100)+'%</b> (+'+interest()+')';
+ $('debt').innerHTML='Frist <b>'+st.deadline+'</b> · Runde <b>'+Math.min(st.round,3)+'/3</b><br>Gjeld <b>'+st.debt+'</b><br>Innbetalt <b>'+st.paid+'</b><br><span style="color:#8a7a60">Rekord: frist '+hi()+'</span>';
+ drawATM();
+}
+
+const cv=$('gl');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false});
+function resize(){const w=Math.max(240,Math.floor(innerWidth/3)),h=Math.max(160,Math.floor(innerHeight/3));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0a08);scene.fog=new THREE.Fog(0x0b0a08,3,13);
+const camera=new THREE.PerspectiveCamera(75,1,.1,40);camera.rotation.order='YXZ';camera.position.set(0,1.6,1.5);
+addEventListener('resize',resize);resize();
+
+function ctex(w,h,fn,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');fn(g,w,h);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const concrete=(rx,ry)=>ctex(128,128,(g,w,h)=>{g.fillStyle='#5a574e';g.fillRect(0,0,w,h);
+ for(let i=0;i<1800;i++){const s=Math.random()*30-15;g.fillStyle='rgba('+(90+s)+','+(87+s)+','+(78+s)+',.5)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+ for(let i=0;i<14;i++){const x=Math.random()*w;g.fillStyle='rgba(110,60,25,'+rnd(.12,.3)+')';g.fillRect(x,0,rnd(2,6),rnd(30,128));}
+ g.fillStyle='rgba(20,18,14,.35)';g.fillRect(0,h-6,w,6);g.fillRect(0,0,w,3);},rx,ry);
+const grating=ctex(64,64,(g,w,h)=>{g.fillStyle='#1b1a17';g.fillRect(0,0,w,h);g.strokeStyle='#4a4638';g.lineWidth=3;for(let i=0;i<=w;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke();}
+ for(let i=0;i<120;i++){g.fillStyle='rgba(120,60,20,.25)';g.fillRect(Math.random()*w,Math.random()*h,3,3);}},5,5);
+const metal=(col)=>ctex(64,64,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);for(let i=0;i<160;i++){g.fillStyle='rgba(255,255,255,'+rnd(.02,.09)+')';g.fillRect(Math.random()*w,Math.random()*h,rnd(2,14),1);}
+ for(let i=0;i<40;i++){g.fillStyle='rgba(0,0,0,.2)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+const M=(map,col)=>new THREE.MeshLambertMaterial({map,color:col||0xffffff});
+function box(w,h,d,m,x,y,z,ry,parent){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);if(ry)b.rotation.y=ry;(parent||scene).add(b);return b;}
+function plane(w,h,m,x,y,z,ry){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(x,y,z);if(ry)p.rotation.y=ry;scene.add(p);return p;}
+function label(text,color,w=1.8){const c=document.createElement('canvas');c.width=256;c.height=48;const g=c.getContext('2d');g.fillStyle=color;g.font='bold 30px Courier New';g.textAlign='center';g.fillText(text,128,34);
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,fog:false}));s.scale.set(w,w*48/256,1);scene.add(s);return s;}
+function emojiSprite(e,s=.35){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.font='46px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(e,32,36);
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));sp.scale.set(s,s,1);scene.add(sp);return sp;}
+
+scene.add(new THREE.AmbientLight(0x6a5a48,.8));
+const bulbG=new THREE.Group();bulbG.position.set(0,3.2,0);scene.add(bulbG);
+const bulb=new THREE.PointLight(0xffc47a,26,15,2);bulb.position.set(0,-.55,0);bulbG.add(bulb);
+const bm=new THREE.Mesh(new THREE.SphereGeometry(.09,6,5),new THREE.MeshBasicMaterial({color:0xffe2a8}));bm.position.set(0,-.55,0);bulbG.add(bm);
+box(.02,.5,.02,new THREE.MeshBasicMaterial({color:0x111111}),0,-.27,0,0,bulbG);
+
+const wallM=M(concrete(3,1.2));
+box(9,3.2,.2,wallM,0,1.6,-4.6);box(9,3.2,.2,wallM,0,1.6,4.6);box(.2,3.2,9,M(concrete(3,1.2)),-4.6,1.6,0);box(.2,3.2,9,M(concrete(3,1.2)),4.6,1.6,0);
+const fl=plane(9,9,M(grating),0,0,0);fl.rotation.x=-Math.PI/2;
+const ce=plane(9,9,M(concrete(3,3),0x888888),0,3.2,0);ce.rotation.x=Math.PI/2;
+const pipeM=new THREE.MeshLambertMaterial({color:0x6a3b1f});
+[[-4.2,2.9,0,9,'z'],[4.2,2.9,0,9,'z'],[0,2.95,-4.2,9,'x'],[-3.6,2.7,0,9,'z']].forEach(([x,y,z,l,ax])=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,l,6),pipeM);p.position.set(x,y,z);if(ax==='z')p.rotation.x=Math.PI/2;else p.rotation.z=Math.PI/2;scene.add(p);});
+const trap=plane(1.8,1.8,new THREE.MeshBasicMaterial({color:0x050403}),0,.02,.2);trap.rotation.x=-Math.PI/2;
+[[0,.2-.9,1.9,.1],[0,.2+.9,1.9,.1]].forEach(([x,z,w,h])=>{const b=box(w,.03,h,new THREE.MeshBasicMaterial({color:0xb8862b}),x,.03,z);});
+[[-.9,.2],[.9,.2]].forEach(([x,z])=>box(.1,.03,1.9,new THREE.MeshBasicMaterial({color:0xb8862b}),x,.03,z));
+
+const slotMet=M(metal('#6e1010'));
+box(2.4,2.5,1.2,slotMet,0,1.25,-4.0);
+box(2.6,.5,1.3,M(metal('#2a2a2a')),0,2.65,-4.0);
+box(2.5,.12,.2,M(metal('#b8a050')),0,2.35,-3.45);
+box(2.5,.12,.2,M(metal('#b8a050')),0,.62,-3.45);
+box(1.5,.25,.6,M(metal('#1a1a1a')),0,.25,-3.55);
+const sl1=label('SLOTS','#ffd24a',1.6);sl1.position.set(0,2.65,-3.32);
+const bulbs=[];for(let i=0;i<9;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.05,5,4),new THREE.MeshBasicMaterial({color:0xffd24a}));b.position.set(-1.1+i*.275,2.43,-3.36);scene.add(b);bulbs.push(b);}
+const sc=document.createElement('canvas');sc.width=256;sc.height=256;const stex=new THREE.CanvasTexture(sc);stex.magFilter=THREE.NearestFilter;stex.colorSpace=THREE.SRGBColorSpace;
+plane(1.7,1.7,new THREE.MeshBasicMaterial({map:stex}),0,1.5,-3.39);
+const slotLight=new THREE.PointLight(0xff5a3a,5,6,2);slotLight.position.set(0,1.6,-2.7);scene.add(slotLight);
+const leverP=new THREE.Group();leverP.position.set(1.32,1.2,-3.9);scene.add(leverP);
+box(.1,.1,.4,new THREE.MeshLambertMaterial({color:0x888888}),0,0,0,0,leverP);
+const stick=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.9,6),new THREE.MeshLambertMaterial({color:0xaaaaaa}));stick.position.set(.1,.45,0);leverP.add(stick);
+const knob=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshLambertMaterial({color:0xcc1111,emissive:0x330000}));knob.position.set(.1,.92,0);leverP.add(knob);
+leverP.rotation.z=-.0;
+
+const atmC=document.createElement('canvas');atmC.width=128;atmC.height=96;const atmT=new THREE.CanvasTexture(atmC);atmT.magFilter=THREE.NearestFilter;atmT.colorSpace=THREE.SRGBColorSpace;
+box(.8,1.9,1.1,M(metal('#33402e')),4.15,.95,-1.0);
+plane(.9,.68,new THREE.MeshBasicMaterial({map:atmT}),3.59,1.45,-1.0,-Math.PI/2);
+box(.04,.3,.5,new THREE.MeshBasicMaterial({color:0x050505}),3.58,.8,-1.0);
+const al=label('MINIBANK','#7dff9a',1.4);al.position.set(3.55,2.15,-1.0);
+const atmLight=new THREE.PointLight(0x55ff77,3,4,2);atmLight.position.set(3.2,1.5,-1.0);scene.add(atmLight);
+function drawATM(){const g=atmC.getContext('2d');g.fillStyle='#021a07';g.fillRect(0,0,128,96);g.fillStyle='#4dff7a';g.font='bold 11px Courier New';
+ const L=['FRIST '+st.deadline+'  RUNDE '+Math.min(st.round,3)+'/3','GJELD   '+st.debt,'INNBETALT '+st.paid,'MANGLER '+Math.max(0,st.debt-st.paid),'RENTE '+Math.round(rate()*100)+'% (+'+interest()+')',st.final?'DØDSNEDTELLING!':'E = BETAL INN'];
+ L.forEach((t,i)=>g.fillText(t,6,16+i*14));atmT.needsUpdate=true;}
+
+const storeC=document.createElement('canvas');storeC.width=96;storeC.height=64;const storeT=new THREE.CanvasTexture(storeC);storeT.magFilter=THREE.NearestFilter;storeT.colorSpace=THREE.SRGBColorSpace;
+box(.8,2.1,1.3,M(metal('#3a2a4a')),-4.15,1.05,-1.0);
+plane(1.0,.68,new THREE.MeshBasicMaterial({map:storeT}),-3.59,1.45,-1.0,Math.PI/2);
+const sl2=label('BUTIKK','#ffb347',1.3);sl2.position.set(-3.55,2.3,-1.0);
+const stLight=new THREE.PointLight(0xffa040,3,4,2);stLight.position.set(-3.2,1.5,-1.0);scene.add(stLight);
+function drawStore(){const g=storeC.getContext('2d');g.fillStyle='#1a0f24';g.fillRect(0,0,96,64);g.font='22px serif';g.textAlign='center';
+ for(let i=0;i<3;i++){const o=st.offers[i];g.fillStyle='#2a1a3a';g.fillRect(4+i*30,8,28,40);g.fillStyle='#fff';g.fillText(o?cInfo(o).e:'·',18+i*30,36);}
+ g.fillStyle='#ffd24a';g.font='bold 9px Courier New';g.fillText('E = HANDLE',48,60);storeT.needsUpdate=true;}
+
+box(1.5,.8,1.0,M(metal('#4a3320')),4.0,.4,2.2);
+const dl=label('SJARMER','#ffd24a',1.2);dl.position.set(3.55,1.7,2.2);
+let deskSprites=[];
+function rebuildDesk(){deskSprites.forEach(s=>scene.remove(s));deskSprites=[];st.charms.forEach((id,i)=>{const s=emojiSprite(cInfo(id).e,.34);const col=i%3,row=Math.floor(i/3);s.position.set(3.55,.98+row*.0,2.2-.4+col*.4);if(row)s.position.y=1.0,s.position.z=2.2-.4+col*.4,s.position.x=3.55+.0;s.userData.id=id;s.userData.base=s.position.y;scene.add(s);deskSprites.push(s);});}
+box(1.2,.7,.9,M(metal('#3a2a1a')),-4.0,.35,2.4);
+const phone=box(.4,.18,.3,new THREE.MeshLambertMaterial({color:0x111111}),-4.0,.8,2.4);
+const phoneL=label('TELEFON','#bbbbbb',1.0);phoneL.position.set(-3.6,1.3,2.4);
+
+const things=[
+ {p:new THREE.Vector3(0,1.2,-3.45),t:()=>st.spinsLeft>0?'E: Trekk i spaken ('+st.spinsLeft+' spinn igjen)':'Ingen spinn igjen',a:()=>pull()},
+ {p:new THREE.Vector3(3.6,1.2,-1.0),t:()=>'E: Betal inn gjeld ('+Math.max(0,st.debt-st.paid)+' mangler)',a:()=>deposit()},
+ {p:new THREE.Vector3(-3.6,1.2,-1.0),t:()=>'E: Åpne butikken',a:()=>openShop()},
+ {p:new THREE.Vector3(3.6,1.0,2.2),t:()=>'E: Se sjarmene dine',a:()=>openCharms()}
+];
+
+const parts=[],floaters=[];
+const coinM=new THREE.MeshBasicMaterial({color:0xffd24a});
+function spawnCoins(n){for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.02,6),coinM);m.position.set(rnd(-.3,.3),.45,-3.2);m.rotation.x=Math.PI/2;scene.add(m);parts.push({m,v:new THREE.Vector3(rnd(-1.2,1.2),rnd(1.5,3.2),rnd(.8,2.6)),life:1.6});}}
+function floatText(t,color,x,y,z){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 40px Courier New';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#000';g.strokeText(t,128,46);g.fillStyle=color;g.fillText(t,128,46);
+ const tx=new THREE.CanvasTexture(c);tx.magFilter=THREE.NearestFilter;tx.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false,fog:false}));s.scale.set(1.4,.35,1);s.position.set(x,y,z);scene.add(s);floaters.push({s,life:1.5});}
+let shake=0;function flash(a,col){const f=$('flash');f.style.background=col||'#ffd24a';f.style.opacity=a;}
+
+function drawScreen(){
+ const g=sc.getContext('2d');g.fillStyle='#0d0710';g.fillRect(0,0,256,256);
+ g.fillStyle='#1c0f14';g.fillRect(0,0,256,38);g.fillStyle='#ffb347';g.font='bold 20px Courier New';g.textAlign='center';g.fillText('SPINN '+st.spinsLeft+'   RUNDE '+Math.min(st.round,3)+'/3',128,25);
+ g.font='54px serif';g.textBaseline='middle';
+ for(let i=0;i<9;i++){const x=(i%3)*85+1,y=40+Math.floor(i/3)*72;const w=winCells.includes(i);
+  g.fillStyle=w&&pulse%2?'#6a4d08':(w?'#4a3606':'#1d1222');g.fillRect(x+2,y+2,81,68);
+  g.strokeStyle=w?'#ffd24a':'#4a3050';g.lineWidth=3;g.strokeRect(x+2,y+2,81,68);
+  g.fillStyle='#fff';g.fillText(SYM[grid[i]].e,x+42,y+38);}
+ g.textBaseline='alphabetic';stex.needsUpdate=true;
+}
+
+function gen(luck){
+ const t=KEYS.map(k=>{let w=SYM[k].w;if(k==='b'&&has('bellp'))w+=3;if(k==='c'&&has('basket'))w+=4;if(k==='k'&&has('skullc'))w+=3;if('vbds'.includes(k))w*=1+.12*luck;return w;});
+ const tot=t.reduce((a,b)=>a+b,0);
+ return Array.from({length:9},()=>{let r=Math.random()*tot;for(let i=0;i<KEYS.length;i++){if((r-=t[i])<0)return KEYS[i];}return 'c';});
+}
+function evaluate(res){
+ let total=0,count=0,buck=false;const cells=new Set();
+ for(const [a,b,c] of LINES){
+  if(res[a]===res[b]&&res[b]===res[c]){
+   if(res[a]==='k'){buck=true;[a,b,c].forEach(i=>cells.add(i));}
+   else{total+=symVal(res[a]);count++;[a,b,c].forEach(i=>cells.add(i));}
+  }else if(res[a]==='c'&&res[b]==='c'){total+=1;}
+ }
+ return{total,count,buck,cells};
+}
+function charmFx(id){const c=cInfo(id);toast(c.e+' '+c.n+'!',1400);sfx.charm();const s=deskSprites.find(x=>x.userData.id===id);if(s)s.userData.pop=.6;}
+function trig(id,p){if(!has(id))return false;if(Math.random()<Math.min(1,p*(has('shoe')?2:1))){charmFx(id);return true;}return false;}
+
+async function pull(){
+ if(st.busy||st.duel||st.over||st.falling||panelOpen())return;
+ if(st.spinsLeft<=0){sfx.no();toast(st.final?'Betal gjelden i minibanken!':'Ingen spinn igjen.');return;}
+ st.busy=true;st.spinsLeft--;st.spinNo++;const first=st.spinNo===1,last=st.spinsLeft===0;
+ let luck=0;
+ if(trig('fcoin',.10)){st.spinsLeft++;luck+=4;}
+ if(trig('pepper',.15))luck+=7;
+ if(last&&has('rhamsa')){luck+=7;charmFx('rhamsa');}
+ hud();winCells=[];toast('',1);sfx.lever();
+ for(let t=0;t<10;t++){leverP.rotation.x=Math.min(1,t/6)*1.0;await sleep(18);}
+ const res=gen(luck);const stop=[500,850,1200];const t0=performance.now();spinning=[true,true,true];
+ while(performance.now()-t0<1250){
+  for(let col=0;col<3;col++){if(spinning[col]&&performance.now()-t0>stop[col]){spinning[col]=false;[col,col+3,col+6].forEach(i=>grid[i]=res[i]);sfx.thud();shake=Math.max(shake,.012);}
+   else if(spinning[col])[col,col+3,col+6].forEach(i=>grid[i]=KEYS[Math.floor(Math.random()*6)]);}
+  sfx.tick();drawScreen();await sleep(60);
+  if(!spinning.some(x=>x))break;
+ }
+ grid=res.slice();
+ for(let t=10;t>=0;t--){leverP.rotation.x=Math.max(0,t/10)*1.0;await sleep(12);}
+ let ev=evaluate(res);
+ if(trig('d4',.30)){const r2=res.map((x,i)=>ev.cells.has(i)?x:gen(luck)[i]);grid=r2.slice();ev=evaluate(r2);drawScreen();await sleep(250);}
+ let total=ev.total;
+ if(first&&has('hamsa')&&total>0){charmFx('hamsa');total*=2;}
+ if(has('cat')&&ev.count>=3){charmFx('cat');total+=interest();}
+ winCells=[...ev.cells];
+ st.coins+=total;
+ if(total>0){
+  sfx.win(ev.count);setTimeout(sfx.coin,250);spawnCoins(Math.min(28,3+total));
+  floatText('+'+total,'#ffd24a',0,2.0,-3.0);shake=Math.max(shake,.02+Math.min(.06,total*.0008));
+  if(total>=40){sfx.big();flash(.45);}
+  for(let i=0;i<6;i++){pulse=i;drawScreen();await sleep(110);}
+  toast(ev.count+' mønster'+(ev.count===1?'':'e')+': +'+total+' mynter',2000);
+ }else{drawScreen();toast('Ingen mønstre.',1400);}
+ hud();
+ if(ev.buck){await sleep(900);startDuel();}
+ st.busy=false;
+ if(st.spinsLeft<=0&&!st.duel)endRound();
+}
+function endRound(){
+ if(st.final||st.over)return;
+ const i=interest();st.coins+=i;st.tickets+=2;
+ toast('Runde '+st.round+' ferdig. Rente +'+i+' · +2 billetter',2600);sfx.coin();
+ if(i>0)floatText('Rente +'+i,'#7dff9a',3.3,1.9,-1.0);
+ if(st.round>=3){
+  st.final=true;
+  if(st.paid>=st.debt){clearDeadline();return;}
+  if(st.coins+st.paid>=st.debt){st.count=25;toast('SISTE FRIST! Betal gjelden i minibanken!',3000);}
+  else{st.count=4;toast('Du klarer ikke gjelden...',3000);}
+ }else{st.round++;st.spinNo=0;st.spinsLeft=roundSpins();}
+ hud();drawScreen();
+}
+function deposit(){
+ if(st.busy||st.duel||st.over||st.falling||panelOpen())return;
+ const need=st.debt-st.paid;
+ if(st.coins<=0){sfx.no();toast('Du har ingen mynter å betale inn.');return;}
+ const amt=Math.min(st.coins,need);st.coins-=amt;st.paid+=amt;sfx.coin();floatText('-'+amt,'#ff8a7a',3.3,1.9,-1.0);
+ if(st.paid>=st.debt)clearDeadline();else toast('Betalte '+amt+'. Mangler '+(st.debt-st.paid)+'.');
+ hud();
+}
+function clearDeadline(){
+ const skipped=st.final?0:(3-st.round);
+ const tk=3+4*skipped,cb=10;st.tickets+=tk;st.coins+=cb;
+ toast('FRIST KLART! +'+cb+' mynter, +'+tk+' billetter'+(skipped?' ('+skipped+' hoppet over runde'+(skipped>1?'r':'')+')':''),3500);
+ sfx.ring();phoneRing=2.2;flash(.35,'#ffffff');shake=.08;
+ st.deadline++;st.round=1;st.spinNo=0;st.spinsLeft=roundSpins();st.debt=debtFor(st.deadline);st.paid=0;st.final=false;st.count=0;
+ if(st.deadline>hi())localStorage.setItem('s2a_hi',st.deadline);
+ restock();hud();drawScreen();
+}
+function restock(){const pool=CHARMS.filter(c=>!has(c.id)).map(c=>c.id).sort(()=>Math.random()-.5);st.offers=pool.slice(0,3);drawStore();}
+function gameOver(){
+ st.over=true;st.falling=true;const d=st.deadline;if(d>hi())localStorage.setItem('s2a_hi',d);
+ sfx.fall();toast('Lemmen åpner seg...',2000);$('count').style.display='none';
+ setTimeout(()=>{st.falling=false;panel('<h1 style="color:#c0392b">GJELDEN VANT</h1><p>Du nådde frist '+d+'. Rekord: frist '+hi()+'.</p><button class="btn" id="again">PRØV IGJEN</button>');$('again').onclick=()=>{newRun();closePanel(true);};},1300);
+}
+
+function openShop(){
+ if(st.busy||st.duel||st.over)return;
+ renderShop();
+}
+function renderShop(){
+ let h='<h2 style="color:#ffb347">BUTIKKEN</h2><p>🎟️ Billetter: <b>'+st.tickets+'</b> · Sjarmer: '+st.charms.length+'/6</p><div id="offers"></div>';
+ panel(h+'<button class="btn" id="rr">Bytt utvalg (1 🎟️)</button><button class="btn" id="cl">Lukk (Esc)</button>');
+ st.offers.forEach(id=>{const c=cInfo(id);const d=document.createElement('div');d.className='card';d.innerHTML='<b>'+c.e+' '+c.n+'</b> – '+c.cost+' 🎟️<br><span style="font-size:13px;color:#b8a98a">'+c.d+'</span><br>';
+  const b=document.createElement('button');b.className='btn';b.textContent='Kjøp';b.disabled=st.tickets<c.cost||st.charms.length>=6;
+  b.onclick=()=>{st.tickets-=c.cost;st.charms.push(id);st.offers=st.offers.filter(x=>x!==id);sfx.buy();rebuildDesk();drawStore();hud();renderShop();};
+  d.appendChild(b);$('offers').appendChild(d);});
+ if(!st.offers.length)$('offers').innerHTML='<p>Utsolgt. Nytt utvalg etter neste frist.</p>';
+ $('rr').disabled=st.tickets<1;$('rr').onclick=()=>{st.tickets--;restock();sfx.click();hud();renderShop();};
+ $('cl').onclick=()=>closePanel();
+}
+function openCharms(){
+ let h='<h2 style="color:#ffd24a">SJARMENE DINE ('+st.charms.length+'/6)</h2>';
+ if(!st.charms.length)h+='<p>Ingen ennå. Kjøp sjarmer i butikken med billetter.</p>';
+ st.charms.forEach(id=>{const c=cInfo(id);h+='<div class="card"><b>'+c.e+' '+c.n+'</b><br><span style="font-size:13px;color:#b8a98a">'+c.d+'</span></div>';});
+ panel(h+'<button class="btn" id="cl">Lukk (Esc)</button>');$('cl').onclick=()=>closePanel();
+}
+
+function reload(){const live=2+Math.floor(Math.random()*3),a=Array(6).fill(false);for(let i=0;i<live;i++)a[i]=true;
+ for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}D.mag=a;D.info=live+' live, '+(6-live)+' blanke';}
+function startDuel(){
+ st.duel=true;D={p:3,d:3,turn:'p',mag:[],pot:Math.max(60,st.debt),lup:1,known:null,log:'SKULL SKULL SKULL! Dealeren setter seg ned. Ingen vei ut.',info:''};reload();duelUI();
+}
+function duelUI(){
+ const my=D.turn==='p';
+ panel('<h2 style="color:#c0392b">DEALERENS RUNDE</h2><p>Pott: <b style="color:#ffd24a">'+D.pot+'</b> mynter</p><p style="font-size:30px">💀 Dealer '+('❤️'.repeat(Math.max(D.d,0))||'—')+'<br>🧑 Du '+('❤️'.repeat(Math.max(D.p,0))||'—')+'</p><p>Hagle: '+D.mag.length+' skudd igjen – '+D.info+'</p><div><button class="btn" id="sd" '+(my?'':'disabled')+'>Skyt Dealer</button><button class="btn" id="ss" '+(my?'':'disabled')+'>Skyt deg selv</button><button class="btn" id="lp" '+(my&&D.lup>0&&D.known===null?'':'disabled')+'>🔍 Lupe ('+D.lup+')</button></div><p style="min-height:3em">'+D.log+'</p>');
+ $('sd').onclick=()=>fire('p','d');$('ss').onclick=()=>fire('p','p');
+ $('lp').onclick=()=>{D.lup--;D.known=D.mag[0];D.log='Lupa viser: '+(D.mag[0]?'LIVE':'blank');duelUI();};
+}
+function fire(by,at){
+ const live=D.mag.shift(),who=by==='p'?'Du':'Dealeren',tgt=at===by?'seg selv':(by==='p'?'Dealeren':'deg');
+ sfx.shot();if(live){if(at==='d')D.d--;else D.p--;shake=.08;}
+ D.log=who+' skjøt '+tgt+': '+(live?'LIVE!':'blank.');D.known=null;
+ if(D.d<=0)return duelEnd(true);if(D.p<=0)return duelEnd(false);
+ if(!(!live&&at===by))D.turn=by==='p'?'d':'p';
+ if(D.mag.length===0){reload();D.log+=' Ny lading.';}
+ duelUI();
+ if(D.turn==='d')setTimeout(()=>{if(!st.duel)return;const l=D.mag.filter(x=>x).length/D.mag.length;fire('d',(D.mag[0]===true||l>=.5)?'p':'d');},1300);
+}
+function duelEnd(won){
+ st.duel=false;
+ if(won){st.coins+=D.pot;toast('Du slo Dealeren! Pott +'+D.pot,3000);sfx.big();}
+ else{const loss=Math.floor(st.coins/2);st.coins-=loss;toast('Dealeren vant. Du mistet '+loss+' mynter.',3000);}
+ hud();closePanel(true);
+ if(st.spinsLeft<=0&&!st.final)setTimeout(endRound,800);
+}
+
+function panel(h){$('panel').innerHTML=h;$('panel').style.display='flex';if(document.pointerLockElement)document.exitPointerLock();}
+function closePanel(force){if(st.duel&&!force)return;$('panel').style.display='none';}
+function panelOpen(){return $('panel').style.display==='flex';}
+function newRun(){st=newState();st.spinsLeft=roundSpins();grid=['c','l','v','b','d','c','l','v','b'];winCells=[];restock();rebuildDesk();hud();drawScreen();toast('Betal gjelden før fristen går ut.',3500);}
+
+let yaw=0,pitch=0,locked=false,phoneRing=0,started=false;const keys={};
+function lock(){cv.requestPointerLock();}
+$('start').onclick=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();started=true;lock();};
+cv.addEventListener('click',()=>{if(!panelOpen())lock();});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;if(started)$('startTxt').textContent='Pause – klikk for å fortsette';$('start').style.display=(locked||panelOpen())?'none':'flex';});
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.0022));});
+document.addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='KeyE'&&locked&&!panelOpen()){const n=nearest();if(n)n.a();}
+ if(e.code==='KeyB'&&locked&&!panelOpen()&&!st.duel&&!st.busy&&!st.over)startDuel();
+ if(e.code==='Escape'&&panelOpen()&&!st.duel&&!st.over)closePanel();
+});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+function nearest(){let b=null,bd=2.4;for(const t of things){const d=Math.hypot(camera.position.x-t.p.x,camera.position.z-t.p.z);if(d<bd){bd=d;b=t;}}return b;}
+newRun();
+
+const clock=new THREE.Clock();let tAcc=0;
+function loop(){
+ const dt=Math.min(clock.getDelta(),.05);tAcc+=dt;
+ if(locked&&!panelOpen()&&!st.falling){
+  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);const sp=(keys.ShiftLeft?5:3)*dt;
+  camera.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;camera.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;
+  camera.position.x=Math.max(-3.1,Math.min(3.1,camera.position.x));camera.position.z=Math.max(-2.7,Math.min(3.7,camera.position.z));
+  if(f||s)camera.position.y=1.6+Math.sin(tAcc*9)*.025;
+ }
+ if(st.falling)camera.position.y-=dt*7;else if(camera.position.y<1.5||camera.position.y>1.7)camera.position.y=1.6;
+ if(st.over&&!st.falling&&camera.position.y<1.5){camera.position.y=1.6;}
+ const sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;shake*=.9;if(shake<.001)shake=0;
+ camera.rotation.set(pitch+sy,yaw+sx,0);
+ bulbG.rotation.z=Math.sin(tAcc*1.1)*.06;bulbG.rotation.x=Math.cos(tAcc*.9)*.05;
+ bulb.intensity=24+Math.sin(tAcc*7)*1.5+(Math.random()<.015?-14:0);
+ bulbs.forEach((b,i)=>b.material.color.set(((Math.floor(tAcc*4)+i)%2)?0xffd24a:0x553300));
+ const fl=$('flash');if(+fl.style.opacity>0)fl.style.opacity=Math.max(0,+fl.style.opacity-dt*1.5);
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;p.v.y-=7*dt;p.m.position.addScaledVector(p.v,dt);p.m.rotation.z+=dt*10;if(p.m.position.y<.05){p.m.position.y=.05;p.v.y*=-.35;p.v.x*=.6;p.v.z*=.6;}if(p.life<=0){scene.remove(p.m);parts.splice(i,1);}}
+ for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.life-=dt;f.s.position.y+=dt*.6;f.s.material.opacity=Math.min(1,f.life);if(f.life<=0){scene.remove(f.s);floaters.splice(i,1);}}
+ deskSprites.forEach(s=>{if(s.userData.pop>0){s.userData.pop-=dt;s.position.y=s.userData.base+Math.sin(s.userData.pop*10)*.12;}else s.position.y=s.userData.base;});
+ if(phoneRing>0){phoneRing-=dt;phone.position.x=-4.0+Math.sin(tAcc*60)*.015;phone.position.y=.8+Math.abs(Math.sin(tAcc*30))*.02;shake=Math.max(shake,.01);}
+ if(st.final&&!st.over&&st.count>0&&!st.busy){st.count-=dt;$('count').style.display='block';$('count').textContent=Math.ceil(st.count);if(st.count<=0){$('count').style.display='none';gameOver();}}
+ else if(!st.final)$('count').style.display='none';
+ if(toastT&&performance.now()>toastT){$('toast').textContent='';toastT=0;}
+ const n=nearest();const p=$('prompt');if(n&&locked&&!panelOpen()){p.style.display='block';p.textContent=n.t();}else p.style.display='none';
+ renderer.render(scene,camera);requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
