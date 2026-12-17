@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bordtennis</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;background:radial-gradient(circle at top,#26293a 0,#050608 55%,#000 100%);color:#f5f5f5;display:flex;flex-direction:column;align-items:center;padding:16px;gap:12px}
+a{color:#8ea3ff}
+#menu{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+button,input{padding:10px 14px;border-radius:10px;border:1px solid rgba(90,105,190,.5);background:#111423;color:#fff;font-size:1rem}
+button{cursor:pointer}button:hover{background:#1a2040}
+canvas{width:100%;max-width:800px;aspect-ratio:8/5;background:#0a0d1a;border:2px solid #5a69be;border-radius:12px;touch-action:none}
+#info{color:#b3b6d8;text-align:center;min-height:1.4em}
+</style>
+</head>
+<body>
+<a href="index.html">← Tilbake</a>
+<h1>🏓 Bordtennis</h1>
+<div id="menu">
+<button id="local">Lokal (2 spillere)</button>
+<button id="host">Opprett online-rom</button>
+<input id="code" placeholder="Rom-kode" size="12">
+<button id="join">Bli med</button>
+</div>
+<div id="info">Venstre: W/S · Høyre: ↑/↓ · Online: W/S, ↑/↓ eller dra på skjermen. Først til 7 vinner.</div>
+<canvas id="c" width="800" height="500"></canvas>
+<script>
+const W=800,H=500,PH=90,PW=12,WIN=7;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),info=document.getElementById('info');
+let mode=null,conn=null,peer=null;
+let S={p1:H/2-PH/2,p2:H/2-PH/2,bx:W/2,by:H/2,vx:0,vy:0,s1:0,s2:0,over:false,wait:0};
+const keys={};
+onkeydown=e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown'].includes(e.key.toLowerCase()))e.preventDefault()};
+onkeyup=e=>keys[e.key.toLowerCase()]=false;
+let touchY=null;
+function tp(e){const r=cv.getBoundingClientRect();touchY=(e.touches?e.touches[0].clientY:e.clientY)-r.top;touchY*=H/r.height;e.preventDefault()}
+cv.addEventListener('touchstart',tp,{passive:false});cv.addEventListener('touchmove',tp,{passive:false});
+cv.addEventListener('touchend',()=>touchY=null);
+function serve(dir){S.bx=W/2;S.by=H/2;const a=(Math.random()-.5)*.8;S.vx=5*dir*Math.cos(a);S.vy=5*Math.sin(a);S.wait=60}
+function reset(){S.s1=S.s2=0;S.over=false;S.p1=S.p2=H/2-PH/2;serve(Math.random()<.5?1:-1)}
+function clamp(y){return Math.max(0,Math.min(H-PH,y))}
+function step(){
+ if(keys.w)S.p1-=7;if(keys.s)S.p1+=7;
+ if(mode==='local'){if(keys.arrowup)S.p2-=7;if(keys.arrowdown)S.p2+=7}
+ if(mode==='host'&&touchY!==null)S.p1=touchY-PH/2;
+ if(mode==='host'){if(keys.arrowup)S.p1-=7;if(keys.arrowdown)S.p1+=7}
+ S.p1=clamp(S.p1);S.p2=clamp(S.p2);
+ if(S.over)return;
+ if(S.wait>0){S.wait--;return}
+ S.bx+=S.vx;S.by+=S.vy;
+ if(S.by<6||S.by>H-6){S.vy*=-1;S.by=Math.max(6,Math.min(H-6,S.by))}
+ for(const [px,py,dir] of [[20+PW,S.p1,1],[W-20-PW,S.p2,-1]]){
+  if(S.vx*dir<0&&Math.abs(S.bx-px)<8&&S.by>py-6&&S.by<py+PH+6){
+   const off=(S.by-(py+PH/2))/(PH/2);const sp=Math.min(Math.hypot(S.vx,S.vy)*1.06,13);
+   const a=off*Math.PI/4;S.vx=dir*sp*Math.cos(a);S.vy=sp*Math.sin(a);S.bx=px+dir*8}
+ }
+ if(S.bx<0){S.s2++;check(1)}
+ if(S.bx>W){S.s1++;check(-1)}
+}
+function check(dir){if(S.s1>=WIN||S.s2>=WIN)S.over=true;else serve(dir)}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.strokeStyle='#333a66';ctx.setLineDash([10,10]);ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle='#fff';ctx.font='48px sans-serif';ctx.textAlign='center';ctx.fillText(S.s1,W/2-60,60);ctx.fillText(S.s2,W/2+60,60);
+ ctx.fillStyle='#ff6b6b';ctx.fillRect(20,S.p1,PW,PH);ctx.fillStyle='#00c9a7';ctx.fillRect(W-20-PW,S.p2,PW,PH);
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(S.bx,S.by,7,0,7);ctx.fill();
+ if(S.over){ctx.font='36px sans-serif';ctx.fillText((S.s1>S.s2?'Venstre':'Høyre')+' vant! Trykk mellomrom',W/2,H/2)}
+}
+onkeydown=(old=>e=>{old(e);if(e.key===' '&&S.over&&mode!=='guest')reset()})(onkeydown);
+function loop(){
+ if(mode==='local'||mode==='host'){step();if(mode==='host'&&conn&&conn.open)conn.send({t:'s',S})}
+ if(mode==='guest'&&conn&&conn.open){
+  if(keys.arrowup||keys.w)S.p2-=7;if(keys.arrowdown||keys.s)S.p2+=7;
+  if(touchY!==null)S.p2=touchY-PH/2;
+  S.p2=clamp(S.p2);conn.send({t:'p',y:S.p2})}
+ if(mode)draw();
+ requestAnimationFrame(loop)
+}
+function setup(c){
+ conn=c;
+ c.on('open',()=>{info.textContent=mode==='host'?'Spiller koblet til! Du er venstre.':'Koblet til! Du er høyre.';if(mode==='host')reset()});
+ c.on('data',d=>{if(d.t==='s'&&mode==='guest'){const p2=S.p2;S=d.S;S.p2=p2}if(d.t==='p'&&mode==='host')S.p2=d.y});
+ c.on('close',()=>{info.textContent='Motspiller koblet fra.';mode=null})
+}
+document.getElementById('local').onclick=()=>{mode='local';info.textContent='Venstre: W/S · Høyre: ↑/↓';reset()};
+document.getElementById('host').onclick=()=>{
+ const id='jans2a-'+Math.random().toString(36).slice(2,6);
+ peer=new Peer(id);mode='host';
+ peer.on('open',()=>info.textContent='Rom-kode: '+id+' (send til venn)');
+ peer.on('connection',setup);
+ peer.on('error',e=>info.textContent='Feil: '+e.type)
+};
+document.getElementById('join').onclick=()=>{
+ const id=document.getElementById('code').value.trim();if(!id)return;
+ peer=new Peer();mode='guest';
+ peer.on('open',()=>setup(peer.connect(id,{reliable:false})));
+ peer.on('error',e=>info.textContent='Feil: '+e.type)
+};
+loop();
+</script>
+</body>
+</html>
