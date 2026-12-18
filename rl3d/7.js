@@ -31,41 +31,196 @@ window.drawBoards();
 
 (function(){
 if(typeof st==='undefined'||typeof startDuel==='undefined'||typeof dealerG==='undefined')return;
+const V3=THREE.Vector3;
+for(let i=things.length-1;i>=0;i--){try{if(String(things[i].t()).indexOf('Buck')>=0)things.splice(i,1);}catch(e){}}
 
 const css=document.createElement('style');
-css.textContent=`#blk{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25}`;
+css.textContent=`
+#duelui{background:rgba(0,0,0,.55)!important;border:1px solid #3a3a30!important;min-width:300px!important}
+#contract{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82)}
+#paper{width:min(520px,92vw);max-height:92vh;overflow:auto;background:#cdb9b4;color:#120808;padding:22px 28px;font-family:'Courier New',monospace;box-shadow:0 0 40px #000;position:relative}
+#paper h2{font:900 34px Impact,'Arial Narrow',sans-serif;letter-spacing:1px;margin:0 0 8px;text-align:center;border-bottom:4px solid #120808}
+#paper p{font-size:11px;line-height:1.35;margin:6px 0;text-align:justify}
+#paper .nm{display:flex;align-items:flex-end;gap:10px;margin-top:16px;font:900 22px Impact,sans-serif}
+#paper input{flex:1;min-width:0;font:italic 28px 'Brush Script MT','Segoe Script',cursive;background:transparent;border:0;border-bottom:3px solid #120808;color:#1a0a0a;outline:0}
+#paper button{margin-top:14px;width:100%;padding:10px;font:900 20px Impact,sans-serif;background:#120808;color:#cdb9b4;border:0;cursor:pointer}
+#paper::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 80%,rgba(120,0,20,.35),transparent 18%),radial-gradient(circle at 80% 20%,rgba(120,0,20,.3),transparent 15%);pointer-events:none}
+`;
 document.head.appendChild(css);
-const blk=document.createElement('div');blk.id='blk';document.body.appendChild(blk);
+const blk=document.createElement('div');blk.id='blk';blk.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25';document.body.appendChild(blk);
+const lensEl=document.createElement('div');lensEl.style.cssText='position:fixed;left:50%;top:52%;width:52vmin;height:52vmin;transform:translate(-50%,-50%);border-radius:50%;border:10px solid #2a1c14;box-shadow:0 0 0 120vmax rgba(0,0,0,.72),inset 0 0 50px rgba(170,210,255,.35);pointer-events:none;display:none;z-index:24';document.body.appendChild(lensEl);
+const ct=document.createElement('div');ct.id='contract';
+ct.innerHTML=`<div id='paper'><h2>GENERAL RELEASE OF LIABILITY</h2><p>Ved å signere erklærer du at du frivillig deltar i et spill med 12-gauge hagle, med livet ditt som innsats. Klubben er ikke ansvarlig for tap av liv, lemmer, minner eller mynter.</p><p>Du bekrefter at skarpe skall er skarpe, at blanke skall ikke er en garanti, og at Dealeren ikke tar imot klager.</p><p>Vinner du tre runder, går du herfra med kofferten. Taper du, forsvinner du fra alle registre. Defibrillatoren er kun tilgjengelig i runde 1 og 2.</p><div class='nm'>ENTER NAME:<input id='cname' maxlength='14' autocomplete='off' spellcheck='false'></div><button id='csign'>SIGNER</button></div>`;
+document.body.appendChild(ct);
 function fade(a,ms){blk.style.transition='opacity '+ms+'ms linear';blk.style.opacity=a;return sleep(ms);}
 async function zap(){blk.style.transition='none';blk.style.background='#fff';blk.style.opacity=1;await sleep(130);blk.style.background='#000';}
 
 ITM.med={e:'💊',n:'Utløpt medisin',d:'50 %: +2 ladninger. 50 %: -1 ladning'};
-ITM.inv={e:'🔀',n:'Inverter',d:'bytter live/blank på skallet i løpet'};
+ITM.inv={e:'🔀',n:'Inverter',d:'bytter live/blank på skallet i kammeret'};
 ITM.phone={e:'📱',n:'Burner-telefon',d:'forteller hva et senere skall er'};
 ITM.adr={e:'💉',n:'Adrenalin',d:'stjel og bruk en gjenstand fra dealeren'};
+ITM.lupe.d='viser om skallet i kammeret er live eller blank';
+ITM.beer.d='kaster ut skallet i kammeret og viser hva det var';
+ITM.cig.d='gir +1 ladning';
+ITM.cuffs.d='dealeren hopper over neste tur';
+ITM.saw.d='neste skudd gjør dobbel skade';
 ['med','inv','phone','adr'].forEach(k=>{if(!ITK.includes(k))ITK.push(k);});
 
-let dark=false,leanT=0,fallT=0,lean=0,fall=0;
-const amb=scene.children.find(o=>o.isAmbientLight);
-function setDark(on){
- dark=on;
- if(on){scene.fog.color.set(0x0a100e);scene.background.set(0x0a100e);}
- else{scene.fog.color.set(0x070504);scene.background.set(0x070504);scene.fog.near=2.5;scene.fog.far=11;if(amb)amb.intensity=.7;duelLight.intensity=0;tubeLight.intensity=0;}
+let contractOpen=false;
+const _po=window.panelOpen;
+window.panelOpen=function(){return contractOpen||_po();};
+
+const brickT=(rx,ry)=>ctex(128,128,(g,w,h)=>{g.fillStyle='#120a08';g.fillRect(0,0,w,h);for(let r=0;r<8;r++){const y=r*16,off=(r%2)*16;for(let c=-1;c<5;c++){const x=c*32+off,s=Math.floor(Math.random()*30);g.fillStyle='rgb('+(66+s)+','+(32+s/2)+','+(28+s/2)+')';g.fillRect(x+1,y+1,30,14);}}for(let i=0;i<500;i++){g.fillStyle='rgba(0,0,0,'+rnd(.1,.4)+')';g.fillRect(Math.random()*w,Math.random()*h,2,2);}for(let y=70;y<h;y++){g.fillStyle='rgba(0,0,0,'+((y-70)/140)+')';g.fillRect(0,y,w,1);}},rx,ry);
+function feltTex(){return ctex(512,350,(g,w,h)=>{
+ g.fillStyle='#4f5a44';g.fillRect(0,0,w,h);
+ for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.5?'#434d3a':'#5d6a4e';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+ g.strokeStyle='#d6d2b4';g.lineWidth=3;
+ [24,73,278,326].forEach(y=>[94,202,310,418].forEach(x=>g.strokeRect(x-45,y-20,90,40)));
+ g.beginPath();g.arc(256,175,95,0,Math.PI*2);g.stroke();
+ g.strokeRect(146,160,220,30);for(let i=1;i<8;i++){g.beginPath();g.moveTo(146+i*27.5,160);g.lineTo(146+i*27.5,190);g.stroke();}
+ for(let i=0;i<30;i++){g.fillStyle='rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,rnd(10,40),rnd(3,10));}
+ g.strokeStyle='#1a1410';g.lineWidth=8;g.strokeRect(0,0,w,h);
+},1,1);}
+scene.children.forEach(o=>{
+ if(!o.isMesh||!o.geometry||o.geometry.type!=='BoxGeometry')return;
+ const p=o.position;
+ if(Math.abs(p.z-ZC)<.01&&Math.abs(Math.abs(p.x)-(HW+.1))<.01)o.material=M(brickT(3,1.4),0x9a9a9a);
+ if(Math.abs(p.z-ZE)<.01&&Math.abs(p.x)<.01)o.material=M(brickT(2,1.4),0x9a9a9a);
+});
+fl2.material=M(concrete(3,3),0x555555);
+tableG.children[0].material=M(feltTex(),0xd0d0d0);
+
+function speaker(x,z){
+ const g=grp(x,0,z,Math.PI/2);box(.8,1.2,.55,L(0x1c1a18),0,.6,0,g);
+ [.82,.32].forEach(y=>{const c=canvasPlane(.5,.5,64,64,0,y,.28,0,g),k=c.c.getContext('2d');k.fillStyle='#0c0b0a';k.fillRect(0,0,64,64);k.strokeStyle='#4a4640';k.lineWidth=3;k.beginPath();k.arc(32,32,26,0,7);k.stroke();k.beginPath();k.arc(32,32,12,0,7);k.stroke();c.t.needsUpdate=true;});
 }
-const _rr=renderer.render.bind(renderer);
-renderer.render=function(a,b){
- lean+=(leanT-lean)*.2;fall+=(fallT-fall)*.07;
- dealerG.rotation.x=lean+fall;
- if(dark){
-  bulb.intensity*=.3;pitLight.intensity*=.35;
-  scene.fog.near=.8;scene.fog.far=6.5;if(amb)amb.intensity=.2;
-  duelLight.intensity=7+Math.sin(Date.now()/400)*1.2;
-  tubeLight.intensity=Math.random()<.04?.4:3.2;
- }
- return _rr(a,b);
-};
+speaker(-2.3,10.4);speaker(-2.3,11.5);
+{const g=grp(2.35,0,10.6,-Math.PI/2);box(.7,.9,1.3,L(0x1a1816),0,.45,0,g);box(.5,.3,.9,L(0x22201c),0,1.05,0,g);const c=canvasPlane(.7,.18,96,24,0,1.05,.46,0,g),k=c.c.getContext('2d');k.fillStyle='#050a05';k.fillRect(0,0,96,24);k.fillStyle='#4dff7a';for(let i=0;i<8;i++)k.fillRect(6+i*11,8,6,8);c.t.needsUpdate=true;}
+function stageLight(x){
+ const g=grp(x,3.0,9.4,0);box(.03,.8,.03,L(0x0a0a0a),0,.4,0,g);
+ const h=new THREE.Mesh(new THREE.CylinderGeometry(.14,.3,.5,8),L(0x111111));h.rotation.x=.9;g.add(h);
+ const l=new THREE.Mesh(new THREE.CircleGeometry(.26,10),B(0x7a3220));l.position.set(0,-.18,.2);l.rotation.x=.9-Math.PI/2+Math.PI;g.add(l);
+}
+stageLight(-1.4);stageLight(1.4);
+
+{
+ const gg=mask.c.getContext('2d');
+ gg.fillStyle='#a8a296';gg.fillRect(0,0,64,72);
+ for(let i=0;i<160;i++){gg.fillStyle='rgba(0,0,0,.22)';gg.fillRect(Math.random()*64,Math.random()*72,2,2);}
+ gg.fillStyle='#030303';gg.beginPath();gg.ellipse(20,26,9,11,0,0,7);gg.fill();gg.beginPath();gg.ellipse(44,26,9,11,0,0,7);gg.fill();
+ gg.fillStyle='#ff1a10';gg.fillRect(19,28,3,3);gg.fillRect(43,28,3,3);
+ gg.fillStyle='#050000';gg.fillRect(8,46,48,18);
+ gg.fillStyle='#d8d2c0';
+ for(let k=0;k<9;k++){gg.beginPath();gg.moveTo(8+k*5.4,46);gg.lineTo(10.7+k*5.4,56);gg.lineTo(13.4+k*5.4,46);gg.fill();gg.beginPath();gg.moveTo(8+k*5.4,64);gg.lineTo(10.7+k*5.4,55);gg.lineTo(13.4+k*5.4,64);gg.fill();}
+ gg.strokeStyle='#2a2620';gg.lineWidth=1;gg.beginPath();gg.moveTo(32,2);gg.lineTo(30,14);gg.lineTo(34,22);gg.moveTo(6,34);gg.lineTo(14,40);gg.stroke();
+ mask.t.needsUpdate=true;
+}
+dHead.scale.set(1.25,1.25,1.25);
+
+gunG.children.slice().forEach(c=>{if(c!==muzzle)gunG.remove(c);});
+const steel=M(metal('#34322e')),wood=M(metal('#5a3a1e'));
+const barG=new THREE.Group();barG.position.set(0,0,.1);gunG.add(barG);
+{const b=new THREE.Mesh(new THREE.CylinderGeometry(.028,.03,1.0,10),steel);b.rotation.x=Math.PI/2;b.position.set(0,0,.5);barG.add(b);box(.02,.03,.02,L(0x222222),0,.04,.98,barG);}
+const tube=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.78,8),steel);tube.rotation.x=Math.PI/2;tube.position.set(0,-.06,.5);gunG.add(tube);
+box(.085,.12,.36,steel,0,-.01,-.05,gunG);
+box(.088,.012,.12,L(0x050505),0,.052,-.03,gunG);
+const stock=box(.07,.14,.5,wood,0,-.03,-.46,gunG);stock.rotation.x=-.1;
+const pumpG=new THREE.Group();pumpG.position.set(0,-.06,.5);gunG.add(pumpG);box(.09,.08,.3,wood,0,0,0,pumpG);
+
+const dispG=grp(1.28,1.02,8.35,Math.PI+.35);
+box(.62,.42,.1,L(0x151515),0,0,0,dispG);
+const dsp=canvasPlane(.54,.34,224,144,0,0,.056,0,dispG);
+const dispL=new THREE.PointLight(0x55ff77,0,3,2);dispL.position.set(1.0,1.2,8.2);scene.add(dispL);
+dispG.visible=false;
+function bolt(g,x,y,s,col){g.fillStyle=col;g.beginPath();g.moveTo(x+.6*s,y);g.lineTo(x,y+.55*s);g.lineTo(x+.45*s,y+.55*s);g.lineTo(x+.3*s,y+s);g.lineTo(x+.95*s,y+.4*s);g.lineTo(x+.5*s,y+.4*s);g.closePath();g.fill();}
+function drawDisp(){
+ const g=dsp.c.getContext('2d');g.fillStyle='#020a04';g.fillRect(0,0,224,144);g.textAlign='left';g.font='bold 14px Courier New';
+ [['DEALER','d',8],['DEG','p',70]].forEach(r=>{g.fillStyle='#4dff7a';g.fillText(r[0],10,r[2]+10);for(let i=0;i<(D?D.max:4);i++)bolt(g,10+i*40,r[2]+16,36,(D&&i<D[r[1]])?'#6bff8c':'#14331c');});
+ g.fillStyle='#2a7a40';g.font='bold 11px Courier New';g.fillText(D?'RUNDE '+D.round+'/3':'',10,138);
+ for(let y=0;y<144;y+=3){g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,y,224,1);}
+ dsp.t.needsUpdate=true;
+}
+lampsUpdate=function(){hpL.p.concat(hpL.d).forEach(m=>{m.visible=false;});drawDisp();};
+drawDisp();
+
+const pc=document.createElement('canvas');pc.width=256;pc.height=350;
+{const g=pc.getContext('2d');g.fillStyle='#cdb9b4';g.fillRect(0,0,256,350);g.fillStyle='#120808';g.font='bold 22px Impact';g.textAlign='center';g.fillText('GENERAL RELEASE',128,34);g.fillText('OF LIABILITY',128,58);for(let i=0;i<22;i++)g.fillRect(24,76+i*10,208-Math.random()*40,3);g.font='bold 14px Impact';g.textAlign='left';g.fillText('ENTER NAME:',24,330);g.fillRect(110,334,120,2);}
+const pTex=new THREE.CanvasTexture(pc);pTex.colorSpace=THREE.SRGBColorSpace;
+const paperMesh=new THREE.Mesh(new THREE.PlaneGeometry(.42,.57),new THREE.MeshBasicMaterial({map:pTex}));
+paperMesh.rotation.x=-Math.PI/2;paperMesh.rotation.z=.12;paperMesh.position.set(.05,.945,7.85);paperMesh.visible=false;scene.add(paperMesh);
+const chShell=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,10),new THREE.MeshBasicMaterial({color:0xff2a1a}));chShell.rotation.z=Math.PI/2;chShell.visible=false;scene.add(chShell);
+const cuffSp=emojiSprite('⛓️',.32);cuffSp.position.set(0,1.3,9.3);cuffSp.visible=false;
+const tableL=new THREE.PointLight(0xffe0b0,0,5,2);tableL.position.set(0,2.3,8.0);scene.add(tableL);
+
+let dark=false,leanT=0,fallT=0,lean=0,fall=0,pumpT=0,sawT=1;
+const amb=scene.children.find(o=>o.isAmbientLight);
+function lowRes(on){const RS=on?Math.max(2.6,innerWidth/760):Math.max(1.5,innerWidth/1280),w=Math.max(320,Math.floor(innerWidth/RS)),h=Math.max(200,Math.floor(innerHeight/RS));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function setDark(on){
+ dark=on;const c=on?0x050808:0x070504;scene.fog.color.set(c);scene.background.set(c);
+ cv.style.filter=on?'contrast(1.3) saturate(.55) sepia(.3) hue-rotate(-14deg) brightness(.92)':'';
+ lowRes(on);
+ if(!on){scene.fog.near=2.5;scene.fog.far=11;if(amb)amb.intensity=.7;duelLight.intensity=0;tubeLight.intensity=0;tableL.intensity=0;}
+}
+addEventListener('resize',()=>{if(dark)lowRes(true);});
+
+const fx=[];
+function addFx(m,v,life,g,floorY,fo){scene.add(m);fx.push({m,v,life,t:life,g:g||0,fy:floorY,fo:!!fo});}
+function ejectShell(live){
+ gunG.updateMatrixWorld(true);
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.09,8),new THREE.MeshBasicMaterial({color:live?0xd8281a:0x2a5aca}));
+ m.position.copy(gunG.localToWorld(new V3(0,.08,-.03)));
+ addFx(m,new V3(rnd(-.3,.3),1.7,rnd(-.7,.7)),2.2,6,.95);
+ beep(1800,.05,'triangle',.04);
+}
+function blood(){
+ const hp=dHead.getWorldPosition(new V3());
+ for(let i=0;i<24;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.04,.04,.04),new THREE.MeshBasicMaterial({color:0xff3b8d,transparent:true}));m.position.copy(hp);addFx(m,new V3(rnd(-1.2,1.2),rnd(.4,2.2),rnd(-3.6,-.4)),1.5,5,undefined,true);}
+}
+function smoke(x,y,z){
+ for(let i=0;i<10;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.07),new THREE.MeshBasicMaterial({color:0x8a8a84,transparent:true,opacity:.5}));m.position.set(x+rnd(-.08,.08),y,z+rnd(-.08,.08));addFx(m,new V3(rnd(-.1,.1),rnd(.2,.5),rnd(-.1,.1)),2.2,0,undefined,true);}
+}
+async function pump(){pumpT=1;noise(.05,.12);beep(160,.06,'square',.08);await sleep(230);noise(.06,.12);beep(110,.08,'square',.08);await sleep(170);}
 function dealerHit(dead){dFlinch=1;if(dead){fallT=1.45;leanT=0;}else{leanT=.6;setTimeout(()=>{leanT=0;},650);}}
 function dealerRise(){fallT=0;leanT=0;}
+
+const gp=new V3(-.5,.97,8.3);let gyawC=Math.PI/2,gpitC=0,lastT=Date.now();
+const angDiff=(a,b)=>((a-b+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+function gunTargetPose(){
+ if(D&&D.holding&&!D.dg){
+  const Y=yaw,P=pitch,fw=new V3(-Math.sin(Y)*Math.cos(P),Math.sin(P),-Math.cos(Y)*Math.cos(P)),rt=new V3(Math.cos(Y),0,-Math.sin(Y));
+  if(D.aimSelf)return{p:camera.position.clone().addScaledVector(fw,.5).addScaledVector(rt,.04).add(new V3(0,-.14,0)),yaw:Y,pitch:-.25,fast:true};
+  return{p:camera.position.clone().addScaledVector(fw,.6).addScaledVector(rt,.2).add(new V3(0,-.2,0)),yaw:Y+Math.PI,pitch:-P*.9+.02,fast:true};
+ }
+ if(D&&D.dg)return{p:new V3(-.1,1.15,9.3),yaw:D.dgAim==='p'?Math.PI:0,pitch:0};
+ return{p:new V3(-.5,.97,8.3),yaw:Math.PI/2,pitch:0};
+}
+const _R=THREE.WebGLRenderer.prototype.render;
+renderer.render=function(a,b){
+ const now=Date.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+ lean+=(leanT-lean)*.2;fall+=(fallT-fall)*.07;dealerG.rotation.x=lean+fall;
+ const T=gunTargetPose(),r=T.fast?.5:.14;
+ gp.lerp(T.p,r);gyawC+=angDiff(T.yaw,gyawC)*r;gpitC+=(T.pitch-gpitC)*r;
+ gunG.position.copy(gp);gunG.rotation.set(gpitC,gyawC,0,'YXZ');
+ if(pumpT>0)pumpT=Math.max(0,pumpT-.045);
+ pumpG.position.z=.5-.2*Math.sin(Math.PI*(1-pumpT));
+ barG.scale.z+=(sawT-barG.scale.z)*.2;
+ dispG.visible=!!(D&&st.duel);dispL.intensity=dispG.visible?1.4:0;
+ cuffSp.visible=!!(D&&D.cuff&&D.cuff.d);
+ if(dark){
+  bulb.intensity*=.25;pitLight.intensity*=.3;
+  scene.fog.near=.6;scene.fog.far=5.8;if(amb)amb.intensity=.12;
+  duelLight.intensity=5+Math.sin(now/400);
+  tubeLight.intensity=Math.random()<.04?.4:2.4;
+  tableL.intensity=8+Math.sin(now/230)*.6;
+ }
+ for(let i=fx.length-1;i>=0;i--){
+  const f=fx[i];f.t-=dt;f.v.y-=f.g*dt;f.m.position.addScaledVector(f.v,dt);
+  if(f.fy!==undefined&&f.m.position.y<f.fy){f.m.position.y=f.fy;f.v.y*=-.3;f.v.x*=.5;f.v.z*=.5;}
+  if(f.fo&&f.m.material)f.m.material.opacity=Math.max(0,f.t/f.life);
+  if(f.t<=0){scene.remove(f.m);fx.splice(i,1);}
+ }
+ return _R.call(renderer,a,b);
+};
 
 function syncKnown(){D.known=(D.k.p[0]!==undefined)?D.k.p[0]:null;D.knownBy=D.known===null?null:'p';}
 function shiftK(){['p','d'].forEach(w=>{const n={};Object.keys(D.k[w]).forEach(i=>{if(+i>0)n[+i-1]=D.k[w][i];});D.k[w]=n;});}
@@ -75,7 +230,6 @@ function cannotUse(who,id){
  if(id==='saw'&&D.sawed)return 'Hagla er allerede sagd av.';
  if(id==='adr'&&!D.items[other].some(x=>x!=='adr'))return (who==='p'?'Dealeren':'Du')+' har ingenting å stjele.';
  if(id==='phone'&&D.mag.length<2)return 'Ingen skall igjen å se fram i tid.';
- if(id==='cig'&&D[who]>=D.max)return 'Full ladning – sigaretten har ingen effekt.';
  return '';
 }
 function grantCharm(){
@@ -92,38 +246,45 @@ itemsUpdate=function(){
   itemSp[w].forEach(s=>scene.remove(s));itemSp[w]=[];
   D.items[w].forEach((id,i)=>{
    const col=i%4,row=Math.floor(i/4),x=-.6+col*.4,z=w==='p'?7.74+row*.18:8.86-row*.18;
-   const s=emojiSprite(ITM[id].e,.3);s.position.set(x,1.12,z);s.userData={tag:'item',id,idx:i,who:w};itemSp[w].push(s);
+   const s=emojiSprite(ITM[id].e,.3);s.position.set(x,1.05,z);s.userData={tag:'item',id,idx:i,who:w};itemSp[w].push(s);
   });
  });
 };
 dealItems=function(){
- const n=[0,2,4][D.round-1]||0;
+ const n=D.round>1?2+Math.floor(Math.random()*4):0;
  for(let i=0;i<n;i++)['p','d'].forEach(w=>{if(D.items[w].length<8)D.items[w].push(ITK[Math.floor(Math.random()*ITK.length)]);});
  itemsUpdate();
 };
-showRules=function(){
- $('rules').innerHTML='<b>SLIK SPILLER DU</b><br>Hagla har <span style="color:#ff7a6a">live</span> (røde) og <span style="color:#7ab4ff">blanke</span> (blå) skall i tilfeldig rekkefølge.<br>• <b>Skyt dealeren</b>: live tar ladninger fra ham, blank gir turen videre.<br>• <b>Skyt deg selv</b> (F): blank = du får ny tur, live = du mister en ladning.<br>• Tom for ladninger = du taper runden. I runde 1 og 2 bringer defibrillatoren deg tilbake.<br>• Fra runde 2 får begge gjenstander: lupe, øl, sigaretter, håndjern, sag, medisin, inverter, burner-telefon og adrenalin.<br><b>Klikk for å signere kontrakten og begynne.</b>';
- $('rules').style.display='block';rulesT=0;
-};
-promptPlayer=function(){toast('Din tur – klikk dealeren for å skyte ham, F for å skyte deg selv, klikk en gjenstand for å bruke den',3800);};
+promptPlayer=function(){toast('Din tur – klikk haglen for å ta den opp, eller klikk en gjenstand for å bruke den',3800);};
 
 loadShells=async function(){
  const total=2+Math.floor(Math.random()*7),live=1+Math.floor(Math.random()*(total-1)),blank=total-live;
  const a=[];for(let i=0;i<live;i++)a.push(true);for(let i=0;i<blank;i++)a.push(false);
  shellSp.forEach(s=>scene.remove(s));shellSp=[];
  const sorted=a.slice().sort((x,y)=>y-x);
- sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xcc2a1a:0x4a5a7a,emissive:l?0x330000:0x0a1020}));m.position.set(-.35+i*.1,.97,8.35);scene.add(m);shellSp.push(m);});
- toast(live+' LIVE (rød) · '+blank+' BLANK (blå)',3000);
+ sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xcc2a1a:0x2a4a9a,emissive:l?0x440000:0x0a1030}));m.rotation.z=Math.PI/2;m.position.set(-.35+i*.1,.97,8.62);scene.add(m);shellSp.push(m);});
+ toast(live+' LIVE (rød) · '+blank+' BLANK (blå)',3200);
  for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
- await sleep(1800);
+ await sleep(2200);
+ shellSp.forEach(m=>{m.material.color.set(0x5a3a2a);m.material.emissive.set(0x000000);});
+ await sleep(500);
+ gunG.updateMatrixWorld(true);
+ const port=gunG.localToWorld(new V3(0,.08,-.03));
+ const order=shellSp.map((m,i)=>i).sort(()=>Math.random()-.5);
+ for(const i of order){
+  const m=shellSp[i],from=m.position.clone(),t0=performance.now();let k=0;
+  while(k<1){k=Math.min(1,(performance.now()-t0)/260);m.position.lerpVectors(from,port,k);m.position.y+=Math.sin(k*Math.PI)*.12;await sleep(16);}
+  scene.remove(m);beep(520,.04,'square',.05);noise(.04,.06);await sleep(110);
+ }
+ shellSp=[];
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
  D.mag=a;D.liveN=live;D.blankN=blank;D.seenL=0;D.seenB=0;D.k={p:{},d:{}};syncKnown();
- shellSp.forEach(s=>scene.remove(s));shellSp=[];noise(.15,.1);beep(220,.1,'square',.05);hud();
+ await pump();hud();
 };
 
 startRound=async function(){
- D.rb=false;D.max=weightedHP();D.p=D.max;D.d=D.max;D.turn='p';D.cuff={p:false,d:false};D.sawed=false;D.steal=false;D.items={p:[],d:[]};D.k={p:{},d:{}};
- itemsUpdate();dealerRise();gunTarget=Math.PI/2;lampsUpdate();hud();
+ D.rb=false;D.max=weightedHP();D.p=D.max;D.d=D.max;D.turn='p';D.cuff={p:false,d:false};D.sawed=false;sawT=1;D.steal=false;D.holding=false;D.aimSelf=false;D.dg=false;D.items={p:[],d:[]};D.k={p:{},d:{}};
+ itemsUpdate();dealerRise();lampsUpdate();hud();
  toast('RUNDE '+D.round+' – '+D.max+' ladninger',2200);await sleep(1500);
  await loadShells();dealItems();
  D.busy=false;promptPlayer();
@@ -136,43 +297,67 @@ async function blackHit(lethal){
  await sleep(650);
  if(!lethal)await fade(0,650);
 }
+async function peek(live){
+ const p0=camera.position.clone(),y0=yaw,pt0=pitch;
+ await glide(-.45,1.22,7.95,Math.PI-.2,-.49,600);
+ chShell.material.color.set(live?0xff2a1a:0x2a6aff);
+ gunG.updateMatrixWorld(true);chShell.position.copy(gunG.localToWorld(new V3(0,.075,-.02)));chShell.visible=true;lensEl.style.display='block';
+ beep(900,.12,'triangle',.05);
+ await sleep(1800);
+ chShell.visible=false;lensEl.style.display='none';
+ await glide(p0.x,p0.y,p0.z,y0,pt0,600);
+}
+async function sawAnim(){
+ const g=new THREE.Group();box(.34,.03,.1,L(0x8a8a8a),0,0,0,g);box(.1,.1,.06,L(0x3a2a1a),-.2,.05,0,g);scene.add(g);
+ gunG.updateMatrixWorld(true);const base=gunG.localToWorld(new V3(0,.1,.78));g.position.copy(base);
+ for(let i=0;i<14;i++){g.position.x=base.x+Math.sin(i*1.4)*.1;g.position.y=base.y-i*.004;noise(.07,.1);beep(260+Math.random()*80,.05,'sawtooth',.05);await sleep(85);}
+ scene.remove(g);sawT=.5;
+ const piece=new THREE.Mesh(new THREE.CylinderGeometry(.028,.028,.5,8),L(0x2b2b2b));piece.rotation.z=Math.PI/2;piece.position.copy(gunG.localToWorld(new V3(0,0,.95)));
+ addFx(piece,new V3(.3,.5,.1),2.2,7,.95);
+}
 
 useItem=async function(who,id,stolen){
  if(!stolen){const ix=D.items[who].indexOf(id);if(ix<0)return false;D.items[who].splice(ix,1);itemsUpdate();}
  const other=who==='p'?'d':'p',nm=who==='p'?'Du':'Dealeren',k=D.k[who];
- if(id==='lupe'){k[0]=D.mag[0];syncKnown();toast(who==='p'?'Lupe: nåværende skall er '+(D.mag[0]?'LIVE':'BLANK'):'Dealeren kikker i kammeret...',2400);beep(1000,.1,'triangle',.05);}
- else if(id==='beer'){const e=D.mag.shift();if(e)D.seenL++;else D.seenB++;shiftK();syncKnown();toast(nm+' kastet ut et '+(e?'LIVE':'BLANK')+' skall',2400);noise(.2,.1);beep(300,.2,'square',.05);}
- else if(id==='cig'){D[who]=Math.min(D.max,D[who]+1);lampsUpdate();toast(nm+' røykte: +1 ladning',2200);sfx.charm();}
+ if(id==='lupe'){
+  if(who==='p'){await peek(D.mag[0]);}else{leanT=-.3;beep(1000,.1,'triangle',.05);await sleep(900);leanT=0;}
+  k[0]=D.mag[0];syncKnown();toast(who==='p'?'Lupe: skallet i kammeret er '+(D.mag[0]?'LIVE':'BLANK'):'Dealeren kikker i kammeret...',2600);
+ }
+ else if(id==='beer'){noise(.5,.08);beep(300,.2,'square',.05);await sleep(500);const e=D.mag.shift();if(e)D.seenL++;else D.seenB++;shiftK();syncKnown();await pump();ejectShell(e);toast(nm+' drakk en øl og kastet ut et '+(e?'LIVE':'BLANK')+' skall',2600);}
+ else if(id==='cig'){D[who]=Math.min(D.max,D[who]+1);lampsUpdate();smoke(0,1.2,who==='p'?7.4:9.4);noise(.4,.04);toast(nm+' røykte'+(D[who]>=D.max?'':': +1 ladning'),2200);sfx.charm();}
  else if(id==='cuffs'){D.cuff[other]=true;toast(nm+' satte håndjern på '+(who==='p'?'dealeren':'deg')+': hopper over neste tur',2600);beep(500,.05,'square',.06);beep(450,.05,'square',.06,0,.08);}
- else if(id==='saw'){D.sawed=true;toast(nm+' sagde av løpet: dobbel skade',2200);noise(.35,.12);}
+ else if(id==='saw'){toast(nm+' sager av løpet...',1800);await sawAnim();D.sawed=true;toast('Dobbel skade neste skudd',2000);}
  else if(id==='med'){if(Math.random()<.5){D[who]=Math.min(D.max,D[who]+2);toast(nm+' tok utløpt medisin: +2 ladninger!',2400);sfx.charm();}else{D[who]=Math.max(0,D[who]-1);toast(nm+' tok utløpt medisin: -1 ladning...',2400);sfx.no();}lampsUpdate();}
- else if(id==='inv'){D.mag[0]=!D.mag[0];['p','d'].forEach(w=>{if(D.k[w][0]!==undefined)D.k[w][0]=D.mag[0];});syncKnown();toast(nm+' byttet polaritet på skallet i løpet',2400);beep(500,.1,'square',.05);beep(350,.1,'square',.05,0,.1);}
+ else if(id==='inv'){D.mag[0]=!D.mag[0];['p','d'].forEach(w=>{if(D.k[w][0]!==undefined)D.k[w][0]=D.mag[0];});syncKnown();noise(.15,.1);toast(nm+' byttet polaritet på skallet i kammeret',2400);beep(500,.1,'square',.05);beep(350,.1,'square',.05,0,.1);}
  else if(id==='phone'){const idx=1+Math.floor(Math.random()*(D.mag.length-1));k[idx]=D.mag[idx];syncKnown();toast(who==='p'?'Burner-telefon: skall nr. '+(idx+1)+' er '+(D.mag[idx]?'LIVE':'BLANK'):'Dealeren ringer et nummer...',3500);beep(1200,.08,'square',.04);beep(900,.08,'square',.04,0,.1);}
  else if(id==='adr'){if(who==='p'){D.steal=true;toast('Adrenalin! Klikk en av dealerens gjenstander for å stjele og bruke den.',4000);}sfx.charm();}
- hud();await sleep(900);
+ hud();await sleep(700);
  if(D.d<=0||D.p<=0){await roundEnd(D.d<=0);return true;}
  if(!D.mag.length&&!D.over&&!D.rb){await loadShells();dealItems();}
  return false;
 };
 
 shoot=async function(by,at){
- D.busy=true;gunTarget=at==='d'?0:Math.PI;await sleep(700);
- $('rules').style.display='none';
+ D.busy=true;
+ if(by==='d'){D.dg=true;D.dgAim=at;await sleep(1100);}else{await sleep(600);}
+ await sleep(500);
  const live=D.mag.shift(),dmg=D.sawed?2:1;
  if(live)D.seenL++;else D.seenB++;
- shiftK();D.sawed=false;syncKnown();
+ shiftK();D.sawed=false;sawT=1;syncKnown();
  if(live){
   sfx.shot();muzzle.intensity=60;setTimeout(()=>{muzzle.intensity=0;},90);shake=.14;flash(.7,'#fff3c0');
   D[at]=Math.max(0,D[at]-dmg);lampsUpdate();hud();
   toast((at==='p'?'Du ble':'Dealeren ble')+' truffet! LIVE'+(dmg>1?' (dobbel skade)':''),2200);
-  if(at==='d')dealerHit(D.d<=0);else await blackHit(D.p<=0);
+  if(at==='d'){dealerHit(D.d<=0);blood();}else await blackHit(D.p<=0);
  }else{beep(1300,.04,'square',.07);noise(.06,.05);toast('*klikk* Blank',1600);}
- hud();await sleep(1000);
- if(D.d<=0||D.p<=0)return roundEnd(D.d<=0);
+ hud();await sleep(700);
+ if(D.d<=0||D.p<=0){D.holding=false;D.aimSelf=false;D.dg=false;return roundEnd(D.d<=0);}
+ await pump();ejectShell(live);await sleep(800);
+ D.holding=false;D.aimSelf=false;D.dg=false;await sleep(500);
  if(!D.mag.length){await loadShells();dealItems();}
  const keep=!live&&at===by;let nxt=keep?by:(by==='p'?'d':'p');
  if(!keep&&D.cuff[nxt]){D.cuff[nxt]=false;toast((nxt==='p'?'Du':'Dealeren')+' er i håndjern – hopper over',2200);await sleep(900);nxt=by;}
- D.turn=nxt;gunTarget=Math.PI/2;D.busy=false;
+ D.turn=nxt;D.busy=false;
  if(D.turn==='d')await dealerTurn();else promptPlayer();
 };
 
@@ -209,13 +394,23 @@ dealerTurn=async function(){
  await shoot('d',at);
 };
 
-playerShoot=async function(at){
- if(!D||D.over||D.busy||D.turn!=='p')return;
+function pickUp(selfAim){
+ if(!D||D.over||D.busy||D.turn!=='p'||D.steal||contractOpen)return;
+ D.holding=true;D.aimSelf=!!selfAim;sfx.click();
+ toast('Haglen i hånden: klikk dealeren for å skyte ham · F = sikt på deg selv · Q = legg ned',3500);
+}
+playerShoot=async function(){
+ if(!D||D.over||D.busy||D.turn!=='p'||contractOpen)return;
  if(D.steal){toast('Velg først en av dealerens gjenstander.',1800);return;}
- await shoot('p',at);
+ if(!D.holding){pickUp(true);return;}
+ D.aimSelf=!D.aimSelf;sfx.click();
 };
+async function fire(at){
+ if(!D||D.over||D.busy||D.turn!=='p'||!D.holding)return;
+ await shoot('p',at);
+}
 playerItem=async function(id){
- if(!D||D.over||D.busy||D.turn!=='p'||D.steal)return;
+ if(!D||D.over||D.busy||D.turn!=='p'||D.steal||D.holding)return;
  const why=cannotUse('p',id);if(why){toast(why,2200);sfx.no();return;}
  D.busy=true;
  const dead=await useItem('p',id);
@@ -231,18 +426,19 @@ async function stealPick(id){
  const dead=await useItem('p',id,true);
  if(!dead&&D&&!D.over&&!D.rb)D.busy=false;
 }
-function signWaiver(){
- const r=D.wres;D.wres=null;D.waiver=false;D.busy=true;$('rules').style.display='none';
- for(let i=0;i<4;i++)setTimeout(()=>noise(.08,.06),i*130);
- toast('Signert.',1500);
- if(r)setTimeout(r,900);
-}
+addEventListener('keydown',e=>{
+ if(e.code==='KeyQ'&&D&&D.holding&&!D.busy&&D.turn==='p'){D.holding=false;D.aimSelf=false;sfx.click();}
+});
 duelClick=function(){
- if(!D||D.over)return;
- if(D.waiver){signWaiver();return;}
+ if(!D||D.over||contractOpen)return;
  if(D.busy||D.turn!=='p')return;
  raycaster.setFromCamera({x:0,y:0},camera);
- const hits=raycaster.intersectObjects([dealerG,gunG,...itemSp.p,...itemSp.d],true);
+ if(D.holding){
+  if(D.aimSelf){fire('p');return;}
+  if(raycaster.intersectObjects([dealerG],true).length){fire('d');return;}
+  toast('Sikt på dealeren · F = sikt på deg selv · Q = legg ned',1800);return;
+ }
+ const hits=raycaster.intersectObjects([gunG,...itemSp.p,...itemSp.d],true);
  for(const h of hits){
   let o=h.object;
   while(o){
@@ -252,18 +448,21 @@ duelClick=function(){
     if(ud.who==='p'){playerItem(ud.id);return;}
     toast('Det er dealerens gjenstand.',1500);return;
    }
-   if(ud&&ud.tag==='gun'){toast('Hagla: klikk dealeren for å skyte ham, F for å skyte deg selv',2200);return;}
+   if(ud&&ud.tag==='gun'){if(D.steal)toast('Velg først en av dealerens gjenstander.',1800);else pickUp(false);return;}
    o=o.parent;
   }
-  if(!D.steal&&isDealerObj(h.object)){playerShoot('d');return;}
  }
+ if(raycaster.intersectObjects([dealerG],true).length)toast('Ta opp haglen først (klikk på den).',1800);
 };
 duelHover=function(){
- if(!D||D.over)return '';
- if(D.waiver)return 'Klikk: signer kontrakten';
+ if(!D||D.over||contractOpen)return '';
  if(D.busy||D.turn!=='p')return 'Vent...';
  raycaster.setFromCamera({x:0,y:0},camera);
- const hits=raycaster.intersectObjects([dealerG,gunG,...itemSp.p,...itemSp.d],true);
+ if(D.holding){
+  if(D.aimSelf)return 'Klikk: skyt deg selv · F: sikt på dealeren · Q: legg ned';
+  return raycaster.intersectObjects([dealerG],true).length?'Klikk: skyt dealeren · F: sikt på deg selv · Q: legg ned':'Sikt på dealeren · F: sikt på deg selv · Q: legg ned';
+ }
+ const hits=raycaster.intersectObjects([gunG,...itemSp.p,...itemSp.d],true);
  for(const h of hits){
   let o=h.object;
   while(o){
@@ -272,18 +471,34 @@ duelHover=function(){
     if(D.steal)return ud.who==='d'?(ud.id==='adr'?'Adrenalin kan ikke stjeles':'Klikk: stjel og bruk '+ITM[ud.id].n):'Velg en av dealerens gjenstander';
     return (ud.who==='p'?'Klikk: bruk ':'Dealerens ')+ITM[ud.id].n+' – '+ITM[ud.id].d;
    }
-   if(ud&&ud.tag==='gun')return 'F: skyt deg selv';
+   if(ud&&ud.tag==='gun')return 'Klikk: ta opp haglen';
    o=o.parent;
   }
-  if(!D.steal&&isDealerObj(h.object))return 'Klikk: skyt dealeren';
  }
- return D.steal?'Velg en av dealerens gjenstander (adrenalin)':'Klikk dealeren: skyt ham · F: skyt deg selv';
+ return D.steal?'Velg en av dealerens gjenstander (adrenalin)':'Klikk haglen for å ta den opp · klikk en gjenstand for å bruke den';
 };
+
+function contract(){
+ return new Promise(res=>{
+  contractOpen=true;if(document.pointerLockElement)document.exitPointerLock();
+  const inp=$('cname');inp.value=(window.S2A&&S2A.username)||'';paperMesh.visible=true;ct.style.display='flex';setTimeout(()=>inp.focus(),60);
+  let done=false;
+  const sign=()=>{
+   if(done)return;done=true;
+   if(!inp.value.trim())inp.value='GJEST';
+   for(let i=0;i<5;i++)setTimeout(()=>noise(.08,.06),i*120);
+   lock();
+   setTimeout(()=>{ct.style.display='none';paperMesh.visible=false;contractOpen=false;toast('Signert: '+inp.value.trim(),1800);res();},800);
+  };
+  inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')sign();};
+  $('csign').onclick=sign;
+ });
+}
 
 startDuel=async function(){
  st.duel=true;st.busy=true;
- D={round:1,p:0,d:0,max:0,turn:'p',mag:[],known:null,knownBy:null,k:{p:{},d:{}},sawed:false,cuff:{p:false,d:false},items:{p:[],d:[]},busy:true,over:false,pot:150+100*st.deadline,revives:0,waiver:false,steal:false,rb:false,seenL:0,seenB:0};
- dDead=0;lean=0;fall=0;dealerRise();hud();
+ D={round:1,p:0,d:0,max:0,turn:'p',mag:[],known:null,knownBy:null,k:{p:{},d:{}},sawed:false,cuff:{p:false,d:false},items:{p:[],d:[]},busy:true,over:false,pot:150+100*st.deadline,revives:0,waiver:false,steal:false,rb:false,seenL:0,seenB:0,holding:false,aimSelf:false,dg:false,dgAim:'p'};
+ dDead=0;lean=0;fall=0;dealerRise();sawT=1;barG.scale.z=1;hud();
  toast('Du hører skritt bak deg...',1800);
  for(let i=0;i<3;i++){beep(60,.12,'sine',.12);await sleep(380);}
  sfx.thud();shake=.25;flash(.9,'#ffffff');
@@ -295,16 +510,15 @@ startDuel=async function(){
  await sleep(1700);
  (async()=>{for(let i=0;i<=26;i++){pitch=-.75+.5*i/26;await sleep(50);}})();
  await fade(.8,900);await fade(1,450);await fade(.45,900);await fade(1,300);await fade(0,1500);
- toast('...du våkner. Dealeren sitter rett overfor deg.',3500);
- await sleep(1200);
- showRules();D.waiver=true;D.busy=false;
- await new Promise(r=>{D.wres=r;});
+ toast('...du våkner. Dealeren sitter rett overfor deg. En kontrakt ligger på bordet.',3500);
+ await sleep(1500);
+ await contract();
  musicStart();
  await startRound();
 };
 
 roundEnd=async function(won){
- D.busy=true;D.rb=true;D.steal=false;
+ D.busy=true;D.rb=true;D.steal=false;D.holding=false;D.aimSelf=false;D.dg=false;
  if(!won)await fade(1,250);
  if(won&&D.round<3){
   toast('Du vant runde '+D.round+'!',2500);sfx.big();await sleep(2400);
@@ -332,17 +546,9 @@ roundEnd=async function(won){
  itemSp.p.concat(itemSp.d).forEach(s=>scene.remove(s));itemSp={p:[],d:[]};
  await fade(1,900);
  camera.position.set(0,1.6,3.6);yaw=0;pitch=0;
- setDark(false);dealerRise();st.seated=false;doorTarget=0;gunTarget=Math.PI/2;
+ setDark(false);dealerRise();sawT=1;st.seated=false;doorTarget=0;
  st.duel=false;st.busy=false;D=null;hud();
  await fade(0,1300);
  if(st.spinsLeft<=0&&!st.final)setTimeout(endRound,800);
 };
-
-function challenge(){
- if(st.busy||st.duel||st.over||st.falling||panelOpen())return;
- panel(`<h2 style='color:#c0392b'>DØREN TIL BUCK</h2><p>Bak døren sitter Dealeren. Du blir slått ned bakfra og våkner ved bordet.<br>Vinn alle 3 rundene for en koffert med mynter, billetter og en gratis sjarm.<br>Taper du i runde 3, mister du halvparten av myntene.</p><button class='btn' id='go'>GÅ INN</button><button class='btn' id='cl'>Tilbake (Esc)</button>`);
- $('go').onclick=()=>{closePanel();lock();startDuel();};
- $('cl').onclick=()=>closePanel();
-}
-things.push({p:new THREE.Vector3(0,1.2,4.7),t:()=>'E: Åpne døren til Buck',a:challenge});
 })();
