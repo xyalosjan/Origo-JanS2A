@@ -3,7 +3,7 @@ var URL='https://hxhuyolaviqrfpherhtg.supabase.co',KEY='sb_publishable_DnFbeQnYf
 var sb=window.supabase.createClient(URL,KEY);
 var S2A={user:null,username:null,ready:false,cbs:[]};
 window.S2A=S2A;
-function em(u){return u.toLowerCase()+'@s2a-origo.com';}
+function em(u){return u.toLowerCase()+'@gmail.com';}
 function valid(u){return /^[a-z0-9_]{3,20}$/i.test(u);}
 S2A.onChange=function(f){S2A.cbs.push(f);if(S2A.ready)f();};
 S2A.register=async function(u,p){
