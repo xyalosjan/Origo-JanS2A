@@ -3,19 +3,24 @@ if(typeof things==='undefined'||typeof renderer==='undefined'||typeof newRun==='
 for(let i=things.length-1;i>=0;i--){
  try{if(String(things[i].t()).indexOf('Buck')>=0)things.splice(i,1);}catch(e){}
 }
-const rb=document.createElement('button');
-rb.className='btn';rb.textContent='Restart spill (R)';
-rb.style.cssText='position:fixed;right:10px;bottom:10px;z-index:26;display:none';
-document.body.appendChild(rb);
 function canRestart(){
  if(!st||st.duel||st.over||st.falling||st.busy)return false;
  if(typeof panelOpen==='function'&&panelOpen())return false;
  return true;
 }
-function restartMain(){
- if(!canRestart())return;
- newRun();
+const startEl=document.getElementById('start');
+if(startEl&&!document.getElementById('bigReset')){
+ const rbtn=document.createElement('button');
+ rbtn.id='bigReset';rbtn.className='btn';rbtn.textContent='\u27f2 RESET SPILL';
+ rbtn.style.cssText='margin-top:18px;font-size:22px;padding:12px 36px;border-color:#c0392b;color:#ff8a7a;font-weight:bold';
+ rbtn.onclick=e=>{e.stopPropagation();if(!canRestart())return;newRun();if(typeof lock==='function')lock();};
+ startEl.appendChild(rbtn);
 }
+const rb=document.createElement('button');
+rb.className='btn';rb.textContent='Restart spill (R)';
+rb.style.cssText='position:fixed;right:10px;bottom:10px;z-index:26;display:none';
+document.body.appendChild(rb);
+function restartMain(){if(!canRestart())return;newRun();}
 rb.onclick=restartMain;
 addEventListener('keydown',e=>{
  if(e.code!=='KeyR'||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return;
