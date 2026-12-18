@@ -194,7 +194,7 @@ function gunTargetPose(){
  if(D&&D.dg)return{p:new V3(-.1,1.15,9.3),yaw:D.dgAim==='p'?Math.PI:0,pitch:0};
  return{p:new V3(-.5,.97,8.3),yaw:Math.PI/2,pitch:0};
 }
-const _R=THREE.WebGLRenderer.prototype.render;
+const _R=renderer.render.bind(renderer);
 renderer.render=function(a,b){
  const now=Date.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;
  lean+=(leanT-lean)*.2;fall+=(fallT-fall)*.07;dealerG.rotation.x=lean+fall;
@@ -219,7 +219,7 @@ renderer.render=function(a,b){
   if(f.fo&&f.m.material)f.m.material.opacity=Math.max(0,f.t/f.life);
   if(f.t<=0){scene.remove(f.m);fx.splice(i,1);}
  }
- return _R.call(renderer,a,b);
+ return _R(a,b);
 };
 
 function syncKnown(){D.known=(D.k.p[0]!==undefined)?D.k.p[0]:null;D.knownBy=D.known===null?null:'p';}
