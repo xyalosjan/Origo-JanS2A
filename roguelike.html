@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S2A Casino: Gjeldsspiral</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
 <style>
 body{background:#0b0610;font-family:'Courier New',monospace;image-rendering:pixelated}
 .crt::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
@@ -28,6 +30,7 @@ body{background:#0b0610;font-family:'Courier New',monospace;image-rendering:pixe
 <div id="game" class="flex flex-col items-center w-full max-w-sm">
 <div id="grid" class="grid grid-cols-3 gap-1 mb-3"></div>
 <button id="spinBtn" class="btn text-xl">SPIN</button>
+<button id="contBtn" class="btn hidden mt-2 text-sm">FORTSETT LAGRET SPILL</button>
 <p id="msg" class="mt-3 text-center min-h-[3rem] text-sm"></p>
 <p id="charms" class="text-[11px] text-slate-400 text-center"></p>
 </div>
@@ -67,35 +70,84 @@ const SYM=[
  {s:'⭐',w:4,pay:40},{s:'7️⃣',w:2,pay:100},{s:'BUCK',w:2,pay:0}
 ];
 const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]];
+const MAXSLOTS=5;
+const CH=[
+ {id:'catfood',n:'Kattemat',t:'S',c:40,u:1,d:'+2 spinn hver runde',buy:()=>{st.extraSpins+=2}},
+ {id:'stain',n:'Flekk',t:'S',c:20,u:1,d:'Treff med ⭐ eller 7️⃣ gir +2 på alle treff resten av kjøringen'},
+ {id:'shrooms',n:'Sopp',t:'S',c:35,u:1,d:'3+ treffrekker i en spinn: +50% gevinst per ekstra rekke'},
+ {id:'fakecoin',n:'Falsk mynt',t:'S',c:20,u:1,d:'10% sjanse per spinn: +1 spinn og +4 Luck'},
+ {id:'horseshoe',n:'Hestesko',t:'S',c:30,u:2,d:'Dobler sjansen for tilfeldige charms'},
+ {id:'luckycat',n:'Lykkekatt',t:'S',c:25,u:1,d:'2+ treffrekker: du tjener renter'},
+ {id:'pentacle',n:'Pentagram',t:'S',c:45,u:3,d:'2+ treffrekker: multiplikator +0,25 for alltid'},
+ {id:'voucher',n:'Kløverkupong',t:'S',c:15,u:1,ns:true,d:'Gir 25 mynter med en gang, tar ingen plass',buy:()=>{st.coins+=25}},
+ {id:'stonks',n:'Stonks',t:'A',c:30,u:1,d:'+5% rente'},
+ {id:'purse',n:'Bestemors pung',t:'A',c:35,u:2,d:'+15% rente, minker 3% per runde',buy:()=>{st.purse=0.15}},
+ {id:'hamsa',n:'Hamsa',t:'A',c:30,u:3,d:'Første spinn hver runde gir dobbel gevinst'},
+ {id:'toytrain',n:'Leketog',t:'A',c:20,u:2,d:'Luck +5 etter 2 spinn uten gevinst'},
+ {id:'redpepper',n:'Rød chili',t:'A',c:15,u:1,d:'20% sjanse: Luck +5 (12 bruk)'},
+ {id:'greenpepper',n:'Grønn chili',t:'A',c:25,u:2,d:'15% sjanse: Luck +7 (9 bruk)'},
+ {id:'cloverpet',n:'Kløverkjæledyr',t:'A',c:25,u:2,d:'Multiplikator +0,1 per 25 mynter du eier'},
+ {id:'ankh',n:'Ankh',t:'A',c:40,u:4,d:'Redder deg én gang med 2 ekstra spinn'},
+ {id:'briefcase',n:'Mistet koffert',t:'B',c:30,u:2,ns:true,d:'Gir 30% av kvoten, tar ingen plass',buy:()=>{st.coins+=Math.round(st.quota*0.3)}},
+ {id:'cherry',n:'Kirsebærbilde',t:'B',c:25,u:1,d:'Kirsebær kommer oftere',buy:()=>{st.cherry+=4}},
+ {id:'clover',n:'Gullkløver',t:'B',c:50,u:1,d:'+25% gevinst',buy:()=>{st.mult+=.25}},
+ {id:'skull',n:'Dødningehodet',t:'B',c:30,u:1,d:'Mer BUCK, men 50% større pott i duellen',buy:()=>{st.buckW+=2;st.potMult=1.5}},
+ {id:'bible',n:'Bibelen',t:'C',c:10,u:1,d:'Stopper én BUCK, 50% sjanse for at den brukes opp'}
+];
 let st;
-function newState(){return{round:1,coins:30,spins:6,quota:60,mult:1,cherry:0,buckW:0,extraSpins:0,charms:[],busy:false,inDuel:false,lupes:0};}
+function newState(){return{round:1,coins:30+(hi()>=3?10:0),spins:6+(hi()>=5?1:0),quota:60,mult:1,cherry:0,buckW:0,extraSpins:(hi()>=5?1:0),charms:[],busy:false,inDuel:false,lupes:0,pat:0,uses:{},spinNo:0,dead:0,purse:0,luck:0,potMult:1,offers:[]};}
 function hi(){return +localStorage.getItem('s2a_hi')||1}
-function newRun(){st=newState();['over','shop','duel'].forEach(i=>$(i).classList.add('hidden'));$('game').classList.remove('hidden');$('hud').classList.remove('hidden');$('msg').textContent='Nå kvoten for å overleve.';buildGrid(['🍒','🍋','🔔','⭐','7️⃣','🍒','🍋','🔔','⭐']);hud();}
+function has(id){return st.charms.includes(id);}
+function drop(id){st.charms=st.charms.filter(x=>x!==id);}
+function useUp(id,max){st.uses[id]=(st.uses[id]||0)+1;if(st.uses[id]>=max)drop(id);}
+function effMult(){return st.mult+(has('cloverpet')?Math.floor(st.coins/25)*0.1:0);}
+function interest(){return Math.min(30,Math.floor(st.coins*(0.05+(has('stonks')?0.05:0)+(has('purse')?st.purse:0))));}
+function snap(){return Object.assign({},st,{busy:false,inDuel:false});}
+function cloudSave(run){if(window.S2A)S2A.save('roguelike',{hi:hi(),run:run});}
+function newRun(){st=newState();['over','shop','duel'].forEach(i=>$(i).classList.add('hidden'));$('game').classList.remove('hidden');$('hud').classList.remove('hidden');$('msg').textContent='Nå kvoten for å overleve.'+(hi()>=3?' Unlock: +10 startmynter.':'')+(hi()>=5?' Unlock: +1 spinn hver runde.':'');buildGrid(['🍒','🍋','🔔','⭐','7️⃣','🍒','🍋','🔔','⭐']);hud();}
 function buildGrid(a){$('grid').innerHTML='';a.forEach((s,i)=>{const d=document.createElement('div');d.className='cell';d.id='c'+i;d.textContent=s==='BUCK'?'💀':s;d.dataset.s=s;$('grid').appendChild(d);});}
-function hud(){$('round').textContent=st.round;$('hi').textContent=hi();$('coins').textContent=st.coins;$('spins').textContent=st.spins;$('quota').textContent=st.quota;$('charms').textContent=st.charms.length?'Sjarmer: '+st.charms.join(' · '):'';}
+function hud(){
+ $('round').textContent=st.round;$('hi').textContent=hi();$('coins').textContent=st.coins;$('spins').textContent=st.spins;$('quota').textContent=st.quota;
+ const names=st.charms.map(i=>{const c=CH.find(x=>x.id===i);return c?c.n:i;});
+ $('charms').textContent='Charms ('+st.charms.length+'/'+MAXSLOTS+'): '+(names.length?names.join(' · '):'ingen')+' | Mult x'+effMult().toFixed(2)+(st.pat?' | Rekkebonus +'+st.pat:'');
+}
 function pick(){
- const t=SYM.map(x=>({...x,w:x.w+(x.s==='🍒'?st.cherry:0)+(x.s==='BUCK'?st.buckW:0)}));
+ const t=SYM.map(x=>({...x,w:x.w+(x.s==='🍒'?st.cherry:0)+(x.s==='BUCK'?st.buckW:0)+(x.s!=='BUCK'&&x.pay>=15?(st.luck||0)*0.4:0)}));
  let r=Math.random()*t.reduce((a,x)=>a+x.w,0);
  for(const x of t){if((r-=x.w)<0)return x}return t[0];
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function spin(){
  if(st.busy||st.inDuel||st.spins<=0)return;
- st.busy=true;st.spins--;hud();$('msg').textContent='';
+ $('contBtn').classList.add('hidden');
+ st.busy=true;st.spins--;
+ const hs=has('horseshoe')?2:1;let luck=0;const notes=[];
+ if(has('fakecoin')&&Math.random()<0.1*hs){st.spins++;luck+=4;notes.push('Falsk mynt: +1 spinn')}
+ if(has('redpepper')&&Math.random()<0.2*hs){luck+=5;notes.push('Rød chili');useUp('redpepper',12)}
+ if(has('greenpepper')&&Math.random()<0.15*hs){luck+=7;notes.push('Grønn chili');useUp('greenpepper',9)}
+ if(has('toytrain')&&st.dead>=2){luck+=5;notes.push('Leketog')}
+ st.luck=luck;hud();$('msg').textContent='';
  for(let i=0;i<9;i++)$('c'+i).classList.remove('win');
  for(let t=0;t<12;t++){for(let i=0;i<9;i++){$('c'+i).textContent=SYM[Math.floor(Math.random()*5)].s}await sleep(70);}
  const res=Array.from({length:9},pick);
  res.forEach((x,i)=>{const c=$('c'+i);c.textContent=x.s==='BUCK'?'💀':x.s;c.dataset.s=x.s});
- let win=0,buck=false;
+ const M=effMult();let win=0,pc=0,buck=false,stain=false;
  for(const L of LINES){
   const [a,b,c]=L.map(i=>res[i]);
   if(a.s===b.s&&b.s===c.s){
    if(a.s==='BUCK'){buck=true;L.forEach(i=>$('c'+i).classList.add('win'));}
-   else{win+=Math.round(a.pay*st.mult);L.forEach(i=>$('c'+i).classList.add('win'));}
-  }else if(a.s==='🍒'&&b.s==='🍒'){win+=Math.round(3*st.mult);}
+   else{pc++;win+=Math.round(a.pay*M)+st.pat;if(a.s==='⭐'||a.s==='7️⃣')stain=true;L.forEach(i=>$('c'+i).classList.add('win'));}
+  }else if(a.s==='🍒'&&b.s==='🍒'){win+=Math.round(3*M);}
  }
+ if(has('stain')&&stain){st.pat+=2;notes.push('Flekk: rekkebonus +2')}
+ if(has('shrooms')&&pc>=3){win=Math.round(win*(1+0.5*(pc-2)));notes.push('Sopp')}
+ if(has('hamsa')&&st.spinNo===0&&win>0){win*=2;notes.push('Hamsa x2')}
+ if(has('luckycat')&&pc>=2){const iv=interest();win+=iv;notes.push('Lykkekatt +'+iv)}
+ if(has('pentacle')&&pc>=2){st.mult+=0.25;notes.push('Pentagram: mult +0,25')}
+ st.spinNo++;st.dead=win>0?0:st.dead+1;st.luck=0;
+ if(buck&&has('bible')){buck=false;notes.push('Bibelen stoppet BUCK');if(Math.random()<0.5)drop('bible')}
  st.coins+=win;hud();
- $('msg').textContent=win?('Gevinst: +'+win):'Ingen gevinst.';
+ $('msg').textContent=(win?'Gevinst: +'+win:'Ingen gevinst.')+(notes.length?' ('+notes.join(', ')+')':'');
  if(buck){await sleep(900);startDuel();st.busy=false;return;}
  st.busy=false;
  if(st.spins<=0)endRound();
@@ -103,28 +155,45 @@ async function spin(){
 function endRound(){
  if(st.coins>=st.quota){
   st.coins-=st.quota;
-  $('msg').innerHTML='Kvoten på '+st.quota+' er betalt. Du lever videre.';
+  const iv=interest();st.coins+=iv;
+  if(has('purse')){st.purse=Math.max(0,+(st.purse-0.03).toFixed(2));if(st.purse<=0)drop('purse');}
+  $('msg').innerHTML='Kvoten på '+st.quota+' er betalt'+(iv?' (+'+iv+' i renter)':'')+'. Du lever videre.';
   hud();setTimeout(openShop,1200);
+ }else if(has('ankh')){
+  drop('ankh');st.spins=2;$('msg').textContent='Ankh reddet deg: 2 ekstra spinn!';hud();
  }else gameOver();
 }
 function gameOver(){
  const r=st.round;if(r>hi())localStorage.setItem('s2a_hi',r);
+ cloudSave(null);
  $('game').classList.add('hidden');$('shop').classList.add('hidden');$('duel').classList.add('hidden');
  $('over').classList.remove('hidden');
  $('overTxt').textContent='Du kom til runde '+r+'. Highscore: '+hi()+'.';hud();
 }
 const ITEMS=[
  {n:'Ekstra spinn +1',c:35,f:()=>{st.extraSpins++}},
- {n:'Kirsebærsjarm (mer 🍒)',c:30,f:()=>{st.cherry+=4;st.charms.push('🍒+')}},
- {n:'Gullkløver (+25% gevinst)',c:50,f:()=>{st.mult+=.25;st.charms.push('☘️')}},
- {n:'Dødningehodet (mer BUCK)',c:45,f:()=>{st.buckW+=2;st.charms.push('💀+')}},
  {n:'Lupe til Dealerens runde',c:25,f:()=>{st.lupes++}}
 ];
+function slotsUsed(){return st.charms.length;}
+function rollOffers(){
+ const pool=CH.filter(c=>c.u<=hi()&&!has(c.id)).sort(()=>Math.random()-0.5);
+ st.offers=pool.slice(0,4).map(c=>c.id);
+}
 function openShop(){
- $('game').classList.add('hidden');$('shop').classList.remove('hidden');renderShop();
+ $('game').classList.add('hidden');$('shop').classList.remove('hidden');rollOffers();renderShop();
 }
 function renderShop(){
  $('shopItems').innerHTML='';
+ (st.offers||[]).forEach(id=>{
+  const c=CH.find(x=>x.id===id);if(!c||has(id))return;
+  const b=document.createElement('button');b.className='btn text-left text-sm';
+  b.textContent='['+c.t+'] '+c.n+' – '+c.c+' mynter · '+c.d;
+  b.disabled=st.coins<c.c||(!c.ns&&slotsUsed()>=MAXSLOTS);
+  b.onclick=()=>{st.coins-=c.c;if(c.buy)c.buy();if(!c.ns)st.charms.push(c.id);st.offers=st.offers.filter(x=>x!==c.id);hud();renderShop();};
+  $('shopItems').appendChild(b);
+ });
+ const rs=document.createElement('button');rs.className='btn text-left text-sm';rs.textContent='Bytt tilbud – 10 mynter';rs.disabled=st.coins<10;
+ rs.onclick=()=>{st.coins-=10;rollOffers();hud();renderShop();};$('shopItems').appendChild(rs);
  ITEMS.forEach(it=>{
   const b=document.createElement('button');b.className='btn text-left';
   b.textContent=it.n+' – '+it.c+' mynter';b.disabled=st.coins<it.c;
@@ -133,7 +202,9 @@ function renderShop(){
  });
 }
 $('nextBtn').onclick=()=>{
- st.round++;st.quota=Math.round(st.quota*1.7);st.spins=6+st.extraSpins;
+ st.round++;st.quota=Math.round(st.quota*1.7);st.spins=6+st.extraSpins;st.spinNo=0;
+ if(st.round>hi())localStorage.setItem('s2a_hi',st.round);
+ cloudSave(snap());
  $('shop').classList.add('hidden');$('game').classList.remove('hidden');
  $('msg').textContent='Runde '+st.round+'. Ny kvote: '+st.quota;hud();
 };
@@ -146,7 +217,7 @@ function reload(){
 }
 function startDuel(){
  st.inDuel=true;
- D={p:3,d:3,turn:'p',mag:[],known:null,pot:Math.max(100,st.quota*2),lup:st.lupes};
+ D={p:3,d:3,turn:'p',mag:[],known:null,pot:Math.round(Math.max(100,st.quota*2)*(st.potMult||1)),lup:st.lupes};
  $('pot').textContent=D.pot;
  $('game').classList.add('hidden');$('duel').classList.remove('hidden');
  $('dmsg').textContent='BUCK BUCK BUCK! Dealeren setter seg ned. Ingen vei ut.';
@@ -195,7 +266,23 @@ document.addEventListener('keydown',e=>{
  if(e.key==='b'||e.key==='B'){if(st&&!st.inDuel&&!st.busy)startDuel();}
  if(e.code==='Space'){e.preventDefault();spin();}
 });
+let savedRun=null;
+async function checkCont(){
+ const d=window.S2A&&S2A.user?await S2A.load('roguelike'):null;
+ if(d&&d.hi>hi())localStorage.setItem('s2a_hi',d.hi);
+ savedRun=d&&d.run?d.run:null;
+ $('contBtn').classList.toggle('hidden',!savedRun||!st||st.busy);
+ if(st)hud();
+}
+$('contBtn').onclick=()=>{
+ if(!savedRun)return;
+ st=Object.assign(newState(),savedRun,{busy:false,inDuel:false});
+ ['over','shop','duel'].forEach(i=>$(i).classList.add('hidden'));
+ $('game').classList.remove('hidden');$('contBtn').classList.add('hidden');
+ $('msg').textContent='Fortsetter runde '+st.round+'.';hud();
+};
 newRun();
+if(window.S2A)S2A.onChange(checkCont);
 </script>
 </body>
 </html>
