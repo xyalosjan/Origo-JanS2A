@@ -15,4 +15,16 @@ function wide(text,color,w){
  s.scale.set(w,w*64/512,1);scene.add(s);return s;
 }
 wide('IKKE SVAR ETTER 666','#b02a1a',2.4).position.set(2.4,2.7,.9);
+
+var _db=window.drawBoards;
+window.drawBoards=function(){
+ _db();
+ var jp=(st&&st.jp)||1,g=patB.c.getContext('2d');
+ g.fillStyle='#0c0a08';g.fillRect(6,136,148,20);
+ g.textAlign='center';g.font='bold 12px Courier New';
+ g.fillStyle=jp>1?'#ffd24a':'#8a7a60';
+ g.fillText('JACKPOT '+jp+'x (x'+(10*jp)+')',80,150);
+ patB.t.needsUpdate=true;
+};
+window.drawBoards();
 })();
