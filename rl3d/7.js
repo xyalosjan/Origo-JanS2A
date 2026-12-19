@@ -539,8 +539,10 @@ roundEnd=async function(won){
   sfx.big();showBanner('DU SLO BUCK!','#7dff9a');coinRain(80);
   toast('Koffert: +'+coins+' mynter, +8 billetter'+(c?' og sjarmen '+c.n:'')+(D.revives===0?' (bonus: ingen defibrillator!)':''),6000);
  }else{
-  const loss=Math.floor(st.coins/2);st.coins-=loss;
-  toast('Dealeren vant. Du mistet '+loss+' mynter.',3500);sfx.fall();
+  if(st.coins>0){const loss=Math.min(st.coins,Math.max(1,Math.floor(st.coins/2)));st.coins-=loss;toast('Dealeren vant. Du mistet '+loss+' mynter.',3500);}
+  else if(st.tickets>0){const loss=Math.min(st.tickets,Math.max(1,Math.floor(st.tickets/2)));st.tickets-=loss;toast('Ingen mynter igjen. Dealeren tok '+loss+' billetter.',3500);}
+  else{const pool=st.charms.concat(st.stash);if(pool.length){const id=pool[Math.floor(Math.random()*pool.length)];const arr=st.charms.includes(id)?st.charms:st.stash;arr.splice(arr.indexOf(id),1);if(typeof rebuildDesk==='function')rebuildDesk();toast('Ingen mynter eller billetter. Dealeren tok satsen «'+cInfo(id).n+'».',4000);}else toast('Dealeren vant. Du hadde ingenting igjen å ta.',3500);}
+  sfx.fall();
  }
  hud();await sleep(won?4200:2600);
  itemSp.p.concat(itemSp.d).forEach(s=>scene.remove(s));itemSp={p:[],d:[]};
