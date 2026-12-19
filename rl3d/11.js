@@ -7,7 +7,7 @@ const K=.62,Z=z=>HL-(HL-z)*K;window.CK=K;window.CZ=Z;
 const LM=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
 const css=document.createElement('style');
 css.textContent="#s2aBtn{top:auto!important;bottom:58px!important;right:14px!important;left:auto!important;opacity:.72;font:12px 'Courier New',monospace!important;background:#000!important;border:2px solid #333!important;border-radius:0!important}#s2aBtn:hover{opacity:1}"+
-"#hud,#debt{top:10px!important;box-shadow:0 0 0 3px #000;}#tutbtn,#helpbtn{bottom:54px!important}";
+"#hud,#debt{top:10px!important;box-shadow:0 0 0 3px #000;}#tutbtn,#helpbtn{bottom:54px!important}.bla{color:#c8c8c8!important}";
 document.head.appendChild(css);
 
 // ---------- 1. skjul gammel butikk/hylle/etiketter ----------
@@ -139,6 +139,9 @@ glb('lucky',root=>{
  store.sig='';syncStore();
 });
 scene.children.forEach(o=>{const p=o.geometry&&o.geometry.parameters;if(o.isMesh&&p&&Math.abs(p.width-.7)<.01&&Math.abs(p.height-.95)<.01&&o.position.x>2)o.position.set(HW-.04,1.75,1.55);});
+{const sb2=new THREE.Box3(new V3(1.3,-1,-.5),new V3(HW+.5,4,1.25)),tb=new THREE.Box3();
+ scene.children.forEach(o=>{if(o.isMesh||o.isLight||o===store.root||!o.children.length)return;tb.setFromObject(o);if(isFinite(tb.min.x)&&sb2.containsBox(tb))o.visible=false;});
+ scene.children.forEach(o=>{if(!o.isMesh&&o.children.length===3&&Math.abs(o.position.z-8.3)<.01&&Math.abs(o.position.x)<.01&&o.children.some(c=>c.geometry&&c.geometry.type==='ConeGeometry'))o.visible=false;});}
 // gammel butikk av
 if(things[2])things[2].off=true;
 setInterval(()=>{try{syncStore();if(store.btn)store.btn.position.y=store.btn.userData.y0??(store.btn.userData.y0=store.btn.position.y);}catch(e){}},250);
@@ -173,6 +176,19 @@ drawBoards();setInterval(drawBoardsX,1500);
 spawnCoins=function(n){slotG.updateMatrixWorld(true);const b=slotG.localToWorld(new V3(0,.8,.55));for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.02,6),coinM);m.position.set(b.x+rnd(-.1,.1),b.y,b.z+rnd(-.2,.2));scene.add(m);parts.push({m,v:new V3(rnd(.6,1.4),rnd(1,2.2),rnd(-.6,.6)),life:2});}};
 try{const _ft=floatText;floatText=function(t,c,x,y,z){if(!(st&&st.duel)&&z<HL-.02&&z>-HL-1)z=Z(z);return _ft.call(this,t,c,x,y,z);};}catch(e){}
 try{const _cr=coinRain;coinRain=function(n){const k=parts.length;_cr(n);for(let i=k;i<parts.length;i++){const m=parts[i].m;if(m&&m.position.z<HL)m.position.z=rnd(NZ+.3,HL-.3);}};}catch(e){}
+
+// ---------- 10b. Blender-modeller som erstatter klossene ----------
+const findG=(x,z,n)=>scene.children.find(o=>!o.isMesh&&o.children.length>=n&&Math.abs(o.position.x-x)<.06&&Math.abs(o.position.z-z)<.06);
+const isBox=o=>o.isMesh&&o.geometry&&o.geometry.type==='BoxGeometry'&&o.material&&o.material.type==='MeshLambertMaterial';
+function swap(g,name,hide){if(!g)return console.warn('mangler gruppe',name);glb(name,m=>{g.children.slice().forEach(c=>{if(c.isMesh&&hide(c))c.visible=false;});g.add(m);});}
+swap(slotG,'slot',isBox);
+swap(tg,'ctable',c=>isBox(c)&&c.material.color.getHex()!==0xd8d0b0);
+swap(findG(-2.15,Z(2.5),5),'atm',isBox);
+try{swap(tkG,'tick',isBox);}catch(e){}
+try{swap(phG,'phone',c=>true);}catch(e){}
+try{swap(toiletG,'toilet',c=>true);}catch(e){}
+swap(scene.children.find(o=>!o.isMesh&&o.children.length===5&&Math.abs(o.position.z-8.3)<.01&&o.children[0].geometry&&o.children[0].geometry.parameters.width===1.9),'btable',c=>isBox(c)&&c.material.color.getHex()===0x2a1c10);
+glb('cell',m=>{scene.add(m);});
 
 // ---------- 11. Buck-rommet: Blender-rekvisitter og lys ----------
 const ZE_=13.2;

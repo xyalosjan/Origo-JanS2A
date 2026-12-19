@@ -262,7 +262,7 @@ loadShells=async function(){
  const a=[];for(let i=0;i<live;i++)a.push(true);for(let i=0;i<blank;i++)a.push(false);
  shellSp.forEach(s=>scene.remove(s));shellSp=[];
  const sorted=a.slice().sort((x,y)=>y-x);
- sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xd0241a:0x9a9a9a,emissive:l?0x550000:0x202020}));m.position.set(-(sorted.length-1)*.1+i*.2,1.02,8.62);scene.add(m);shellSp.push(m);});
+ sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xff1050:0xb4b4b4,emissive:l?0xa00030:0x3a3a3a}));m.position.set(-(sorted.length-1)*.1+i*.2,1.02,8.62);scene.add(m);shellSp.push(m);});
  toast(live+' LIVE (rød) · '+blank+' BLANK (grå)',3200);
  for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
  await sleep(2200);
