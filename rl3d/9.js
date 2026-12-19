@@ -106,4 +106,32 @@ for(let i=0;i<5;i++){B2(.03+(i%2)*.02,.25+i*.09,.02,0x6a0808,-.55+i*.28,2.15-(.1
 // flimring på neon
 const _R=renderer.render;renderer.render=function(a,b){try{const n=performance.now();const k=Math.random()<.02?.3:1;neon.material.color.setRGB(k,.16*k,.1*k);neon2.material.color.copy(neon.material.color);neon3.material.color.copy(neon.material.color);const p=.6+.4*Math.sin(n/260);e1.material.color.setRGB(p,.06,.03);e2.material.color.setRGB(p,.06,.03);}catch(x){}return _R.call(renderer,a,b);};
 })();}catch(e){console.error(e);}
+
+/* hagle: ekstra detaljer */
+try{(function(){
+const Lm=c=>new THREE.MeshLambertMaterial({color:c});
+const add=(g,m,x,y,z,sx,sy,sz,rx,rz)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(sx)o.scale.set(sx,sy,sz);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;gunG.add(o);return o;};
+const steel2=Lm(0x1c1b19),brass=Lm(0xa88a3a),bone=Lm(0xcfc8b0),rust=Lm(0x5a2c14);
+// løpsbånd mellom løp og magasinrør
+[.3,.65,.95].forEach(z=>add(new THREE.CylinderGeometry(.045,.045,.03,10),steel2,0,-.03,z,1,1,1,Math.PI/2));
+// rustflekker
+[[.05,.2],[ -.03,.6],[.02,.85]].forEach(a=>add(new THREE.BoxGeometry(.035,.02,.08),rust,a[0],.03,a[1]+.1));
+// munningsring og rød siktekule
+add(new THREE.CylinderGeometry(.036,.036,.04,10),steel2,0,0,1.1,1,1,1,Math.PI/2);
+const bead=add(new THREE.SphereGeometry(.012,6,5),new THREE.MeshBasicMaterial({color:0xff2a1a}),0,.045,1.08);
+// avtrekkerbøyle og avtrekker
+add(new THREE.BoxGeometry(.012,.05,.16),steel2,0,-.085,-.1);
+add(new THREE.BoxGeometry(.012,.04,.012),brass,0,-.065,-.08);
+// messing i kammeret
+add(new THREE.BoxGeometry(.09,.02,.1),brass,0,.055,.06);
+// patronholder på stokken med røde hagler
+for(let i=0;i<4;i++)add(new THREE.CylinderGeometry(.016,.016,.06,8),Lm(0xb02018),.045,-.01,-.3-i*.07,1,1,1,0,Math.PI/2);
+add(new THREE.BoxGeometry(.015,.04,.3),steel2,.045,-.04,-.43);
+// benvikling på kolben og spiker
+add(new THREE.BoxGeometry(.08,.02,.06),bone,0,.06,-.3);add(new THREE.BoxGeometry(.08,.02,.06),bone,0,.06,-.38);
+// liten hodeskalle hengende fra løpet
+const sk=add(new THREE.SphereGeometry(.03,8,6),bone,.045,-.1,.6,1,1.1,.9);
+add(new THREE.BoxGeometry(.008,.01,.01),Lm(0),.035,-.1,.627);add(new THREE.BoxGeometry(.008,.01,.01),Lm(0),.055,-.1,.627);
+add(new THREE.CylinderGeometry(.003,.003,.06,4),steel2,.045,-.07,.6);
+})();}catch(e){console.error(e);}
 })();
