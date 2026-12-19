@@ -73,10 +73,21 @@ body.inbuck #allCh{display:none}
 `;document.head.appendChild(css);
 const vg=document.createElement('div');vg.id='vig';document.body.appendChild(vg);
 /* knapp: aktiver alle charms */
-const ab=document.createElement('button');ab.id='allCh';ab.textContent='AKTIVER ALLE CHARMS';
-ab.onclick=function(e){e.stopPropagation();if(st.duel)return;const all=CHARMS.map(c=>c.id);st.charms=all.slice();st.stash=[];try{rebuildDesk();hud();drawStore();}catch(x){}try{toast('Alle '+all.length+' charms er aktive.',2200);}catch(x){}};
-document.body.appendChild(ab);
-setInterval(()=>{ab.style.display=(st&&st.duel)?'none':'block';},300);
+
+/* rod knapp pa slotmaskinen: aktiverer alle charms (som i CloverPit sitter den ved spaken) */
+{const bt=new THREE.Group();bt.position.set(.58,.82,.55);slotG.add(bt);
+const plate=new THREE.Mesh(new THREE.CylinderGeometry(.15,.16,.04,16),new THREE.MeshLambertMaterial({color:0x2a2622}));plate.rotation.x=Math.PI/2;bt.add(plate);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.125,.014,6,18),new THREE.MeshLambertMaterial({color:0xb0a070}));ring.position.z=.025;bt.add(ring);
+const cap=new THREE.Mesh(new THREE.CylinderGeometry(.1,.11,.07,16),new THREE.MeshLambertMaterial({color:0xd01010,emissive:0x500000}));cap.rotation.x=Math.PI/2;cap.position.z=.05;bt.add(cap);
+let push=0;
+const btnThing={p:new THREE.Vector3(-1.6,1.0,-2.08),t:()=>'E: Trykk den r\u00f8de knappen (aktiver alle charms)',a:async()=>{
+ if(st.busy||st.duel||st.over||panelOpen())return;push=1;try{sfx.lever();}catch(e){}
+ const all=CHARMS.map(c=>c.id);st.charms=all.slice();st.stash=[];try{rebuildDesk();hud();drawStore();}catch(x){}
+ await sleep(250);
+ for(let i=0;i<deskSprites.length;i++){deskSprites[i].userData.pop=.6;try{sfx.charm();}catch(e){}await sleep(130);}
+ try{toast('Alle '+all.length+' charms er aktivert.',2200);}catch(x){}}};
+things.push(btnThing);
+const _RB=renderer.render;renderer.render=function(a,b){try{push=Math.max(0,push-.06);cap.position.z=.05-.035*Math.min(1,push*4);cap.material.emissive.setRGB(.3+.2*Math.sin(performance.now()/300)+push,0,0);}catch(e){}return _RB.call(renderer,a,b);};}
 /* morkere stemning */
 const _R2=renderer.render;
 const eyeL=new THREE.PointLight(0xff2010,0,3,2);eyeL.position.set(0,.05,.6);dHead.add(eyeL);
