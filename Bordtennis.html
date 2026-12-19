@@ -213,7 +213,7 @@ for(let s of[-1,1]){box(0,TY-.09,s*(TZ-.13),1.4,.1,.035,steel);box(s*.6,TY-.09,0
 box(0,.24,0,1.2,.04,.05,steel);
 const nv=[];for(let x=-.90;x<=.90;x+=.014)nv.push(x,TY,0,x,TY+NETH,0);for(let y=TY;y<=TY+NETH;y+=.014)nv.push(-.9,y,0,.9,y,0);const ng=new T.BufferGeometry();ng.setAttribute('position',new T.Float32BufferAttribute(nv,3));scene.add(new T.LineSegments(ng,new T.LineBasicMaterial({color:0x344048})));
 box(0,TY+NETH,0,1.82,.012,.007,white);for(let s of[-1,1]){cyl(s*.89,TY+.07,0,.008,.18,steel);box(s*.84,TY-.03,0,.17,.025,.04,steel)}
-const ball=mesh(new T.SphereGeometry(R,32,24),new T.MeshPhysicalMaterial({color:0xf9f1dc,roughness:.42,clearcoat:.1}));
+const ball=mesh(new T.SphereGeometry(R,32,24),new T.MeshPhysicalMaterial({color:0xff6a00,emissive:0xff4a00,emissiveIntensity:1.6,roughness:.35,clearcoat:.1}));
 const mark=mesh(new T.RingGeometry(.035,.045,40),new T.MeshBasicMaterial({color:0xffd26e,side:T.DoubleSide,transparent:true,opacity:.8}));mark.rotation.x=-Math.PI/2;
 const v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),up=new T.Vector3(0,1,0);
 function segment(a,b,r1,r2,m,parent){const o=mesh(new T.CylinderGeometry(r2,r1,1,24),m,parent);link(o,a,b);return o}
