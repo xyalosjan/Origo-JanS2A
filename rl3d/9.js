@@ -185,4 +185,44 @@ try{if(st&&st.charms)rebuildDesk();}catch(e){}
 /* dealer: ingen hvit kropp */
 try{(function(){const dk=new THREE.Color(0x24100c),sh=new THREE.Color(0x1c1514);
 dealerG.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshLambertMaterial){const c=o.material.color;const l=(c.r+c.g+c.b)/3;if(l>.45){const big=o.geometry.parameters&&o.geometry.parameters.height>.4&&o.geometry.parameters.width<.4;c.copy(big?sh:dk);if(o.material.emissive)o.material.emissive.setHex(0x050202);}}});})();}catch(e){console.error(e);}
+
+/* buck-rommet: rorlegging, taklampe, sluk, farestriper, plakater, defibrillator */
+try{(function(){
+const LB=c=>new THREE.MeshLambertMaterial({color:c});
+const add=(g,m,x,y,z,rx,ry,rz)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;if(ry)o.rotation.y=ry;if(rz)o.rotation.z=rz;scene.add(o);return o;};
+const cv=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;return t;};
+// rorlegging i taket
+const rustM=LB(0x4a2a1a);
+[-1.9,1.9,-1.2].forEach((x,i)=>{add(new THREE.CylinderGeometry(i==2?.04:.07,i==2?.04:.07,8,8),rustM,x,3.28-(i==2?.05:0),9.1,Math.PI/2);});
+for(let z=6;z<13;z+=1.4)add(new THREE.CylinderGeometry(.09,.09,.08,8),LB(0x2a1a10),-1.9,3.28,z,Math.PI/2);
+add(new THREE.CylinderGeometry(.06,.06,5.2,8),rustM,0,3.2,11.8,0,0,Math.PI/2).rotation.set(0,Math.PI/2,Math.PI/2);
+// hengende lampe over bordet
+const lamp=new THREE.Group();lamp.position.set(0,0,8.3);scene.add(lamp);
+const ch=new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,1.1,4),LB(0x151515));ch.position.y=2.85;lamp.add(ch);
+const sh=new THREE.Mesh(new THREE.ConeGeometry(.32,.26,12,1,true),new THREE.MeshLambertMaterial({color:0x2a3a2a,side:THREE.DoubleSide}));sh.position.y=2.2;lamp.add(sh);
+const bu=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0xffe2a8}));bu.position.y=2.15;lamp.add(bu);
+const sp=new THREE.SpotLight(0xffd8a0,0,6,.9,.6,1.5);sp.position.set(0,2.2,8.3);sp.target.position.set(0,.9,8.3);scene.add(sp);scene.add(sp.target);
+// sluk i gulvet
+const drain=add(new THREE.CircleGeometry(.28,16),new THREE.MeshBasicMaterial({map:cv(64,64,(g,w,h)=>{g.fillStyle='#050505';g.fillRect(0,0,w,h);g.strokeStyle='#3a3a36';g.lineWidth=2;for(let i=1;i<6;i++){g.beginPath();g.moveTo(i*w/6,0);g.lineTo(i*w/6,h);g.stroke();g.beginPath();g.moveTo(0,i*h/6);g.lineTo(w,i*h/6);g.stroke();}})}),0,.012,10.9,-Math.PI/2);
+// farestriper rundt dorkarmen
+const haz=cv(128,16,(g,w,h)=>{for(let i=-2;i<20;i++){g.fillStyle=i%2?'#0a0a0a':'#c8a010';g.beginPath();g.moveTo(i*10,0);g.lineTo(i*10+10,0);g.lineTo(i*10,h);g.lineTo(i*10-10,h);g.fill();}});
+[[-.85,0],[.85,0]].forEach(a=>add(new THREE.PlaneGeometry(.12,2.5),new THREE.MeshBasicMaterial({map:haz}),a[0],1.25,5.12,0,Math.PI));
+add(new THREE.PlaneGeometry(1.82,.12),new THREE.MeshBasicMaterial({map:haz}),0,2.52,5.12,0,Math.PI);
+// plakater paa sidevegg
+const poster=(txt,sub,x,z,ry,col)=>{const t=cv(128,160,(g,w,h)=>{g.fillStyle='#1c1a16';g.fillRect(0,0,w,h);g.strokeStyle=col;g.lineWidth=4;g.strokeRect(4,4,w-8,h-8);g.fillStyle=col;g.font='bold 22px Courier New';g.textAlign='center';g.fillText(txt,w/2,50);g.font='bold 11px Courier New';sub.forEach((s,i)=>g.fillText(s,w/2,84+i*16));g.fillStyle='rgba(0,0,0,.35)';for(let i=0;i<40;i++)g.fillRect(Math.random()*w,Math.random()*h,3,3);});
+ add(new THREE.PlaneGeometry(.55,.7),new THREE.MeshBasicMaterial({map:t,color:0x9a9a9a}),x,1.9,z,0,ry);};
+poster('ADVARSEL',['KUN EN','FORLATER','RUMMET'],-2.58,7.2,Math.PI/2,'#d8b020');
+poster('INGEN',['REFUSJON','INGEN','NAADE'],-2.58,11.2,Math.PI/2,'#d83020');
+poster('ROYK IKKE',['I DETTE','RUMMET'],2.58,12.0,-Math.PI/2,'#d8b020');
+// defibrillator-skap paa hoyre vegg
+const dg=new THREE.Group();dg.position.set(2.55,1.5,6.2);dg.rotation.y=-Math.PI/2;scene.add(dg);
+const dbox=new THREE.Mesh(new THREE.BoxGeometry(.7,.55,.14),LB(0x1e2a1e));dg.add(dbox);
+const dcr=new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),new THREE.MeshBasicMaterial({map:cv(32,32,(g,w,h)=>{g.fillStyle='#0a0a0a';g.fillRect(0,0,w,h);g.fillStyle='#c01818';g.fillRect(12,4,8,24);g.fillRect(4,12,24,8);})}));dcr.position.set(0,.02,.075);dg.add(dcr);
+const dled=new THREE.Mesh(new THREE.SphereGeometry(.025,6,5),new THREE.MeshBasicMaterial({color:0x22ff66}));dled.position.set(.28,.2,.08);dg.add(dled);
+// kabler som henger
+for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.7+i*.15,4),LB(0x0a0a0a));c.position.set(-2.3+i*.08,3.0-(.35+i*.07),12.9);c.rotation.z=.05*i;scene.add(c);}
+// flimring og lyskjegle i duell
+const _R=renderer.render;
+renderer.render=function(a,b){try{const d=st&&st.duel;lamp.visible=true;sp.intensity=d?(Math.random()<.03?1:7+Math.sin(performance.now()/210)):0;bu.material.color.setHex(Math.random()<.03?0x806040:0xffe2a8);dled.material.color.setHex(Math.floor(performance.now()/600)%2?0x22ff66:0x0a4a1a);lamp.rotation.z=Math.sin(performance.now()/1100)*.02;}catch(e){}return _R.call(renderer,a,b);};
+})();}catch(e){console.error(e);}
 })();
