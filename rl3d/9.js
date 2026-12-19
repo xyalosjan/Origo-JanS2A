@@ -74,42 +74,11 @@ body.inbuck #allCh{display:none}
 const vg=document.createElement('div');vg.id='vig';document.body.appendChild(vg);
 /* knapp: aktiver alle charms */
 
-/* rod knapp pa slotmaskinen: aktiverer alle charms (som i CloverPit sitter den ved spaken) */
-{const bt=new THREE.Group();bt.position.set(.58,.82,.55);slotG.add(bt);
-const plate=new THREE.Mesh(new THREE.CylinderGeometry(.15,.16,.04,16),new THREE.MeshLambertMaterial({color:0x2a2622}));plate.rotation.x=Math.PI/2;bt.add(plate);
-const ring=new THREE.Mesh(new THREE.TorusGeometry(.125,.014,6,18),new THREE.MeshLambertMaterial({color:0xb0a070}));ring.position.z=.025;bt.add(ring);
-const cap=new THREE.Mesh(new THREE.CylinderGeometry(.1,.11,.07,16),new THREE.MeshLambertMaterial({color:0xd01010,emissive:0x500000}));cap.rotation.x=Math.PI/2;cap.position.z=.05;bt.add(cap);
-let push=0;
-const btnThing={p:new THREE.Vector3(-1.6,1.0,-2.08),t:()=>'E: Trykk den r\u00f8de knappen (aktiver alle charms)',a:async()=>{
- if(st.busy||st.duel||st.over||panelOpen())return;push=1;try{sfx.lever();}catch(e){}
- const all=CHARMS.map(c=>c.id);st.charms=all.slice();st.stash=[];try{rebuildDesk();hud();drawStore();}catch(x){}
- await sleep(250);
- for(let i=0;i<deskSprites.length;i++){deskSprites[i].userData.pop=.6;try{sfx.charm();}catch(e){}await sleep(130);}
- try{toast('Alle '+all.length+' charms er aktivert.',2200);}catch(x){}}};
-things.push(btnThing);
-const _RB=renderer.render;renderer.render=function(a,b){try{push=Math.max(0,push-.06);cap.position.z=.05-.035*Math.min(1,push*4);cap.material.emissive.setRGB(.3+.2*Math.sin(performance.now()/300)+push,0,0);}catch(e){}return _RB.call(renderer,a,b);};}
 /* morkere stemning */
 const _R2=renderer.render;
 const eyeL=new THREE.PointLight(0xff2010,0,3,2);eyeL.position.set(0,.05,.6);dHead.add(eyeL);
 renderer.render=function(a,b){try{if(st&&!st.duel){scene.fog.far=Math.min(scene.fog.far,9);mask.p.material.color.setScalar(1);eyeL.intensity=0;}
 if(st&&st.duel){const n=performance.now();let k=.3+.12*Math.sin(n/700);const f=Math.sin(n/137)*Math.sin(n/911);if(f>.93)k=.95;else if(Math.random()<.03)k=.08;mask.p.material.color.setScalar(k);eyeL.intensity=k>.8?3:.7+.4*Math.sin(n/300);}}catch(e){}return _R2.call(renderer,a,b);};
-
-/* slotmaskin: ekstra detaljer */
-try{(function(){
-const B2=(w,h,d,c,x,y,z,e)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),e?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);slotG.add(m);return m;};
-// kromramme rundt skjermen
-B2(1.3,.06,.06,0x8a8a80,0,2.2,.55);B2(1.3,.06,.06,0x8a8a80,0,.9,.55);B2(.06,1.36,.06,0x8a8a80,-.65,1.55,.55);B2(.06,1.36,.06,0x8a8a80,.65,1.55,.55);
-// ribber på sidene
-for(let i=0;i<7;i++){B2(.06,.08,1.0,0x3a0c0c,-.8,.6+i*.22,0);B2(.06,.08,1.0,0x3a0c0c,.8,.6+i*.22,0);}
-// rødt neonstrip foran
-const neon=B2(1.35,.04,.04,0xff2a1a,0,.62,.52,true);
-const neon2=B2(.04,1.5,.04,0xff2a1a,-.71,1.45,.52,true);const neon3=B2(.04,1.5,.04,0xff2a1a,.71,1.45,.52,true);
-// myntbrett
-B2(.9,.07,.4,0x1a1210,0,.5,.66);B2(.9,.2,.04,0x2c2622,0,.58,.84);B2(.04,.2,.4,0x2c2622,-.45,.58,.66);B2(.04,.2,.4,0x2c2622,.45,.58,.66);
-for(let i=0;i<5;i++)B2(.14,.02,.14,0xd8b040,-.3+i*.15,.55,.66+((i%2)*.06));
-// flimring på neon
-const _R=renderer.render;renderer.render=function(a,b){try{const n=performance.now();const k=Math.random()<.02?.3:1;neon.material.color.setRGB(k,.16*k,.1*k);neon2.material.color.copy(neon.material.color);neon3.material.color.copy(neon.material.color);}catch(x){}return _R.call(renderer,a,b);};
-})();}catch(e){console.error(e);}
 
 /* hagle: ekstra detaljer */
 try{(function(){
@@ -142,8 +111,8 @@ add(new THREE.CylinderGeometry(.003,.003,.06,4),steel2,.045,-.07,.6);
 /* 3D-charms pa eget bord ved bakveggen (synlig sammen med slotmaskinen) */
 try{(function(){
 toiletG.position.x=1.9;
-const TX=-.9,TZ=-4.55;
-const tg=new THREE.Group();tg.position.set(TX,0,TZ);scene.add(tg);
+const TX=-2.1,TZ=-3.5;
+const tg=new THREE.Group();tg.position.set(TX,0,TZ);tg.rotation.y=Math.PI/2;scene.add(tg);window.charmTable=tg;
 const LM=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e===undefined?0:e});
 const bx=(w,h,d,c,x,y,z,p,e)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),LM(c,e));m.position.set(x,y,z);(p||tg).add(m);return m;};
 bx(2.5,.1,.85,0x3a2412,0,.85,0);               // bordplate
@@ -181,12 +150,12 @@ const ham=(eye)=>function(g){const sk=0x9a3a30;g.add(bx(.12,.12,.04,sk,0,.1,0,g,
 MK.hamsa=ham(false);
 function mk(id){const g=new THREE.Group();const base=cyl(.1,.12,.03,0x1a0e08,.015,0,10);g.add(base);const inner=new THREE.Group();inner.position.y=.03;g.add(inner);try{(MK[id]||MK.skullc)(inner);}catch(e){}inner.scale.set(1.5,1.5,1.5);g.userData.inner=inner;return g;}
 rebuildDesk=function(){deskSprites.forEach(s=>scene.remove(s));deskSprites=[];
- st.charms.forEach((id,i)=>{const g=mk(id);const row=i<7?0:1,col=i%7;const bx_=TX-1.05+col*.35;const by=row?.9:1.07;const bz=TZ+(row?.2:-.18);g.position.set(bx_,by,bz);g.userData.id=id;g.userData.base=by;g.userData.pop=0;g.userData.ph=Math.random()*6;scene.add(g);deskSprites.push(g);});
+ st.charms.forEach((id,i)=>{const g=mk(id);const row=i<7?0:1,col=i%7;const by=row?.9:1.07;tg.updateMatrixWorld(true);g.position.copy(tg.localToWorld(new THREE.Vector3(-1.05+col*.35,by,row?.2:-.18)));g.userData.id=id;g.userData.base=by;g.userData.pop=0;g.userData.ph=Math.random()*6;scene.add(g);deskSprites.push(g);});
  try{if(window.__charmHint)window.__charmHint();}catch(e){}};
 const _R9=renderer.render;
 renderer.render=function(a,b){try{const n=performance.now();let act=null;
  deskSprites.forEach(s=>{const u=s.userData;if(!u.inner)return;u.inner.rotation.y+=.01;const k=u.pop>0?Math.min(1,u.pop/.6):0;const sc=1.5*(1+.4*k);u.inner.scale.set(sc,sc,sc);u.inner.children.forEach(c=>{if(c.material&&c.material.emissive)c.material.emissiveIntensity=1+k*3;});if(k>0)act=s;});
- if(act){const k=Math.min(1,act.userData.pop/.6);actL.position.set(act.position.x,act.position.y+.4,act.position.z+.3);actL.intensity=7*k;}else actL.intensity=0;
+ if(act){const k=Math.min(1,act.userData.pop/.6);actL.position.set(act.position.x+.35,act.position.y+.4,act.position.z);actL.intensity=7*k;}else actL.intensity=0;
  cand.forEach((f,i)=>{f.scale.setScalar(.8+.4*Math.sin(n/90+i*3)+.2*Math.random());});tl.intensity=2+.5*Math.sin(n/130)+(Math.random()<.04?-.8:0);
  tg.visible=!(st&&st.duel);deskSprites.forEach(s=>s.visible=tg.visible);actL.visible=tg.visible;
 }catch(e){}return _R9.call(renderer,a,b);};
@@ -213,27 +182,10 @@ const ch=new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,1.1,4),LB(0x151515));
 const sh=new THREE.Mesh(new THREE.ConeGeometry(.32,.26,12,1,true),new THREE.MeshLambertMaterial({color:0x2a3a2a,side:THREE.DoubleSide}));sh.position.y=2.2;lamp.add(sh);
 const bu=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0xffe2a8}));bu.position.y=2.15;lamp.add(bu);
 const sp=new THREE.SpotLight(0xffd8a0,0,6,.9,.6,1.5);sp.position.set(0,2.2,8.3);sp.target.position.set(0,.9,8.3);scene.add(sp);scene.add(sp.target);
-// sluk i gulvet
-const drain=add(new THREE.CircleGeometry(.28,16),new THREE.MeshBasicMaterial({map:cv(64,64,(g,w,h)=>{g.fillStyle='#050505';g.fillRect(0,0,w,h);g.strokeStyle='#3a3a36';g.lineWidth=2;for(let i=1;i<6;i++){g.beginPath();g.moveTo(i*w/6,0);g.lineTo(i*w/6,h);g.stroke();g.beginPath();g.moveTo(0,i*h/6);g.lineTo(w,i*h/6);g.stroke();}})}),0,.012,10.9,-Math.PI/2);
-// farestriper rundt dorkarmen
-const haz=cv(128,16,(g,w,h)=>{for(let i=-2;i<20;i++){g.fillStyle=i%2?'#0a0a0a':'#c8a010';g.beginPath();g.moveTo(i*10,0);g.lineTo(i*10+10,0);g.lineTo(i*10,h);g.lineTo(i*10-10,h);g.fill();}});
-[[-.85,0],[.85,0]].forEach(a=>add(new THREE.PlaneGeometry(.12,2.5),new THREE.MeshBasicMaterial({map:haz}),a[0],1.25,5.12,0,Math.PI));
-add(new THREE.PlaneGeometry(1.82,.12),new THREE.MeshBasicMaterial({map:haz}),0,2.52,5.12,0,Math.PI);
-// plakater paa sidevegg
-const poster=(txt,sub,x,z,ry,col)=>{const t=cv(128,160,(g,w,h)=>{g.fillStyle='#1c1a16';g.fillRect(0,0,w,h);g.strokeStyle=col;g.lineWidth=4;g.strokeRect(4,4,w-8,h-8);g.fillStyle=col;g.font='bold 22px Courier New';g.textAlign='center';g.fillText(txt,w/2,50);g.font='bold 11px Courier New';sub.forEach((s,i)=>g.fillText(s,w/2,84+i*16));g.fillStyle='rgba(0,0,0,.35)';for(let i=0;i<40;i++)g.fillRect(Math.random()*w,Math.random()*h,3,3);});
- add(new THREE.PlaneGeometry(.55,.7),new THREE.MeshBasicMaterial({map:t,color:0x9a9a9a}),x,1.9,z,0,ry);};
-poster('ADVARSEL',['KUN EN','FORLATER','RUMMET'],-2.58,7.2,Math.PI/2,'#d8b020');
-poster('INGEN',['REFUSJON','INGEN','NAADE'],-2.58,11.2,Math.PI/2,'#d83020');
-poster('ROYK IKKE',['I DETTE','RUMMET'],2.58,12.0,-Math.PI/2,'#d8b020');
-// defibrillator-skap paa hoyre vegg
-const dg=new THREE.Group();dg.position.set(2.55,1.5,6.2);dg.rotation.y=-Math.PI/2;scene.add(dg);
-const dbox=new THREE.Mesh(new THREE.BoxGeometry(.7,.55,.14),LB(0x1e2a1e));dg.add(dbox);
-const dcr=new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),new THREE.MeshBasicMaterial({map:cv(32,32,(g,w,h)=>{g.fillStyle='#0a0a0a';g.fillRect(0,0,w,h);g.fillStyle='#c01818';g.fillRect(12,4,8,24);g.fillRect(4,12,24,8);})}));dcr.position.set(0,.02,.075);dg.add(dcr);
-const dled=new THREE.Mesh(new THREE.SphereGeometry(.025,6,5),new THREE.MeshBasicMaterial({color:0x22ff66}));dled.position.set(.28,.2,.08);dg.add(dled);
 // kabler som henger
 for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.7+i*.15,4),LB(0x0a0a0a));c.position.set(-2.3+i*.08,3.0-(.35+i*.07),12.9);c.rotation.z=.05*i;scene.add(c);}
 // flimring og lyskjegle i duell
 const _R=renderer.render;
-renderer.render=function(a,b){try{const d=st&&st.duel;lamp.visible=true;sp.intensity=d?(Math.random()<.03?1:7+Math.sin(performance.now()/210)):0;bu.material.color.setHex(Math.random()<.03?0x806040:0xffe2a8);dled.material.color.setHex(Math.floor(performance.now()/600)%2?0x22ff66:0x0a4a1a);lamp.rotation.z=Math.sin(performance.now()/1100)*.02;}catch(e){}return _R.call(renderer,a,b);};
+renderer.render=function(a,b){try{const d=st&&st.duel;lamp.visible=false;sp.intensity=d?(Math.random()<.03?1:7+Math.sin(performance.now()/210)):0;bu.material.color.setHex(Math.random()<.03?0x806040:0xffe2a8);lamp.rotation.z=Math.sin(performance.now()/1100)*.02;}catch(e){}return _R.call(renderer,a,b);};
 })();}catch(e){console.error(e);}
 })();
