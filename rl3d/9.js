@@ -5,11 +5,11 @@ const NM={cat:'Skjelettkatten',food:'Råttent hermetikk',fcoin:'Dødsmynten',sho
 CHARMS.forEach(c=>{if(NM[c.id])c.n=NM[c.id];});
 const PIC={};let loaded=0;const ids=Object.keys(IMG);
 function frame(id){
- const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');const col=RAR(cInfo(id).cost)[0];
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');const col=RAR(cInfo(id))[0];
  const gr=g.createLinearGradient(0,0,0,96);gr.addColorStop(0,'#2a0f14');gr.addColorStop(1,'#080406');g.fillStyle=gr;g.fillRect(4,4,88,88);
  const rg=g.createRadialGradient(48,44,6,48,48,52);rg.addColorStop(0,col+'88');rg.addColorStop(1,col+'00');g.fillStyle=rg;g.fillRect(4,4,88,88);
  g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.ellipse(48,84,26,5,0,0,Math.PI*2);g.fill();
- if(PIC[id]&&PIC[id].complete){g.imageSmoothingEnabled=true;g.drawImage(PIC[id],8,6,80,80);}
+ const bid=String(id).split('~')[0];if(PIC[bid]&&PIC[bid].complete){g.imageSmoothingEnabled=true;g.drawImage(PIC[bid],8,6,80,80);}else if(!PIC[bid]){g.font='56px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(cInfo(id).e,48,50);}
  g.fillStyle='rgba(120,0,0,.18)';g.beginPath();g.moveTo(4,4);g.lineTo(50,4);g.lineTo(4,50);g.fill();
  g.strokeStyle=col;g.lineWidth=4;g.strokeRect(4,4,88,88);g.strokeStyle='#000';g.lineWidth=2;g.strokeRect(2,2,92,92);
  return c;}
@@ -149,7 +149,7 @@ MK.hamsa=function(g){const f=MK.hamsa._f;};
 const ham=(eye)=>function(g){const sk=0x9a3a30;g.add(bx(.12,.12,.04,sk,0,.1,0,g,0x2a0806));for(let i=0;i<5;i++)bx(.025,.09+(i===2?.03:0),.035,sk,-.05+i*.025,.2+(i===2?.015:0),0,g,0x2a0806);const th=bx(.03,.07,.035,sk,-.085,.12,0,g,0x2a0806);th.rotation.z=.6;};
 MK.hamsa=ham(false);
 window.mkCharm=function(id){return mk(id);};
-function mk(id){const g=new THREE.Group();const base=cyl(.1,.12,.03,0x1a0e08,.015,0,10);g.add(base);const inner=new THREE.Group();inner.position.y=.03;g.add(inner);try{(MK[id]||MK.skullc)(inner);}catch(e){}inner.scale.set(1.5,1.5,1.5);g.userData.inner=inner;return g;}
+function mk(id){id=String(id).split('~')[0];const g=new THREE.Group();const base=cyl(.1,.12,.03,0x1a0e08,.015,0,10);g.add(base);const inner=new THREE.Group();inner.position.y=.03;g.add(inner);try{(MK[id]||(q=>{const s=emojiSprite(cInfo(id).e,.17);s.position.y=.1;q.add(s);}))(inner);}catch(e){}inner.scale.set(1.5,1.5,1.5);g.userData.inner=inner;return g;}
 rebuildDesk=function(){deskSprites.forEach(s=>scene.remove(s));deskSprites=[];
  st.charms.forEach((id,i)=>{const g=mk(id);const row=i<7?0:1,col=i%7;const by=row?.9:1.07;tg.updateMatrixWorld(true);g.position.copy(tg.localToWorld(new THREE.Vector3(-1.05+col*.35,by,row?.2:-.18)));g.userData.id=id;g.userData.base=by;g.userData.pop=0;g.userData.ph=Math.random()*6;scene.add(g);deskSprites.push(g);});
  try{if(window.__charmHint)window.__charmHint();}catch(e){}};

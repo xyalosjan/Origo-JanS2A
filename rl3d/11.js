@@ -112,12 +112,13 @@ function buy(i){if(st.busy||st.duel||st.over||panelOpen())return;const id=st.off
 function reroll(){if(st.busy||st.duel||st.over||panelOpen())return;const p=RRC();
  if(st.coins<p){sfx.no();toast('Nytt utvalg koster '+p+' mynter.',2000);return;}
  st.coins-=p;st.rrN++;restock();sfx.lever();hud();toast('Nytt utvalg',1200);}
-const tierOf=id=>{const c=cInfo(id);return c.rn||(typeof RAR==='function'?(RAR(c.cost)||{}).n:'')||'';};
+const tierOf=id=>{const c=cInfo(id);return ((RAR(c)||[])[1]||'')+(c.tn?' \u2022 Trait: '+c.tn:'');};
 function drawPlate(pl,txt,col){const g=pl.c.getContext('2d');g.fillStyle='#050505';g.fillRect(0,0,128,32);g.font="bold 24px 'Courier New',monospace";g.textAlign='center';g.textBaseline='middle';
  g.shadowColor=col;g.shadowBlur=8;g.fillStyle=col;g.fillText(txt,64,17);pl.t.needsUpdate=true;}
 function syncStore(){if(!store.root)return;const sig=st.offers.join(',')+'|'+st.tickets+'|'+st.coins+'|'+RRC();if(sig===store.sig)return;store.sig=sig;
  for(let i=0;i<4;i++){const s=store.slots[i];if(!s)continue;const id=st.offers[i];
-  if(s.id!==id){if(s.g){s.n.remove(s.g);s.g=null;}s.id=id;if(id){try{const g=window.mkCharm?mkCharm(id):null;if(g){g.position.set(0,0,0);g.scale.setScalar(.62);g.position.y=.02;s.n.add(g);s.g=g;}}catch(e){console.error(e);}}}
+  if(s.id!==id){if(s.g){s.n.remove(s.g);s.g=null;}s.id=id;if(id){try{const g=window.mkCharm?mkCharm(id):null;if(g){g.position.set(0,0,0);g.scale.setScalar(.62);g.position.y=.02;s.n.add(g);s.g=g;try{window.addAura&&addAura(g,id);}catch(e){}}}catch(e){console.error(e);}}}
+  if(id&&s.g&&!s.g.userData.aura&&window.addAura){try{addAura(s.g,id);}catch(e){}}
   if(id){const pr=price(id);drawPlate(store.plates[i],pr+' \u2618',st.tickets>=pr?'#7dff6a':'#ff9a2a');}else drawPlate(store.plates[i],'SOLGT','#555');}
  drawPlate(store.plates[4],RRC()+' \u03a6',st.coins>=RRC()?'#ffd24a':'#ff6a3a');}
 glb('lucky',root=>{

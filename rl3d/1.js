@@ -48,28 +48,29 @@ function sprite(g,k,cx,cy,s){
  for(let y=0;y<8;y++)for(let x=0;x<8;x++){const ch=a[y][x];if(ch!=='.'){g.fillStyle=PAL[ch];g.fillRect(x0+x*s,y0+y*s,s,s);}}
 }
 const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+window.RTIERS=[{n:'Vanlig',c:'#9aa48a'},{n:'Uvanlig',c:'#6ad46a'},{n:'Sjelden',c:'#5aa8ff'},{n:'Legendarisk',c:'#ffd24a'},{n:'Mystisk',c:'#d05aff'}];
 const CHARMS=[
- {id:'cat',e:'🐱',n:'Lucky Cat',cost:3,d:'Når 3+ mønstre treffer i ett spinn, tjener du mynter lik renten din.'},
- {id:'food',e:'🥫',n:'Kattemat',cost:4,d:'+2 spinn per runde.'},
- {id:'fcoin',e:'🪙',n:'Falsk mynt',cost:2,d:'Tilfeldig (10 %): +1 ekstra spinn og Luck +4 i det spinnet.'},
- {id:'shoe',e:'🐴',n:'Hestesko',cost:3,d:'Sjarmer som utløses tilfeldig, utløses dobbelt så ofte.'},
- {id:'pepper',e:'🌶️',n:'Grønn pepper',cost:2,d:'Tilfeldig (15 %): Luck +7 i dette spinnet.'},
- {id:'d4',e:'🎲',n:'D4',cost:2,d:'Tilfeldig (30 %): omkast alle symboler utenfor mønstre.'},
- {id:'clover',e:'🍀',n:'Kløverbilde',cost:3,d:'Kløver er permanent verdt +2 mer.'},
- {id:'bellp',e:'🔔',n:'Klokkebilde',cost:3,d:'Bjeller dukker opp oftere.'},
- {id:'purse',e:'👛',n:'Bestemors pung',cost:3,d:'Renten øker med +5 prosentpoeng.'},
- {id:'hamsa',e:'🪬',n:'Hamsa',cost:3,d:'Mønstre utløses to ganger i første spinn av hver runde.'},
- {id:'rhamsa',e:'🧿',n:'Snudd Hamsa',cost:3,d:'Luck +7 i siste spinn av hver runde.'},
- {id:'skullc',e:'☠️',n:'Dødningehodet',cost:4,d:'Hodeskallen dukker opp oftere. Tre på rad starter Dealerens runde.'},
- {id:'ring',e:'💍',n:'Diamantring',cost:5,d:'Diamanter er verdt dobbelt.'},
- {id:'basket',e:'🧺',n:'Kirsebærkurv',cost:2,d:'Kirsebær dukker opp oftere og er verdt +1.'}
+ {id:'cat',e:'🐱',n:'Lucky Cat',cost:1,r:0,d:'Når 3+ mønstre treffer i ett spinn, tjener du mynter lik renten din.'},
+ {id:'food',e:'🥫',n:'Kattemat',cost:4,r:1,d:'+2 spinn per runde.'},
+ {id:'fcoin',e:'🪙',n:'Falsk mynt',cost:1,r:0,d:'Tilfeldig (10 %): +1 ekstra spinn og Luck +4 i det spinnet.'},
+ {id:'shoe',e:'🐴',n:'Hestesko',cost:3,r:0,d:'Sjarmer som utløses tilfeldig, utløses dobbelt så ofte.'},
+ {id:'pepper',e:'🌶️',n:'Grønn pepper',cost:2,r:0,d:'Tilfeldig (15 %): Luck +7 i dette spinnet.'},
+ {id:'d4',e:'🎲',n:'D4',cost:2,r:0,d:'Tilfeldig (30 %): omkast alle symboler utenfor mønstre.'},
+ {id:'clover',e:'🍀',n:'Kløverbilde',cost:3,r:1,d:'Kløver er permanent verdt +2 mer.'},
+ {id:'bellp',e:'🔔',n:'Klokkebilde',cost:3,r:1,d:'Bjeller dukker opp oftere.'},
+ {id:'purse',e:'👛',n:'Bestemors pung',cost:2,r:0,d:'Renten øker med +5 prosentpoeng.'},
+ {id:'hamsa',e:'🪬',n:'Hamsa',cost:2,r:1,d:'Mønstre utløses to ganger i første spinn av hver runde.'},
+ {id:'rhamsa',e:'🧿',n:'Snudd Hamsa',cost:3,r:0,d:'Luck +7 i siste spinn av hver runde.'},
+ {id:'skullc',e:'☠️',n:'Dødningehodet',cost:3,r:1,d:'Hodeskallen dukker opp oftere. Tre på rad starter Dealerens runde.'},
+ {id:'ring',e:'💍',n:'Diamantring',cost:4,r:2,d:'Diamanter er verdt dobbelt.'},
+ {id:'basket',e:'🧺',n:'Kirsebærkurv',cost:2,r:0,d:'Kirsebær dukker opp oftere og er verdt +1.'}
 ];
-const cInfo=id=>CHARMS.find(c=>c.id===id);
+const cInfo=id=>CHARMS.find(c=>c.id===id)||CHARMS.find(c=>c.id===String(id).split('~')[0]);
 const debtFor=n=>[40,80,140,230,370,580,900][n-1]||Math.round(900*Math.pow(1.6,n-7));
 
 let st,D,grid=['c','l','v','b','d','c','l','v','b'],winCells=[],spinning=[false,false,false],pulse=0;
 const hi=()=>+localStorage.getItem('s2a_hi')||1;
-const has=id=>st.charms.includes(id);
+const has=id=>st.charms.some(x=>x===id||String(x).split('~')[0]===id);
 const roundSpins=()=>7+(has('food')?2:0);
 const rate=()=>.07+(has('purse')?.05:0);
 const interest=()=>Math.min(12,Math.floor(st.coins*rate()));

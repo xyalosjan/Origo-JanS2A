@@ -6,7 +6,7 @@ const sl2=label('BUTIKK','#ffb347',1.2);sl2.position.set(1.7,2.35,-3.0);
 const stLight=new THREE.PointLight(0xffa040,3,4,2);stLight.position.set(1.3,1.6,-3.0);scene.add(stLight);
 function drawStore(){const g=storeC.getContext('2d');g.fillStyle='#1a0f24';g.fillRect(0,0,96,88);g.textAlign='center';
  for(let i=0;i<3;i++){const o=st.offers[i];g.fillStyle='#2a1a3a';g.fillRect(4+i*30,6,28,52);
-  if(o){g.strokeStyle=RAR(cInfo(o).cost)[0];g.lineWidth=1;g.strokeRect(4.5+i*30,6.5,27,51);drawPix(g,o,6+i*30,12,2);g.fillStyle='#ffd24a';g.font='bold 9px Courier New';g.fillText(cInfo(o).cost+'\ud83c\udf9f',18+i*30,54);}}
+  if(o){g.strokeStyle=RAR(cInfo(o))[0];g.lineWidth=1;g.strokeRect(4.5+i*30,6.5,27,51);drawPix(g,o,6+i*30,12,2);g.fillStyle='#ffd24a';g.font='bold 9px Courier New';g.fillText(cInfo(o).cost+'\ud83c\udf9f',18+i*30,54);}}
  g.fillStyle='#ffd24a';g.font='bold 10px Courier New';g.fillText('E = HANDLE',48,78);storeT.needsUpdate=true;}
 
 const drG=grp(2.15,0,-.5,-Math.PI/2);

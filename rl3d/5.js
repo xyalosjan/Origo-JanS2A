@@ -77,7 +77,7 @@ things.push({p:new THREE.Vector3(-1.6,1.2,.6),t:()=>'E: Kj\u00f8p billett ('+pri
 
 const rS=canvasPlane(.7,.95,112,152,2.46,1.9,-4.15,-Math.PI/2);
 {const g=rS.c.getContext('2d');g.fillStyle='#b9a37a';g.fillRect(0,0,112,152);g.strokeStyle='#5a4a2a';g.lineWidth=3;g.strokeRect(3,3,106,146);g.fillStyle='#3a2a14';g.font='bold 16px Courier New';g.textAlign='center';g.fillText('RARITET',56,26);
- [['Vanlig','#6c7a62'],['Uvanlig','#2f9e2f'],['Sjelden','#1d6fa5'],['Legendarisk','#c8861a']].forEach((r,i)=>{g.fillStyle=r[1];g.fillRect(14,44+i*26,10,10);g.font='bold 13px Courier New';g.textAlign='left';g.fillText(r[0],30,54+i*26);});rS.t.needsUpdate=true;}
+ [['Vanlig','#6c7a62'],['Uvanlig','#2f9e2f'],['Sjelden','#1d6fa5'],['Legendarisk','#c8861a'],['Mystisk','#a03ad0']].forEach((r,i)=>{g.fillStyle=r[1];g.fillRect(14,40+i*22,10,10);g.font='bold 13px Courier New';g.textAlign='left';g.fillText(r[0],30,50+i*22);});rS.t.needsUpdate=true;}
 const lcl=label('LYKKESJARMER','#e8c87a',1.5);lcl.position.set(1.8,2.85,-3.0);
 const grf=label('IKKE SVAR ETTER 666','#b02a1a',2.2);grf.position.set(2.4,2.7,.9);
 const cam=grp(2.3,3.0,-4.7,-Math.PI/2+.4);box(.3,.18,.45,L(0x2a2a2a),0,0,0,cam);box(.1,.1,.2,B(0xff1010),0,0,.3,cam);

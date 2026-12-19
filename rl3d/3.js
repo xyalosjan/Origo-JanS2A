@@ -17,9 +17,9 @@ const CART={
 const _gridCache={};
 function charmGrid(id){if(_gridCache[id])return _gridCache[id];const half=CART[id]||CART.fcoin;const rows=half.map(r=>r+r.split('').reverse().join(''));const top=Math.floor((12-rows.length)/2);const out=[];for(let i=0;i<top;i++)out.push('.'.repeat(12));rows.forEach(r=>out.push(r));while(out.length<12)out.push('.'.repeat(12));return _gridCache[id]=out;}
 function drawPix(g,id,x,y,s){const rows=charmGrid(id);for(let j=0;j<12;j++)for(let i=0;i<12;i++){const ch=rows[j][i];if(ch!=='.'){g.fillStyle=CPAL[ch];g.fillRect(x+i*s,y+j*s,s,s);}}}
-const RAR=c=>c>=5?['#ffd24a','Legendarisk']:c>=4?['#5aa8ff','Sjelden']:c>=3?['#6ad46a','Uvanlig']:['#9aa48a','Vanlig'];
+const RAR=c=>{if(c&&typeof c==='object'){if(c.r!=null&&window.RTIERS)return[RTIERS[c.r].c,RTIERS[c.r].n];c=c.cost;}return RAR0(c);};const RAR0=c=>c>=5?['#ffd24a','Legendarisk']:c>=4?['#5aa8ff','Sjelden']:c>=3?['#6ad46a','Uvanlig']:['#9aa48a','Vanlig'];
 const _iconC={},_iconU={};
-function charmCanvas(id){if(_iconC[id])return _iconC[id];const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');const col=RAR(cInfo(id).cost)[0];
+function charmCanvas(id){if(_iconC[id])return _iconC[id];const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');const col=RAR(cInfo(id))[0];
  const gr=g.createLinearGradient(0,0,0,96);gr.addColorStop(0,'#2a1a3a');gr.addColorStop(1,'#0e0814');g.fillStyle=gr;g.fillRect(4,4,88,88);
  const rg=g.createRadialGradient(48,44,6,48,48,52);rg.addColorStop(0,col+'66');rg.addColorStop(1,col+'00');g.fillStyle=rg;g.fillRect(4,4,88,88);
  g.fillStyle='rgba(0,0,0,.5)';g.beginPath();g.ellipse(48,82,24,5,0,0,Math.PI*2);g.fill();
@@ -37,13 +37,13 @@ const coinG=new THREE.CylinderGeometry(.06,.06,.02,6);
 function coinRain(n){for(let i=0;i<n;i++){const m=new THREE.Mesh(coinG,coinM);m.position.set(rnd(-1.3,1.3),rnd(3,3.3),rnd(-3,3));scene.add(m);parts.push({m,v:new THREE.Vector3(rnd(-.4,.4),rnd(-1,0),rnd(-.4,.4)),life:2.6});}}
 function showBanner(t,col){const b=$('banner');b.textContent=t;b.style.color=col;b.style.display='block';b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');clearTimeout(showBanner.t);showBanner.t=setTimeout(()=>{b.style.display='none';},2600);}
 async function bigWin(t){const T=TIERS[t],txt=T[0],col=T[1],n=T[2];showBanner(txt,col);winFlash=2.2+t;for(let i=0;i<=t;i++)setTimeout(sfx.big,i*260);coinRain(n*2);shake=Math.max(shake,.05+t*.03);for(let i=0;i<4+t*2;i++){flash(.5,i%2?col:'#ffffff');await sleep(120);}}
-const ACTIVE_MAX=6,STASH_MAX=8;
+let ACTIVE_MAX=6;const STASH_MAX=8;
 const owns=id=>st.charms.includes(id)||st.stash.includes(id);
 const sellPrice=id=>Math.max(1,Math.floor(cInfo(id).cost/2));
 function sellCharm(id,from){const a=st[from],i=a.indexOf(id);if(i<0)return;a.splice(i,1);st.tickets+=sellPrice(id);sfx.coin();toast('Solgte '+cInfo(id).n+' for '+sellPrice(id)+' billetter',2200);rebuildDesk();hud();}
 function stashCharm(id){const i=st.charms.indexOf(id);if(i<0||st.stash.length>=STASH_MAX)return;st.charms.splice(i,1);st.stash.push(id);sfx.click();rebuildDesk();hud();}
 function unstashCharm(id){const i=st.stash.indexOf(id);if(i<0||st.charms.length>=ACTIVE_MAX)return;st.stash.splice(i,1);st.charms.push(id);sfx.charm();rebuildDesk();hud();}
-function charmCard(id,btns){const c=cInfo(id),r=RAR(c.cost);const d=document.createElement('div');d.className='card';d.style.display='flex';d.style.gap='10px';d.style.alignItems='center';d.style.borderColor=r[0];
+function charmCard(id,btns){const c=cInfo(id),r=RAR(c);const d=document.createElement('div');d.className='card';d.style.display='flex';d.style.gap='10px';d.style.alignItems='center';d.style.borderColor=r[0];
  d.innerHTML='<img src="'+charmURL(id)+'" style="width:72px;height:72px;image-rendering:pixelated;flex:none"><div style="flex:1"><b>'+c.n+'</b> <span style="color:'+r[0]+';font-size:12px">'+r[1]+'</span><br><span style="font-size:13px;color:#b8a98a">'+c.d+'</span></div>';
  const col=document.createElement('div');col.style.display='flex';col.style.flexDirection='column';
  btns.forEach(b=>{const x=document.createElement('button');x.className='btn';x.textContent=b.t;x.disabled=!!b.off;x.onclick=b.f;col.appendChild(x);});d.appendChild(col);return d;}
