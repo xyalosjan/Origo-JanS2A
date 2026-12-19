@@ -38,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Cour
 @keyframes pop{0%{transform:translateX(-50%) scale(.3);opacity:0}60%{transform:translateX(-50%) scale(1.25);opacity:1}100%{transform:translateX(-50%) scale(1)}}
 #banner.pop{animation:pop .5s ease-out}
 </style>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth.js"></script>
 </head>
@@ -56,8 +56,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Cour
 <p><b id="startTxt">Klikk for å starte</b></p></div>
 <script type="module">
 import * as T from 'three';
-window.THREE=T;
-const parts=['rl3d/1.js','rl3d/2.js','rl3d/3.js','rl3d/4.js','rl3d/5.js','rl3d/6.js','rl3d/7.js','rl3d/8.js','rl3d/9.js','rl3d/10.js'];
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+window.THREE=T;window.GLTFLoader=GLTFLoader;
+const parts=['rl3d/1.js','rl3d/2.js','rl3d/3.js','rl3d/4.js','rl3d/5.js','rl3d/6.js','rl3d/7.js','rl3d/8.js','rl3d/9.js','rl3d/10.js','rl3d/11.js'];
 (function load(i){
  if(i>=parts.length)return;
  const s=document.createElement('script');s.src=parts[i]+'?v='+Date.now();

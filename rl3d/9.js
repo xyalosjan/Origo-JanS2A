@@ -32,7 +32,7 @@ function startSplit(){
   piv.add(me);return piv;};
  const L=mk(-1),R=mk(1);g.add(L,R);
  const seam=new THREE.Mesh(new THREE.PlaneGeometry(.5,2*HL),new THREE.MeshBasicMaterial({color:0xff3a0a}));seam.rotation.x=-Math.PI/2;seam.position.y=-.4;g.add(seam);
- scene.add(g);sp={g,L,R,seam,t0:performance.now(),y0:camera.position.y};}
+ g.position.z=window.CZ?CZ(0):0;g.scale.z=window.CK||1;scene.add(g);sp={g,L,R,seam,t0:performance.now(),y0:camera.position.y};}
 function endSplit(){if(sp){scene.remove(sp.g);sp=null;glow.intensity=0;}}
 const _R=renderer.render.bind(renderer);
 renderer.render=function(a,b){
@@ -78,7 +78,7 @@ const vg=document.createElement('div');vg.id='vig';document.body.appendChild(vg)
 const _R2=renderer.render;
 const eyeL=new THREE.PointLight(0xff2010,0,3,2);eyeL.position.set(0,.05,.6);dHead.add(eyeL);
 renderer.render=function(a,b){try{if(st&&!st.duel){scene.fog.far=Math.min(scene.fog.far,9);mask.p.material.color.setScalar(1);eyeL.intensity=0;}
-if(st&&st.duel){const n=performance.now();let k=.3+.12*Math.sin(n/700);const f=Math.sin(n/137)*Math.sin(n/911);if(f>.93)k=.95;else if(Math.random()<.03)k=.08;mask.p.material.color.setScalar(k);eyeL.intensity=k>.8?3:.7+.4*Math.sin(n/300);}}catch(e){}return _R2.call(renderer,a,b);};
+if(st&&st.duel){const n=performance.now();let k=.82+.06*Math.sin(n/700);if(Math.random()<.008)k=.35;mask.p.material.color.setScalar(k);eyeL.intensity=.6+.3*Math.sin(n/300);}}catch(e){}return _R2.call(renderer,a,b);};
 
 /* hagle: ekstra detaljer */
 try{(function(){
@@ -148,6 +148,7 @@ basket(g){g.add(cyl(.11,.08,.1,0x8a6a3a,.06,0x20180a,10));const h=new THREE.Mesh
 MK.hamsa=function(g){const f=MK.hamsa._f;};
 const ham=(eye)=>function(g){const sk=0x9a3a30;g.add(bx(.12,.12,.04,sk,0,.1,0,g,0x2a0806));for(let i=0;i<5;i++)bx(.025,.09+(i===2?.03:0),.035,sk,-.05+i*.025,.2+(i===2?.015:0),0,g,0x2a0806);const th=bx(.03,.07,.035,sk,-.085,.12,0,g,0x2a0806);th.rotation.z=.6;};
 MK.hamsa=ham(false);
+window.mkCharm=function(id){return mk(id);};
 function mk(id){const g=new THREE.Group();const base=cyl(.1,.12,.03,0x1a0e08,.015,0,10);g.add(base);const inner=new THREE.Group();inner.position.y=.03;g.add(inner);try{(MK[id]||MK.skullc)(inner);}catch(e){}inner.scale.set(1.5,1.5,1.5);g.userData.inner=inner;return g;}
 rebuildDesk=function(){deskSprites.forEach(s=>scene.remove(s));deskSprites=[];
  st.charms.forEach((id,i)=>{const g=mk(id);const row=i<7?0:1,col=i%7;const by=row?.9:1.07;tg.updateMatrixWorld(true);g.position.copy(tg.localToWorld(new THREE.Vector3(-1.05+col*.35,by,row?.2:-.18)));g.userData.id=id;g.userData.base=by;g.userData.pop=0;g.userData.ph=Math.random()*6;scene.add(g);deskSprites.push(g);});

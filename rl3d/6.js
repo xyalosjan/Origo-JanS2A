@@ -193,7 +193,8 @@ function tutText(s){
  if(s==='atm')return['4/5 · MINIBANKEN','Runde 1 er ferdig! Gå til <b>Minibanken</b> (pila), se på den og trykk <b>E</b> for å betale inn mynter. Du må betale <b>all gjeld ('+Math.max(0,st.debt-st.paid)+')</b> før runde 3 er over, ellers faller du i gropen!'];
  return['5/5 · BUTIKKEN','Billetter 🎟️ kjøper <b>sjarmer</b> som gir bonuser. Gå til <b>butikken</b> (pila), se på den og trykk <b>E</b>. Lukk med <b>Esc</b> når du er ferdig.'];
 }
-function tutPos(s){
+function tutPos(s){const _r=tutPos0(s);return window.CZ?[_r[0],_r[1],CZ(_r[2])]:_r;}
+function tutPos0(s){
  if(s==='phone')return[2.35,2.15,2.0];
  if(s==='lever'||s==='spin')return[-1.7,2.2,-1.9];
  if(s==='atm')return[-1.6,2.5,2.5];

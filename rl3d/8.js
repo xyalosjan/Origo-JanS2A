@@ -53,11 +53,11 @@ if(typeof loadShells==='function'&&typeof glide==='function'){
  const _ls=loadShells;
  loadShells=async function(){
   if(!D||!st.duel)return _ls();
-  D.holding=true;D.aimSelf=false;
+  D.holding=false;D.aimSelf=false;
   await glide(0,1.5,7.1,Math.PI,-.65,500);
-  const iv=setInterval(()=>{try{shellSp.forEach(m=>{if(!m.userData.big){m.userData.big=1;m.scale.setScalar(1.9);}});}catch(e){}},40);
+  const iv=setInterval(()=>{try{shellSp.forEach(m=>{if(!m.userData.big){m.userData.big=1;m.scale.setScalar(1.6);}});}catch(e){}},40);
   try{await _ls();}finally{clearInterval(iv);}
-  await glide(0,1.55,7.0,Math.PI,-.25,500);
+  await glide(0,1.78,7.05,Math.PI,-.52,500);
   if(D)D.holding=false;
  };
 }
@@ -114,7 +114,7 @@ addEventListener('keydown',e=>{
 });
 const _p=renderer.render;
 renderer.render=function(a,b){
- if(st.duel&&st.seated&&camera.position.z<5.3){camera.position.set(0,1.55,7.0);yaw=Math.PI;pitch=-.25;}
+ if(st.duel&&st.seated&&camera.position.z<5.3){camera.position.set(0,1.78,7.05);yaw=Math.PI;pitch=-.52;}
  document.body.classList.toggle('inbuck',!!(st&&st.duel));
  rb.style.display=(st&&!st.duel&&!st.over&&!st.falling)?'block':'none';
  const tb=document.getElementById('tutBtn');

@@ -167,7 +167,7 @@ const fx=[];
 function addFx(m,v,life,g,floorY,fo){scene.add(m);fx.push({m,v,life,t:life,g:g||0,fy:floorY,fo:!!fo});}
 function ejectShell(live){
  gunG.updateMatrixWorld(true);
- const m=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.09,8),new THREE.MeshBasicMaterial({color:live?0xd8281a:0x2a5aca}));
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.09,8),new THREE.MeshBasicMaterial({color:live?0xd8281a:0x9a9a9a}));
  m.position.copy(gunG.localToWorld(new V3(0,.08,-.03)));
  addFx(m,new V3(rnd(-.3,.3),1.7,rnd(-.7,.7)),2.2,6,.95);
  beep(1800,.05,'triangle',.04);
@@ -208,10 +208,10 @@ renderer.render=function(a,b){
  cuffSp.visible=!!(D&&D.cuff&&D.cuff.d);
  if(dark){
   bulb.intensity*=.25;pitLight.intensity*=.3;
-  scene.fog.near=.6;scene.fog.far=5.8;if(amb)amb.intensity=.12;
+  scene.fog.near=2.2;scene.fog.far=9.5;if(amb)amb.intensity=.38;
   duelLight.intensity=5+Math.sin(now/400);
   tubeLight.intensity=Math.random()<.04?.4:2.4;
-  tableL.intensity=8+Math.sin(now/230)*.6;
+  tableL.intensity=11+Math.sin(now/230)*.6;
  }
  for(let i=fx.length-1;i>=0;i--){
   const f=fx[i];f.t-=dt;f.v.y-=f.g*dt;f.m.position.addScaledVector(f.v,dt);
@@ -262,11 +262,11 @@ loadShells=async function(){
  const a=[];for(let i=0;i<live;i++)a.push(true);for(let i=0;i<blank;i++)a.push(false);
  shellSp.forEach(s=>scene.remove(s));shellSp=[];
  const sorted=a.slice().sort((x,y)=>y-x);
- sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xcc2a1a:0x2a4a9a,emissive:l?0x440000:0x0a1030}));m.rotation.z=Math.PI/2;m.position.set(-.35+i*.1,.97,8.62);scene.add(m);shellSp.push(m);});
- toast(live+' LIVE (rød) · '+blank+' BLANK (blå)',3200);
+ sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xd0241a:0x9a9a9a,emissive:l?0x550000:0x202020}));m.position.set(-(sorted.length-1)*.1+i*.2,1.02,8.62);scene.add(m);shellSp.push(m);});
+ toast(live+' LIVE (rød) · '+blank+' BLANK (grå)',3200);
  for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
  await sleep(2200);
- shellSp.forEach(m=>{m.material.color.set(0x5a3a2a);m.material.emissive.set(0x000000);});
+ 
  await sleep(500);
  gunG.updateMatrixWorld(true);
  const port=gunG.localToWorld(new V3(0,.08,-.03));
@@ -300,7 +300,7 @@ async function blackHit(lethal){
 async function peek(live){
  const p0=camera.position.clone(),y0=yaw,pt0=pitch;
  await glide(-.45,1.22,7.95,Math.PI-.2,-.49,600);
- chShell.material.color.set(live?0xff2a1a:0x2a6aff);
+ chShell.material.color.set(live?0xff2a1a:0xa0a0a0);
  gunG.updateMatrixWorld(true);chShell.position.copy(gunG.localToWorld(new V3(0,.075,-.02)));chShell.visible=true;lensEl.style.display='block';
  beep(900,.12,'triangle',.05);
  await sleep(1800);
@@ -505,10 +505,10 @@ startDuel=async function(){
  await fade(1,120);
  noise(.5,.2);beep(2800,1.6,'sine',.02,-1500);
  doorTarget=0;st.seated=true;
- camera.position.set(0,1.55,7.0);yaw=Math.PI;pitch=-.75;
+ camera.position.set(0,1.78,7.05);yaw=Math.PI;pitch=-.85;
  setDark(true);itemsUpdate();lampsUpdate();
  await sleep(1700);
- (async()=>{for(let i=0;i<=26;i++){pitch=-.75+.5*i/26;await sleep(50);}})();
+ (async()=>{for(let i=0;i<=26;i++){pitch=-.85+.33*i/26;await sleep(50);}})();
  await fade(.8,900);await fade(1,450);await fade(.45,900);await fade(1,300);await fade(0,1500);
  toast('...du våkner. Dealeren sitter rett overfor deg. En kontrakt ligger på bordet.',3500);
  await sleep(1500);

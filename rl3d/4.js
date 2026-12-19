@@ -21,7 +21,7 @@ async function loadShells(){
  shellSp.forEach(s=>scene.remove(s));shellSp=[];
  const sorted=a.slice().sort((x,y)=>y-x);
  sorted.forEach((l,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.14,8),new THREE.MeshLambertMaterial({color:l?0xcc2a1a:0x4a5a7a,emissive:l?0x330000:0x0a1020}));m.position.set(-.35+i*.1,.97,8.35);scene.add(m);shellSp.push(m);});
- toast(live+' LIVE (r\u00f8d) \u00b7 '+blank+' BLANK (bl\u00e5)',3000);for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
+ toast(live+' LIVE (r\u00f8d) \u00b7 '+blank+' BLANK (gr\u00e5)',3000);for(let i=0;i<sorted.length;i++){beep(700+i*40,.04,'square',.04);await sleep(120);}
  await sleep(1800);
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
  D.mag=a;D.liveN=live;D.blankN=blank;D.seenL=0;D.seenB=0;D.known=null;shellSp.forEach(s=>scene.remove(s));shellSp=[];noise(.15,.1);beep(220,.1,'square',.05);hud();
@@ -38,7 +38,7 @@ function duelUI(){
  if(!(st.duel&&D&&st.seated)){if(duelUIs!=='off'){el.style.display='none';hp.style.display='none';$('rules').style.display='none';$('debt').style.display='block';duelUIs='off';}return;}
  const mine=D.turn==='p'&&!D.busy&&!D.over,turn=D.over?'':(D.turn==='p'?(D.busy?'...':'DIN TUR'):'DEALERENS TUR');
  const Lk=D.liveN===undefined?'?':D.liveN-D.seenL,Bk=D.blankN===undefined?'?':D.blankN-D.seenB;
- let h='<div class="row"><div class="pl"><b>DU</b><br>'+bolts(D.p)+'</div><div><div class="turn '+(D.turn==='p'?'mine':'theirs')+'">'+turn+'</div><div>Runde '+D.round+'/3 \u00b7 '+D.mag.length+' skall igjen</div><div>Fortsatt i hagla: <span class="liv">\ud83d\udd34 '+Lk+' live</span> \u00b7 <span class="bla">\ud83d\udd35 '+Bk+' blank</span></div></div><div class="pl"><b>DEALER</b><br>'+bolts(D.d)+'</div></div>';
+ let h='<div class="row"><div class="pl"><b>DU</b><br>'+bolts(D.p)+'</div><div><div class="turn '+(D.turn==='p'?'mine':'theirs')+'">'+turn+'</div><div>Runde '+D.round+'/3 \u00b7 '+D.mag.length+' skall igjen</div><div>Fortsatt i hagla: <span class="liv">\ud83d\udd34 '+Lk+' live</span> \u00b7 <span class="bla">\u26aa '+Bk+' blank</span></div></div><div class="pl"><b>DEALER</b><br>'+bolts(D.d)+'</div></div>';
  if(D.sawed)h+='<div class="note">\ud83e\ude9a Neste skudd gj\u00f8r dobbel skade</div>';
  if(D.knownBy==='p'&&D.known!==null)h+='<div class="note">\ud83d\udd0d Du vet at neste skall er '+(D.known?'LIVE':'BLANK')+'</div>';
  if(D.cuff.d)h+='<div class="note">\u26d3\ufe0f Dealeren er i h\u00e5ndjern</div>';
@@ -48,7 +48,7 @@ function duelUI(){
   hp.innerHTML='<span class="chip"><b>KLIKK</b> p\u00e5 dealeren = skyt ham</span><span class="chip"><b>F</b> eller h\u00f8yreklikk = skyt deg selv</span><span class="chip"><b>KLIKK</b> p\u00e5 gjenstand = bruk den</span>';
   hp.style.display='block';hp.className='ov'+(mine?'':' dim');}
 }
-function showRules(){$('rules').innerHTML='<b>SLIK SPILLER DU</b><br>Hagla har <span style="color:#ff7a6a">live</span> (r\u00f8de) og <span style="color:#7ab4ff">blanke</span> (bl\u00e5) skall i tilfeldig rekkef\u00f8lge.<br>\u2022 <b>Skyt dealeren</b>: live tar en ladning fra ham.<br>\u2022 <b>Skyt deg selv</b>: blank = du f\u00e5r en ny tur, live = du mister en ladning.<br>\u2022 Den som g\u00e5r tom for ladninger (\u26a1) taper runden.<br>\u2022 Gjenstandene p\u00e5 bordet hjelper deg \u2013 pek p\u00e5 dem for \u00e5 se hva de gj\u00f8r.';$('rules').style.display='block';rulesT=performance.now()+14000;}
+function showRules(){$('rules').innerHTML='<b>SLIK SPILLER DU</b><br>Hagla har <span style="color:#ff7a6a">live</span> (r\u00f8de) og <span style="color:#bbbbbb">blanke</span> (gr\u00e5) skall i tilfeldig rekkef\u00f8lge.<br>\u2022 <b>Skyt dealeren</b>: live tar en ladning fra ham.<br>\u2022 <b>Skyt deg selv</b>: blank = du f\u00e5r en ny tur, live = du mister en ladning.<br>\u2022 Den som g\u00e5r tom for ladninger (\u26a1) taper runden.<br>\u2022 Gjenstandene p\u00e5 bordet hjelper deg \u2013 pek p\u00e5 dem for \u00e5 se hva de gj\u00f8r.';$('rules').style.display='block';rulesT=performance.now()+14000;}
 function promptPlayer(){toast('Din tur \u2013 klikk dealeren for \u00e5 skyte ham, F for \u00e5 skyte deg selv',3500);}
 async function useItem(who,id){
  const arr=D.items[who],ix=arr.indexOf(id);if(ix<0)return;arr.splice(ix,1);itemsUpdate();const other=who==='p'?'d':'p';
@@ -156,7 +156,7 @@ function loop(){
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);const sp=(keys.ShiftLeft?4.5:2.8);
   const tx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,tz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp,kk=1-Math.exp(-12*dt);
   vx+=(tx-vx)*kk;vz+=(tz-vz)*kk;camera.position.x+=vx*dt;camera.position.z+=vz*dt;
-  camera.position.x=Math.max(-1.25,Math.min(1.5,camera.position.x));camera.position.z=Math.max(-4.2,Math.min(4.2,camera.position.z));
+  camera.position.x=Math.max(-1.25,Math.min(1.5,camera.position.x));camera.position.z=Math.max(window.CZ?CZ(-4.2):-4.2,Math.min(4.2,camera.position.z));
  }
  if(st.falling)camera.position.y-=dt*7;else if(!st.seated&&(camera.position.y<1.5||camera.position.y>1.7))camera.position.y=1.6;
  gunYaw+=(gunTarget-gunYaw)*(1-Math.exp(-9*dt));gunG.rotation.y=gunYaw;
@@ -174,7 +174,7 @@ function loop(){
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;p.v.y-=7*dt;p.m.position.addScaledVector(p.v,dt);if(p.m.position.y<.05){p.m.position.y=.05;p.v.y*=-.35;p.v.x*=.6;p.v.z*=.6;}if(p.life<=0){scene.remove(p.m);parts.splice(i,1);}}
  for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.life-=dt;f.s.position.y+=dt*.6;f.s.material.opacity=Math.min(1,f.life);if(f.life<=0){scene.remove(f.s);floaters.splice(i,1);}}
  deskSprites.forEach(s=>{if(s.userData.pop>0){s.userData.pop-=dt;s.position.y=s.userData.base+Math.sin(s.userData.pop*10)*.12;}else s.position.y=s.userData.base;});
- if(phoneRing>0){phoneRing-=dt;phG.position.z=2.0+Math.sin(tAcc*60)*.012;shake=Math.max(shake,.01);}else phG.position.z=2.0;
+ if(phoneRing>0){phoneRing-=dt;phG.position.z=(phG.userData.z0||2.0)+Math.sin(tAcc*60)*.012;shake=Math.max(shake,.01);}else phG.position.z=(phG.userData.z0||2.0);
  if(st.final&&!st.over&&st.count>0&&!st.busy){st.count-=dt;$('count').style.display='block';$('count').textContent=Math.ceil(st.count);if(st.count<=0){$('count').style.display='none';gameOver();}}
  else if(!st.final)$('count').style.display='none';
  if(toastT&&performance.now()>toastT){$('toast').textContent='';toastT=0;}

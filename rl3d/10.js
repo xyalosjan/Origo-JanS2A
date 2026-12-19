@@ -213,7 +213,7 @@ renderer.render=function(a,b){try{
   winL.intensity=3.2+(Math.random()<.02?-2:0);}else winL.intensity=0;
  win.visible=!duel;if(typeof pitLight!=='undefined'&&!duel&&!st.falling)pitLight.intensity=Math.min(pitLight.intensity,3.5);graf.visible=!duel;hz.forEach(p=>p.visible=!st.falling);
  // gul kontur når du ser på maskinen
- let near=false;try{const nb=nearest();near=!!nb&&nb.p.z<-.5&&nb.p.z>-2.3&&nb.p.x<-1&&!duel&&!panelOpen();}catch(e){}
+ let near=false;try{const nb=nearest();near=!!nb&&(nb===things[0]||nb.isBtn)&&!duel&&!panelOpen();}catch(e){}
  outl.visible=near;outl.material.opacity=.6+.3*Math.sin(n/180);
  push=Math.max(0,push-.06);btnCap.position.y=1.0-.04*Math.min(1,push*4);const rdy=btnReady();btnCap.material.emissive.setRGB(forceArm?(.6+.4*Math.sin(n/90)):(rdy?.25+.15*Math.sin(n/300)+push:.03),0,0);btnCap.material.color.setHex(rdy||forceArm?0xd01010:0x3a0a0a);
  // scenelys flimrer

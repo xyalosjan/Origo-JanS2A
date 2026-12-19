@@ -35,7 +35,7 @@ row[game]=data;
 var r=await sb.from('saves').upsert(row,{onConflict:'username'});
 if(r.error)console.error('Lagring feilet',r.error);
 };
-var btn=document.createElement('button');
+var btn=document.createElement('button');btn.id='s2aBtn';
 btn.style.cssText='position:fixed;top:8px;right:8px;z-index:9999;padding:6px 12px;background:#182a3b;color:#fff;border:1px solid #39536d;border-radius:6px;font:13px system-ui;cursor:pointer';
 var box=document.createElement('div');
 box.style.cssText='position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.7)';
