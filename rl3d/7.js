@@ -200,7 +200,7 @@ renderer.render=function(a,b){
  lean+=(leanT-lean)*.2;fall+=(fallT-fall)*.07;dealerG.rotation.x=lean+fall;
  const T=gunTargetPose(),r=T.fast?.5:.14;
  gp.lerp(T.p,r);gyawC+=angDiff(T.yaw,gyawC)*r;gpitC+=(T.pitch-gpitC)*r;
- gunG.position.copy(gp);gunG.rotation.set(gpitC,gyawC,0,'YXZ');
+ gunG.position.copy(gp);gunG.rotation.set(gpitC,gyawC,window.__gunRoll?__gunRoll():0,'YXZ');
  if(pumpT>0)pumpT=Math.max(0,pumpT-.045);
  pumpG.position.z=.5-.2*Math.sin(Math.PI*(1-pumpT));
  barG.scale.z+=(sawT-barG.scale.z)*.2;
@@ -508,7 +508,7 @@ startDuel=async function(){
  camera.position.set(0,1.78,7.05);yaw=Math.PI;pitch=-.85;
  setDark(true);itemsUpdate();lampsUpdate();
  await sleep(1700);
- (async()=>{for(let i=0;i<=26;i++){pitch=-.85+.33*i/26;await sleep(50);}})();
+ (async()=>{for(let i=0;i<=26;i++){pitch=-.85+.49*i/26;await sleep(50);}})();
  await fade(.8,900);await fade(1,450);await fade(.45,900);await fade(1,300);await fade(0,1500);
  toast('...du våkner. Dealeren sitter rett overfor deg. En kontrakt ligger på bordet.',3500);
  await sleep(1500);
@@ -553,4 +553,291 @@ roundEnd=async function(won){
  await fade(0,1300);
  if(st.spinsLeft<=0&&!st.final)setTimeout(endRound,800);
 };
+
+// ===================== BUCK V2: Blender-utstyr, kameravinkler, skudd og utdeling som i Buckshot Roulette =====================
+try{
+const TOP=.932,SEAT={x:0,y:1.78,z:7.05,yaw:Math.PI,pitch:-.36};
+const TRAY=new V3(-.55,TOP,8.3);
+const GS=.55;gunG.scale.setScalar(GS);
+let grollC=0,dgT0=0;const GM={};window.__GM=GM;let MZ=1.105;
+const casings=[];const itemModels=[];
+// liv-skjermen: venstre side av bordet sett fra stolen (skjermens høyre side), vinklet inn mot spilleren
+dispG.scale.setScalar(.75);dispG.position.set(-1.15,TOP+.222,8.05);dispG.rotation.set(0,Math.PI-.5,0);dispL.position.set(-1.0,1.45,7.9);
+const stand=new THREE.Mesh(new THREE.BoxGeometry(.62,TOP,.4),new THREE.MeshLambertMaterial({color:0x1d1512}));stand.position.set(-1.22,TOP/2,8.0);stand.rotation.y=-.5;scene.add(stand);
+
+// ---------- kritt på bordet ----------
+const chalk=(()=>{const W=950,H=650,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const X=x=>(x+.95)*500,Z=z=>(z-7.65)*500;
+ g.strokeStyle='rgba(236,230,206,.88)';g.lineWidth=5;g.lineCap='round';
+ const R=(x0,z0,x1,z1)=>{g.strokeRect(X(Math.min(x0,x1)),Z(Math.min(z0,z1)),Math.abs(x1-x0)*500,Math.abs(z1-z0)*500);};
+ g.beginPath();g.arc(X(0),Z(8.3),.43*500,0,7);g.stroke();
+ g.beginPath();g.moveTo(X(-.93),Z(8.3));g.lineTo(X(.93),Z(8.3));g.stroke();
+ R(-.21,7.68,.21,7.99);R(-.21,8.61,.21,8.92);
+ for(const w of['p','d'])for(const s of[-1,1])for(let c2=0;c2<2;c2++)for(let r=0;r<2;r++){const p=slotPos(w,(s>0?0:4)+r*2+c2);R(p.x-.12,p.z-.11,p.x+.12,p.z+.11);}
+ g.fillStyle='rgba(236,230,206,.85)';g.font='bold 30px Courier New';g.textAlign='center';
+ const T=(t,x,z)=>{g.save();g.translate(X(x),Z(z));g.rotate(Math.PI);g.fillText(t,0,10);g.restore();};
+ T('DEALER',0,8.98);
+ for(let i=0;i<900;i++){g.fillStyle='rgba(30,40,20,'+(Math.random()*.25)+')';g.fillRect(Math.random()*W,Math.random()*H,3+Math.random()*6,2);}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.3),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:.9}));
+ m.rotation.x=-Math.PI/2;m.position.set(0,TOP+.0015,8.3);m.visible=false;scene.add(m);return m;})();
+function slotPos(w,i){const side=i<4?1:-1,k=i%4,col=k%2,row=Math.floor(k/2);
+ return{x:side*(.42+col*.27),z:w==='p'?7.8+row*.24:8.8-row*.24,rot:(w==='p'?0:Math.PI)+((i*37)%7-3)*.08};}
+
+// ---------- undertekst i svart boks (som i spillet) ----------
+const sub=document.createElement('div');sub.id='bsub';
+sub.style.cssText='position:fixed;left:50%;bottom:11%;transform:translateX(-50%);z-index:35;background:#000;color:#e8e8e8;font:bold 26px "Courier New",monospace;letter-spacing:4px;padding:16px 46px;display:none;white-space:pre;text-align:center;pointer-events:none';
+document.body.appendChild(sub);let subTO=0;
+function subtitle(t,ms){sub.textContent=t;sub.style.display='block';clearTimeout(subTO);if(ms)subTO=setTimeout(()=>{sub.style.display='none';},ms);}
+function subOff(){sub.style.display='none';}
+
+// ---------- kamerahjelpere ----------
+function lookYP(from,to){const d=to.clone().sub(from).normalize();return{yaw:Math.atan2(-d.x,-d.z),pitch:Math.asin(d.y)};}
+async function camTo(p,tgt,ms){const a=lookYP(p,tgt);await glide(p.x,p.y,p.z,yaw+angDiff(a.yaw,yaw),a.pitch,ms);}
+async function camSeat(ms){await glide(SEAT.x,SEAT.y,SEAT.z,yaw+angDiff(SEAT.yaw,yaw),SEAT.pitch,ms||450);}
+async function camDisp(hold){
+ dispG.updateMatrixWorld(true);const c=dispG.localToWorld(new V3(0,0,.056)),n=dispG.localToWorld(new V3(0,0,1)).sub(dispG.getWorldPosition(new V3())).normalize();
+ const p0=camera.position.clone(),y0=yaw,pt0=pitch;
+ await camTo(c.clone().addScaledVector(n,.62).add(new V3(0,.16,0)),c,520);
+ drawDisp();await sleep(hold||1300);
+ await glide(p0.x,p0.y,p0.z,y0,pt0,480);
+}
+window.bCam={camTo,camSeat,camDisp,SEAT};
+
+// ---------- liv-skjerm som i spillet: DEALER | navn, lyn under ----------
+function pname(){const e=document.getElementById('cname');const v=e&&e.value?e.value.trim():'';return(v||'DU').toUpperCase().slice(0,8);}
+drawDisp=function(){
+ const g=dsp.c.getContext('2d'),W=224,H=144;g.fillStyle='#010201';g.fillRect(0,0,W,H);
+ const col='#d6ffd0';g.strokeStyle=col;g.fillStyle=col;g.lineWidth=3;
+ g.font='bold 22px "Courier New",monospace';g.textAlign='left';g.fillText('DEALER',8,26);
+ g.beginPath();g.moveTo(96,6);g.lineTo(96,34);g.moveTo(4,36);g.lineTo(W-4,36);g.moveTo(112,36);g.lineTo(112,H-6);g.moveTo(150,36);g.lineTo(150,14);g.stroke();
+ g.textAlign='right';g.fillText(pname(),W-8,30);
+ if(D){const sp=Math.min(26,96/Math.max(1,D.max));
+  for(let i=0;i<D.d;i++)bolt(g,8+i*sp,48,30,col);
+  for(let i=0;i<D.p;i++)bolt(g,W-38-i*sp,84,30,col);}
+ for(let y=0;y<H;y+=3){g.fillStyle='rgba(0,0,0,.28)';g.fillRect(0,y,W,1);}
+ dsp.t.needsUpdate=true;
+};
+
+// ---------- haglens positurer ----------
+gunTargetPose=function(){
+ const Y=yaw,fl=new V3(-Math.sin(Y),0,-Math.cos(Y)),rt=new V3(Math.cos(Y),0,-Math.sin(Y)),cp=camera.position;
+ if(D&&D.holding&&!D.dg){
+  if(D.aimSelf)return{p:cp.clone().addScaledVector(fl,.76).addScaledVector(rt,.05).add(new V3(0,-.19,0)),yaw:Y,pitch:-.2,roll:0,fast:true};
+  const P=pitch,fw=new V3(-Math.sin(Y)*Math.cos(P),Math.sin(P),-Math.cos(Y)*Math.cos(P));
+  return{p:cp.clone().addScaledVector(fw,.42).addScaledVector(rt,.17).add(new V3(0,-.16,0)),yaw:Y+Math.PI,pitch:-P*.9+.04,roll:-.12,fast:true};
+ }
+ if(D&&D.dg){
+  if(!dgT0)dgT0=Date.now();const t=Date.now()-dgT0;
+  if(t<750)return{p:new V3(0,1.32,9.4),yaw:-Math.PI/2,pitch:0,roll:0};
+  if(D.dgAim==='p')return{p:new V3(.02,1.34,9.3),yaw:Math.PI,pitch:-.2,roll:0};
+  return{p:new V3(0,1.02,9.62),yaw:Math.PI,pitch:-Math.PI/2+.12,roll:0};
+ }
+ dgT0=0;
+ return{p:new V3(-.04,TOP+.022,8.36),yaw:-.42,pitch:0,roll:Math.PI/2};
+};
+window.__gunRoll=()=>{const T=gunTargetPose();grollC+=((T.roll||0)-grollC)*(T.fast?.5:.14);return grollC;};
+
+// ---------- Blender-modellene ----------
+function lamb2(root){root.traverse(o=>{if(!o.isMesh)return;const m=o.material;
+ const n=new THREE.MeshLambertMaterial({color:m.color,map:m.map||null,emissive:m.emissive||0,emissiveIntensity:m.emissiveIntensity||1,transparent:m.transparent||m.opacity<1,opacity:m.opacity,depthWrite:!(m.opacity<1)});
+ if(n.map){n.map.magFilter=THREE.NearestFilter;n.map.colorSpace=THREE.SRGBColorSpace;}o.material=n;});return root;}
+function applyGear(){
+ const gun=GM.gun;
+ if(gun){
+  const keep=new Set([muzzle,barG,pumpG]);
+  gunG.children.slice().forEach(c=>{if(!keep.has(c))gunG.remove(c);});
+  barG.children.slice().forEach(c=>barG.remove(c));pumpG.children.slice().forEach(c=>pumpG.remove(c));
+  gun.children.slice().forEach(c=>{
+   if(c.name==='gun_barrel'){c.position.sub(barG.position);barG.add(c);}
+   else if(c.name==='gun_pump'){c.position.sub(pumpG.position);pumpG.add(c);}
+   else gunG.add(c);
+  });
+  const bb=new THREE.Box3();barG.updateMatrixWorld(true);
+  muzzle.position.set(0,.02,MZ+.05);
+ }
+ if(GM.hpbox){dispG.children[0].visible=false;const h=GM.hpbox;h.position.set(0,0,0);dispG.add(h);}
+ if(GM.shell_tray){const t=GM.shell_tray;t.position.copy(TRAY);scene.add(t);t.visible=false;GM._tray=t;}
+ if(D)itemsUpdate();
+}
+function loadGear(){
+ if(GM._l||!window.GLTFLoader)return;GM._l=1;
+ new GLTFLoader().load('rl3d/m/gear.glb?v=2',g=>{GM._ok=1;try{g.scene.traverse(o=>{if(o.name)o.name=o.name.replace(/\.?\d{3}$/,'');});lamb2(g.scene);g.scene.children.slice().forEach(c=>{GM[c.name]=c;});applyGear();}catch(e){console.error('gear',e);}},undefined,e=>console.error('gear.glb',e));
+}
+loadGear();setTimeout(loadGear,1500);
+function fitClone(src,maxDim){const m=src.clone(true);const b=new THREE.Box3().setFromObject(m),s=b.getSize(new V3());const k=maxDim/Math.max(s.x,s.y,s.z);m.scale.setScalar(k);return m;}
+function shellModel(live,lying){
+ const src=GM[live?'shell_live':'shell_blank'];
+ const g=new THREE.Group();
+ if(src){const m=src.clone(true);m.scale.setScalar(1.05);if(lying){m.rotation.x=Math.PI/2;m.position.set(0,.025,-.05);}g.add(m);}
+ else{const m=new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.1,10),new THREE.MeshLambertMaterial({color:live?0xb01818:0x5a5a5a}));if(lying){m.rotation.x=Math.PI/2;m.position.y=.024;}else m.position.y=.05;g.add(m);}
+ return g;
+}
+
+// ---------- gjenstander i kritrutene ----------
+const IMAP={beer:['it_beer',1.55],cig:['it_cig',1.6],cuffs:['it_cuffs',1.6],saw:['it_saw',1.5],lupe:['it_lupe',1.6],phone:['it_phone',1.7],inv:['it_inv',1.7],med:['it_med',1.6],adr:['it_adr',1.6]};
+itemsUpdate=function(){
+ itemModels.forEach(m=>scene.remove(m));itemModels.length=0;
+ ['p','d'].forEach(w=>{
+  itemSp[w].forEach(s=>scene.remove(s));itemSp[w]=[];
+  D.items[w].forEach((id,i)=>{
+   const P=slotPos(w,i);
+   const s=emojiSprite(ITM[id].e,.26);s.position.set(P.x,TOP+.1,P.z);s.userData={tag:'item',id,idx:i,who:w};
+   const im=IMAP[id];
+   if(im&&GM[im[0]]){
+    s.material.transparent=true;s.material.opacity=0;s.material.depthWrite=false;
+    const m=GM[im[0]].clone(true);m.scale.setScalar(im[1]);m.position.set(P.x,TOP,P.z);m.rotation.y=P.rot;scene.add(m);itemModels.push(m);m.userData.sp=s;s.userData.model=m;
+   }
+   itemSp[w].push(s);
+  });
+ });
+};
+// fjern modeller når spriten fjernes andre steder
+function syncItemModels(){for(let i=itemModels.length-1;i>=0;i--){const m=itemModels[i];if(!m.userData.sp.parent){scene.remove(m);itemModels.splice(i,1);}}}
+
+// ---------- utdeling: kassen åpnes på din side, gjenstandene legges i rutene én og én ----------
+let dealing=null;
+async function dealAnim(prevP,prevD){
+ const newP=D.items.p.length-prevP;if(newP<=0)return;
+ const hide=[];itemSp.p.slice(prevP).forEach(s=>hide.push(s));itemSp.d.slice(prevD).forEach(s=>hide.push(s));
+ hide.forEach(s=>{if(s.userData.model)s.userData.model.visible=false;});
+ D.busy=true;
+ await camTo(new V3(0,TOP+1.02,7.25),new V3(0,TOP,8.02),650);
+ let cs=null,lid=null;
+ if(GM.case){cs=GM.case.clone(true);cs.position.set(0,TOP,7.84);scene.add(cs);lid=cs.getObjectByName('case_lid');}
+ noise(.08,.1);beep(140,.08,'square',.06);
+ if(lid){for(let k=0;k<=1;k+=.08){lid.rotation.x=1.95*k*k*(3-2*k);await sleep(16);}lid.rotation.x=1.95;}
+ await sleep(250);
+ for(const s of itemSp.p.slice(prevP)){
+  const m=s.userData.model;if(!m)continue;const to=m.position.clone(),from=new V3(0,TOP+.06,7.84),t0=performance.now();m.visible=true;let k=0;
+  while(k<1){k=Math.min(1,(performance.now()-t0)/420);const e=k*k*(3-2*k);m.position.lerpVectors(from,to,e);m.position.y+=Math.sin(e*Math.PI)*.16;await sleep(16);}
+  m.position.copy(to);beep(300,.05,'triangle',.06);noise(.03,.06);D.busy=true;await sleep(260);
+ }
+ if(lid){for(let k=1;k>=0;k-=.1){lid.rotation.x=1.95*k;await sleep(16);}}
+ noise(.08,.12);beep(90,.1,'square',.07);await sleep(200);
+ if(cs)scene.remove(cs);
+ // dealerens gjenstander dukker opp på hans side
+ await camSeat(520);
+ for(const s of itemSp.d.slice(prevD)){if(s.userData.model){s.userData.model.visible=true;beep(260,.04,'triangle',.04);await sleep(180);}}
+}
+const _deal=dealItems;
+dealItems=function(){
+ const pp=D.items.p.length,pd=D.items.d.length;_deal();
+ dealing=dealAnim(pp,pd).catch(e=>console.error(e)).finally(()=>{dealing=null;});
+ return dealing;
+};
+
+// ---------- tomhylser blir liggende (maks 2) ----------
+ejectShell=function(live){
+ gunG.updateMatrixWorld(true);
+ const m=shellModel(live,true);m.position.copy(gunG.localToWorld(new V3(.05,.06,0)));scene.add(m);
+ casings.push(m);while(casings.length>2)scene.remove(casings.shift());
+ const v=new V3(rnd(-.5,.5),1.4,rnd(-.25,.35));let spin=rnd(-14,14);let last=performance.now();
+ (async()=>{for(let i=0;i<120;i++){const now=performance.now(),dt=Math.min(.04,(now-last)/1000);last=now;v.y-=6.5*dt;m.position.addScaledVector(v,dt);m.rotation.y+=spin*dt;m.rotation.z+=spin*.5*dt;
+   const lo=TOP+.001;if(m.position.y<lo&&Math.abs(m.position.x)<.93&&m.position.z>7.68&&m.position.z<8.92){m.position.y=lo;if(Math.abs(v.y)<.5){m.rotation.z=0;break;}v.y*=-.32;v.x*=.55;v.z*=.55;spin*=.5;beep(2200,.03,'triangle',.03);}
+   if(m.position.y<0)break;await sleep(16);}})();
+ beep(1800,.05,'triangle',.04);
+};
+
+// ---------- skuddeffekter ----------
+const flashTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,230,1)');gr.addColorStop(.25,'rgba(255,220,120,.95)');gr.addColorStop(.6,'rgba(255,120,30,.45)');gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
+ g.strokeStyle='rgba(255,240,180,.9)';g.lineWidth=5;for(let i=0;i<9;i++){const a=i/9*6.28+Math.random()*.3;g.beginPath();g.moveTo(64,64);g.lineTo(64+Math.cos(a)*62,64+Math.sin(a)*62);g.stroke();}
+ const t=new THREE.CanvasTexture(c);return t;})();
+function muzzleFx(target){
+ gunG.updateMatrixWorld(true);const mp=gunG.localToWorld(new V3(0,.02,MZ+.02)),dir=gunG.localToWorld(new V3(0,.02,MZ+1)).sub(mp).normalize();
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));sp.position.copy(mp).addScaledVector(dir,.12);sp.scale.setScalar(.9);scene.add(sp);
+ const L=new THREE.PointLight(0xffc070,70,7,2);L.position.copy(mp);scene.add(L);
+ (async()=>{for(let i=0;i<8;i++){sp.scale.setScalar(.9+i*.12);sp.material.opacity=1-i/8;L.intensity*=.55;await sleep(16);}scene.remove(sp);scene.remove(L);})();
+ for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.05),new THREE.MeshBasicMaterial({color:0x9a948a,transparent:true,opacity:.55}));m.position.copy(mp).addScaledVector(dir,rnd(0,.25));addFx(m,dir.clone().multiplyScalar(rnd(.3,1.2)).add(new V3(rnd(-.15,.15),rnd(.1,.4),rnd(-.15,.15))),rnd(1.2,2.4),-.15,undefined,true);}
+ for(let i=0;i<26;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.012,.012,.012),new THREE.MeshBasicMaterial({color:0xffe9a0,transparent:true}));m.position.copy(mp);const v=dir.clone().multiplyScalar(rnd(9,14)).add(new V3(rnd(-.9,.9),rnd(-.6,.6),rnd(-.9,.9)));addFx(m,v,.22,0,undefined,true);}
+ gp.addScaledVector(dir,-.12);gp.y+=.05;gpitC-=.18;
+}
+function playerBlood(){for(let i=0;i<30;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.03,.03,.03),new THREE.MeshBasicMaterial({color:i%3?0xff3b8d:0xb0102a,transparent:true}));m.position.set(rnd(-.25,.25),TOP+.25,7.62);addFx(m,new V3(rnd(-.9,.9),rnd(.2,1.4),rnd(.2,1.6)),1.4,5,TOP+.004,true);}}
+
+shoot=async function(by,at){
+ D.busy=true;
+ if(by==='d'){D.dg=true;D.dgAim=at;dgT0=Date.now();await sleep(1500);}else{await sleep(450);}
+ await sleep(350);
+ const live=D.mag.shift(),dmg=D.sawed?2:1;
+ if(live)D.seenL++;else D.seenB++;
+ shiftK();D.sawed=false;sawT=1;syncKnown();
+ if(live){
+  sfx.shot();muzzle.intensity=60;setTimeout(()=>{muzzle.intensity=0;},90);shake=.16;flash(.75,'#fff3c0');muzzleFx(at);
+  D[at]=Math.max(0,D[at]-dmg);hud();
+  if(at==='d'){dealerHit(D.d<=0);blood();}else{playerBlood();await blackHit(D.p<=0);}
+  if(D.d>0&&D.p>0){await sleep(at==='d'?450:150);await camDisp(1300);}
+  lampsUpdate();
+ }else{beep(1300,.04,'square',.07);noise(.06,.05);subtitle('*KLIKK*',1100);}
+ hud();await sleep(600);
+ if(D.d<=0||D.p<=0){lampsUpdate();D.holding=false;D.aimSelf=false;D.dg=false;return roundEnd(D.d<=0);}
+ await pump();ejectShell(live);await sleep(700);
+ D.holding=false;D.aimSelf=false;D.dg=false;await sleep(450);
+ if(!D.mag.length){await loadShells();await dealItems();}
+ const keep=!live&&at===by;let nxt=keep?by:(by==='p'?'d':'p');
+ if(!keep&&D.cuff[nxt]){D.cuff[nxt]=false;subtitle((nxt==='p'?'DU':'DEALEREN')+' ER I HÅNDJERN.',2000);await sleep(900);nxt=by;}
+ D.turn=nxt;D.busy=false;
+ if(D.turn==='d')await dealerTurn();else promptPlayer();
+};
+
+// ---------- lading: kameraet ned til patronbrettet, liggende patroner, undertekst ----------
+loadShells=async function(){
+ const total=2+Math.floor(Math.random()*7),live=1+Math.floor(Math.random()*(total-1)),blank=total-live;
+ const a=[];for(let i=0;i<live;i++)a.push(true);for(let i=0;i<blank;i++)a.push(false);
+ D.holding=false;D.aimSelf=false;
+ shellSp.forEach(s=>scene.remove(s));shellSp=[];
+ const sorted=a.slice().sort((x,y)=>y-x);
+ if(GM._tray)GM._tray.visible=true;
+ await camTo(new V3(TRAY.x+.06,TOP+.5,TRAY.z-.4),new V3(TRAY.x,TOP,TRAY.z+.02),620);
+ for(let i=0;i<sorted.length;i++){const m=shellModel(sorted[i],true);m.position.set(TRAY.x-.2275+i*.065,TOP+.012,TRAY.z+.05);scene.add(m);shellSp.push(m);beep(700+i*40,.04,'square',.04);noise(.02,.05);await sleep(110);}
+ subtitle((live===1?'1 SKARP PATRON.':live+' SKARPE PATRONER.')+' '+(blank===1?'1 BLANK.':blank+' BLANKE.'),2900);
+ await sleep(3000);subOff();
+ await camSeat(520);
+ await sleep(250);
+ gunG.updateMatrixWorld(true);
+ const port=gunG.localToWorld(new V3(0,.04,.15));
+ const order=shellSp.map((m,i)=>i).sort(()=>Math.random()-.5);
+ for(const i of order){
+  const m=shellSp[i],from=m.position.clone(),t0=performance.now();let k=0;
+  while(k<1){k=Math.min(1,(performance.now()-t0)/260);m.position.lerpVectors(from,port,k);m.position.y+=Math.sin(k*Math.PI)*.12;await sleep(16);}
+  scene.remove(m);beep(520,.04,'square',.05);noise(.04,.06);await sleep(110);
+ }
+ shellSp=[];
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+ D.mag=a;D.liveN=live;D.blankN=blank;D.seenL=0;D.seenB=0;D.k={p:{},d:{}};syncKnown();
+ await pump();hud();
+};
+
+startRound=async function(){
+ D.rb=false;D.max=weightedHP();D.p=D.max;D.d=D.max;D.turn='p';D.cuff={p:false,d:false};D.sawed=false;sawT=1;D.steal=false;D.holding=false;D.aimSelf=false;D.dg=false;D.items={p:[],d:[]};D.k={p:{},d:{}};
+ itemsUpdate();dealerRise();lampsUpdate();hud();
+ subtitle('RUNDE '+D.round+'.',1800);await sleep(900);
+ await camDisp(1500);
+ await loadShells();await dealItems();
+ D.busy=false;promptPlayer();
+};
+
+// ---------- ta opp haglen: kameraet ser ned på den, så førsteperson ----------
+const _pick=pickUp;
+pickUp=function(selfAim){
+ if(!D||D.over||D.busy||D.turn!=='p'||D.steal||contractOpen||D.holding)return _pick(selfAim);
+ D.busy=true;
+ (async()=>{try{
+  await camTo(new V3(0,TOP+1.15,7.45),new V3(-.04,TOP,8.36),380);
+  await sleep(160);
+  D.busy=false;_pick(selfAim);
+  await camSeat(380);
+ }catch(e){D.busy=false;}})();
+};
+
+// ---------- per bilde ----------
+const _R2=renderer.render;
+renderer.render=function(a,b){
+ const on=!!(D&&st.duel);chalk.visible=false;stand.visible=on;
+ if(GM._tray)GM._tray.visible=on;
+ if(!on){casings.forEach(c=>scene.remove(c));casings.length=0;if(sub.style.display!=='none'&&!st.duel)subOff();}
+ syncItemModels();
+ return _R2.call(renderer,a,b);
+};
+}catch(e){console.error('buck v2',e);}
+
 })();
