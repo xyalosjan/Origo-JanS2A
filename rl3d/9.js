@@ -82,4 +82,28 @@ const _R2=renderer.render;
 const eyeL=new THREE.PointLight(0xff2010,0,3,2);eyeL.position.set(0,.05,.6);dHead.add(eyeL);
 renderer.render=function(a,b){try{if(st&&!st.duel){scene.fog.far=Math.min(scene.fog.far,9);mask.p.material.color.setScalar(1);eyeL.intensity=0;}
 if(st&&st.duel){const n=performance.now();let k=.3+.12*Math.sin(n/700);const f=Math.sin(n/137)*Math.sin(n/911);if(f>.93)k=.95;else if(Math.random()<.03)k=.08;mask.p.material.color.setScalar(k);eyeL.intensity=k>.8?3:.7+.4*Math.sin(n/300);}}catch(e){}return _R2.call(renderer,a,b);};
+
+/* slotmaskin: ekstra detaljer */
+try{(function(){
+const B2=(w,h,d,c,x,y,z,e)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),e?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);slotG.add(m);return m;};
+// kromramme rundt skjermen
+B2(1.3,.06,.06,0x8a8a80,0,2.2,.55);B2(1.3,.06,.06,0x8a8a80,0,.9,.55);B2(.06,1.36,.06,0x8a8a80,-.65,1.55,.55);B2(.06,1.36,.06,0x8a8a80,.65,1.55,.55);
+// ribber på sidene
+for(let i=0;i<7;i++){B2(.06,.08,1.0,0x3a0c0c,-.8,.6+i*.22,0);B2(.06,.08,1.0,0x3a0c0c,.8,.6+i*.22,0);}
+// rødt neonstrip foran
+const neon=B2(1.35,.04,.04,0xff2a1a,0,.62,.52,true);
+const neon2=B2(.04,1.5,.04,0xff2a1a,-.71,1.45,.52,true);const neon3=B2(.04,1.5,.04,0xff2a1a,.71,1.45,.52,true);
+// myntbrett
+B2(.9,.07,.4,0x1a1210,0,.5,.66);B2(.9,.2,.04,0x2c2622,0,.58,.84);B2(.04,.2,.4,0x2c2622,-.45,.58,.66);B2(.04,.2,.4,0x2c2622,.45,.58,.66);
+for(let i=0;i<5;i++)B2(.14,.02,.14,0xd8b040,-.3+i*.15,.55,.66+((i%2)*.06));
+// pigger og bein på toppen
+for(let i=0;i<7;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.06,.3+((i*37)%5)*.04,5),new THREE.MeshLambertMaterial({color:0xcfc8b0}));c.position.set(-.72+i*.24,2.88,.1);slotG.add(c);}
+const sk=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),new THREE.MeshLambertMaterial({color:0xd8d0b8}));sk.scale.set(1,1.1,.9);sk.position.set(0,3.05,.2);slotG.add(sk);
+B2(.07,.09,.04,0x000000,-.07,3.08,.38);B2(.07,.09,.04,0x000000,.07,3.08,.38);B2(.1,.04,.04,0x000000,0,2.96,.38);
+const e1=B2(.025,.025,.02,0xff2010,-.07,3.08,.4,true),e2=B2(.025,.025,.02,0xff2010,.07,3.08,.4,true);
+// blodrenn nedover fronten
+for(let i=0;i<5;i++){B2(.03+(i%2)*.02,.25+i*.09,.02,0x6a0808,-.55+i*.28,2.15-(.12+i*.04),.56);}
+// flimring på neon
+const _R=renderer.render;renderer.render=function(a,b){try{const n=performance.now();const k=Math.random()<.02?.3:1;neon.material.color.setRGB(k,.16*k,.1*k);neon2.material.color.copy(neon.material.color);neon3.material.color.copy(neon.material.color);const p=.6+.4*Math.sin(n/260);e1.material.color.setRGB(p,.06,.03);e2.material.color.setRGB(p,.06,.03);}catch(x){}return _R.call(renderer,a,b);};
+})();}catch(e){console.error(e);}
 })();
