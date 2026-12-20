@@ -1,11 +1,11 @@
 import { initInput, In, consume, clearPressed } from './core/input.js';
 import { initAudio, setVol, sfx } from './core/audio.js';
 import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.js';
-import { newRun, step, pickCard, forfeit, DT, newRunSeed, recalc, grantItem, startCase } from './game/sim.js';
+import { newRun, step, pickCard, forfeit, DT, newRunSeed, recalc, grantItem, startCase, solidAt } from './game/sim.js';
 import { makeCoop } from './game/coop.js';
 import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
-import { SMIA, pactOpen, PACTS } from './data/defs.js';
+import { SMIA, pactOpen, PACTS, SHRINES } from './data/defs.js';
 import { SURVIVORS } from './data/survivors.js';
 import { STAGES, DIFFS } from './data/stages.js';
 import { createNet, cleanName, roomCode, MAX_PLAYERS } from './net/net.js';
@@ -21,7 +21,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=24')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=25')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -51,11 +51,12 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     if (scr === 'main') ui.title(meta(), selHero);
     else if (scr === 'select') ui.select(meta(), selHero, selOpts);
     else if (scr === 'mp') ui.mp({ name: pname() || (window.S2A && S2A.username) || 'Spiller', rooms: net.rooms, searching: mpSearching, msg: mpMsg });
-    else if (scr === 'lobby' && MP) { const me = MP.players.find(p => p.id === myPid()) || { ready: false }; ui.lobby(meta(), { isHost: MP.role === 'host', code: MP.code, players: MP.players.map(p => ({ ...p, me: p.id === myPid() })), me, diff: MP.diff, map: MP.map, phase: MP.phase, msg: mpMsg }); }
+    else if (scr === 'lobby' && MP) { const me = MP.players.find(p => p.id === myPid()) || { ready: false }; ui.lobby(meta(), { isHost: MP.role === 'host', code: MP.code, players: MP.players.map(p => ({ ...p, me: p.id === myPid() })), me, diff: MP.diff, map: MP.map, phase: MP.phase, pacts: MP.role === 'host' ? Object.keys(activePacts()) : (MP.pacts || []), msg: mpMsg }); }
   };
   const openSelect = o => { scr = 'select'; selOpts = o || {}; view.menuShift = 0; render(); };
   const mapName = id => (id && STAGES[id] ? STAGES[id].name : 'Tilfeldig løp');
-  const stView = () => ({ players: MP.players.map(p => ({ id: p.id, name: p.name, hero: p.hero, ready: !!p.ready, host: !!p.host })), diff: MP.diff, map: MP.map, phase: MP.phase });
+  const activePacts = () => { const m = meta(), o = {}; for (const k in PACTS) if (m.pacts && m.pacts[k] && pactOpen(m, k)) o[k] = true; return o; };
+  const stView = () => ({ players: MP.players.map(p => ({ id: p.id, name: p.name, hero: p.hero, ready: !!p.ready, host: !!p.host })), diff: MP.diff, map: MP.map, phase: MP.phase, pacts: MP.role === 'host' ? Object.keys(activePacts()) : (MP.pacts || []) });
   const bcast = () => {
     if (!MP || MP.role !== 'host') return;
     net.locked = MP.phase === 'play'; net.send({ k: 'st', ...stView() });
@@ -85,6 +86,131 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     });
     teamEl.innerHTML = rows.join(''); teamEl.style.display = rows.length ? '' : 'none';
   };
+
+  // ---------- flerspiller: chat, pinger, tilskuer ----------
+  const mk = (id, cls) => { const el = document.createElement('div'); el.id = id; if (cls) el.className = cls; document.body.appendChild(el); return el; };
+  const chatLog = mk('chatlog'), chatIn = mk('chatin'), specEl = mk('spec'), fpsEl = mk('fps');
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const PCOL = ['#ffd86a', '#9ad8ff', '#ff9a8a', '#a8f0a0'];
+  const chatLines = [];
+  function chatAdd(name, text, sys) {
+    chatLines.push({ n: name, t: text, sys: !!sys, at: performance.now() }); if (chatLines.length > 7) chatLines.shift(); chatDraw(performance.now());
+  }
+  function chatDraw(now) {
+    const vis = chatLines.filter(l => now - l.at < 14000 || chatState);
+    chatLog.innerHTML = vis.map(l => `<div class="${l.sys ? 'sys' : ''}" style="opacity:${chatState || now - l.at < 11000 ? 1 : 0}"><b>${esc(l.n)}</b>${esc(l.t)}</div>`).join('');
+  }
+  let chatState = null;
+  const chatPaint = () => { chatIn.innerHTML = esc(chatState ? chatState.t : '') + '<i></i>'; };
+  function chatOpen() { if (chatState || !MP) return; chatState = { t: '' }; for (const k in In.keys) In.keys[k] = false; chatIn.style.display = 'block'; chatPaint(); chatDraw(performance.now()); }
+  function chatClose(send) {
+    const t = chatState ? chatState.t.trim() : ''; chatState = null; chatIn.style.display = 'none';
+    if (send && t && MP) { chatAdd(myName(), t); net.send({ k: 'chat', n: myName(), t }); }
+    chatDraw(performance.now());
+  }
+  const myName = () => { const me = MP && MP.players.find(p => p.id === myPid()); return me ? me.name : 'Spiller'; };
+  addEventListener('keydown', e => {
+    if (!chatState) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.key === 'Enter') chatClose(true); else if (e.key === 'Escape') chatClose(false);
+    else if (e.key === 'Backspace') chatState.t = chatState.t.slice(0, -1);
+    else if (e.key.length === 1 && chatState.t.length < 120) chatState.t += e.key;
+    chatPaint();
+  }, true);
+  addEventListener('keyup', e => { if (chatState) { e.stopImmediatePropagation(); } }, true);
+
+  const pings = [];
+  function pingAdd(d, mine) {
+    const pc = PCOL[Math.max(0, MP ? MP.players.findIndex(p => p.id === d.id) : 0) % PCOL.length];
+    const el = mk('', 'ping'); el.style.setProperty('--pc', pc);
+    pings.push({ x: +d.x, y: +d.y, z: +d.z, n: String(d.n || ''), l: String(d.l || ''), at: performance.now(), el });
+    if (pings.length > 8) { const o = pings.shift(); o.el.remove(); }
+    sfx('tick'); if (!mine) chatAdd(d.n, 'markerte ' + (d.l || 'et sted'), true);
+  }
+  function pingUpdate(now) {
+    for (let i = pings.length - 1; i >= 0; i--) {
+      const q = pings[i], age = now - q.at;
+      if (age > 8000 || mode === 'title' || mode === 'end') { q.el.remove(); pings.splice(i, 1); continue; }
+      const s = view.project(q.x, q.y + 1.5, q.z), dist = Math.hypot(q.x - G.p.x, q.z - G.p.z);
+      let sx = s.x, sy = s.y; const m = 50;
+      if (s.behind) { sx = innerWidth - sx; sy = innerHeight - m; }
+      sx = Math.max(m, Math.min(innerWidth - m, sx)); sy = Math.max(70, Math.min(innerHeight - 90, sy));
+      q.el.style.transform = `translate(${sx - 30}px,${sy - 30}px)`; q.el.style.opacity = age > 6500 ? Math.max(0, (8000 - age) / 1500) : 1;
+      q.el.innerHTML = `<div>${esc(q.n)}${q.l ? ' &middot; ' + esc(q.l) : ''}</div><div>${Math.round(dist)} m</div>`;
+    }
+  }
+  function pingMake() {
+    if (!MP || !G || G.p.dead && !view.spec) return;
+    const c = view.camRay(G); let best = null, bt = 1e9;
+    const consider = (x, y, z, label, rad) => {
+      const rx = x - c.ox, ry = y - c.oy, rz = z - c.oz, t = rx * c.dx + ry * c.dy + rz * c.dz; if (t < 2 || t > 160) return;
+      const px = rx - c.dx * t, py = ry - c.dy * t, pz = rz - c.dz * t; if (Math.hypot(px, py, pz) > rad) return;
+      if (t < bt) { bt = t; best = { x, y, z, l: label }; }
+    };
+    for (const k of G.chests) if (!k.open) consider(k.x, k.y + 0.8, k.z, 'Kiste', 2.2);
+    for (const k of G.shrines) if (!k.used) consider(k.x, k.y + 1, k.z, SHRINES[k.kind] ? SHRINES[k.kind].name : 'Skrin', 2.4);
+    if (G.tp && G.tp.state !== 'none') consider(G.tp.x, G.tp.y + 1, G.tp.z, 'Teleporter', 4);
+    for (const e of G.enemies) if (!e.dead && (e.elite || e.boss)) consider(e.x, e.y + e.h * 0.5, e.z, e.boss ? 'Boss' : 'Elite', 2.6);
+    for (const m of G.mates || []) if (m.dead) consider(m.x, m.y + 0.8, m.z, 'Trenger hjelp', 2.2);
+    for (const k of G.pickups || []) if (k.kind === 'item' || k.kind === 'chest') consider(k.x, (k.y || 0) + 0.6, k.z, 'Gjenstand', 1.6);
+    if (!best) { let x = c.ox, y = c.oy, z = c.oz, hit = false; for (let i = 0; i < 170; i++) { x += c.dx; y += c.dy; z += c.dz; if (solidAt(G, x, y, z)) { hit = true; break; } } best = { x: x - c.dx * 0.6, y: y - c.dy * 0.6, z: z - c.dz * 0.6, l: hit ? 'Hit' : 'Hit' }; }
+    const d = { k: 'ping', id: myPid(), n: myName(), x: +best.x.toFixed(1), y: +best.y.toFixed(1), z: +best.z.toFixed(1), l: best.l };
+    pingAdd(d, true); net.send(d);
+  }
+
+  let specId = null, chatT = 0;
+  function specUpdate(now) {
+    if (!MP || !G || !G.p.dead || mode === 'end' || mode === 'title') { specId = null; view.spec = null; specEl.style.display = 'none'; return; }
+    const live = MP.players.filter(p => { if (p.id === myPid()) return false; const m = mates.get(p.id); return m && now - m.t < 3000 && m.d.hp > 0 && m.d.st !== 'x' && G.stage && m.d.st === G.stage.id; });
+    if (!live.length) { specId = null; view.spec = null; specEl.innerHTML = 'Alle lagkameratene er nede<small>Du står opp igjen på neste bane, eller hvis noen gjenoppliver deg</small>'; specEl.style.display = 'block'; return; }
+    if (In.pressed.m1 || In.pressed.m2 || In.pressed.q) {
+      const i = Math.max(0, live.findIndex(p => p.id === specId)), dir = In.pressed.m2 ? -1 : 1;
+      specId = live[(i + dir + live.length) % live.length].id; In.pressed.m1 = In.pressed.m2 = In.pressed.q = false;
+    }
+    if (!specId || !live.some(p => p.id === specId)) specId = live[0].id;
+    const pl = live.find(p => p.id === specId), pos = view.ghostPos(specId);
+    view.spec = pos; specEl.innerHTML = `Du ser på ${esc(pl.name)}<small>Venstre museknapp: neste &middot; Høyre: forrige</small>`; specEl.style.display = 'block';
+  }
+  function matesUpdate(now) {
+    if (!G) return; if (!MP) { G.mates = []; return; }
+    if (G.revDone) { revSup.set(G.revDone, now + 2500); G.revDone = null; }
+    const out = [];
+    for (const pl of MP.players) {
+      if (pl.id === myPid()) continue; const m = mates.get(pl.id); if (!m) continue; const d = m.d;
+      if (now - m.t < 2500 && d.hp <= 0 && d.st !== 'x' && G.stage && d.st === G.stage.id && (revSup.get(pl.id) || 0) < now) out.push({ id: pl.id, name: pl.name, x: d.x, y: d.y, z: d.z, dead: true });
+    }
+    G.mates = out;
+  }
+  const revSup = new Map();
+  let fpsT = 0, fpsN = 0;
+  function fpsUpdate(dtMs) {
+    if (!meta().settings.fps) { fpsEl.style.display = 'none'; return; }
+    fpsT += dtMs; fpsN++; if (fpsT >= 500) { fpsEl.textContent = Math.round(fpsN * 1000 / fpsT) + ' fps · kvalitet ' + ['høy', 'middels', 'lav', 'svært lav'][view.quality || 0]; fpsEl.style.display = 'block'; fpsT = 0; fpsN = 0; }
+  }
+
+  // vertsbytte: faller verten fra, overtar første gjest, og de andre kobler seg til den
+  let migrating = false, rebuildGhosts = false;
+  async function migrate() {
+    if (migrating || !MP) return; migrating = true;
+    const cands = MP.players.filter(p => !p.host).map(p => p.id);
+    mates.delete('host'); chatAdd('Spillet', 'Verten forsvant. Velger ny vert ...', true); ui.toast('Flerspiller', 'Verten forsvant. Velger ny vert ...', '#ffd86a');
+    for (const id of cands) {
+      if (id === net.id) { promoteSelf(); migrating = false; return; }
+      const ok = await net.rehome(id, myName());
+      if (ok) { migrating = false; rebuildGhosts = true; const np = MP.players.find(p => p.id === id); chatAdd('Spillet', 'Ny vert: ' + (np ? np.name : 'ukjent'), true); return; }
+    }
+    migrating = false; ui.toast('Flerspiller', 'Fant ingen ny vert. Runden avsluttes.', '#ff8a7a'); view.setGhosts([]); net.reset(); if (G) forfeit(G); MP = null;
+  }
+  function promoteSelf() {
+    const others = MP.players.filter(p => !p.host && p.id !== net.id);
+    net.becomeHost(others.map(o => o.id));
+    const me = MP.players.find(p => p.id === net.id); MP.players = MP.players.filter(p => !p.host && p.id !== net.id); if (me) { me.id = 'host'; me.host = true; MP.players.unshift(me); }
+    MP.role = 'host'; MP.phase = 'play';
+    if (G && G.coop) G.coop.promote(G, others.map(o => ({ id: o.id, name: o.name })));
+    chatAdd('Spillet', 'Du er ny vert', true); ui.toast('Flerspiller', 'Du er ny vert', '#7ee0a0');
+    rebuildGhosts = true; view.setGhosts(MP.players.filter(p => p.id !== myPid()).map(p => ({ id: p.id, name: p.name, hero: p.hero })));
+  }
+
   net.on = (k, a, b) => {
     if (k === 'error') { if (scr === 'mp') { mpMsg = String(a); ui.mpMsg(mpMsg); } else if (MP) { if (mode === 'play') ui.toast('Flerspiller', String(a), '#ff8a7a'); else toMpScreen(String(a)); } return; }
     if (k === 'open') {
@@ -96,12 +222,17 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     }
     if (!MP && !net.isHost() && k !== 'msg') return;
     if (net.isHost() && MP) {
-      if (k === 'join') { MP.players.push({ id: a, name: b, hero: 'commando', ready: false }); bcast(); if (scr === 'lobby') render(); }
+      if (k === 'join') {
+        if (MP.phase === 'play' && MP.players.some(p => p.id === a)) { if (G && G.coop && !G.coop.remotes.has(a)) G.coop.addRemote(a, b); net.send({ k: 'st', ...stView() }); bcast(); if (G) setTimeout(() => G && G.coop && net.send({ k: 'chat', n: 'Spillet', t: b + ' er tilbake i spillet' }), 300); return; }
+        MP.players.push({ id: a, name: b, hero: 'commando', ready: false }); bcast(); if (scr === 'lobby') render();
+      }
       else if (k === 'leave') { if (G && G.coop) G.coop.drop(a); MP.players = MP.players.filter(p => p.id !== a); net.send({ k: 'gone', id: a }); view.ghostDrop && view.ghostDrop(a); bcast(); if (scr === 'lobby') render(); }
       else if (k === 'msg') {
         const d = a, pl = MP.players.find(p => p.id === b); if (!pl) return;
         if (d.k === 'me') { if (SURVIVORS[d.hero]) pl.hero = d.hero; pl.ready = !!d.ready; bcast(); if (scr === 'lobby') render(); }
         else if (d.k === 'p') { net.send({ ...d, id: b }, { except: b, transient: true }); setGhostMsg(d, b); if (G && G.coop) G.coop.pos(b, d); }
+        else if (d.k === 'chat') { const t = String(d.t || '').slice(0, 120), n = cleanName(pl.name); net.send({ k: 'chat', n, t }, { except: b }); chatAdd(n, t); sfx('tick'); }
+        else if (d.k === 'ping' && isFinite(d.x) && isFinite(d.z)) { const o = { k: 'ping', id: b, n: cleanName(pl.name), x: +d.x, y: +d.y || 0, z: +d.z, l: String(d.l || '').slice(0, 16) }; net.send(o, { except: b }); if (G && mode !== 'title') pingAdd(o, false); }
         else if (G && G.coop && mode !== 'title' && mode !== 'end') G.coop.hostMsg(G, b, d);
       }
       return;
@@ -111,14 +242,17 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (d.k === 'deny') { toMpScreen(d.why || 'Kunne ikke bli med.'); }
       else if (d.k === 'st' && Array.isArray(d.players)) {
         const first = !MP;
-        MP = { role: 'guest', code: MP ? MP.code : roomCode(b), players: d.players.slice(0, MAX_PLAYERS).map(p => ({ id: String(p.id), name: cleanName(p.name), hero: SURVIVORS[p.hero] ? p.hero : 'commando', ready: !!p.ready, host: !!p.host })), diff: DIFFS[d.diff] ? d.diff : 'rainstorm', map: STAGES[d.map] ? d.map : '', phase: d.phase === 'play' ? 'play' : 'lobby' };
+        MP = { role: 'guest', code: MP ? MP.code : roomCode(b), players: d.players.slice(0, MAX_PLAYERS).map(p => ({ id: String(p.id), name: cleanName(p.name), hero: SURVIVORS[p.hero] ? p.hero : 'commando', ready: !!p.ready, host: !!p.host })), diff: DIFFS[d.diff] ? d.diff : 'rainstorm', map: STAGES[d.map] ? d.map : '', phase: d.phase === 'play' ? 'play' : 'lobby', pacts: Array.isArray(d.pacts) ? d.pacts.filter(k => PACTS[k]).slice(0, 12) : [] };
+        if (rebuildGhosts && G && (mode === 'play' || mode === 'levelup' || mode === 'pause')) { rebuildGhosts = false; view.setGhosts(MP.players.filter(p => p.id !== myPid()).map(p => ({ id: p.id, name: p.name, hero: p.hero }))); }
         if (first) { net.browse(false); net.send({ k: 'me', hero: selHero, ready: false }); showLobby(); } else if (scr === 'lobby') render();
-      } else if (d.k === 'go' && MP) { MP.phase = 'play'; startRun(selHero, { seed: d.seed >>> 0, diff: DIFFS[d.diff] ? d.diff : 'rainstorm', map: STAGES[d.map] ? d.map : '' }); }
+      } else if (d.k === 'go' && MP) { MP.phase = 'play'; startRun(selHero, { seed: d.seed >>> 0, diff: DIFFS[d.diff] ? d.diff : 'rainstorm', map: STAGES[d.map] ? d.map : '', pacts: Object.fromEntries(Object.keys(d.pacts || {}).filter(k => PACTS[k]).map(k => [k, true])) }); }
       else if (d.k === 'p' && d.id) setGhostMsg(d, String(d.id));
       else if (d.k === 'gone') view.ghostDrop && view.ghostDrop(String(d.id));
+      else if (d.k === 'chat') { chatAdd(String(d.n || '').slice(0, 16), String(d.t || '').slice(0, 120), d.n === 'Spillet'); if (d.n !== 'Spillet') sfx('tick'); }
+      else if (d.k === 'ping' && isFinite(d.x) && isFinite(d.z) && G && mode !== 'title' && mode !== 'end') pingAdd({ k: 'ping', id: d.id, n: String(d.n || '').slice(0, 16), x: +d.x, y: +d.y || 0, z: +d.z, l: String(d.l || '').slice(0, 16) }, false);
       else if (G && G.coop && G.net === 'guest' && (mode === 'play' || mode === 'levelup' || mode === 'pause')) G.coop.guestMsg(G, d);
     } else if (k === 'closed') {
-      if (mode === 'play' || mode === 'levelup' || mode === 'pause') { ui.toast('Flerspiller', 'Verten forlot spillet. Runden avsluttes.', '#ffd86a'); view.setGhosts([]); net.reset(); forfeit(G); MP = null; }
+      if (mode === 'play' || mode === 'levelup' || mode === 'pause') migrate();
       else toMpScreen('Verten forlot lobbyen.');
     }
   };
@@ -153,17 +287,18 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (!MP) return; const me = MP.players.find(p => p.id === myPid()); if (!me) return; me.ready = !me.ready; sfx('ui');
       if (MP.role === 'host') bcast(); else net.send({ k: 'me', hero: me.hero, ready: me.ready }); render();
     },
+    lbPact(k) { if (!MP || MP.role !== 'host' || !PACTS[k] || !pactOpen(meta(), k)) return; const m = meta(); m.pacts = m.pacts || {}; m.pacts[k] = !m.pacts[k]; saveMeta(); sfx('ui'); bcast(); render(); },
     lbDiff(id) { if (!MP || MP.role !== 'host' || !DIFFS[id]) return; MP.diff = id; sfx('ui'); bcast(); render(); },
     lbMap(id) { if (!MP || MP.role !== 'host') return; MP.map = id || ''; sfx('ui'); bcast(); render(); },
     lbStart() {
       if (!MP || MP.role !== 'host' || MP.phase !== 'lobby' || !MP.players.every(p => p.ready || p.host)) return;
-      const seed = newRunSeed(); MP.phase = 'play'; bcast(); net.send({ k: 'go', seed, diff: MP.diff, map: MP.map });
+      const seed = newRunSeed(); MP.phase = 'play'; bcast(); net.send({ k: 'go', seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
       MP.players.forEach(p => { p.ready = false; });
-      initAudio(meta().settings.vol); startRun(MP.players[0].hero, { seed, diff: MP.diff, map: MP.map });
+      initAudio(meta().settings.vol); startRun(MP.players[0].hero, { seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
     },
     start() { if (!meta().unlockedHeroes.includes(selHero)) return; initAudio(meta().settings.vol); sfx('ui'); startRun(selHero); },
     smia() { ui.smia(meta()); }, help() { ui.help(); },
-    pacts() { ui.pacts(meta()); }, togglePact(id) { const m = meta(); if (!pactOpen(m, id)) return; m.pacts = m.pacts || {}; m.pacts[id] = !m.pacts[id]; saveMeta(); sfx('ui'); if (scr === 'select') render(); else ui.pacts(m); },
+    pacts() { ui.pacts(meta()); }, togglePact(id) { const m = meta(); if (!pactOpen(m, id)) return; m.pacts = m.pacts || {}; m.pacts[id] = !m.pacts[id]; saveMeta(); sfx('ui'); if (scr === 'select' || scr === 'lobby') render(); else ui.pacts(m); },
     settings(fromPause) { ui.settings(meta()); H._from = fromPause ? 'pause' : 'title'; },
     toTitle() {
       if (H._from === 'pause') { H._from = null; ui.pause(G); return; }
@@ -176,7 +311,10 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     sheet() { mode = 'pause'; lockOff(); ui.sheet(G); },
     pauseMenu() { mode = 'pause'; lockOff(); ui.pause(G); },
     resume() { In.noLock = false; mode = 'play'; ui.hideScreen(); last = performance.now(); clearPressed(); lockOn(); },
-    quit() { forfeit(G); finish(); },
+    quit() {
+      if (MP && MP.role === 'host' && G.coop && G.state === 'play' && [...G.coop.remotes.values()].some(r => r.alive)) { G.coop.overSent = true; net.reset(); view.setGhosts([]); mates.clear(); MP = null; }
+      forfeit(G); finish();
+    },
     again() { if (MP) { toLobby(); return; } startRun(selHero); },
   };
   const ui = createUI(document.getElementById('ui'), H);
@@ -206,7 +344,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const m = meta(), mid = mo ? mo.map : m.pickStage, st = mid && STAGES[mid] ? STAGES[mid] : null;
     prevBest = m.stats.bestTime || 0;
     m.pacts = m.pacts || {}; for (const k in m.pacts) if (m.pacts[k] && !pactOpen(m, k)) m.pacts[k] = false;
-    G = newRun(mo ? mo.seed : (q.get('seed') ? +q.get('seed') : newRunSeed()), hero, m, { diff: mo ? mo.diff : m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1, noPacts: !!MP, net: MP ? MP.role : null });
+    G = newRun(mo ? mo.seed : (q.get('seed') ? +q.get('seed') : newRunSeed()), hero, m, { diff: mo ? mo.diff : m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1, pacts: MP ? (mo && mo.pacts) || {} : undefined, net: MP ? MP.role : null });
     if (MP) { const co = makeCoop(G, MP.role, { send: (m, o) => net.send(m, o), me: myPid }); if (MP.role === 'host') for (const pl of MP.players) if (!pl.host) co.addRemote(pl.id, pl.name); }
     window.__FN.G = G;
     view.menuOrbit(false); view.setHero(hero); view.buildWorld(G); view.menuShift = -3.0;
@@ -272,7 +410,8 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     if (document.hidden) { last = now; return; }
     updateTeam(now);
     if (mode !== 'play' && mode !== 'levelup') { const gap = mode === 'pause' ? 66 : 33; if (now - lastMenuDraw < gap) return; lastMenuDraw = now; }
-    const dt = Math.min(0.1, (now - last) / 1000); if (mode === 'play') view.perf((now - last)); last = now; if (mode !== 'play') lockHint.style.display = 'none';
+    const dt = Math.min(0.1, (now - last) / 1000); if (mode === 'play') view.perf((now - last)); fpsUpdate(now - last); last = now; if (mode !== 'play') lockHint.style.display = 'none';
+    if (MP && G && mode !== 'title' && mode !== 'end') { specUpdate(now); matesUpdate(now); pingUpdate(now); if (now - chatT > 500) { chatT = now; chatDraw(now); } if (mode === 'play') { if (consume('ping')) pingMake(); if (consume('chat')) chatOpen(); } } else { if (view.spec) view.spec = null; if (specEl.style.display !== 'none') specEl.style.display = 'none'; while (pings.length) pings.pop().el.remove(); if (chatLog.firstChild && !MP) chatLog.innerHTML = ''; }
     if (mode === 'play' || mode === 'levelup') {
       if (mode === 'play') {
         const m = meta(); lockHint.style.display = (!In.locked && !In.touch) ? 'block' : 'none';
@@ -340,7 +479,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     },
   };
 
-  view.setGfx(meta().settings.gfx); menuWorld(); showTitle();
+  view.setGfx(meta().settings.gfx); view.onAuto = q => ui.toast('Grafikk', 'Lav ytelse oppdaget. Grafikkvalitet senket automatisk (nivå ' + q + ').', '#ffd86a'); menuWorld(); showTitle();
   boot.remove();
   if (q.get('hero')) { window.__FN.start(q.get('hero')); }
   requestAnimationFrame(frame);

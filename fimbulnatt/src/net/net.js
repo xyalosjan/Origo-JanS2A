@@ -72,7 +72,7 @@ export function createNet() {
     const p = id ? new Peer(id, opts()) : new Peer(opts());
     const t = setTimeout(() => { if (token === epoch && !p.open) onFail('Signalserveren svarer ikke. Prøv igjen.'); }, 15000);
     p.on('open', () => clearTimeout(t));
-    p.on('error', e => { if (token === epoch) onFail('Nettverksfeil (' + e.type + ')'); });
+    p.on('error', e => { if (token === epoch) { if (N.rehoming && e.type === 'peer-unavailable') return N.rehoming(); onFail('Nettverksfeil (' + e.type + ')'); } });
     p.on('disconnected', () => { if (token === epoch && !p.destroyed) p.reconnect(); });
     return p;
   }
@@ -81,9 +81,27 @@ export function createNet() {
     for (const c of N.conns.values()) try { c.close(); } catch (e) { /* ok */ }
     N.conns.clear(); try { N.hostConn && N.hostConn.close(); } catch (e) { /* ok */ }
     N.hostConn = null; try { peer && peer.destroy(); } catch (e) { /* ok */ }
-    peer = null; N.role = null; N.id = null; if (!wanted()) lobbyStop();
+    peer = null; N.role = null; N.id = null; N.allow = null; if (!wanted()) lobbyStop();
   };
   // verten
+  function acceptConn(token, c) {
+    if (token !== epoch) return c.close();
+    let ok = false;
+    const tm = setTimeout(() => { if (!ok) try { c.close(); } catch (e) { /* ok */ } }, 15000);
+    c.on('open', () => { /* venter på hello */ });
+    c.on('data', d => {
+      if (token !== epoch || !d || typeof d !== 'object') return;
+      if (!ok) {
+        if (d.k !== 'hello') return;
+        if (d.v !== NET_VERSION) { c.send({ k: 'deny', why: 'Ulik spillversjon. Last siden på nytt.' }); setTimeout(() => c.close(), 300); return; }
+        if (N.conns.size >= MAX_PLAYERS - 1 || (N.locked && !(N.allow && N.allow.has(c.peer)))) { c.send({ k: 'deny', why: N.locked && !(N.allow && N.allow.has(c.peer)) ? 'Spillet har allerede startet.' : 'Lobbyen er full.' }); setTimeout(() => c.close(), 300); return; }
+        ok = true; clearTimeout(tm); N.conns.set(c.peer, c); emit('join', c.peer, cleanName(d.name)); return;
+      }
+      emit('msg', d, c.peer);
+    });
+    c.on('close', () => { clearTimeout(tm); if (N.conns.get(c.peer) === c) { N.conns.delete(c.peer); if (ok) emit('leave', c.peer); } });
+    c.on('error', () => { /* lukkes av close */ });
+  }
   N.host = (name, info) => {
     N.reset(); if (!N.supported) return emit('error', 'Flerspiller er ikke tilgjengelig (PeerJS kunne ikke lastes).');
     N.role = 'host'; const token = epoch;
@@ -98,24 +116,7 @@ export function createNet() {
       myRoom = Object.assign({ id, name: cleanName(name), n: 1, max: MAX_PLAYERS, full: false, diff: '', map: '' }, info || {}); lobbyStart(); lobbyBeat();
       emit('open', id);
     });
-    peer.on('connection', c => {
-      if (token !== epoch) return c.close();
-      let ok = false;
-      const tm = setTimeout(() => { if (!ok) try { c.close(); } catch (e) { /* ok */ } }, 15000);
-      c.on('open', () => { /* venter på hello */ });
-      c.on('data', d => {
-        if (token !== epoch || !d || typeof d !== 'object') return;
-        if (!ok) {
-          if (d.k !== 'hello') return;
-          if (d.v !== NET_VERSION) { c.send({ k: 'deny', why: 'Ulik spillversjon. Last siden på nytt.' }); setTimeout(() => c.close(), 300); return; }
-          if (N.conns.size >= MAX_PLAYERS - 1 || N.locked) { c.send({ k: 'deny', why: N.locked ? 'Spillet har allerede startet.' : 'Lobbyen er full.' }); setTimeout(() => c.close(), 300); return; }
-          ok = true; clearTimeout(tm); N.conns.set(c.peer, c); emit('join', c.peer, cleanName(d.name)); return;
-        }
-        emit('msg', d, c.peer);
-      });
-      c.on('close', () => { clearTimeout(tm); if (N.conns.get(c.peer) === c) { N.conns.delete(c.peer); if (ok) emit('leave', c.peer); } });
-      c.on('error', () => { /* lukkes av close */ });
-    });
+    peer.on('connection', c => acceptConn(token, c));
     };
     mkHost();
     return N;
@@ -133,7 +134,7 @@ export function createNet() {
       const tm = setTimeout(() => { if (token === epoch && !connected) { emit('error', 'Tilkoblingen tok for lang tid. Sjekk romkoden.'); } }, 20000);
       c.on('open', () => { if (token !== epoch) return; connected = true; clearTimeout(tm); c.send({ k: 'hello', v: NET_VERSION, name: cleanName(name) }); emit('open', id); });
       c.on('data', d => { if (token === epoch && d && typeof d === 'object') emit('msg', d, roomId); });
-      c.on('close', () => { if (token === epoch) emit('closed'); });
+      c.on('close', () => { if (token === epoch && N.hostConn === c) emit('closed'); });
       c.on('error', () => { if (token === epoch) emit('error', 'Forbindelsen feilet.'); });
     });
     return N;
@@ -147,6 +148,35 @@ export function createNet() {
       }
     } catch (e) { /* ignorer */ }
   };
+  // vertsbytte: når verten faller fra, overtar første gjest på samme PeerJS-forbindelse, og de andre kobler seg til den
+  N.becomeHost = allow => {
+    if (!peer || peer.destroyed) return false;
+    try { N.hostConn && N.hostConn.close(); } catch (e) { /* ok */ }
+    N.hostConn = null; N.role = 'host'; N.allow = new Set(allow || []); N.locked = true; N.conns.clear();
+    const token = epoch; peer.on('connection', c => acceptConn(token, c)); return true;
+  };
+  N.rehome = (id, name, tries = 4) => new Promise(res => {
+    const token = epoch; let done = false;
+    const attempt = n => {
+      if (token !== epoch || !peer) return res(false);
+      let c; try { c = peer.connect(id, { reliable: true }); } catch (e) { return res(false); }
+      let tm = null;
+      const fail = () => {
+        if (done) return; clearTimeout(tm); try { c.close(); } catch (e) { /* ok */ }
+        if (n + 1 < tries) setTimeout(() => attempt(n + 1), 1100); else { done = true; N.rehoming = null; res(false); }
+      };
+      N.rehoming = fail; tm = setTimeout(fail, 4500);
+      c.on('open', () => { try { c.send({ k: 'hello', v: NET_VERSION, name: cleanName(name) }); } catch (e) { fail(); } });
+      c.on('data', d => {
+        if (token !== epoch || !d || typeof d !== 'object') return;
+        if (!done) { if (d.k === 'deny') return fail(); done = true; clearTimeout(tm); N.rehoming = null; N.hostConn = c; res(true); }
+        if (N.hostConn === c) emit('msg', d, id);
+      });
+      c.on('close', () => { if (token !== epoch) return; if (!done) fail(); else if (N.hostConn === c) emit('closed'); });
+      c.on('error', () => { /* lukkes av close */ });
+    };
+    attempt(0);
+  });
   N.isHost = () => N.role === 'host';
   N.count = () => N.conns.size + 1;
   return N;

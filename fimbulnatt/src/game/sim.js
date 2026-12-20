@@ -32,7 +32,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
     stageNo: opts.stageNo || 1, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
     mods: null, aim: { x: 0, z: 1 }, aim3: null, aimTick: -1, unstick: 0, stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
     items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
-    cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.noPacts ? {} : Object.assign({}, meta.pacts || {}),
+    cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
     flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
     net: opts.net || null, coop: null, tgt: null,
   };
@@ -462,8 +462,14 @@ export function killEnemy(G, e, o) {
     if (G.p.evis && G.p.evis.reset) G.p.evis.reset = false;
     if (o && o.resetSkill) { G.p.cd.r = 0; }
   } else addXp(G, xpv);
+  const pactDrops = () => {
+    if (e.boss) return;
+    if (G.pacts.ondskap && G.rng() < 0.3 && G.tele.length < 40) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 2.2, dur: 1.1, dmg: e.dmg * 0.6 });
+    if (G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < CAP_E) spawnEnemy(G, ENEMIES.wisp, e.x, e.z);
+    if (G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
+  };
   if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
-  if (rem) { fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain; gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
+  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain; gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
   fightDone(G, e);
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
@@ -474,9 +480,7 @@ export function killEnemy(G, e, o) {
     const n = IT.willowisp, dm = G.bd * G.mods.dmg * 2.5 * n; ev(G, { k: 'boom', x: e.x, y: e.y, z: e.z, r: 5, col: '#7ad8ff' });
     qr(G, e.x, e.z, 5, t => { if (!t.dead && t !== e) damageEnemy(G, t, dm, { noCrit: true, chain: true, kb: 3 }); });
   }
-  if (!e.boss && G.pacts.ondskap && G.rng() < 0.3 && G.tele.length < 40) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 2.2, dur: 1.1, dmg: e.dmg * 0.6 });
-  if (!e.boss && G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < CAP_E) spawnEnemy(G, ENEMIES.wisp, e.x, e.z);
-  if (!e.boss && G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
+  if (!gst) pactDrops();
   if (IT.blodhorn && G.rng() < 0.06 * IT.blodhorn) { G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.04); ev(G, { k: 'heal', x: e.x, z: e.z }); }
   if (IT.ragnarokhorn && ++G.rk % 25 === 0) {
     const dm = G.bd * 6 * G.mods.dmg;
@@ -527,6 +531,12 @@ function downPlayer(G) {
   ev(G, { k: 'down' }); ev(G, { k: 'banner', text: 'Du falt', sub: 'Lagkameratene kan fortsatt klare det. Du står opp igjen på neste bane' });
   if (G.coop) G.coop.down(G);
 }
+export function revivePlayer(G, frac) {
+  const p = G.p; if (!p.dead) return false;
+  p.dead = false; p.hp = Math.max(1, p.max * (frac || 0.5)); p.inv = Math.max(p.inv, 3); p.vx = p.vz = 0;
+  ev(G, { k: 'banner', text: 'Du er oppe igjen', sub: 'En lagkamerat hjalp deg på beina' }); ev(G, { k: 'sfx', n: 'chest' });
+  return true;
+}
 export const netEnd = (G, res) => endRun(G, res === 'win' ? 'win' : 'lose');
 function endRun(G, res) {
   if (G.state === 'win' || G.state === 'lose') return;
@@ -551,7 +561,7 @@ export function spawnEnemy(G, def, x, z, opt) {
   opt = opt || {};
   if (G.enemies.length >= CAP_E && !opt.force) return null;
   const lvl = enemyLevel(G), hs = 1 + 0.3 * (lvl - 1), ds = 1 + 0.2 * (lvl - 1);
-  const hp = def.hp * hs * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1);
+  const hp = def.hp * hs * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1) * (opt.boss || !G.coop ? 1 : 1 + 0.2 * (Math.max(1, G.coop.nPlayers) - 1));
   const gy = H(x, z);
   const e = {
     id: G.nextId++, type: def.id, name: def.name, def, model: def.model || def.id, x, z, y: gy + (def.fly ? 3.2 : 0), gy, vx: 0, vz: 0, kx: 0, kz: 0,
@@ -591,7 +601,7 @@ function director(G, dt) {
   if (st.peaceful || st.id === 'bazaar') return;
   if (tp.state === 'ready' || tp.state === 'leaving') return;
   const co = coeff(G), active = tp.state === 'charging';
-  const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.6 * (npl - 1), ts = G.coop ? targets(G) : null;
+  const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
   if (ts && !ts.length) return;
   const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf;
   G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * dt);
@@ -1429,12 +1439,19 @@ function updateWorld(G, inp, dt) {
   // finn nærmeste interaktive objekt
   let best = null, bd = 1e9;
   const cand = (kind, o, rr, label, cost, extra) => { const d = Math.hypot(p.x - o.x, p.z - o.z), dy = Math.abs((o.y || 0) - p.y); if (d < rr && dy < 3 && d < bd) { bd = d; best = Object.assign({ kind, o, x: o.x, y: o.y || 0, z: o.z, label, cost }, extra); } };
+  for (const m of G.mates) if (m.dead) cand('revive', m, 3.4, 'Hold E for å gjenopplive ' + m.name, 0);
   for (const c of G.chests) if (!c.open) cand('chest', c, 3.4, CHEST_TIERS[c.tier].name, chestCost(G, c));
   for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name, shrineCost(G, s));
   const tp = G.tp;
   if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, G.stageNo === 5 ? 'Gå inn i portalen til Commencement' : G.stage.hidden ? 'Forlat riket' : 'Neste bane', 0);
   if (best) best.afford = G.silver >= best.cost;
   G.prompt = best;
+  if (best && best.kind === 'revive') {
+    if (inp.e || inp.eP) { G.revT = (G.revId === best.o.id ? G.revT : 0) + dt; G.revId = best.o.id; if (G.revT >= 3) { G.revT = 0; G.revId = null; best.o.dead = false; G.revDone = best.o.id; if (G.coop) G.coop.revive(G, best.o.id); ev(G, { k: 'sfx', n: 'chest' }); } }
+    else { G.revT = 0; G.revId = null; }
+    best.prog = G.revT / 3; return;
+  }
+  G.revT = 0; G.revId = null;
   if (!best || !inp.eP) return;
   const o = best.o;
   if (best.kind === 'chest') {

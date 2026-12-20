@@ -4,7 +4,7 @@ const map = {
   KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd',
   Space: 'jump', ShiftLeft: 'sh', ShiftRight: 'sh', ControlLeft: 'sprint', ControlRight: 'sprint', KeyC: 'slide',
   KeyR: 'r', KeyE: 'e', KeyF: 'e', KeyQ: 'q', Tab: 'sheet', Escape: 'pause', KeyU: 'u', KeyI: 'sheet',
-  Digit1: 'c1', Digit2: 'c2', Digit3: 'c3', Digit4: 'c4',
+  KeyG: 'ping', Enter: 'chat', KeyT: 'chat', Digit1: 'c1', Digit2: 'c2', Digit3: 'c3', Digit4: 'c4',
 };
 const inUI = t => t && t.closest && t.closest('#ui button,#ui .card,#ui .btn,#ui .panel,#ui .tbtn,#s2aBtn,a');
 export function initInput() {

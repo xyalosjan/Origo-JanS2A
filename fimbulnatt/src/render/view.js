@@ -30,7 +30,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=24', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=25', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -558,7 +558,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=24', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=25', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -584,7 +584,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=24', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=25', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -702,6 +702,8 @@ export function createView(canvas, models) {
     renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); ps.remove(h);
     return url;
   };
+  V.ghostPos = id => { const g = V.ghosts.get(id); return g && g.init ? { x: g.obj.position.x, y: g.obj.position.y, z: g.obj.position.z } : null; };
+  V.spec = null;
   V.ghostDrop = id => { const g = V.ghosts.get(id); if (g) { scene.remove(g.obj); V.ghosts.delete(id); } };
   V.ghostState = (id, st) => { const g = V.ghosts.get(id); if (!g) return; g.tx = st.x; g.ty = st.y; g.tz = st.z; g.fx = st.fx; g.fz = st.fz; g.hp = st.hp; g.show = !!st.same; g.spd = st.sp || 0; g.gr = st.gr !== false; if (!g.init) { g.obj.position.set(st.x, st.y, st.z); g.init = true; } };
   V.menuFace = 2.4; V.menuOrbit = on => { V.menu = !!on; if (on) { V.yaw = 0.35; V.pitch = -0.1; } };
@@ -735,7 +737,7 @@ export function createView(canvas, models) {
     pfSum += ms; pfN++;
     if (pfN < 90) return;
     const avg = pfSum / pfN; pfN = 0; pfSum = 0;
-    if (avg > 25) { V.setQuality(V.quality + 1); try { localStorage.setItem('fn_q', String(V.quality)); } catch (e) { /* fullt */ } }
+    if (avg > 25) { V.setQuality(V.quality + 1); try { localStorage.setItem('fn_q', String(V.quality)); } catch (e) { /* fullt */ } if (V.onAuto) V.onAuto(V.quality); }
   };
   V.setGfx = g => { V.auto = g === 'auto' || g == null; if (V.auto) V.initQuality(); else { V.setQuality(+g); } };
   V.resize = () => {
@@ -746,7 +748,7 @@ export function createView(canvas, models) {
   // tredjepersonskamera over høyre skulder; krymper når terreng eller vegger er i veien
   const SHOULDER = 0.55, PIV = 1.7;
   V.camCalc = function (G, dt) {
-    const p = G.p, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);
+    const p = V.spec || G.p, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);
     const dx = -sy * cp, dz = cy * cp, dy = sp; // høyre = (-Fz, Fx)
     const Rx = -dz / (cp || 1), Rz = dx / (cp || 1);
     const sh = V.menu ? V.menuShift : SHOULDER, piv = V.menu ? 1.2 : PIV, want = V.menu ? 5.2 : 6.5;
@@ -812,8 +814,8 @@ export function createView(canvas, models) {
     const spr = p.sprint && p.moving ? 1 : 0; V.fovK += (spr * 7 + (p.slide > 0 ? 4 : 0) - V.fovK) * Math.min(1, dt * 5);
     const aspect = innerWidth / innerHeight, base = (settings.fov || 75) * 0.82 * (aspect < 0.9 ? 1.25 : 1);
     const wantFov = base + V.fovK; if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov = wantFov; camera.updateProjectionMatrix(); }
-    sun.target.position.set(p.x, p.y, p.z); sun.position.set(p.x + sunOff.x, p.y + sunOff.y, p.z + sunOff.z);
-    rimL.target.position.set(p.x, p.y, p.z); rimL.position.set(p.x + 22, p.y + 9, p.z - 18);
+    { const q = V.spec || p; sun.target.position.set(q.x, q.y, q.z); sun.position.set(q.x + sunOff.x, q.y + sunOff.y, q.z + sunOff.z);
+    rimL.target.position.set(q.x, q.y, q.z); rimL.position.set(q.x + 22, q.y + 9, q.z - 18); }
     sky.position.copy(camera.position); stars.position.copy(camera.position);
     if (liqMat) { if (liqMat.userData.lava) { const k = 1.15 + Math.sin(time * 1.4) * 0.12; liqMat.color.copy(liqMat.userData.base).multiplyScalar(k * 1.2); } }
     // ---------- hjelten ----------
@@ -863,7 +865,7 @@ export function createView(canvas, models) {
         const cur = K.act[K.cur]; if (cur) cur.timeScale = K.cur === 'Run' ? clamp(g.spd / 6.2, 0.6, 2.1) : 1;
         K.mixer.update(dt); headFix(K, o);
       }
-      labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
+      labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.hp <= 0 ? g.name + ' (nede)' : g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
     }
     blob.visible = !hide; blob.position.set(p.x, Math.max(H(p.x, p.z), p.grounded ? p.y : H(p.x, p.z)) + 0.05, p.z); blob.scale.setScalar(clamp(1 - (p.y - H(p.x, p.z)) * 0.08, 0.3, 1));
     // ---------- fiender ----------

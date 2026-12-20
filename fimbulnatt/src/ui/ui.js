@@ -53,7 +53,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=24" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=25" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
   const PACT_ICON = { tykk: 'liv', rask: 'hurtighet', flokk: 'ulvetann', hard: 'sverd', fattig: 'kiste', eliter: 'krone', glass: 'skjoldbrudd', ondskap: 'surtsflaske', sjel: 'willowisp', slekt: 'fenrisband', kommando: 'kunnskapstavle' };
@@ -152,6 +152,9 @@ export function createUI(root, H) {
     const diffs = Object.entries(DIFFS).map(([id, d]) => `<button class="seg ${L.diff === id ? 'sel' : ''}" data-diff="${id}" ${L.isHost ? '' : 'disabled'} title="${d.desc}">${d.name}</button>`).join('');
     const opt = st => `<option value="${st.id}" ${L.map === st.id ? 'selected' : ''}>${st.name}</option>`;
     const maps = `<select class="sel" id="selMap" aria-label="Bane" ${L.isHost ? '' : 'disabled'}><option value="" ${!L.map ? 'selected' : ''}>Tilfeldig løp</option>${[1, 2, 3, 4, 5, 6].map(n => `<optgroup label="Trinn ${n}">${MAIN_STAGES.filter(x => x.stage === n).map(opt).join('')}</optgroup>`).join('')}<optgroup label="Skjulte riker">${HIDDEN_STAGES.map(opt).join('')}</optgroup></select>`;
+    const act = new Set(L.pacts || []);
+    const pactRows = Object.entries(PACTS).filter(([k]) => L.isHost ? pactOpen(meta, k) : act.has(k)).map(([k, d]) => `<button class="pact ${act.has(k) ? 'on' : ''}" data-lbp="${k}" ${L.isHost ? '' : 'disabled'} title="${d.desc}"><b>${d.name}</b><span>${d.desc}</span><i>+${d.heat * 10} %</i></button>`).join('');
+    const pactBox = L.isHost || act.size ? `<section class="mp-card lb-pacts"><div class="cs-h">Artefakter (gjelder alle i runden)</div><div class="pacts">${pactRows || ''}</div></section>` : '';
     const allReady = L.players.length > 0 && L.players.every(p => p.ready || p.host);
     R.showScreen(`<div class="mp lobby"><h1>Lobby</h1>
       <p class="mp-sub">${L.isHost ? 'Du er vert. Del romkoden, eller la andre finne spillet under Finn spill.' : 'Venter på at verten starter spillet.'}</p>
@@ -161,8 +164,10 @@ export function createUI(root, H) {
         <section class="mp-card"><div class="cs-h">Du</div><button class="btn big" id="lbPick">Velg overlevende</button>
           <button class="mp-go ${L.me.ready ? 'on' : ''}" id="lbReady">${L.me.ready ? 'Klar. Trykk for å avbryte' : 'Klar'}</button>
           ${L.isHost ? `<button class="mp-go start" id="lbStart" ${allReady && L.phase === 'lobby' ? '' : 'disabled'}>Start spill</button>` : ''}</section></div>
+      ${pactBox}
       <div class="mp-msg" role="status">${esc(L.msg || '')}</div>
       <button class="cs-back btn" id="bBack">Forlat lobby</button></div>`, 'selscreen');
+    screen.querySelectorAll('[data-lbp]').forEach(b => b.onclick = () => H.lbPact(b.dataset.lbp));
     screen.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => H.lbDiff(b.dataset.diff));
     const sm = $('#selMap'); if (sm) sm.onchange = e => H.lbMap(e.target.value);
     $('#lbPick').onclick = () => H.lbPick(); $('#lbReady').onclick = () => H.lbReady(); $('#bBack').onclick = () => H.mpLeave();
@@ -191,7 +196,7 @@ export function createUI(root, H) {
       <tr><td>Venstre museknapp</td><td>Primærangrep (hold inne)</td></tr><tr><td>Høyre museknapp</td><td>Sekundærangrep</td></tr>
       <tr><td>Shift</td><td>Utility (unnvikelse eller bevegelse)</td></tr><tr><td>R</td><td>Spesialangrep</td></tr>
       <tr><td>E</td><td>Åpne kister, bruk altere, aktiver og bruk teleporteren</td></tr>
-      <tr><td>Tab</td><td>Karakterark</td></tr><tr><td>Esc</td><td>Pause</td></tr>
+      <tr><td>G</td><td>Marker/ping: peker ut kister, altere, teleporter, fiender eller gjenstander for lagkameratene</td></tr><tr><td>Enter eller T</td><td>Chat i flerspiller</td></tr><tr><td>Hold E (ved nede lagkamerat)</td><td>Gjenopplive i 3 sekunder (de kommer tilbake med halv helse)</td></tr><tr><td>Venstre/høyre museknapp når du er nede</td><td>Bytt hvem du ser på</td></tr><tr><td>Tab</td><td>Karakterark</td></tr><tr><td>Esc</td><td>Pause</td></tr>
       <tr><td>Mobil</td><td>Venstre side: stikke. Høyre side: dra for å se deg rundt. Knapper nederst til høyre.</td></tr></table>
       <h3>Slik fungerer en bane</h3>
       <p>Du lander med lite utstyr. Fiendene kommer i bølger, og vanskelighetsgraden stiger med tiden. Samle gull fra fiender og bruk det på kister og altere for å få gjenstander. Finn teleporteren, trykk E, og hold deg innenfor kuppelen mens den lader. En vokter dukker opp. Når den er falt og teleporteren er ladet, går du til neste bane. Overlev fem baner for å nå Commencement.</p>
@@ -208,10 +213,12 @@ export function createUI(root, H) {
       <label class="set"><input type="checkbox" id="sNums" ${st.dmgNums ? 'checked' : ''}> Skadetall</label>
       <label class="set"><input type="checkbox" id="sPost" ${st.post !== false ? 'checked' : ''}> Glød og fargegradering (slå av hvis du ser svarte flekker)</label>
       <label class="set">Grafikk <select id="sGfx">${[['auto', 'Automatisk'], ['0', 'Høy'], ['1', 'Middels'], ['2', 'Lav'], ['3', 'Svært lav']].map(([v, n]) => `<option value="${v}" ${String(st.gfx == null ? 'auto' : st.gfx) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="set"><input type="checkbox" id="sFps" ${st.fps ? 'checked' : ''}> Vis bilder per sekund</label>
       <label class="set">Lyd <input type="range" id="sVol" min="0" max="100" value="${Math.round(st.vol * 100)}"></label>
       <div class="row"><button class="btn" id="bBack">Ferdig</button><button class="btn warn" id="bReset">Nullstill lagring</button></div></div>`);
     $('#sSens').oninput = e => H.setSetting('sens', e.target.value / 100); $('#sFov').oninput = e => H.setSetting('fov', +e.target.value);
     $('#sInv').onchange = e => H.setSetting('invertY', e.target.checked);
+    $('#sFps').onchange = e => H.setSetting('fps', e.target.checked);
     $('#sShake').onchange = e => H.setSetting('shake', e.target.checked); $('#sNums').onchange = e => H.setSetting('dmgNums', e.target.checked);
     $('#sPost').onchange = e => H.setSetting('post', e.target.checked);
     $('#sGfx').onchange = e => { H.setSetting('gfx', e.target.value); if (e.target.value === 'auto') try { localStorage.removeItem('fn_q'); } catch (x) { /* */ } };
@@ -365,7 +372,7 @@ export function createUI(root, H) {
     if (il !== lastI) { $('#ilist').innerHTML = il; lastI = il; }
     // interaksjon
     const pr = G.prompt, hb = $('#hint'); hb.classList.toggle('hide', !pr);
-    if (pr) { const cost = pr.cost ? ` <span class="${pr.afford ? 'ok' : 'no'}">$${pr.cost}</span>` : ''; hb.innerHTML = `<kbd>E</kbd> ${pr.kind === 'tp' ? 'Aktiver teleporteren' : pr.label}${cost}`; }
+    if (pr) { const cost = pr.cost ? ` <span class="${pr.afford ? 'ok' : 'no'}">$${pr.cost}</span>` : ''; hb.innerHTML = pr.kind === 'revive' ? `<kbd>E</kbd> ${pr.label}<span class="prog"><i style="width:${Math.round((pr.prog || 0) * 100)}%"></i></span>` : `<kbd>E</kbd> ${pr.kind === 'tp' ? 'Aktiver teleporteren' : pr.label}${cost}`; }
     // ferdigheter
     const sk = G.hero.skills;
     SLOT_KEYS.forEach(([k], i) => {

@@ -2,7 +2,7 @@
 // Modulen vet ikke noe om nettverket: `io.send(msg, {to, except, transient})` og `io.me()` gis av main.js.
 import { ENEMIES, BOSSES } from '../data/defs.js';
 import { checkUnlock } from '../data/survivors.js';
-import { remoteHit, advanceStage, shrineGlobal, activateTp, hurtPlayer, addXp, netEnd, forfeit, killEnemy } from './sim.js';
+import { remoteHit, advanceStage, shrineGlobal, activateTp, hurtPlayer, addXp, netEnd, forfeit, killEnemy, revivePlayer } from './sim.js';
 
 const STS = ['move', 'wind', 'dash', 'fuse', 'cast', 'charge'];
 const TPS = ['idle', 'charging', 'ready', 'leaving', 'none'];
@@ -13,7 +13,7 @@ const ev = (G, o) => { if (G.ev.length < 3000) G.ev.push(o); };
 export function makeCoop(G, role, io) {
   const C = { role, io, remotes: new Map(), nPlayers: 1, deadIds: new Map(), out: [], outT: 0, snapT: 0, overSent: false };
   G.coop = C; G.net = role;
-  const host = role === 'host';
+  let host = role === 'host';
 
   // ---------- vert: lagkamerater som egne mål ----------
   C.addRemote = (id, name) => {
@@ -40,6 +40,7 @@ export function makeCoop(G, role, io) {
   C.down = G => { if (!host) io.send({ k: 'dead' }); };
   C.stage = G => { for (const r of C.remotes.values()) { r.sent.clear(); r.sentT.clear(); } io.send({ k: 'stg', no: G.stageNo }); };
   C.req = m => { io.send(m); };
+  C.revive = (G, id) => { if (host) io.send({ k: 'rev' }, { to: id }); else io.send({ k: 'rev', to: id }); };
 
   // ---------- gjest: meld skade til verten ----------
   C.hit = (G, e, d, pre) => {
@@ -71,7 +72,7 @@ export function makeCoop(G, role, io) {
     const e = [], ne = [], cur = new Set();
     for (const x of G.enemies) {
       if (x.dead) continue; cur.add(x.id);
-      if (!r.sent.has(x.id)) { r.sent.add(x.id); ne.push({ i: x.id, ty: x.type, m: Math.round(x.max), h: x.h, r: x.r, sc: x.scale, lv: x.lvl, f: (x.elite ? 1 : 0) | (x.boss ? 2 : 0) | (x.tpBoss ? 4 : 0) | (x.final ? 8 : 0) | (x.big ? 16 : 0), af: x.affix || 0, ph: +x.phase.toFixed(2) }); }
+      if (!r.sent.has(x.id)) { r.sent.add(x.id); ne.push({ i: x.id, ty: x.type, m: Math.round(x.max), h: x.h, r: x.r, sc: x.scale, lv: x.lvl, f: (x.elite ? 1 : 0) | (x.boss ? 2 : 0) | (x.tpBoss ? 4 : 0) | (x.final ? 8 : 0) | (x.big ? 16 : 0), af: x.affix || 0, ph: +x.phase.toFixed(2), dm: +x.dmg.toFixed(1), sp: +x.spd.toFixed(2), fi: x.fight || 0, fx: x.fx || 0 }); }
       const fl = (x.burn > 0 ? 1 : 0) | (x.frost > 0 ? 2 : 0) | (x.mark > 0 ? 4 : 0) | (x.stun > 0 ? 8 : 0) | (Math.max(0, STS.indexOf(x.st)) << 4);
       e.push([x.id, r1(x.x), r1(x.y), r1(x.z), Math.round(x.face * 50), Math.round(x.hp), fl]);
     }
@@ -103,6 +104,7 @@ export function makeCoop(G, role, io) {
     else if (d.k === 'shr') { const s = G.shrines.find(s => s.id === d.id); if (s && (s.kind === 'kamp' || s.kind === 'berg')) { const was = s.used; shrineGlobal(G, s); s._s = (s.used ? 100 : 0) + s.uses; if (!was) io.send({ k: 'used', c: [], s: [[s.id, 1, s.uses]] }, { except: id }); } }
     else if (d.k === 'used') { applyUsed(G, d); io.send({ k: 'used', c: d.c || [], s: d.s || [] }, { except: id }); }
     else if (d.k === 'dead') { r.hp = 0; r.alive = false; }
+    else if (d.k === 'rev') { if (d.to === 'host') revivePlayer(G, 0.5); else if (C.remotes.has(d.to)) io.send({ k: 'rev' }, { to: d.to }); }
   };
   C.after = G => {
     if (host) { if (!C.overSent && (G.state === 'win' || G.state === 'lose')) { C.overSent = true; io.send({ k: 'over', r: G.state }); } return; }
@@ -112,7 +114,7 @@ export function makeCoop(G, role, io) {
   // ---------- gjest: viser verdenen ----------
   function mkPuppet(n) {
     const def = ENEMIES[n.ty] || BOSSES[n.ty]; if (!def) return null; const f = n.f | 0;
-    const e = { id: n.i, type: def.id, name: def.name, def, model: def.model || def.id, x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp: n.m, max: n.m, r: n.r, spd: 0, dmg: 0, h: n.h, cd: 0, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0, scale: n.sc, elite: !!(f & 1), boss: !!(f & 2), tpBoss: !!(f & 4), final: !!(f & 8), big: !!(f & 16), ai: def.ai || 'chase', dead: false, phase: n.ph, age: 0, lvl: n.lv, fight: 0, puppet: true, init: false, tx: 0, ty: 0, tz: 0, tf: 0 };
+    const e = { id: n.i, type: def.id, name: def.name, def, model: def.model || def.id, x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp: n.m, max: n.m, r: n.r, spd: 0, dmg: 0, h: n.h, cd: 0, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0, scale: n.sc, elite: !!(f & 1), boss: !!(f & 2), tpBoss: !!(f & 4), final: !!(f & 8), big: !!(f & 16), ai: def.ai || 'chase', dead: false, phase: n.ph, age: 0, lvl: n.lv, fight: 0, puppet: true, hdmg: n.dm || def.dmg, hspd: n.sp || def.spd, fight: n.fi || 0, fx: n.fx || 0, init: false, tx: 0, ty: 0, tz: 0, tf: 0 };
     if (n.af) e.affix = n.af;
     return e;
   }
@@ -185,7 +187,21 @@ export function makeCoop(G, role, io) {
       case 'nch': G.chests.push({ id: d.id, x: d.x, z: d.z, y: d.y, tier: d.tier | 0, free: true, open: false, t: 0, _s: 0 }); break;
       case 'used': applyUsed(G, d); break;
       case 'over': netEnd(G, d.r); break;
+      case 'rev': revivePlayer(G, 0.5); break;
     }
+  };
+  // en gjest overtar som vert når verten faller fra: dukkene blir ekte fiender og simuleringen kjører videre hos oss
+  C.promote = (G, others) => {
+    if (host) return; host = true; C.role = 'host'; G.net = 'host';
+    C.remotes.clear(); for (const o of others) C.addRemote(o.id, o.name);
+    C.deadIds.clear(); C.out.length = 0; C.snapT = 0; C.overSent = false;
+    for (const e of G.enemies) {
+      if (e.dead || !e.puppet) continue;
+      e.puppet = false; e.spd = e.hspd; e.dmg = e.hdmg; e.cd = 0.6 + G.rng() * 1.2; e.cd2 = 0; e.stT = 0; e.st = 'move'; e.vx = e.vz = 0; e.init = true;
+      if (e.boss) e.p2 = e.hp < e.max * 0.5;
+    }
+    for (const c of G.chests) c._s = undefined; for (const s of G.shrines) s._s = undefined;
+    G.goNext = false; G.credits = Math.max(G.credits || 0, 60);
   };
   return C;
 }
