@@ -91,6 +91,10 @@ const P = {
   dash: '<path d="M12 2l9 10h-6v10H9V12H3z"/>',
   // altere og diverse
   silver: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6" fill="none" stroke="#0007" stroke-width="1.400"/><path d="M9 15l3-7 3 7z" fill="#0007"/>',
+  medkit: '<path d="M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><path d="M9 7V5h6v2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 10v7M8.500 13.500h7" stroke="#0009" stroke-width="2.200"/>',
+  skjoldgen: '<path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/><path d="M13 7l-4 6h3l-1 4 4-6h-3z" fill="#0009"/>',
+  willowisp: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 3-7 1 2 2 2 3 0z"/><circle cx="12" cy="15" r="2.600" fill="#fff9"/>',
+  scythe: '<path d="M14 3c-6 0-10 4-10 9 4-3 8-3 11-1l5-3c-1-3-3-5-6-5z"/><path d="M5 12l-1 9" stroke="currentColor" stroke-width="2" fill="none"/>',
   kiste: '<path d="M3 9a9 4 0 0 1 18 0v2H3z"/><path d="M3 12h18v8H3z"/><rect x="10.500" y="10" width="3" height="4.500" fill="#0009"/>',
 };
 const ALIAS = { skjoldsmell: 'skjoldsmell', 'Skjoldsmell': 'skjoldsmell' };
@@ -100,4 +104,4 @@ export function icon(id, col, size) {
   return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${col || 'currentColor'}" style="color:${col || 'currentColor'}" aria-hidden="true">${d}</svg>`;
 }
 export const hasIcon = id => !!P[id];
-export const SKILL_ICON = { 'Skjoldsmell': 'skjoldsmell', 'Kamprop': 'kamprop', 'Valkyrjens dom': 'valkyrjensdom', 'Piltorden': 'piltorden', 'Skogsløp': 'skogslop', 'Villjakt': 'villjakt' };
+export const SKILL_ICON = { 'Skjoldsmell': 'skjoldsmell', 'Adrenalin': 'kamprop', 'Utslettelse': 'valkyrjensdom', 'Pilregn': 'piltorden', 'Sprint': 'skogslop', 'Rovdyrmerke': 'villjakt' };

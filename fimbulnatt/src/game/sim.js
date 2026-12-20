@@ -23,9 +23,11 @@ export function newRun(seed, heroId, meta) {
     stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
     items: {}, itemLog: [], chests: [], shrines: [], opened: 0, wisUsed: 0, chestT: 0, eliteT: 0, mjT: 0, sbCd: 0, rk: 0, dashId: 0, denyT: 0,
     cardMode: null, cardTitle: '', infuse: 0, kc: 0, pred: 0, predT: 0, still: 0, lsAcc: 0, fights: [], pacts: Object.assign({}, (meta && meta.pacts) || {}),
+    drones: [], shield: 0, shMax: 0, shT: 0, medT: 0,
   };
   G.heat = Object.keys(G.pacts).reduce((a, k) => a + (G.pacts[k] && PACTS[k] ? PACTS[k].heat : 0), 0);
   G.weapons.push(mkWeapon(hero.weapon));
+  if (G.pacts.slekt) G.kin = pick(G.rng, ['draug', 'jernvarg', 'rotesopp', 'svartalv', 'bison', 'vulture']);
   genWorld(G);
   recalc(G, true);
   G.p.hp = G.p.max;
@@ -51,7 +53,10 @@ function genWorld(G) {
     let l = h.get(k); if (!l) h.set(k, l = []); l.push(o);
   }
   G.solid = h;
-  for (let i = 0; i < 16; i++) { const q = freeSpot(G, 10, WORLD_R - 6, 0, 0); if (q) addChest(G, q[0], q[1], rollTier(G)); }
+  for (let i = 0; i < (G.pacts.fattig ? 3 : 16); i++) { const q = freeSpot(G, 10, WORLD_R - 6, 0, 0); if (q) addChest(G, q[0], q[1], rollTier(G)); }
+  for (const kind of ['dgun', 'dgun', 'dheal', 'dmis', 'dmis', 'dinc']) {
+    const q = freeSpot(G, 12, WORLD_R - 8, 0, 0, 8); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], used: false, hold: 0, uses: 0, fight: 0 });
+  }
   for (const kind of ['blod', 'blod', 'lykke', 'lykke', 'kamp', 'kamp', 'visdom', 'visdom']) {
     const q = freeSpot(G, 16, WORLD_R - 8, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], used: false, hold: 0, uses: 0, fight: 0 });
   }
@@ -81,9 +86,10 @@ function rollTier(G) { const r = G.rng(); return r < 0.68 ? 0 : r < 0.93 ? 1 : 2
 function addChest(G, x, z, tier, free) { const c = { id: G.nextId++, x, z, tier, free: !!free, open: false, t: 0 }; G.chests.push(c); return c; }
 export function chestCost(G, c) {
   if (c.free) return 0;
-  return Math.round(CHEST_TIERS[c.tier].cost * (1 + 0.32 * G.opened) * (G.pacts.fattig ? 1.3 : 1) * (1 - G.mods.chestDisc));
+  return Math.round(CHEST_TIERS[c.tier].cost * (1 + 0.32 * G.opened) * (1 - G.mods.chestDisc));
 }
 export function shrineCost(G, s) {
+  if (SHRINES[s.kind].drone) return Math.round(SHRINES[s.kind].cost * (1 + 0.25 * G.drones.length) * (1 - G.mods.chestDisc));
   if (s.kind === 'lykke') return Math.round(10 * (1 + 0.35 * s.uses) * (1 - G.mods.chestDisc));
   if (s.kind === 'visdom') return Math.round(14 * (1 + 0.4 * G.wisUsed) * (1 - G.mods.chestDisc));
   return 0;
@@ -120,7 +126,8 @@ export function startCase(G, title, w, pick) {
 function openChest(G, c) {
   const T = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++;
   ev(G, { k: 'chest', x: c.x, z: c.z, tier: c.tier });
-  startCase(G, T.name + (T.pick > 1 ? ': velg en gave' : ''), T.w, T.pick);
+  const pk = G.pacts.kommando ? 3 : T.pick;
+  startCase(G, T.name + (pk > 1 ? ': velg en gave' : ''), T.w, pk);
 }
 const hkey = (x, z, c) => ((Math.floor(x / c) + 600) * 2048) + (Math.floor(z / c) + 600);
 
@@ -154,8 +161,12 @@ export function recalc(G, init) {
     pierce: m.pierce, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
     dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc),
   };
+  if (G.pacts.glass) { G.mods.dmg += 1.5; G.mods.hp = Math.max(0.15, G.mods.hp - 0.6); }
+  if (G.items.scythe) G.mods.crit += 0.05 * G.items.scythe;
   const nm = Math.round(G.hero.hp * G.mods.hp + (G.infuse || 0));
   if (nm !== G.p.max) { const d = nm - G.p.max; G.p.max = nm; if (!init && d > 0) G.p.hp += d; G.p.hp = Math.min(G.p.hp, G.p.max); }
+  G.shMax = G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0;
+  if (G.shield > G.shMax) G.shield = G.shMax;
 }
 
 // ---------- vapenstatistikk ----------
@@ -213,6 +224,7 @@ export function damageEnemy(G, e, dmg, o) {
   if (!o.noCrit && G.rng() < G.mods.crit) { d *= G.mods.critMul; crit = true; }
   if (e.mark > 0) d *= 1.25;
   const IT = G.items, M = G.mods, P = G.p;
+  if (crit && IT.scythe) P.hp = Math.min(P.max, P.hp + 4 * IT.scythe);
   if (M.bossDmg && (e.elite || e.boss)) d *= 1 + M.bossDmg;
   if (M.hiHp && e.hp > e.max * 0.9) d *= 1 + M.hiHp;
   if (M.close && (e.x - P.x) ** 2 + (e.z - P.z) ** 2 < 25) d *= 1 + M.close;
@@ -250,18 +262,25 @@ function killEnemy(G, e) {
   G.p.ult = Math.min(100, G.p.ult + (e.elite ? 12 : 1));
   const def = e.def;
   dropGem(G, e.x, e.z, Math.max(1, Math.round(def.xp * (e.xpMul || 1))));
-  const sm = G.mods.silver * (G.pacts.fattig ? 0.6 : 1), IT = G.items, lk = 1 + G.mods.luck;
+  const sm = G.mods.silver, IT = G.items, lk = 1 + G.mods.luck;
   if (!e.boss && G.rng() < 0.15 * sm * lk) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5), z: e.z + (G.rng() - 0.5), v: 1, life: 40 });
   if (e.affix) {
     for (let k = 0; k < 5; k++) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5) * 2, z: e.z + (G.rng() - 0.5) * 2, v: 1, life: 40 });
     if (!e.fight && G.rng() < 0.45) addChest(G, e.x, e.z, 1, true);
-    if (e.fight) { const f = G.fights.find(f => f.id === e.fight); if (f && --f.left <= 0) { addChest(G, f.x, f.z, 1, true); ev(G, { k: 'banner', text: 'Kampalteret er stilnet. Belønningen venter' }); G.fights.splice(G.fights.indexOf(f), 1); } }
+    if (e.fight) { const f = G.fights.find(f => f.id === e.fight); if (f && --f.left <= 0) { addChest(G, f.x, f.z, 1, true); ev(G, { k: 'banner', text: 'Kampskrinet er stilnet. Belønningen venter' }); G.fights.splice(G.fights.indexOf(f), 1); } }
   }
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
     const n = IT.surtsflaske, M = G.mods; ev(G, { k: 'ring', x: e.x, z: e.z, r: 3.5, col: '#ff7a2a', life: 0.35 });
     qr(G, e.x, e.z, 3.5 + n, t => { if (!t.dead && t !== e) { t.burn = Math.max(t.burn, 3 * M.dur); t.burnD = Math.max(t.burnD, (5 + G.level * 0.9) * M.dmg * n); } });
   }
+  if (IT.willowisp && G.rng() < 0.33) {
+    const n = IT.willowisp, dm = (30 + 5 * G.level) * G.mods.dmg * 2 * n; ev(G, { k: 'boom', x: e.x, z: e.z, r: 5, col: '#7ad8ff' });
+    qr(G, e.x, e.z, 5, t => { if (!t.dead && t !== e) damageEnemy(G, t, dm, { noCrit: true, chain: true, kb: 3 }); });
+  }
+  if (!e.boss && G.pacts.ondskap && G.rng() < 0.3 && G.tele.length < 40) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 2.2, dur: 1.1, dmg: 12 });
+  if (!e.boss && G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < CAP_E) spawnEnemy(G, 'myling', e.x, e.z);
+  if (!e.boss && G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   if (IT.blodhorn && G.rng() < 0.06 * IT.blodhorn) { G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.04); ev(G, { k: 'heal', x: e.x, z: e.z }); }
   if (IT.ragnarokhorn && ++G.rk % 25 === 0) {
     const dm = (50 + 6 * G.level) * G.mods.dmg;
@@ -293,6 +312,8 @@ export function hurtPlayer(G, dmg, kind) {
   if (G.pacts.hard) d *= 1.25;
   d *= 1 - G.mods.dr;
   d = Math.max(1, Math.min(d, p.max * 0.35));
+  G.shT = 0; if (G.items.medkit) G.medT = 1.5;
+  if (G.shield > 0) { const ab = Math.min(G.shield, d); G.shield -= ab; d -= ab; }
   if (G.items.skjoldbrudd && G.sbCd <= 0) {
     G.sbCd = 2; const n = G.items.skjoldbrudd;
     ev(G, { k: 'ring', x: p.x, z: p.z, r: 5, col: '#9ad8ff', life: 0.35 });
@@ -323,13 +344,13 @@ function winRun(G) { endRun(G, 'win'); }
 function loseRun(G) { endRun(G, 'lose'); }
 
 // ---------- spawning ----------
-function spawnEnemy(G, type, x, z, opt) {
+export function spawnEnemy(G, type, x, z, opt) {
   if (G.enemies.length >= CAP_E && !(opt && opt.force)) return null;
   const def = opt && opt.def || ENEMIES[type];
   const F = fscale(minutes(G));
   const e = {
     id: G.nextId++, type: def.id, def, model: def.model || def.id, x, z, vx: 0, vz: 0, kx: 0, kz: 0,
-    hp: def.hp * F * (1 + G.mods.curse) * (opt && opt.hpMul || 1) * (G.pacts.tykk && !(opt && (opt.boss || opt.chief)) ? 1.25 : 1), max: 0, r: def.r * (def.scale > 1 ? 1 : 1), spd: def.spd * (0.92 + G.rng() * 0.16) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6), dmg: def.dmg,
+    hp: def.hp * F * (1 + G.mods.curse) * (opt && opt.hpMul || 1) * (G.pacts.tykk && !(opt && (opt.boss || opt.chief)) ? 1.25 * (1 + 0.03 * minutes(G)) : 1) * (G.pacts.flokk && !(opt && (opt.boss || opt.chief || opt.affix)) ? 0.5 : 1), max: 0, r: def.r * (def.scale > 1 ? 1 : 1), spd: def.spd * (0.92 + G.rng() * 0.16) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6), dmg: def.dmg,
     cd: 0.5 + G.rng(), st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, orbCd: 0,
     scale: def.scale || 1, elite: !!(opt && opt.elite), chief: !!(opt && opt.chief), boss: !!(opt && opt.boss), big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0,
   };
@@ -351,7 +372,7 @@ function spawnPos(G, minD, maxD) {
 
 function director(G, dt) {
   const t = G.t;
-  const fl = (G.pacts.flokk ? 1.3 : 1) * (1 + G.mods.curse);
+  const fl = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse);
   const target = Math.min(CAP_E, (14 + 0.35 * t + 190 * (t / 600) * (t / 600) + (G.stormOn ? 160 : 0) + (G.varde.state === 'charging' ? 70 : 0)) * fl);
   if (G.varde.state === 'boss') return;
   const rate = (9 + t / 35 + (G.varde.state === 'charging' ? 6 : 0) + (G.stormOn ? 8 : 0)) * fl;
@@ -360,18 +381,19 @@ function director(G, dt) {
   while (G.spawnAcc >= 1 && n < 6) {
     G.spawnAcc -= 1;
     if (G.enemies.length >= target) { G.spawnAcc = Math.min(G.spawnAcc, 2); break; }
-    const avail = Object.values(ENEMIES).filter(d => t >= d.from && (!d.cap || G.enemies.filter(e => e.type === d.id).length < d.cap));
+    let avail = Object.values(ENEMIES).filter(d => t >= d.from && (!d.cap || G.enemies.filter(e => e.type === d.id).length < d.cap));
+    if (G.pacts.slekt) { const k = avail.filter(d => d.id === G.kin); avail = k.length ? k : avail.filter(d => d.id === 'myling'); }
     const d = weighted(G.rng, avail, d => d.w * (d.id === 'myling' ? Math.max(0.35, 1 - t / 400) : 1));
     const [x, z] = spawnPos(G, 24, 32);
     if (d.id === 'myling' && G.rng() < 0.35) { for (let i = 0; i < 4; i++) spawnEnemy(G, 'myling', x + (G.rng() - 0.5) * 3, z + (G.rng() - 0.5) * 3); }
     else spawnEnemy(G, d.id, x, z);
     n++;
   }
-  if (t >= 120) {
+  if (t >= (G.pacts.eliter ? 45 : 120)) {
     G.eliteT -= dt;
     if (G.eliteT <= 0) {
-      G.eliteT = Math.max(24, 52 - t / 18) / (G.pacts.eliter ? 2 : 1);
-      const tp = pick(G.rng, Object.values(ENEMIES).filter(d => t >= d.from && ['draug', 'jernvarg', 'skogtroll'].includes(d.id)));
+      G.eliteT = Math.max(24, 52 - t / 18) / (G.pacts.eliter ? 3 : 1);
+      const tp = pick(G.rng, Object.values(ENEMIES).filter(d => t >= d.from && ['draug', 'jernvarg', 'skogtroll', 'bison'].includes(d.id)));
       const [x, z] = spawnPos(G, 20, 26);
       if (tp) { const af = pick(G.rng, Object.keys(AFFIXES)); spawnEnemy(G, tp.id, x, z, { affix: af, force: true }); ev(G, { k: 'banner', text: AFFIXES[af].name + ' elitefiende nærmer seg' }); ev(G, { k: 'sfx', n: 'bossroar' }); }
     }
@@ -702,6 +724,8 @@ function updatePlayer(G, inp, dt) {
   if (p.hurtT > 0) p.hurtT -= dt;
   if (p.slowT > 0) p.slowT -= dt;
   if (G.sbCd > 0) G.sbCd -= dt;
+  if (G.shMax > 0) { G.shT += dt; if (G.shT >= 5 && G.shield < G.shMax) G.shield = Math.min(G.shMax, G.shield + G.shMax * 0.6 * dt); }
+  if (G.medT > 0) { G.medT -= dt; if (G.medT <= 0 && G.items.medkit) { p.hp = Math.min(p.max, p.hp + (12 + 0.02 * p.max) * G.items.medkit); ev(G, { k: 'heal', x: p.x, z: p.z }); } }
   if (p.buffT > 0) { p.buffT -= dt; if (p.buffT <= 0) { p.buff = null; recalc(G); } }
   if (p.huntT > 0) { p.huntT -= dt; if (p.huntT <= 0) recalc(G); }
   if (p.qcd > 0) p.qcd -= dt; if (p.ecd > 0) p.ecd -= dt;
@@ -864,6 +888,14 @@ function updateWorld(G, inp, dt) {
     if (d < 3 && (inp.interact || G.autoInteract)) s.hold += dt; else s.hold = Math.max(0, s.hold - dt * 2);
     if (s.hold < 0.8) continue;
     s.hold = 0;
+    if (SHRINES[s.kind].drone) {
+      if (G.drones.length >= 6) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'Maks 6 droner' }); continue; }
+      const cost = shrineCost(G, s);
+      if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); continue; }
+      G.silver -= cost; s.used = true; G.drones.push({ id: G.nextId++, type: SHRINES[s.kind].drone, x: s.x, z: s.z, cd: 1, ang: G.drones.length * 1.7 });
+      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: SHRINES[s.kind].name.replace('Ødelagt ', '') + ' reparert' });
+      continue;
+    }
     if (s.kind === 'blod') {
       if (p.hp < p.max * 0.5) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'For lite liv' }); continue; }
       p.hp -= p.max * 0.3; s.used = true; const v = Math.round(10 + 3 * minutes(G));
@@ -873,11 +905,11 @@ function updateWorld(G, inp, dt) {
       const cost = shrineCost(G, s);
       if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); s.hold = 0; continue; }
       G.silver -= cost; s.uses++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
-      if (G.rng() < 0.45) { startCase(G, 'Lykkealteret smiler', [0.35, 0.4, 0.2, 0.05], 1); } else ev(G, { k: 'banner', text: 'Norne-trådene snudde seg bort' });
+      if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.35, 0.4, 0.2, 0.05], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
       if (s.uses >= 3) s.used = true;
     } else if (s.kind === 'kamp') {
       s.used = true; const f = { id: s.id, left: 4, x: s.x, z: s.z }; G.fights.push(f); ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
-      ev(G, { k: 'banner', text: 'Kampalteret kaller på fire eliter' }); ev(G, { k: 'sfx', n: 'bossroar' });
+      ev(G, { k: 'banner', text: 'Kampskrinet kaller på fire eliter' }); ev(G, { k: 'sfx', n: 'bossroar' });
       const kinds = Object.keys(AFFIXES);
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? 'jernvarg' : 'draug', s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
     } else if (s.kind === 'visdom') {
@@ -895,6 +927,31 @@ function updateWorld(G, inp, dt) {
       cand.sort((a, b) => (b.elite ? 1e6 : 0) + b.hp - ((a.elite ? 1e6 : 0) + a.hp));
       for (let k = 0; k < Math.min(3 * n, cand.length); k++) { const e = cand[k]; ev(G, { k: 'bolt', x: e.x, z: e.z, r: 2.4, col: '#ffe86a' }); damageEnemy(G, e, (90 + 10 * G.level) * G.mods.dmg, { noCrit: true, chain: true, stun: 0.6 }); }
       if (cand.length) ev(G, { k: 'shake', v: 0.5 });
+    }
+  }
+}
+
+// ---------- droner (allierte) ----------
+function updateDrones(G, dt) {
+  const p = G.p, M = G.mods, n = G.drones.length;
+  for (let i = 0; i < n; i++) {
+    const d = G.drones[i]; d.ang += dt * 0.9;
+    const a = d.ang + i * TAU / n, tx = p.x + Math.cos(a) * (2.3 + (i % 2) * 0.5), tz = p.z + Math.sin(a) * (2.3 + (i % 2) * 0.5), k = Math.min(1, dt * 5);
+    d.x += (tx - d.x) * k; d.z += (tz - d.z) * k; d.cd -= dt;
+    if (d.cd > 0) continue;
+    if (d.type === 'gun') {
+      const t = nearestEnemy(G, d.x, d.z, 15); if (!t) { d.cd = 0.2; continue; }
+      d.cd = 0.45 / Math.max(0.5, M.as); ev(G, { k: 'dshot', x: d.x, z: d.z, tx: t.x, tz: t.z, col: '#ffd24a' });
+      damageEnemy(G, t, (6 + 1.3 * G.level) * M.dmg, { noCrit: true, chain: true, kb: 0.4, sx: d.x, sz: d.z });
+    } else if (d.type === 'heal') {
+      d.cd = 3.2; if (p.hp < p.max) { p.hp = Math.min(p.max, p.hp + 2 + p.max * 0.025); ev(G, { k: 'heal', x: p.x, z: p.z }); }
+    } else if (d.type === 'mis') {
+      const t = nearestEnemy(G, d.x, d.z, 20); if (!t) { d.cd = 0.3; continue; }
+      d.cd = 3.2 / Math.max(0.5, M.as); ev(G, { k: 'dshot', x: d.x, z: d.z, tx: t.x, tz: t.z, col: '#ff7a5a' }); ev(G, { k: 'boom', x: t.x, z: t.z, r: 3, col: '#ff7a5a' });
+      const dm = (32 + 5 * G.level) * M.dmg; qr(G, t.x, t.z, 3, o => { if (!o.dead) damageEnemy(G, o, dm, { noCrit: true, chain: true, kb: 3, sx: t.x, sz: t.z }); });
+    } else if (d.type === 'inc') {
+      d.cd = 0.5; const dm = (3 + 0.7 * G.level) * M.dmg;
+      qr(G, d.x, d.z, 4.5, o => { if (!o.dead) { o.burn = Math.max(o.burn, 1.6); o.burnD = Math.max(o.burnD, dm); } });
     }
   }
 }
@@ -937,6 +994,7 @@ export function step(G, inp, dt = DT) {
   for (const w of G.weapons) weaponTick(G, w, dt);
   updateProjs(G, dt);
   updateTraps(G, dt);
+  updateDrones(G, dt);
   updateTele(G, dt);
   updatePickups(G, dt);
   updateWorld(G, inp, dt);

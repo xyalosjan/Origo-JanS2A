@@ -53,7 +53,7 @@ export function breakdown(G) {
   for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) sources.push({ name: ITEMS[k].name + (G.items[k] > 1 ? ' x' + G.items[k] : ''), m: run(ITEMS[k].mod, G.items[k], G) });
   const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null;
   if (b) { const m = modDefaults(); m.as = b.as; m.speed = b.spd; sources.push({ name: 'Aktiv ferdighet', m }); }
-  if (G.p.huntT > 0) { const m = modDefaults(); m.as = 1; sources.push({ name: 'Villjakt', m }); }
+  if (G.p.huntT > 0) { const m = modDefaults(); m.as = 1; sources.push({ name: 'Rovdyrmerke', m }); }
   if (G.items.ulveinstinkt && G.pred) { const m = modDefaults(); m.as = 0.07 * G.pred * G.items.ulveinstinkt; sources.push({ name: 'Ulveinstinkt (' + G.pred + ' lag)', m }); }
   return STAT_DEFS.map(d => {
     const parts = [];

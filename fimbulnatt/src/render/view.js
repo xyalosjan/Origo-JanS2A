@@ -98,6 +98,8 @@ function enemyPose(type, e, t, out) {
     case 'jernvarg': { const w = t * 12 + ph; y = Math.abs(Math.sin(w)) * 0.2; rx = Math.sin(w) * 0.14; sy = 1 + Math.sin(w * 2) * 0.03; break; }
     case 'svartalv': y = 0.22 + Math.sin(t * 2.4 + ph) * 0.13; rz = Math.sin(t * 1.7 + ph) * 0.07; rx = 0.06; break;
     case 'rotesopp': { const b = Math.abs(Math.sin(t * 7.5 + ph)); y = b * 0.32; sy = 0.82 + b * 0.3; sxz = 1.12 - b * 0.14; break; }
+    case 'vulture': y = 2.0 + Math.sin(t * 2.2 + ph) * 0.25; rz = Math.sin(t * 1.6 + ph) * 0.12; rx = 0.1; sxz = 1 + Math.sin(t * 11 + ph) * 0.05; break;
+    case 'bison': { const w = t * 6 + ph; y = Math.abs(Math.sin(w)) * 0.1; rx = Math.sin(w) * 0.05; rz = Math.sin(w * 0.5) * 0.03; break; }
     case 'skogtroll': case 'angerboda': { const w = t * 3.2 + ph; y = Math.abs(Math.sin(w)) * 0.06; rz = Math.sin(w) * 0.06; rx = 0.04; sy = 1 + Math.sin(t * 1.6) * 0.012; break; }
     default: y = Math.abs(Math.sin(t * 5 + ph)) * 0.06; rz = Math.sin(t * 5 + ph) * 0.08;
   }
@@ -276,8 +278,8 @@ export function createView(canvas, models) {
       const wp = new THREE.Group();
       if (id === 'asa') {
         const cy = glow(0x7ff3ff, 2.2), dk = new THREE.MeshStandardMaterial({ color: 0x1c2a44, roughness: 0.4, metalness: 0.8 });
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.15, 0.02), cy); blade.position.y = 0.72;
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 4), cy); tip.position.y = 1.39; tip.rotation.y = Math.PI / 4; tip.scale.z = 0.3;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.03), cy); blade.position.y = 0.57;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 4), cy); tip.position.y = 1.1; tip.rotation.y = Math.PI / 4; tip.scale.z = 0.3;
         const grd = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.07), dk); grd.position.y = 0.14;
         const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 8), dk); hilt.position.y = 0;
         wp.add(blade, tip, grd, hilt); wp.add(new THREE.PointLight(0x7ff3ff, 0.6, 3));
@@ -292,7 +294,7 @@ export function createView(canvas, models) {
         wp.add(new THREE.PointLight(0x7ff3ff, 0.5, 3));
         if (wl) wl.add(wp);
       }
-      { inner.updateMatrixWorld(true); const sv = new THREE.Vector3(); for (const [b, g] of [[wr, wp], [wl, rig.shield]]) if (b && g) { b.getWorldScale(sv); g.scale.setScalar((1 / sv.x) * (g === rig.shield ? 0.62 : 1)); }
+      { inner.updateMatrixWorld(true); const sv = new THREE.Vector3(); for (const [b, g] of [[wr, wp], [wl, rig.shield]]) if (b && g) { b.getWorldScale(sv); g.scale.setScalar((1 / sv.x) * (g === rig.shield ? 0.72 : 1)); }
       if (id === 'asa') wp.rotation.set(Math.PI - 0.35, 0, 0); else wp.rotation.set(0, Math.PI / 2, 0); }
       wp.userData.weapon = true; rig.weaponG = wp; wp.traverse(m => { m.userData.fx = true; }); if (rig.shield) rig.shield.traverse(m => { m.userData.fx = true; });
       rig.skin = { mixer, act, cur: null, wr, wl };
@@ -367,7 +369,7 @@ export function createView(canvas, models) {
   // kister (Blender: chest.glb) og altere (altar.glb)
   const TIERC = [{ metal: '#6f6458', emis: 0, glow: [1, 0.7, 0.35] }, { metal: '#c3d2e6', emis: 0.05, glow: [0.5, 0.8, 1] }, { metal: '#f2c14a', emis: 0.4, glow: [1, 0.82, 0.3] }];
   const metalMats = TIERC.map(t => new THREE.MeshStandardMaterial({ color: t.metal, metalness: 0.85, roughness: 0.32, emissive: t.metal, emissiveIntensity: t.emis }));
-  const chestObjs = new Map(), shrineObjs = new Map();
+  const chestObjs = new Map(), shrineObjs = new Map(), droneObjs = new Map();
   function makeChest(c) {
     const g = new THREE.Group();
     if (models.chest) {
@@ -380,7 +382,12 @@ export function createView(canvas, models) {
   const shrineLight = new THREE.PointLight(0xffffff, 0, 24, 1.5); scene.add(shrineLight);
   function makeShrine(s) {
     const g = new THREE.Group(), cc = new THREE.Color(SHRINES[s.kind].col);
-    if (models.altar) {
+    const dk = SHRINES[s.kind].drone;
+    if (dk && models['d' + dk]) {
+      const o = models['d' + dk].clone(true); o.scale.setScalar(1.7); o.rotation.set(0.45, 0.6, 0.3); o.position.y = 0.15;
+      o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.clone(); if (m.material.color) m.material.color.multiplyScalar(0.55); if (m.material.emissive) m.material.emissiveIntensity = 0.25; } });
+      g.add(o);
+    } else if (models.altar) {
       const o = models.altar.clone(true); o.scale.setScalar(1.35);
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.name.startsWith('gem') || m.name.startsWith('rune')) { m.material = m.material.clone(); m.material.color.copy(cc); m.material.emissive = cc.clone(); m.material.emissiveIntensity = 2.4; if (m.name.startsWith('gem')) g.userData.gem = m; } } });
       g.add(o);
@@ -431,6 +438,7 @@ export function createView(canvas, models) {
         case 'arc': vfx.slash(e.x, e.z, e.a, e.range, e.arc, e.col, 0.24); V.swing = 0.25; break;
         case 'ring': vfx.ring(e.x, e.z, e.r, e.col, e.life || 0.4, { disc: (e.life || 0.4) > 0.3 }); break;
         case 'bolt': vfx.bolt(e.x, e.z, e.r, e.col); break;
+        case 'dshot': { const y1 = H(e.x, e.z) + 1.6, y2 = H(e.tx, e.tz) + 0.9; for (let i = 0; i <= 7; i++) { const f = i / 7; vfx.emit(e.x + (e.tx - e.x) * f, y1 + (y2 - y1) * f, e.z + (e.tz - e.z) * f, 0, 0, 0, e.col, 0.28, 0.16, 0, 0); } break; }
         case 'boom': vfx.boom(e.x, e.z, e.r, e.col || '#ff7a3c'); V.shake = Math.max(V.shake, 0.22); break;
         case 'hurt': V.shake = Math.max(V.shake, 0.3); burst(p.x, hh + 1, p.z, 10, 0xff4040, 4, 0.12, 0.5); vfx.sprite(p.x, hh + 1, p.z, 2.4, 1.2, 0.2, 0.2); break;
         case 'dash': burst(e.x, H(e.x, e.z) + 0.3, e.z, 12, 0xbfd8ff, 3, 0.1, 0.4, 1); vfx.ring(e.x, e.z, 2.2, '#bfd8ff', 0.3); break;
@@ -648,6 +656,18 @@ export function createView(canvas, models) {
       } else if (g.userData.gem) vfx.sprite(s.x, sy + 2.2, s.z, 1.2, cc.r * 0.1, cc.g * 0.1, cc.b * 0.1);
     }
     if (nearS && nd < 22) { const cc = shrineObjs.get(nearS.id).userData.col; shrineLight.color.copy(cc); shrineLight.position.set(nearS.x, H(nearS.x, nearS.z) + 3, nearS.z); shrineLight.intensity = 26; } else shrineLight.intensity = 0;
+    // droner
+    { const seenD = new Set();
+      G.drones.forEach((d, i) => {
+        seenD.add(d.id); let g = droneObjs.get(d.id);
+        if (!g) { const src = models['d' + d.type]; g = new THREE.Group(); if (src) { const o = src.clone(true); o.scale.setScalar(1.0); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.add(o); } else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0x9aa3b2 }))); scene.add(g); droneObjs.set(d.id, g); }
+        const hy = H(d.x, d.z) + 1.25 + Math.sin(time * 2.4 + i * 1.7) * 0.12;
+        g.position.set(d.x, hy, d.z); g.rotation.y = d.face = Math.atan2(p.x - d.x, p.z - d.z) + Math.PI + Math.sin(time + i) * 0.1; g.rotation.z = Math.sin(time * 1.7 + i) * 0.08;
+        const dc = d.type === 'gun' ? [1, 0.8, 0.25] : d.type === 'heal' ? [0.3, 1, 0.5] : d.type === 'mis' ? [1, 0.45, 0.35] : [1, 0.6, 0.2];
+        vfx.sprite(d.x, hy + 0.35, d.z, 0.9, dc[0] * 0.5, dc[1] * 0.5, dc[2] * 0.5);
+        if (d.type === 'inc' && Math.random() < dt * 14) vfx.emit(d.x + (Math.random() - 0.5) * 0.3, hy, d.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 2, 0.5, (Math.random() - 0.5) * 2, '#ff9a2a', 0.7, 0.5, 0.3, 0.2);
+      });
+      for (const [id, g] of droneObjs) if (!seenD.has(id)) { scene.remove(g); droneObjs.delete(id); } }
     // feller
     G.traps.forEach((t, i) => { let m = trapMeshes[i]; if (!m) { m = new THREE.Mesh(trapGeo, trapMat); m.castShadow = true; trapMeshes.push(m); scene.add(m); } m.visible = true; m.position.set(t.x, H(t.x, t.z) + 0.1, t.z); m.scale.setScalar(t.r / 0.55 * 0.8); vfx.sprite(t.x, H(t.x, t.z) + 0.2, t.z, t.r * 1.5, 0.28, 0.26, 0.2); });
     for (let i = G.traps.length; i < trapMeshes.length; i++) trapMeshes[i].visible = false;

@@ -7,4 +7,5 @@ for (const hero of ['asa', 'eirik']) {
   console.log(hero, good ? 'OK' : 'FEIL', JSON.stringify(out));
   if (!good) ok = false;
 }
+try { execFileSync('node', ['tests/features.mjs'], { encoding: 'utf8', stdio: 'pipe' }); console.log('features OK'); } catch (e) { console.log('features FEIL', e.stdout); ok = false; }
 process.exit(ok ? 0 : 1);

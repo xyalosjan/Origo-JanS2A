@@ -1384,6 +1384,12 @@ Karakterark (Tab eller I, knapp i HUD, knapp i pausemenyen): viser alle egenskap
 ## 28. Grafikk v4: Risk of Rain 2-stil
 
 - Dagslys-palett (lys himmel, varm sol, mettet gress) i stedet for mørk natt.
-- Heltene er nå ferdig riggede Quaternius-figurer (CC0 / CC-BY, via Poly Pizza) med skjelettanimasjon: Idle, Run, Sword_Slash, Gun_Shoot, Roll, Death. Energisverd, sekskantskjold og energibue er bygget i kode og festet til håndleddsbeinene (WristR / WristL). Hjelperingen under helten vises gjennom fiender.
-- Fiendene er egne Blender-modeller (Bille, Irrlys, Lemurianer, Imp, Soppdyr, Steingolem, Steintitan) med malt AO i vertexfarger.
-- Kreditering: Quaternius, Sci Fi Character (CC-BY 3.0) og SWAT (CC0).
+- Alle modellmesher er egne design bygget i Blender (tools/blender/fn_*.py) med malt AO i vertexfarger: heltene Åsa og Eirik, fiendene Irrlys, Bille, Lemurianer, Imp, Soppdyr, Steingolem, Steintitan, Alloy Vulture og Bighorn Bison, de fire dronene, kiste og skrin.
+- Heltene er bundet til et CC0-skjelett (Quaternius SWAT, via Poly Pizza) og bruker dets animasjoner: Idle, Run, Sword_Slash, Gun_Shoot, Roll, Death. Ingen CC-BY-ressurser leveres med spillet. Energiblad, skjold og energibue er bygget i kode og festet til håndleddsbeinene (WristR / WristL). Hjelperingen under helten vises gjennom fiender.
+
+## 29. Innhold v5: Risk of Rain 2-systemer
+
+- Gjenstander følger RoR2-fargene: Vanlig (hvit), Uvanlig (grønn), Legendarisk (rød), Boss (gul). Nye gjenstander: Medkit, Personal Shield Generator (skjold-stolpe i HUD), Will-o'-the-wisp og Harvester's Scythe.
+- Artefakter (tidligere pakter) er frivillige regler før runden: Evolusjon, Frenesi, Svermer, Brutalitet, Offer, Ære, Glass, Ondskap, Sjel, Slekt og Kommando. Hvert gir bonus på datakjerner etter varme.
+- Droner: ødelagte droner (Gunner, Healing, Missile, Incinerator) står i verden. Hold F og betal sølv for å reparere dem. De følger spilleren (maks 6) og skyter, leger, sprenger eller brenner automatisk.
+- Nye fiender: Alloy Vulture (flyvende skytter) og Bighorn Bison (tung stormer).
