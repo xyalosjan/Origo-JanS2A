@@ -1393,3 +1393,16 @@ Karakterark (Tab eller I, knapp i HUD, knapp i pausemenyen): viser alle egenskap
 - Artefakter (tidligere pakter) er frivillige regler før runden: Evolusjon, Frenesi, Svermer, Brutalitet, Offer, Ære, Glass, Ondskap, Sjel, Slekt og Kommando. Hvert gir bonus på datakjerner etter varme.
 - Droner: ødelagte droner (Gunner, Healing, Missile, Incinerator) står i verden. Hold F og betal sølv for å reparere dem. De følger spilleren (maks 6) og skyter, leger, sprenger eller brenner automatisk.
 - Nye fiender: Alloy Vulture (flyvende skytter) og Bighorn Bison (tung stormer).
+
+## 30. Ny retning: tredjepersons skyter i stil med Risk of Rain 2
+
+Fimbulnatt er bygget om fra ovenfra-og-ned overlevelse til tredjepersons PvE-roguelike.
+
+- Kamera: over skulderen, fri mus (pekerlås), siktekors i midten. Sikt beregnes fra kameraet og treffer fiender og terreng.
+- Bevegelse: automatisk sprint (Ctrl bytter), hopp med kantklatring og veggsprang, ekstra hopp fra Hopoo Feather, gli (C), bunny hop, hoppeplater, utility på Shift.
+- Ferdigheter: fire plasser per overlevende (VM, HM, Shift, R) med nedkjøling og ladninger.
+- Løkke: finn teleporteren, aktiver med E, lad innenfor kuppelen mens en vokter angripes, gå videre. Fem baner og Commencement med Mithrix. Vanskelighet \(= (1 + 0{,}0506 \cdot d \cdot t_{min}) \cdot 1{,}15^{baner}\).
+- Baner: 21 hovedbaner og 7 skjulte riker med egen palett, terrengstil, vær og fiendesett.
+- Overlevende: 11 med opplåsing (Commando, Huntress og Mercenary er åpne fra start). Opplåsing lagres i skyen sammen med resten.
+- Gjenstander: 60 gjenstander i fire sjeldenhetsgrader, kister med rulleåpning, skriner, droner og artefakter.
+- Ikke med: looping, utstyr (Q), DLC-overlevende, spesialmekanikk i skjulte riker, flerspiller.

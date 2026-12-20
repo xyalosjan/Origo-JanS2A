@@ -95,6 +95,8 @@ const P = {
   skjoldgen: '<path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/><path d="M13 7l-4 6h3l-1 4 4-6h-3z" fill="#0009"/>',
   willowisp: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 3-7 1 2 2 2 3 0z"/><circle cx="12" cy="15" r="2.600" fill="#fff9"/>',
   scythe: '<path d="M14 3c-6 0-10 4-10 9 4-3 8-3 11-1l5-3c-1-3-3-5-6-5z"/><path d="M5 12l-1 9" stroke="currentColor" stroke-width="2" fill="none"/>',
+  feather: '<path d="M20 2C11 2 5 8 5 16l-3 6 2 .5L7 18c8 0 13-6 13-16z"/><path d="M8 16C10 12 13 9 17 7" stroke="#0009" stroke-width="1.4" fill="none"/>',
+  kroneblad: '<path d="M3 20l3-12 4 5 2-9 2 9 4-5 3 12z"/><path d="M4 22h16" stroke="currentColor" stroke-width="2"/>',
   kiste: '<path d="M3 9a9 4 0 0 1 18 0v2H3z"/><path d="M3 12h18v8H3z"/><rect x="10.500" y="10" width="3" height="4.500" fill="#0009"/>',
 };
 const ALIAS = { skjoldsmell: 'skjoldsmell', 'Skjoldsmell': 'skjoldsmell' };
@@ -104,4 +106,6 @@ export function icon(id, col, size) {
   return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${col || 'currentColor'}" style="color:${col || 'currentColor'}" aria-hidden="true">${d}</svg>`;
 }
 export const hasIcon = id => !!P[id];
-export const SKILL_ICON = { 'Skjoldsmell': 'skjoldsmell', 'Adrenalin': 'kamprop', 'Utslettelse': 'valkyrjensdom', 'Pilregn': 'piltorden', 'Sprint': 'skogslop', 'Rovdyrmerke': 'villjakt' };
+const KIND_ICON = { shot: 'skuddrune', proj: 'ildkrans', snipe: 'villjakt', dash: 'dash', blink: 'lyn', melee: 'sverd', zone: 'frostrune', mine: 'skjoldbrudd', dome: 'skjoldsmell', turret: 'megingjord', beacon: 'gjallarhorn', buff: 'kamprop', channel: 'solrune', epidemic: 'willowisp', evis: 'scythe', glaive: 'saks', hook: 'jaktkrok', leap: 'sleipnirshov', nova: 'torsgnist', rush: 'skogslop', slam: 'mjolnirskar', smoke: 'surtsflaske', strike: 'valkyrjensdom' };
+const SLOT_ALT = { shot: [null, 'villjakt', null, 'piltorden'], proj: [null, 'solrune', null, 'kamprop'], melee: [null, 'saks', null, 'scythe'] };
+export const skillIcon = (sk, i = 0) => (SLOT_ALT[sk.k] && SLOT_ALT[sk.k][i]) || KIND_ICON[sk.k] || 'skuddrune';

@@ -1,99 +1,210 @@
 // Ren simulering: ingen DOM og ingen three.js. Kjører i nettleser og i Node (tests/sim.mjs).
+// Tredjepersons-skytter etter Risk of Rain 2: baner med teleporter, direktør, overlevende med fire ferdigheter, parkour.
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
-import { HEROES, WEAPONS, PASSIVES, ENEMIES, CHIEF, BOSS, SMIA, WORLD_R, xpToNext, armorRed, fscale, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS } from '../data/defs.js';
+import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS } from '../data/defs.js';
+import { SURVIVORS, checkUnlock } from '../data/survivors.js';
+import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
+import { H, T, setTerrain, liquidAt } from '../core/terrain.js';
 
 export const DT = 1 / 60;
 const CELL = 3;
-const CAP_E = 450, CAP_P = 600, CAP_G = 300;
+const CAP_E = 300, CAP_P = 500;
 const TAU = Math.PI * 2;
+const GRAV = 30, JUMP_V = 13, STEP = 0.62, EYE = 1.5;
+export const TP_R = 34;
 
-export function newRun(seed, heroId, meta) {
+// ---------- oppstart ----------
+export function newRun(seed, heroId, meta, opts = {}) {
   const rng = rngMake(seed);
-  const hero = HEROES[heroId] || HEROES.asa;
+  const hero = SURVIVORS[heroId] || SURVIVORS.commando;
+  meta = meta || { smia: {}, stats: {}, unlockedHeroes: [] };
+  meta.stats = meta.stats || {};
+  const diffId = opts.diff || meta.diff || 'rainstorm';
   const G = {
-    seed, rng, hero, heroId: hero.id, t: 0, tick: 0, state: 'play', result: null,
-    p: { x: 0, z: 0, vx: 0, vz: 0, hp: hero.hp, max: hero.hp, fx: 0, fz: 1, inv: 0, dashT: 0, dashCd: 0, dx: 0, dz: 1, jy: 0, jv: 0, jcd: 0, qcd: 0, ecd: 0, ult: 0, buffT: 0, buff: null, huntT: 0, hurtT: 0, moving: false, revived: 0 },
-    meta: meta || { smia: {} },
-    enemies: [], projs: [], eprojs: [], gems: [], pickups: [], tele: [], traps: [], ev: [],
-    weapons: [], passives: {}, level: 1, xp: 0, xpNext: xpToNext(1), kills: 0, silver: 0, nextId: 1,
-    cards: null, pendingLevels: 0, rerolls: 2, banish: 2, banned: {}, banMode: false,
-    spawnAcc: 0, chiefDone: false, stormOn: false, stormT: 0,
-    varde: { state: 'hidden', x: 0, z: 0, hold: 0, charge: 0 }, boss: null, bossDead: false,
-    trees: [], rocks: [], mods: null, aim: { x: 0, z: 1 }, noEnemyT: 0, unstick: 0,
-    stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
-    items: {}, itemLog: [], chests: [], shrines: [], opened: 0, wisUsed: 0, chestT: 0, eliteT: 0, mjT: 0, sbCd: 0, rk: 0, dashId: 0, denyT: 0,
-    cardMode: null, cardTitle: '', infuse: 0, kc: 0, pred: 0, predT: 0, still: 0, lsAcc: 0, fights: [], pacts: Object.assign({}, (meta && meta.pacts) || {}),
-    drones: [], shield: 0, shMax: 0, shT: 0, medT: 0,
+    seed, rng, hero, heroId: hero.id, diffId, diffVal: (DIFFS[diffId] || DIFFS.rainstorm).val, t: 0, stageT: 0, tick: 0, state: 'play', result: null,
+    p: {
+      x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, hp: 1, max: 1, inv: 0, hurtT: 0, fx: 0, fz: 1, grounded: true, coyote: 0, jumps: 0, wj: 0, sprint: false, sprintOff: false, slide: 0, slideCd: 0,
+      cd: { m1: 0, m2: 0, sh: 0, r: 0 }, stk: {}, rch: {}, shotQ: [], combo: 0, comboT: 0, chg: null, chan: null, dash: null, rush: null, hook: null, evis: null, slam: false, leap: null,
+      cloakT: 0, buffT: 0, buff: null, slowT: 0, revived: 0, atkT: 0, wall: null, mantleCd: 0, safeX: 0, safeZ: 0, safeT: 0, fall: 0, moving: false, jy: 0, hover: 0, liquid: null, airT: 0,
+    },
+    meta, enemies: [], projs: [], eprojs: [], pickups: [], tele: [], zones: [], mines: [], domes: [], chains: [], ev: [], drones: [],
+    level: 1, xp: 0, xpNext: xpToNext(1), kills: 0, silver: 0, nextId: 1, bd: hero.dmg,
+    stageNo: opts.stageNo || 1, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
+    mods: null, aim: { x: 0, z: 1 }, aim3: null, aimTick: -1, unstick: 0, stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
+    items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
+    cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: Object.assign({}, meta.pacts || {}),
+    flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
   };
   G.heat = Object.keys(G.pacts).reduce((a, k) => a + (G.pacts[k] && PACTS[k] ? PACTS[k].heat : 0), 0);
-  G.weapons.push(mkWeapon(hero.weapon));
-  if (G.pacts.slekt) G.kin = pick(G.rng, ['draug', 'jernvarg', 'rotesopp', 'svartalv', 'bison', 'vulture']);
-  genWorld(G);
+  if (G.pacts.slekt) G.kin = pick(G.rng, ['beetle', 'lemurian', 'wisp', 'imp', 'bison', 'vulture']);
   recalc(G, true);
   G.p.hp = G.p.max;
+  startStage(G, opts.stage || null);
   return G;
 }
 
-function mkWeapon(id) { return { id, lvl: 1, evo: false, cd: 0.2, ang: 0, orbs: [] }; }
+// ---------- vanskelighet ----------
+export function coeff(G) {
+  const tf = 0.0506 * G.diffVal;
+  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone);
+}
+export const enemyLevel = G => 1 + (coeff(G) - 1) / 0.33;
 
-function genWorld(G) {
-  const r = G.rng;
-  for (let i = 0; i < 330; i++) {
-    const a = r() * TAU, d = 9 + Math.sqrt(r()) * (WORLD_R + 12);
-    G.trees.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: 0.45 + r() * 0.25, s: 0.8 + r() * 0.9, k: (r() * 3) | 0 });
+// ---------- bane ----------
+function pickStage(G, no) {
+  const grp = no <= 5 ? no : ((no - 1) % 5) + 1;
+  const pool = STAGE_POOL[grp];
+  return STAGES[pick(G.rng, pool)];
+}
+
+export function startStage(G, forced) {
+  const st = forced ? STAGES[forced] : (G.stageNo === 6 ? STAGES.commencement : pickStage(G, G.stageNo));
+  G.stage = st; G.stageT = 0; G.R = st.R;
+  setTerrain(st, (G.seed + G.stageNo * 7919) >>> 0);
+  G.trees = []; G.rocks = []; G.objs = []; G.pads = []; G.chests = []; G.shrines = []; G.solid = new Map();
+  G.enemies.length = 0; G.projs.length = 0; G.eprojs.length = 0; G.tele.length = 0; G.zones.length = 0; G.mines.length = 0; G.domes.length = 0; G.chains.length = 0; G.pickups.length = 0; G.fights.length = 0;
+  G.drones = G.drones.filter(d => d.type !== 'turret');
+  G.credits = 40 + 10 * coeff(G); G.spawnT = 0;
+  genStageWorld(G);
+  const p = G.p;
+  p.x = 0; p.z = 0; p.y = H(0, 0); p.vx = p.vz = p.vy = 0; p.grounded = true; p.safeX = 0; p.safeZ = 0; p.dash = null; p.hook = null; p.evis = null; p.slam = false; p.chan = null; p.rush = null; p.shotQ.length = 0; p.inv = 1.5;
+  G.drones.forEach((d, i) => { d.x = 0; d.z = 0; });
+  if (st.final) { // Mithrix venter i arenaen
+    const m = spawnEnemy(G, BOSSES.mithrix, 0, -26, { boss: true, force: true });
+    m.hp = m.max = BOSSES.mithrix.hp * (1 + 0.3 * (enemyLevel(G) - 1)); m.cd = 3; m.final = true; G.boss = m;
+    ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
   }
-  for (let i = 0; i < 80; i++) {
-    const a = r() * TAU, d = 8 + Math.sqrt(r()) * WORLD_R;
-    G.rocks.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: 0.7 + r() * 0.8, s: 0.8 + r() * 0.8 });
+  G.tp = G.tp0 = { x: 0, z: 0, y: 0, state: st.final ? 'none' : 'idle', charge: 0, inside: false, boss: null, bossDead: false, r: TP_R, t: 0 };
+  if (!st.final) {
+    const q = freeSpot(G, st.R * 0.5, st.R * 0.85, 0, 0, 40, true);
+    if (q) { G.tp.x = q[0]; G.tp.z = q[1]; } else { G.tp.x = st.R * 0.6; G.tp.z = 0; }
+    G.tp.y = H(G.tp.x, G.tp.z); flattenCheck(G);
   }
-  // statisk hash for kollisjon
-  const h = new Map();
-  for (const o of G.trees.concat(G.rocks)) {
-    const k = hkey(o.x, o.z, 6);
-    let l = h.get(k); if (!l) h.set(k, l = []); l.push(o);
+  ev(G, { k: 'stage', id: st.id, no: G.stageNo });
+  ev(G, { k: 'banner', text: st.name, sub: st.quote });
+}
+function flattenCheck() { /* teleporteren settes på flatt sted via freeSpot */ }
+
+function cellKey(x, z) { return (Math.floor(x / 6) + 600) * 2048 + (Math.floor(z / 6) + 600); }
+function addSolid(G, o) {
+  const hx = o.hx != null ? o.hx : o.r, hz = o.hz != null ? o.hz : o.r;
+  for (let i = Math.floor((o.x - hx) / 6); i <= Math.floor((o.x + hx) / 6); i++) for (let j = Math.floor((o.z - hz) / 6); j <= Math.floor((o.z + hz) / 6); j++) {
+    const k = (i + 600) * 2048 + (j + 600); let l = G.solid.get(k); if (!l) G.solid.set(k, l = []); l.push(o);
   }
-  G.solid = h;
-  for (let i = 0; i < (G.pacts.fattig ? 3 : 16); i++) { const q = freeSpot(G, 10, WORLD_R - 6, 0, 0); if (q) addChest(G, q[0], q[1], rollTier(G)); }
-  for (const kind of ['dgun', 'dgun', 'dheal', 'dmis', 'dmis', 'dinc']) {
-    const q = freeSpot(G, 12, WORLD_R - 8, 0, 0, 8); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], used: false, hold: 0, uses: 0, fight: 0 });
+}
+function addObj(G, o) { G.objs.push(o); if (!o.deco) addSolid(G, o); return o; }
+const liquidHere = (x, z) => liquidAt(x, z);
+function grad(x, z) { return Math.hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2; }
+
+function genStageWorld(G) {
+  const r = G.rng, st = G.stage, R = st.R;
+  const rnd = (a, b) => a + r() * (b - a);
+  const place = (d0, d1) => { const a = r() * TAU, d = d0 + Math.sqrt(r()) * (d1 - d0); return [Math.cos(a) * d, Math.sin(a) * d]; };
+  // trær
+  for (let i = 0; i < st.trees.n; i++) {
+    const [x, z] = place(9, R - 10); if (liquidHere(x, z) || grad(x, z) > 0.9) continue;
+    const s = (0.8 + r() * 0.9) * st.trees.s, y0 = H(x, z);
+    const t = { x, z, r: 0.35 + 0.18 * s, s, k: (r() * 3) | 0, y0, top: y0 + 90, land: false, kind: 'tree' };
+    G.trees.push(t); addSolid(G, t);
   }
-  for (const kind of ['blod', 'blod', 'lykke', 'lykke', 'kamp', 'kamp', 'visdom', 'visdom']) {
-    const q = freeSpot(G, 16, WORLD_R - 8, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], used: false, hold: 0, uses: 0, fight: 0 });
+  // steiner (kan stå på)
+  for (let i = 0; i < st.rocks; i++) {
+    const [x, z] = place(8, R - 8); if (liquidHere(x, z)) continue;
+    const s = 0.9 + r() * r() * 3.2, rr = 0.9 * s, y0 = H(x, z) - 0.25;
+    const o = { x, z, r: rr, s, y0, hgt: 1.0 * s + 0.2, top: y0 + 1.0 * s + 0.2, land: true, kind: 'rock', rot: r() * TAU, lr: rr * 0.78 };
+    G.rocks.push(o); addSolid(G, o);
+  }
+  // mesaer med hoppeputer, trapper og kister på toppen
+  for (let i = 0; i < st.mesas; i++) {
+    const [x, z] = place(22, R - 22); if (liquidHere(x, z)) continue;
+    const hx = rnd(4, 8), hz = rnd(4, 8), h = rnd(3.2, 7.5);
+    let lo = 1e9, hi = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const hh = H(x + a * hx, z + b * hz); lo = Math.min(lo, hh); hi = Math.max(hi, hh); }
+    const top = hi + h;
+    addObj(G, { x, z, hx, hz, y0: lo - 1, top, land: true, kind: 'mesa', rot: 0 });
+    const toward = Math.atan2(-z, -x);
+    const sx = x + Math.cos(toward) * (hx + 3.2), sz = z + Math.sin(toward) * (hz + 3.2);
+    if (h > 4.4) { // for høy: hoppeplate foran
+      G.pads.push({ x: sx, z: sz, r: 1.7, tx: x, tz: z, ty: top, y: H(sx, sz) });
+    } else { // trapp
+      const hs = H(sx, sz); addObj(G, { x: sx, z: sz, hx: 1.8, hz: 1.8, y0: hs - 1, top: hs + h * 0.5, land: true, kind: 'step', rot: 0 });
+    }
+    if (r() < 0.8) { const c = addChest(G, x + rnd(-hx * 0.5, hx * 0.5), z + rnd(-hz * 0.5, hz * 0.5), r() < 0.35 ? 1 : 0, false, top); if (c) c.top = true; }
+  }
+  // ruiner: søyler, murer og trinn
+  for (let i = 0; i < st.ruins; i++) {
+    const [cx, cz] = place(14, R - 12); if (liquidHere(cx, cz)) continue;
+    const n = 3 + ((r() * 4) | 0);
+    for (let k = 0; k < n; k++) {
+      const x = cx + rnd(-6, 6), z = cz + rnd(-6, 6), y0 = H(x, z) - 0.5, t = r();
+      if (t < 0.4) addObj(G, { x, z, r: rnd(0.6, 1.0), y0, top: y0 + rnd(2.5, 6.5), land: true, kind: 'pillar' });
+      else if (t < 0.75) { const wide = r() < 0.5; addObj(G, { x, z, hx: wide ? rnd(1.8, 3.2) : 0.5, hz: wide ? 0.5 : rnd(1.8, 3.2), y0, top: y0 + rnd(1.3, 3.4), land: true, kind: 'wall' }); }
+      else addObj(G, { x, z, hx: rnd(1.2, 2), hz: rnd(1.2, 2), y0, top: y0 + rnd(0.8, 2.0), land: true, kind: 'step' });
+    }
+  }
+  // buer: to høye søyler og en overligger (kan ikke nås)
+  for (let i = 0; i < st.arches; i++) {
+    const [x, z] = place(18, R - 18); const a = r() * Math.PI, d = 7.5;
+    const x1 = x + Math.cos(a) * d, z1 = z + Math.sin(a) * d, x2 = x - Math.cos(a) * d, z2 = z - Math.sin(a) * d, hh = rnd(12, 17);
+    for (const [px, pz] of [[x1, z1], [x2, z2]]) { const y0 = H(px, pz) - 1; addObj(G, { x: px, z: pz, r: 1.6, y0, top: y0 + hh, land: true, kind: 'pillar', big: true }); }
+    const yb = Math.max(H(x1, z1), H(x2, z2)) + hh - 1;
+    addObj(G, { x, z, hx: d + 1.6, hz: 1.7, y0: yb, top: yb + 2.4, land: false, kind: 'lintel', rot: a, deco: true });
+  }
+  // kister
+  const nSmall = st.peaceful || st.stage === 0 ? 5 : 9;
+  if (!st.final) {
+    for (let i = 0; i < (G.pacts.fattig ? 2 : nSmall); i++) { const q = freeSpot(G, 10, R - 8, 0, 0); if (q) addChest(G, q[0], q[1], 0); }
+    for (let i = 0; i < 2; i++) { if (G.pacts.fattig) break; const q = freeSpot(G, 14, R - 8, 0, 0); if (q && r() < 0.8) addChest(G, q[0], q[1], 1); }
+    if (r() < 0.35 && !G.pacts.fattig) { const q = freeSpot(G, 20, R - 8, 0, 0); if (q) addChest(G, q[0], q[1], 2); }
+    const dr = ['dgun', 'dheal', 'dmis', 'dinc', 'dgun', 'dmis'];
+    for (let i = 0; i < 3; i++) { const q = freeSpot(G, 12, R - 8, 0, 0, 8); if (q) G.shrines.push({ id: G.nextId++, kind: pick(r, dr), x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); }
+    const sh = ['blod', 'lykke', 'kamp', 'berg', 'lykke', 'blod'];
+    for (let i = 0; i < 4; i++) { const q = freeSpot(G, 16, R - 8, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind: sh[i + ((r() * 2) | 0)] || 'lykke', x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); }
   }
 }
 function nearSolid(G, x, z, rad) {
-  const cx = Math.floor(x / 6), cz = Math.floor(z / 6);
+  const l0 = G.solid; const cx = Math.floor(x / 6), cz = Math.floor(z / 6);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    const l = G.solid.get((cx + i + 600) * 2048 + (cz + j + 600)); if (!l) continue;
-    for (const s of l) { const dx = x - s.x, dz = z - s.z, m = s.r + rad; if (dx * dx + dz * dz < m * m) return true; }
+    const l = l0.get((cx + i + 600) * 2048 + (cz + j + 600)); if (!l) continue;
+    for (const s of l) { if (inFoot(s, x, z, rad)) return true; }
   }
   return false;
 }
-function freeSpot(G, d0, d1, cx, cz, sep) {
-  for (let k = 0; k < 40; k++) {
+function inFoot(s, x, z, m) {
+  const dx = x - s.x, dz = z - s.z;
+  if (s.hx != null) { if (s.rot) { const c = Math.cos(-s.rot), sn = Math.sin(-s.rot), lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx) < s.hx + m && Math.abs(lz) < s.hz + m; } return Math.abs(dx) < s.hx + m && Math.abs(dz) < s.hz + m; }
+  const rr = (s.lr && m < 0.5 ? s.lr : s.r) + m; return dx * dx + dz * dz < rr * rr;
+}
+function freeSpot(G, d0, d1, cx, cz, sep, flat) {
+  for (let k = 0; k < 60; k++) {
     const a = G.rng() * TAU, d = d0 + G.rng() * (d1 - d0);
     const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-    if (Math.hypot(x, z) > WORLD_R - 3 || nearSolid(G, x, z, 2.2)) continue;
+    if (Math.hypot(x, z) > G.R - 8 || nearSolid(G, x, z, 2.4) || liquidHere(x, z) || grad(x, z) > (flat ? 0.12 : 0.35)) continue;
     let ok = true;
-    for (const c of G.chests) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 36) { ok = false; break; }
+    for (const c of G.chests) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 49) { ok = false; break; }
     if (ok) for (const c of G.shrines) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 100) { ok = false; break; }
     if (ok && sep && Math.hypot(x, z) < sep) ok = false;
     if (ok) return [x, z];
   }
   return null;
 }
-function rollTier(G) { const r = G.rng(); return r < 0.68 ? 0 : r < 0.93 ? 1 : 2; }
-function addChest(G, x, z, tier, free) { const c = { id: G.nextId++, x, z, tier, free: !!free, open: false, t: 0 }; G.chests.push(c); return c; }
+function addChest(G, x, z, tier, free, y) {
+  const c = { id: G.nextId++, x, z, y: y != null ? y : H(x, z), tier, free: !!free, open: false, t: 0 }; G.chests.push(c); return c;
+}
+
+// ---------- priser ----------
+export const costMul = G => Math.pow(coeff(G), 1.25);
 export function chestCost(G, c) {
   if (c.free) return 0;
-  return Math.round(CHEST_TIERS[c.tier].cost * (1 + 0.32 * G.opened) * (1 - G.mods.chestDisc));
+  return Math.max(1, Math.round(CHEST_TIERS[c.tier].cost * costMul(G) * (1 - G.mods.chestDisc)));
 }
 export function shrineCost(G, s) {
-  if (SHRINES[s.kind].drone) return Math.round(SHRINES[s.kind].cost * (1 + 0.25 * G.drones.length) * (1 - G.mods.chestDisc));
-  if (s.kind === 'lykke') return Math.round(10 * (1 + 0.35 * s.uses) * (1 - G.mods.chestDisc));
-  if (s.kind === 'visdom') return Math.round(14 * (1 + 0.4 * G.wisUsed) * (1 - G.mods.chestDisc));
+  const d = SHRINES[s.kind];
+  if (d.drone) return Math.round(d.cost * (1 - G.mods.chestDisc));
+  if (s.kind === 'lykke') return Math.max(1, Math.round(17 * costMul(G) * (1 + 0.5 * s.uses) * (1 - G.mods.chestDisc)));
   return 0;
 }
+
+// ---------- gjenstander ----------
 function rollItem(G, w, noLuck) {
   const L = noLuck ? 0 : G.mods.luck; let ww = w;
   if (L > 0) { ww = w.map((x, i) => x * (1 + L * i * 1.2)); const sum = ww.reduce((a, b) => a + b, 0) || 1; ww = ww.map(x => x / sum); }
@@ -112,77 +223,55 @@ export function grantItem(G, id) {
   ev(G, { k: 'item', id, rar: ITEMS[id].rar }); ev(G, { k: 'sfx', n: ITEMS[id].rar >= 2 ? 'level' : 'chest' });
 }
 // kasse-åpning: trekk gaver og lag rullebånd (visuelt) som ender på hver gave
-export function startCase(G, title, w, pick) {
+export function startCase(G, title, w, pk) {
   const cards = [];
-  for (let k = 0; k < 14 && cards.length < pick; k++) { const id = rollItem(G, w); if (!cards.some(c => c.id === id)) cards.push({ kind: 'item', id }); }
+  for (let k = 0; k < 14 && cards.length < pk; k++) { const id = rollItem(G, w); if (!cards.some(c => c.id === id)) cards.push({ kind: 'item', id }); }
   const ids = Object.keys(ITEMS), vw = [0.52, 0.30, 0.14, 0.04];
   for (const c of cards) {
     const at = 38; c.at = at; c.strip = [];
     for (let i = 0; i < 46; i++) { if (i === at) { c.strip.push(c.id); continue; } let r = G.rng(), rar = 0, acc = 0; for (let j = 0; j < 4; j++) { acc += vw[j]; if (r < acc) { rar = j; break; } rar = j; } const pool = ids.filter(x => ITEMS[x].rar === rar); c.strip.push(pool[Math.floor(G.rng() * pool.length)]); }
     c.off = 0.18 + G.rng() * 0.64;
   }
-  G.cards = cards; G.cardMode = 'item'; G.cardTitle = title; G.state = 'levelup'; G.banMode = false;
+  G.cards = cards; G.cardMode = 'item'; G.cardTitle = title; G.state = 'levelup';
 }
 function openChest(G, c) {
-  const T = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++;
-  ev(G, { k: 'chest', x: c.x, z: c.z, tier: c.tier });
-  const pk = G.pacts.kommando ? 3 : T.pick;
-  startCase(G, T.name + (pk > 1 ? ': velg en gave' : ''), T.w, pk);
+  const Tt = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++;
+  ev(G, { k: 'chest', x: c.x, y: c.y, z: c.z, tier: c.tier });
+  const pk = G.pacts.kommando ? 3 : Tt.pick;
+  startCase(G, Tt.name + (pk > 1 ? ': velg en gave' : ''), Tt.w, pk);
 }
-const hkey = (x, z, c) => ((Math.floor(x / c) + 600) * 2048) + (Math.floor(z / c) + 600);
-
-function pushOut(G, o, rad) {
-  const cx = Math.floor(o.x / 6), cz = Math.floor(o.z / 6);
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    const l = G.solid.get((cx + i + 600) * 2048 + (cz + j + 600)); if (!l) continue;
-    for (const s of l) {
-      const dx = o.x - s.x, dz = o.z - s.z, m = s.r + rad, d2 = dx * dx + dz * dz;
-      if (d2 < m * m) { const d = Math.sqrt(d2) || 0.001; o.x = s.x + dx / d * m; o.z = s.z + dz / d * m; }
-    }
-  }
+export function pickCard(G, idx) {
+  if (G.state !== 'levelup' || !G.cards) return false;
+  const c = G.cards[idx]; if (!c) return false;
+  grantItem(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6);
+  return true;
 }
+export const skipCards = () => false; export const rerollCards = () => false; export const toggleBan = () => false;
 
 // ---------- mods ----------
 export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0,
-  pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0 });
+  pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0 });
 export function recalc(G, init) {
   const m = modDefaults();
   const sm = G.meta.smia || {};
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
-  for (const k in G.passives) PASSIVES[k].mod(G.passives[k], m);
   for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) ITEMS[k].mod(G.items[k], m);
-  const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null;
-  const hunt = G.p.huntT > 0 ? 1 : 0;
+  const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null, hero = G.hero, L = G.level - 1;
+  G.bd = hero.dmg + hero.dmgL * L;
   G.mods = {
-    dmg: 1 + m.dmg, as: 1 + m.as + (b ? b.as : 0) + hunt + (G.items.ulveinstinkt ? (G.pred || 0) * 0.07 * G.items.ulveinstinkt : 0), area: 1 + m.area, speed: (1 + m.speed) * (1 + (b ? b.spd : 0)),
-    hp: 1 + m.hp, regen: m.regen, magnet: 1 + m.magnet, armor: G.hero.armor + m.armor, crit: G.hero.crit + m.crit,
+    dmg: 1 + m.dmg, as: 1 + m.as + (b ? b.as || 0 : 0) + (G.items.ulveinstinkt ? (G.pred || 0) * 0.07 * G.items.ulveinstinkt : 0), area: 1 + m.area, speed: (1 + m.speed) * (1 + (b ? b.speed || 0 : 0)),
+    hp: 1 + m.hp, regen: m.regen + hero.regen + hero.regenL * L, magnet: 1 + m.magnet, armor: hero.armor + m.armor + (b ? b.armor || 0 : 0), crit: 0.01 + m.crit,
     proj: m.proj, xp: (1 + m.xp) * (1 + m.curse * 0.8), dodge: Math.min(0.6, m.dodge), revive: m.revive,
     silver: (1 + m.silver) * (1 + m.curse), critMul: 2 + m.critMul, bossDmg: m.bossDmg, dashCdM: 1 / (1 + m.dashCd),
     pierce: m.pierce, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
-    dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc),
+    dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc), jumps: m.jumps, quail: m.quail,
   };
   if (G.pacts.glass) { G.mods.dmg += 1.5; G.mods.hp = Math.max(0.15, G.mods.hp - 0.6); }
   if (G.items.scythe) G.mods.crit += 0.05 * G.items.scythe;
-  const nm = Math.round(G.hero.hp * G.mods.hp + (G.infuse || 0));
+  const nm = Math.round((hero.hp + hero.hpL * L) * G.mods.hp + (G.infuse || 0));
   if (nm !== G.p.max) { const d = nm - G.p.max; G.p.max = nm; if (!init && d > 0) G.p.hp += d; G.p.hp = Math.min(G.p.hp, G.p.max); }
   G.shMax = G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0;
   if (G.shield > G.shMax) G.shield = G.shMax;
-}
-
-// ---------- vapenstatistikk ----------
-export function wstats(G, w) {
-  const d = WEAPONS[w.id], l = w.lvl, e = w.evo ? d.evo : null, M = G.mods;
-  const proj = (d.type === 'proj' || d.type === 'frost' || d.type === 'lyn' || d.type === 'ravn') ? M.proj : 0;
-  const lv = (l >= 3 ? 1 : 0) + (l >= 5 ? 1 : 0);
-  return {
-    dmg: d.dmg * (1 + 0.25 * (l - 1)) * (e ? e.dmg : 1) * M.dmg,
-    cd: Math.max(0.12, d.cd * Math.pow(0.94, l - 1) / M.as),
-    count: d.count + (d.cnt ? lv : 0) + (e && e.cnt ? e.cnt : 0) + proj,
-    range: (d.range || 0) * (1 + (d.cnt ? 0 : 0.08 * lv)) * (e && e.range ? e.range : 1) * M.area,
-    pierce: (d.pierce || 0) + (e && e.pierce ? e.pierce : 0) + (d.type === 'proj' ? M.pierce : 0),
-    spread: e && e.spread ? e.spread : d.spread || 0.12,
-    e,
-  };
 }
 
 // ---------- hjelpere ----------
@@ -191,7 +280,7 @@ export const minutes = G => G.t / 60;
 function nearestEnemy(G, x, z, maxR, skip) {
   let best = null, bd = maxR * maxR;
   for (const e of G.enemies) {
-    if (skip && skip.has && skip.has(e.id)) continue;
+    if (e.dead) continue; if (skip && skip.has && skip.has(e.id)) continue;
     const d = (e.x - x) ** 2 + (e.z - z) ** 2;
     if (d < bd) { bd = d; best = e; }
   }
@@ -212,8 +301,42 @@ function query(G, x, z, r, fn) {
     for (let n = 0; n < l.length; n++) fn(l[n]);
   }
 }
-
 function qr(G, x, z, r, fn) { const r2 = r * r; query(G, x, z, r, e => { if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r2) fn(e); }); }
+
+// ---------- terreng og kollisjon ----------
+// høyeste flate under føttene: terreng eller toppen av noe man kan stå på (maks STEP over føttene)
+export function surfaceAt(G, x, z, y) {
+  let h = H(x, z);
+  const l = G.solid.get(cellKey(x, z));
+  if (l) for (let i = 0; i < l.length; i++) { const s = l[i]; if (!s.land || s.top > y + STEP || s.top <= h) continue; if (inFoot(s, x, z, 0.0)) h = s.top; }
+  return h;
+}
+// skyv ut av faste ting. y: føttenes høyde (udefinert = fiende på bakken). Returnerer siste treffede objekt.
+function pushOut(G, o, rad, y) {
+  const cx = Math.floor(o.x / 6), cz = Math.floor(o.z / 6); let hit = null;
+  const yy = y == null ? H(o.x, o.z) : y;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const l = G.solid.get((cx + i + 600) * 2048 + (cz + j + 600)); if (!l) continue;
+    for (const s of l) {
+      if (s.top <= yy + STEP || s.y0 > yy + 1.9) continue;
+      if (s.hx != null) {
+        const dx = o.x - s.x, dz = o.z - s.z; let c = 1, sn = 0;
+        if (s.rot) { c = Math.cos(-s.rot); sn = Math.sin(-s.rot); }
+        const lx = dx * c - dz * sn, lz = dx * sn + dz * c, px = s.hx + rad - Math.abs(lx), pz = s.hz + rad - Math.abs(lz);
+        if (px > 0 && pz > 0) {
+          let nlx = 0, nlz = 0;
+          if (px < pz) nlx = Math.sign(lx || 1) * px; else nlz = Math.sign(lz || 1) * pz;
+          const c2 = Math.cos(s.rot || 0), s2 = Math.sin(s.rot || 0);
+          o.x += nlx * c2 - nlz * s2; o.z += nlx * s2 + nlz * c2; hit = s; o.wx = (nlx * c2 - nlz * s2); o.wz = (nlx * s2 + nlz * c2);
+        }
+      } else {
+        const dx = o.x - s.x, dz = o.z - s.z, m = s.r + rad, d2 = dx * dx + dz * dz;
+        if (d2 < m * m) { const d = Math.sqrt(d2) || 0.001; o.x = s.x + dx / d * m; o.z = s.z + dz / d * m; hit = s; o.wx = dx / d; o.wz = dz / d; }
+      }
+    }
+  }
+  return hit;
+}
 
 // ---------- skade ----------
 export function damageEnemy(G, e, dmg, o) {
@@ -221,7 +344,7 @@ export function damageEnemy(G, e, dmg, o) {
   o = o || {};
   let d = dmg;
   let crit = false;
-  if (!o.noCrit && G.rng() < G.mods.crit) { d *= G.mods.critMul; crit = true; }
+  if (!o.noCrit && G.rng() < G.mods.crit + (o.crit || 0)) { d *= G.mods.critMul; crit = true; }
   if (e.mark > 0) d *= 1.25;
   const IT = G.items, M = G.mods, P = G.p;
   if (crit && IT.scythe) P.hp = Math.min(P.max, P.hp + 4 * IT.scythe);
@@ -230,102 +353,99 @@ export function damageEnemy(G, e, dmg, o) {
   if (M.close && (e.x - P.x) ** 2 + (e.z - P.z) ** 2 < 25) d *= 1 + M.close;
   if (M.low && P.hp < P.max * 0.5) d *= 1 + M.low;
   if (IT.helskyss && !e.elite && !e.boss && e.hp - d < e.max * (0.10 + 0.04 * (IT.helskyss - 1))) { d = e.hp + 1; }
-  e.hp -= d; e.flash = 0.1;
+  e.hp -= d; e.flash = 0.1; e.hurtT = 4;
   if (M.ls && G.lsAcc < P.max * 0.06) { const h = Math.min(d * M.ls, 3); P.hp = Math.min(P.max, P.hp + h); G.lsAcc += h; }
+  if (o.heal) P.hp = Math.min(P.max, P.hp + d * o.heal);
   if (crit && IT.ulveinstinkt) { G.predT = 3; if ((G.pred || 0) < 5) { G.pred = (G.pred || 0) + 1; recalc(G); } }
   G.stats.dmgDealt += d; G.stats.hits++;
   if (o.kb && !e.boss) { const dx = e.x - (o.sx ?? G.p.x), dz = e.z - (o.sz ?? G.p.z), l = Math.hypot(dx, dz) || 1; const kb = o.kb * (1 + M.kb) / (e.big ? 3 : 1); e.kx += dx / l * kb; e.kz += dz / l * kb; }
   if (o.burn) e.burn = Math.max(e.burn, 3 * M.dur), e.burnD = Math.max(e.burnD, dmg * 0.25);
   if (o.bleed) e.bleed = 3 * M.dur, e.bleedD = Math.max(e.bleedD, dmg * 0.2);
+  if (o.poison) e.bleed = 4 * M.dur, e.bleedD = Math.max(e.bleedD, dmg * 0.3);
   if (o.frost) e.frost = Math.max(e.frost, o.frost * M.dur);
-  if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
+  if (o.stun && !(e.boss && !o.rootOk)) e.stun = Math.max(e.stun, o.stun);
   if (o.mark) e.mark = 6;
   if (!o.chain) {
+    const bd = G.bd * M.dmg;
     if (IT.flakniv && G.rng() < 0.12 * IT.flakniv) { e.bleed = 3 * M.dur; e.bleedD = Math.max(e.bleedD, d * 0.2); }
     if (IT.lynskaft && G.rng() < 0.12 * IT.lynskaft) {
-      let n = 0; qr(G, e.x, e.z, 7, t => { if (n < 3 && t !== e && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, z: t.z, r: 1.3, col: '#9ad8ff' }); damageEnemy(G, t, d * 0.35 * IT.lynskaft, { chain: true, noCrit: true }); } });
+      let n = 0; qr(G, e.x, e.z, 7, t => { if (n < 3 && t !== e && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, y: t.y, z: t.z, r: 1.3, col: '#9ad8ff' }); damageEnemy(G, t, bd * 0.8 * IT.lynskaft, { chain: true, noCrit: true }); } });
     }
     if (crit && IT.brannmerke) { e.burn = Math.max(e.burn, 3 * M.dur); e.burnD = Math.max(e.burnD, d * 0.2); }
     if (IT.frostrune && G.rng() < 0.10 * IT.frostrune) e.frost = Math.max(e.frost, 2 * M.dur);
     if (crit && IT.torsgnist) {
       let n = 0;
-      qr(G, e.x, e.z, 7, t => { if (n < 2 && t !== e && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, z: t.z, r: 1.6, col: '#ffe86a' }); damageEnemy(G, t, d * 0.4 * IT.torsgnist, { chain: true, noCrit: true }); } });
+      qr(G, e.x, e.z, 7, t => { if (n < 2 && t !== e && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, y: t.y, z: t.z, r: 1.6, col: '#ffe86a' }); damageEnemy(G, t, d * 0.4 * IT.torsgnist, { chain: true, noCrit: true }); } });
     }
   }
-  ev(G, { k: 'dmg', x: e.x, z: e.z, v: Math.round(d), crit });
-  if (e.hp <= 0) killEnemy(G, e);
+  ev(G, { k: 'dmg', x: e.x, y: e.y + e.h, z: e.z, v: Math.round(d), crit });
+  if (e.hp <= 0) killEnemy(G, e, o);
 }
 
-function killEnemy(G, e) {
+function killEnemy(G, e, o) {
   if (e.dead) return; e.dead = true;
   G.kills++;
-  G.p.ult = Math.min(100, G.p.ult + (e.elite ? 12 : 1));
-  const def = e.def;
-  dropGem(G, e.x, e.z, Math.max(1, Math.round(def.xp * (e.xpMul || 1))));
+  const def = e.def, co = coeff(G);
   const sm = G.mods.silver, IT = G.items, lk = 1 + G.mods.luck;
-  if (!e.boss && G.rng() < 0.15 * sm * lk) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5), z: e.z + (G.rng() - 0.5), v: 1, life: 40 });
+  const gold = Math.max(1, Math.round(def.cost * 0.5 * co * (e.affix ? 4 : 1) * sm * (e.boss ? 0.5 : 1)));
+  G.silver += gold; ev(G, { k: 'gold', x: e.x, y: e.y + 1, z: e.z, v: gold });
+  addXp(G, def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1));
+  if (G.p.evis && G.p.evis.reset) G.p.evis.reset = false;
+  if (o && o.resetSkill) { G.p.cd.r = 0; }
   if (e.affix) {
-    for (let k = 0; k < 5; k++) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5) * 2, z: e.z + (G.rng() - 0.5) * 2, v: 1, life: 40 });
-    if (!e.fight && G.rng() < 0.45) addChest(G, e.x, e.z, 1, true);
-    if (e.fight) { const f = G.fights.find(f => f.id === e.fight); if (f && --f.left <= 0) { addChest(G, f.x, f.z, 1, true); ev(G, { k: 'banner', text: 'Kampskrinet er stilnet. Belønningen venter' }); G.fights.splice(G.fights.indexOf(f), 1); } }
+    if (e.fight) { const f = G.fights.find(f => f.id === e.fight); if (f && --f.left <= 0) { addChest(G, f.x, f.z, 1, true); ev(G, { k: 'banner', text: 'Kampskrinet er stilnet. En kiste venter' }); G.fights.splice(G.fights.indexOf(f), 1); } }
   }
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
-    const n = IT.surtsflaske, M = G.mods; ev(G, { k: 'ring', x: e.x, z: e.z, r: 3.5, col: '#ff7a2a', life: 0.35 });
-    qr(G, e.x, e.z, 3.5 + n, t => { if (!t.dead && t !== e) { t.burn = Math.max(t.burn, 3 * M.dur); t.burnD = Math.max(t.burnD, (5 + G.level * 0.9) * M.dmg * n); } });
+    const n = IT.surtsflaske, M = G.mods; ev(G, { k: 'ring', x: e.x, y: e.y, z: e.z, r: 3.5, col: '#ff7a2a', life: 0.35 });
+    qr(G, e.x, e.z, 3.5 + n, t => { if (!t.dead && t !== e) { t.burn = Math.max(t.burn, 3 * M.dur); t.burnD = Math.max(t.burnD, G.bd * 0.5 * M.dmg * n); } });
   }
   if (IT.willowisp && G.rng() < 0.33) {
-    const n = IT.willowisp, dm = (30 + 5 * G.level) * G.mods.dmg * 2 * n; ev(G, { k: 'boom', x: e.x, z: e.z, r: 5, col: '#7ad8ff' });
+    const n = IT.willowisp, dm = G.bd * G.mods.dmg * 2.5 * n; ev(G, { k: 'boom', x: e.x, y: e.y, z: e.z, r: 5, col: '#7ad8ff' });
     qr(G, e.x, e.z, 5, t => { if (!t.dead && t !== e) damageEnemy(G, t, dm, { noCrit: true, chain: true, kb: 3 }); });
   }
-  if (!e.boss && G.pacts.ondskap && G.rng() < 0.3 && G.tele.length < 40) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 2.2, dur: 1.1, dmg: 12 });
-  if (!e.boss && G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < CAP_E) spawnEnemy(G, 'myling', e.x, e.z);
+  if (!e.boss && G.pacts.ondskap && G.rng() < 0.3 && G.tele.length < 40) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 2.2, dur: 1.1, dmg: e.dmg * 0.6 });
+  if (!e.boss && G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < CAP_E) spawnEnemy(G, ENEMIES.wisp, e.x, e.z);
   if (!e.boss && G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   if (IT.blodhorn && G.rng() < 0.06 * IT.blodhorn) { G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.04); ev(G, { k: 'heal', x: e.x, z: e.z }); }
   if (IT.ragnarokhorn && ++G.rk % 25 === 0) {
-    const dm = (50 + 6 * G.level) * G.mods.dmg;
-    ev(G, { k: 'boom', x: G.p.x, z: G.p.z, r: 9 }); ev(G, { k: 'ring', x: G.p.x, z: G.p.z, r: 9, col: '#ffb040', life: 0.5 });
+    const dm = G.bd * 6 * G.mods.dmg;
+    ev(G, { k: 'boom', x: G.p.x, y: G.p.y, z: G.p.z, r: 9 }); ev(G, { k: 'ring', x: G.p.x, y: G.p.y, z: G.p.z, r: 9, col: '#ffb040', life: 0.5 });
     qr(G, G.p.x, G.p.z, 9, t => { if (!t.dead && t !== e) damageEnemy(G, t, dm, { noCrit: true, chain: true, kb: 6 }); });
   }
-  if (!e.boss && G.rng() < 0.012 * lk) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, v: 0.12, life: 40 });
-  if (e.chief) { addChest(G, e.x, e.z, 2, true); ev(G, { k: 'banner', text: 'Høvdingen slapp en gullkiste' }); }
-  ev(G, { k: 'kill', x: e.x, z: e.z, big: !!e.elite, t: e.type });
-  if (e.boss) { G.bossDead = true; winRun(G); }
-}
-
-function dropGem(G, x, z, v) {
-  v *= G.t < 60 ? 1.1 : 0.8;
-  if (G.gems.length >= CAP_G) { // slå sammen med nærmeste
-    let b = null, bd = 1e9; for (const g of G.gems) { const d = (g.x - x) ** 2 + (g.z - z) ** 2; if (d < bd) { bd = d; b = g; } }
-    if (b) { b.v += v; return; }
+  if (!e.boss && G.rng() < 0.012 * lk) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, y: e.y, v: 0.12, life: 40 });
+  ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type });
+  if (e.tpBoss) {
+    G.tp.bossDead = true; G.bossCase += 1 + G.mountain; ev(G, { k: 'banner', text: e.name + ' er beseiret' });
   }
-  G.gems.push({ x: x + (G.rng() - 0.5) * 0.6, z: z + (G.rng() - 0.5) * 0.6, v, fly: false });
+  if (e.final) { G.bossDead = true; winRun(G); }
 }
 
 export function hurtPlayer(G, dmg, kind) {
   const p = G.p;
   if (G.state !== 'play') return false;
-  if (p.inv > 0 || p.dashT > 0) return false;
-  if (kind !== 'tele' && p.jy > 0.7) return false;
+  if (p.inv > 0) return false;
+  if (p.dash && p.dash.inv > 0) return false;
   if (G.rng() < G.mods.dodge) { ev(G, { k: 'dodge', x: p.x, z: p.z }); p.inv = 0.2; return false; }
-  let d = dmg * (1 + 0.04 * minutes(G)) * G.hero.taken * (1 - armorRed(G.mods.armor));
+  let d = dmg * (1 - armorRed(G.mods.armor));
+  if (G.diffId === 'drizzle') d *= 0.75;
   if (G.pacts.hard) d *= 1.25;
   d *= 1 - G.mods.dr;
-  d = Math.max(1, Math.min(d, p.max * 0.35));
+  d = Math.max(1, Math.min(d, p.max * 0.7));
   G.shT = 0; if (G.items.medkit) G.medT = 1.5;
   if (G.shield > 0) { const ab = Math.min(G.shield, d); G.shield -= ab; d -= ab; }
   if (G.items.skjoldbrudd && G.sbCd <= 0) {
     G.sbCd = 2; const n = G.items.skjoldbrudd;
-    ev(G, { k: 'ring', x: p.x, z: p.z, r: 5, col: '#9ad8ff', life: 0.35 });
-    qr(G, p.x, p.z, 5, e => { if (!e.dead) damageEnemy(G, e, (30 + 5 * G.level) * G.mods.dmg * n, { noCrit: true, chain: true, kb: 9 }); });
+    ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 5, col: '#9ad8ff', life: 0.35 });
+    qr(G, p.x, p.z, 5, e => { if (!e.dead) damageEnemy(G, e, G.bd * 3 * G.mods.dmg * n, { noCrit: true, chain: true, kb: 9 }); });
   }
-  if (G.mods.thorns) { const n = G.mods.thorns; ev(G, { k: 'ring', x: p.x, z: p.z, r: 3, col: '#c8d6e8', life: 0.25 }); qr(G, p.x, p.z, 3, e => { if (!e.dead) damageEnemy(G, e, (12 + 3 * G.level) * G.mods.dmg * n, { noCrit: true, chain: true, kb: 5 }); }); }
-  p.hp -= d; p.inv = 0.6; p.hurtT = 0.25;
+  if (G.mods.thorns) { const n = G.mods.thorns; ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 3, col: '#c8d6e8', life: 0.25 }); qr(G, p.x, p.z, 3, e => { if (!e.dead) damageEnemy(G, e, G.bd * 1.2 * G.mods.dmg * n, { noCrit: true, chain: true, kb: 5 }); }); }
+  p.hp -= d; p.inv = kind === 'lava' ? 0 : 0.25; p.hurtT = 0.25;
   ev(G, { k: 'hurt', v: Math.round(d), x: p.x, z: p.z, kind, src: G.curSrc });
   if (p.hp <= 0) {
     if (G.mods.revive > p.revived) {
       p.revived++; p.hp = p.max * 0.5; p.inv = 2.5;
-      ev(G, { k: 'ring', x: p.x, z: p.z, r: 8, col: '#ffe08a', life: 0.6 }); ev(G, { k: 'sfx', n: 'level' });
+      ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 8, col: '#ffe08a', life: 0.6 }); ev(G, { k: 'sfx', n: 'level' });
       query(G, p.x, p.z, 8, e => { e.kx += (e.x - p.x) * 2; e.kz += (e.z - p.z) * 2; e.stun = 1; });
     } else loseRun(G);
   }
@@ -334,155 +454,196 @@ export function hurtPlayer(G, dmg, kind) {
 
 function endRun(G, res) {
   if (G.state === 'win' || G.state === 'lose') return;
-  G.state = res; G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0 };
+  G.state = res;
+  const st = G.meta.stats; st.runs = (st.runs || 0) + 1; st.kills = (st.kills || 0) + G.kills;
+  if (res === 'win') st.wins = (st.wins || 0) + 1;
+  st.bestTime = Math.max(st.bestTime || 0, Math.floor(G.t));
+  const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: res === 'win' || true });
+  for (const id of got) G.newUnlocks.push(id);
+  G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm };
   const m = G.t / 60;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
-  G.result.dust = Math.floor((G.kills / 8 + m * 6 + G.silver / 4 + (res === 'win' ? 120 : 0)) * (1 + 0.2 * G.heat));
+  G.result.dust = Math.floor((G.kills / 8 + m * 6 + G.silver / 40 + G.stagesDone * 40 + (res === 'win' ? 150 : 0)) * (1 + 0.2 * G.heat));
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
 }
 function winRun(G) { endRun(G, 'win'); }
 function loseRun(G) { endRun(G, 'lose'); }
 
 // ---------- spawning ----------
-export function spawnEnemy(G, type, x, z, opt) {
-  if (G.enemies.length >= CAP_E && !(opt && opt.force)) return null;
-  const def = opt && opt.def || ENEMIES[type];
-  const F = fscale(minutes(G));
+export function spawnEnemy(G, def, x, z, opt) {
+  opt = opt || {};
+  if (G.enemies.length >= CAP_E && !opt.force) return null;
+  const lvl = enemyLevel(G), hs = 1 + 0.3 * (lvl - 1), ds = 1 + 0.2 * (lvl - 1);
+  const hp = def.hp * hs * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1);
+  const gy = H(x, z);
   const e = {
-    id: G.nextId++, type: def.id, def, model: def.model || def.id, x, z, vx: 0, vz: 0, kx: 0, kz: 0,
-    hp: def.hp * F * (1 + G.mods.curse) * (opt && opt.hpMul || 1) * (G.pacts.tykk && !(opt && (opt.boss || opt.chief)) ? 1.25 * (1 + 0.03 * minutes(G)) : 1) * (G.pacts.flokk && !(opt && (opt.boss || opt.chief || opt.affix)) ? 0.5 : 1), max: 0, r: def.r * (def.scale > 1 ? 1 : 1), spd: def.spd * (0.92 + G.rng() * 0.16) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6), dmg: def.dmg,
-    cd: 0.5 + G.rng(), st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, orbCd: 0,
-    scale: def.scale || 1, elite: !!(opt && opt.elite), chief: !!(opt && opt.chief), boss: !!(opt && opt.boss), big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0,
+    id: G.nextId++, type: def.id, name: def.name, def, model: def.model || def.id, x, z, y: gy + (def.fly ? 3.2 : 0), gy, vx: 0, vz: 0, kx: 0, kz: 0,
+    hp, max: hp, r: def.r, spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6), dmg: def.dmg * ds * (G.diffId === 'monsoon' ? 1.0 : 1),
+    h: def.h || 1.8, cd: 0.8 + G.rng() * 1.5, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0,
+    scale: def.scale || 1, elite: !!opt.elite, boss: !!opt.boss, tpBoss: !!opt.tpBoss, big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0, lvl,
   };
-  e.max = e.hp;
-  if (opt && opt.affix) {
-    const A = AFFIXES[opt.affix]; e.affix = opt.affix; e.fight = opt.fight || 0; e.xpMul = 8; e.elite = true; e.scale *= 1.45; e.r *= 1.3; e.dmg *= 1.4; e.hp = e.max = e.hp * 6 * A.hp; e.big = true; e.fx = 1 + G.rng() * 2;
-    if (opt.affix === 'jern') e.spd *= 0.8;
+  if (opt.affix) {
+    const A = AFFIXES[opt.affix]; e.affix = opt.affix; e.fight = opt.fight || 0; e.elite = true; e.scale *= 1.3; e.r *= 1.2; e.h *= 1.25; e.dmg *= 1.6; e.hp = e.max = e.hp * 4 * A.hp; e.big = true; e.fx = 1 + G.rng() * 2;
+    if (opt.affix === 'jern') e.spd *= 0.85;
   }
   G.enemies.push(e);
   return e;
 }
 
 function spawnPos(G, minD, maxD) {
-  const a = G.rng() * TAU, d = minD + G.rng() * (maxD - minD);
-  let x = G.p.x + Math.cos(a) * d, z = G.p.z + Math.sin(a) * d;
-  const l = Math.hypot(x, z); if (l > WORLD_R - 2) { x *= (WORLD_R - 2) / l; z *= (WORLD_R - 2) / l; }
-  return [x, z];
+  const R = G.R - 8;
+  for (let k = 0; k < 8; k++) {
+    const a = G.rng() * TAU, d = minD + G.rng() * (maxD - minD);
+    let x = G.p.x + Math.cos(a) * d, z = G.p.z + Math.sin(a) * d;
+    const l = Math.hypot(x, z); if (l > R) { x *= R / l; z *= R / l; }
+    if (liquidAt(x, z) === 'lava' || nearSolid(G, x, z, 1.2)) continue;
+    return [x, z];
+  }
+  return [G.p.x + minD, G.p.z];
+}
+
+function availableEnemies(G) {
+  const n = G.stageNo;
+  let av = Object.values(ENEMIES).filter(d => n >= d.minStage && (!d.cap || G.enemies.reduce((a, e) => a + (e.type === d.id ? 1 : 0), 0) < d.cap));
+  if (G.pacts.slekt) { const k = av.filter(d => d.id === G.kin); av = k.length ? k : av.filter(d => d.id === 'beetle'); }
+  return av;
 }
 
 function director(G, dt) {
-  const t = G.t;
-  const fl = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse);
-  const target = Math.min(CAP_E, (14 + 0.35 * t + 190 * (t / 600) * (t / 600) + (G.stormOn ? 160 : 0) + (G.varde.state === 'charging' ? 70 : 0)) * fl);
-  if (G.varde.state === 'boss') return;
-  const rate = (9 + t / 35 + (G.varde.state === 'charging' ? 6 : 0) + (G.stormOn ? 8 : 0)) * fl;
-  G.spawnAcc += rate * dt;
-  let n = 0;
-  while (G.spawnAcc >= 1 && n < 6) {
-    G.spawnAcc -= 1;
-    if (G.enemies.length >= target) { G.spawnAcc = Math.min(G.spawnAcc, 2); break; }
-    let avail = Object.values(ENEMIES).filter(d => t >= d.from && (!d.cap || G.enemies.filter(e => e.type === d.id).length < d.cap));
-    if (G.pacts.slekt) { const k = avail.filter(d => d.id === G.kin); avail = k.length ? k : avail.filter(d => d.id === 'myling'); }
-    const d = weighted(G.rng, avail, d => d.w * (d.id === 'myling' ? Math.max(0.35, 1 - t / 400) : 1));
-    const [x, z] = spawnPos(G, 24, 32);
-    if (d.id === 'myling' && G.rng() < 0.35) { for (let i = 0; i < 4; i++) spawnEnemy(G, 'myling', x + (G.rng() - 0.5) * 3, z + (G.rng() - 0.5) * 3); }
-    else spawnEnemy(G, d.id, x, z);
-    n++;
-  }
-  if (t >= (G.pacts.eliter ? 45 : 120)) {
-    G.eliteT -= dt;
-    if (G.eliteT <= 0) {
-      G.eliteT = Math.max(24, 52 - t / 18) / (G.pacts.eliter ? 3 : 1);
-      const tp = pick(G.rng, Object.values(ENEMIES).filter(d => t >= d.from && ['draug', 'jernvarg', 'skogtroll', 'bison'].includes(d.id)));
-      const [x, z] = spawnPos(G, 20, 26);
-      if (tp) { const af = pick(G.rng, Object.keys(AFFIXES)); spawnEnemy(G, tp.id, x, z, { affix: af, force: true }); ev(G, { k: 'banner', text: AFFIXES[af].name + ' elitefiende nærmer seg' }); ev(G, { k: 'sfx', n: 'bossroar' }); }
+  const st = G.stage, tp = G.tp;
+  if (st.peaceful || st.id === 'bazaar') return;
+  if (tp.state === 'ready' || tp.state === 'leaving') return;
+  const co = coeff(G), active = tp.state === 'charging';
+  const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse);
+  G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * dt);
+  const maxAlive = clamp(8 + 5 * co, 8, 70) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1);
+  G.spawnT -= dt; if (G.spawnT > 0) return;
+  G.spawnT = 0.35;
+  let guard = 0;
+  while (guard++ < 4 && G.enemies.length < maxAlive) {
+    const av = availableEnemies(G); if (!av.length) return;
+    const d = weighted(G.rng, av, d => d.w);
+    const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.floor(G.credits / d.cost));
+    if (grp < 1) return;
+    G.credits -= grp * d.cost;
+    const [x, z] = spawnPos(G, 26, 46);
+    const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45);
+    for (let i = 0; i < grp; i++) {
+      const o = { force: false };
+      if (G.rng() < elChance && d.cost >= 8) { o.affix = pick(G.rng, Object.keys(AFFIXES)); G.credits -= d.cost * 3; }
+      spawnEnemy(G, d, x + (G.rng() - 0.5) * 4, z + (G.rng() - 0.5) * 4, o);
     }
   }
-  if (!G.chiefDone && t >= 180) {
-    G.chiefDone = true; const [x, z] = spawnPos(G, 22, 26);
-    spawnEnemy(G, 'hovding', x, z, { def: CHIEF, elite: true, chief: true, force: true });
-    ev(G, { k: 'banner', text: 'Billedronningen våkner' }); ev(G, { k: 'sfx', n: 'bossroar' });
+}
+
+// ---------- teleporteren ----------
+function updateTp(G, dt) {
+  const tp = G.tp, p = G.p; if (tp.state === 'none') return;
+  const d = Math.hypot(p.x - tp.x, p.z - tp.z); tp.inside = d < tp.r; tp.dist = d;
+  if (tp.state === 'charging') {
+    if (tp.inside) tp.charge = Math.min(1, tp.charge + dt / 90);
+    tp.boss = tp.boss && !tp.boss.dead ? tp.boss : null;
+    if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
+      tp.state = 'ready'; ev(G, { k: 'banner', text: 'Teleporteren er ladet', sub: 'Gå til teleporteren og trykk E for å dra videre' }); ev(G, { k: 'sfx', n: 'varde' });
+      for (const e of G.enemies) { e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
+      G.tpRun++; G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
+      const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
+      if (G.bossCase > 0) { G.pendingCases += G.bossCase; G.bossCase = 0; }
+    }
+  } else if (tp.state === 'ready') {
+    if (G.bossCase > 0) { G.pendingCases += G.bossCase; G.bossCase = 0; }
   }
-  if (G.varde.state === 'hidden' && t >= 240) {
-    const a = G.rng() * TAU, d = 32 + G.rng() * 12;
-    G.varde.x = clamp(G.p.x + Math.cos(a) * d, -WORLD_R + 14, WORLD_R - 14); G.varde.z = clamp(G.p.z + Math.sin(a) * d, -WORLD_R + 14, WORLD_R - 14);
-    G.varde.state = 'idle'; ev(G, { k: 'banner', text: 'En varde brenner i det fjerne' });
-  }
-  if (!G.stormOn && t >= 420 && G.varde.state !== 'charging' && G.varde.state !== 'boss') {
-    G.stormOn = true; ev(G, { k: 'banner', text: 'Fimbulstormen er over deg' }); ev(G, { k: 'sfx', n: 'bossroar' });
-  }
+}
+function activateTp(G) {
+  const tp = G.tp; tp.state = 'charging'; tp.charge = 0; G.credits += 80;
+  const def = G.stageNo >= 2 && G.rng() < 0.5 ? BOSSES.titan : BOSSES.queen;
+  const a = G.rng() * TAU;
+  const b = spawnEnemy(G, def, tp.x + Math.cos(a) * 12, tp.z + Math.sin(a) * 12, { boss: true, tpBoss: true, force: true });
+  b.cd = 2; b.cd2 = 0; tp.boss = b; tp.bossDead = false; G.boss = b;
+  if (G.mountain) b.hp = b.max *= 1 + 0.15 * G.mountain;
+  ev(G, { k: 'banner', text: 'Teleporteren er aktivert', sub: def.name + ' kommer. Hold deg innenfor kuppelen' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.8 });
 }
 
 // ---------- fiender ----------
 function pushTele(G, t) { t.t = 0; t.id = G.nextId++; G.tele.push(t); ev(G, { k: 'sfx', n: 'tele' }); return t; }
+function fireE(G, e, spd, dmg, kind, spread) {
+  if (G.eprojs.length > 160) return;
+  const p = G.p, ox = e.x, oy = e.y + e.h * 0.6, oz = e.z;
+  let dx = p.x + p.vx * 0.25 - ox, dy = p.y + 1.0 - oy, dz = p.z + p.vz * 0.25 - oz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+  if (spread) { dx += (G.rng() - 0.5) * spread; dz += (G.rng() - 0.5) * spread; }
+  G.eprojs.push({ x: ox, y: oy, z: oz, vx: dx * spd, vy: dy * spd, vz: dz * spd, r: 0.4, dmg, life: 5, kind });
+}
 
 function updateEnemies(G, dt) {
   const p = G.p, es = G.enemies;
   buildHash(G);
   for (let i = 0; i < es.length; i++) {
     const e = es[i]; if (e.dead) continue;
-    // status
     e.age += dt;
     if (e.flash > 0) e.flash -= dt;
     if (e.cd > 0) e.cd -= dt;
-    if (e.orbCd > 0) e.orbCd -= dt;
+    if (e.hurtT > 0) e.hurtT -= dt;
     if (e.mark > 0) e.mark -= dt;
     if (e.burn > 0) { e.burn -= dt; e.hp -= e.burnD * dt; if (e.hp <= 0) { killEnemy(G, e); continue; } }
     if (e.bleed > 0) { e.bleed -= dt; e.hp -= e.bleedD * dt; if (e.hp <= 0) { killEnemy(G, e); continue; } }
     if (e.frost > 0) e.frost -= dt;
     const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.001, nx = dx / dist, nz = dz / dist;
-    if (e.affix && e.stun <= 0) {
+    const cloak = p.cloakT > 0;
+    if (e.affix && e.stun <= 0 && !cloak) {
       e.fx -= dt;
       if (e.affix === 'is' && dist < 6) p.slowT = 0.2;
-      if (e.fx <= 0 && dist < 22) {
-        if (e.affix === 'brann') { e.fx = 2.6; pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.3, z: p.z + p.vz * 0.3, r: 2.3, dur: 1.0, dmg: 16, col: '#ff6a2a' }); }
-        else if (e.affix === 'lyn') { e.fx = 3.2; pushTele(G, { shape: 'circle', x: p.x, z: p.z, r: 1.7, dur: 0.85, dmg: 24, col: '#f2e65a', bolt: true }); }
+      if (e.fx <= 0 && dist < 26) {
+        if (e.affix === 'brann') { e.fx = 3; pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.3, z: p.z + p.vz * 0.3, r: 2.6, dur: 1.1, dmg: e.dmg * 0.8, col: '#ff6a2a' }); }
+        else if (e.affix === 'lyn') { e.fx = 3.6; pushTele(G, { shape: 'circle', x: p.x, z: p.z, r: 1.9, dur: 0.9, dmg: e.dmg * 1.1, col: '#f2e65a', bolt: true }); }
         else e.fx = 3;
       }
     }
-    if (dist < 55) e.face = Math.atan2(nx, nz);
-    let mx = 0, mz = 0, speed = e.spd * (e.frost > 0 ? 0.55 : 1) * (G.stormOn && !e.boss ? 1.25 : 1);
+    if (dist < 70) e.face = Math.atan2(nx, nz);
+    let mx = 0, mz = 0, speed = e.spd * (e.frost > 0 ? 0.55 : 1) * (e.boss ? 1 : 1);
     if (e.stun > 0) { e.stun -= dt; speed = 0; }
     else switch (e.ai) {
       case 'charger':
         if (e.st === 'move') {
           mx = nx; mz = nz;
-          if (dist < 9 && dist > 3.5 && e.cd <= 0) { e.st = 'wind'; e.stT = 0.7; e.dirx = nx; e.dirz = nz; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: Math.atan2(nz, nx), len: 8, w: 1.6, dur: 0.7, dmg: 0, vis: true, owner: e.id }); }
-        } else if (e.st === 'wind') { speed = 0; e.stT -= dt; e.face = Math.atan2(e.dirx, e.dirz); if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.5; } }
-        else if (e.st === 'dash') { mx = e.dirx; mz = e.dirz; speed = 12; e.stT -= dt; e.face = Math.atan2(e.dirx, e.dirz); if (e.stT <= 0) { e.st = 'move'; e.cd = 3 + G.rng() * 1.5; } }
+          if (!cloak && dist < 11 && dist > 4 && e.cd <= 0) { e.st = 'wind'; e.stT = 0.7; e.dirx = nx; e.dirz = nz; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: Math.atan2(nz, nx), len: 10, w: 1.8, dur: 0.7, dmg: 0, vis: true, owner: e.id }); }
+        } else if (e.st === 'wind') { speed = 0; e.stT -= dt; e.face = Math.atan2(e.dirx, e.dirz); if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.55; } }
+        else if (e.st === 'dash') { mx = e.dirx; mz = e.dirz; speed = 14; e.stT -= dt; e.face = Math.atan2(e.dirx, e.dirz); if (e.stT <= 0) { e.st = 'move'; e.cd = 3 + G.rng() * 1.5; } }
         break;
-      case 'shooter':
+      case 'shooter': {
+        const want = e.def.fly ? 16 : 12;
         if (e.st === 'move') {
-          if (dist > 10) { mx = nx; mz = nz; } else if (dist < 6) { mx = -nx; mz = -nz; speed *= 0.8; } else { mx = -nz * 0.5; mz = nx * 0.5; speed *= 0.5; }
-          if (dist < 15 && e.cd <= 0) { e.st = 'wind'; e.stT = 0.6; e.dirx = nx; e.dirz = nz; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: Math.atan2(nz, nx), len: 10, w: 0.6, dur: 0.6, dmg: 0, vis: true, owner: e.id }); }
-        } else { speed = 0; e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = 3.4 + G.rng() * 1.2; fireE(G, e.x, e.z, e.dirx, e.dirz, 9, 10, 'bolt'); } }
+          if (dist > want + 3) { mx = nx; mz = nz; } else if (dist < want - 5) { mx = -nx; mz = -nz; speed *= 0.8; } else { mx = -nz * 0.6; mz = nx * 0.6; speed *= 0.7; }
+          if (!cloak && dist < 36 && e.cd <= 0) { e.st = 'wind'; e.stT = 0.55; }
+        } else { speed *= 0.2; e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = 3.2 + G.rng() * 1.4; fireE(G, e, 20, e.dmg, 'bolt'); if (e.def.id === 'vulture') { fireE(G, e, 20, e.dmg, 'bolt', 0.1); } } }
         break;
+      }
       case 'bomber':
         if (e.st === 'move') {
           mx = nx; mz = nz;
-          if (dist < 2.6) { e.st = 'fuse'; e.stT = 0.8; pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 3, dur: 0.8, dmg: 26, owner: e.id, killOwner: true }); }
+          if (dist < 3.2 && !cloak) { e.st = 'fuse'; e.stT = 0.9; pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 3.6, dur: 0.9, dmg: e.dmg * 3, owner: e.id, killOwner: true }); }
         } else speed = 0;
         break;
       case 'thrower':
         mx = nx; mz = nz;
-        if (dist > 5 && dist < 17 && e.cd <= 0) { e.cd = 5 + G.rng() * 1.5; pushTele(G, { shape: 'circle', x: p.x, z: p.z, r: 2.4, dur: 1.0, dmg: 28, fx: 'rock', from: [e.x, e.z] }); }
-        if (dist < 6) speed *= 0.6;
+        if (!cloak && dist > 6 && dist < 24 && e.cd <= 0) { e.cd = 5 + G.rng() * 1.5; pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.4, z: p.z + p.vz * 0.4, r: 2.6, dur: 1.3, dmg: e.dmg * 2, fx: 'rock', from: [e.x, e.z] }); }
+        if (dist < 7) speed *= 0.6;
         break;
-      case 'chief':
-        mx = nx; mz = nz;
-        if (e.cd <= 0 && dist < 9) { e.cd = 4; pushTele(G, { shape: 'cone', x: e.x, z: e.z, ang: Math.atan2(nz, nx), r: 6, arc: 1.7, dur: 0.9, dmg: 32 }); }
-        if (!e.summoned && e.hp < e.max * 0.5) { e.summoned = true; for (let k = 0; k < 8; k++) spawnEnemy(G, 'myling', e.x + Math.cos(k) * 2, e.z + Math.sin(k) * 2, { force: true }); ev(G, { k: 'sfx', n: 'bossroar' }); }
-        break;
+      case 'queen': queenAI(G, e, dt, nx, nz, dist); speed = 0; break;
       case 'boss': bossAI(G, e, dt, nx, nz, dist); speed = 0; break;
       default: mx = nx; mz = nz;
     }
-    if (e.ai === 'bomber' && e.st === 'fuse') { /* venter på telegraf */ }
-    // flytt
     let vx = mx * speed + e.kx, vz = mz * speed + e.kz;
     e.kx *= Math.pow(0.001, dt); e.kz *= Math.pow(0.001, dt);
     if (e.boss) { vx += e.bvx || 0; vz += e.bvz || 0; }
+    const ox = e.x, oz = e.z;
     e.x += vx * dt; e.z += vz * dt;
-    // separasjon
+    // terrengbrant: bakkefiender klatrer ikke i vegger
+    if (!e.def.fly) {
+      const lim = e.gy + 0.55;
+      if (H(e.x, e.z) > lim) {
+        if (H(e.x, oz) <= lim) e.z = oz; else if (H(ox, e.z) <= lim) e.x = ox; else { e.x = ox; e.z = oz; e.blk += dt; }
+      } else e.blk = Math.max(0, e.blk - dt);
+    }
     if (!e.boss) {
       const cx = Math.floor(e.x / CELL), cz = Math.floor(e.z / CELL);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -493,55 +654,71 @@ function updateEnemies(G, dt) {
           if (d2 < m * m && d2 > 0.0001) { const d = Math.sqrt(d2), pu = (m - d) * 0.35; e.x += ddx / d * pu; e.z += ddz / d * pu; }
         }
       }
-      pushOut(G, e, e.r * 0.8);
     }
-    const l = Math.hypot(e.x, e.z); if (l > WORLD_R) { e.x *= WORLD_R / l; e.z *= WORLD_R / l; }
-    // kontakt
-    if (dist < e.r + 0.45 && e.cd <= 0 && e.stun <= 0 && e.st !== 'fuse' && !(e.ai === 'boss')) {
-      G.curSrc = e.type; if (hurtPlayer(G, e.dmg * (e.st === 'dash' ? 1.5 : 1), 'contact')) e.cd = 0.9; else e.cd = 0.25;
+    pushOut(G, e, e.r * 0.8);
+    const lim = G.R - 7, l = Math.hypot(e.x, e.z); if (l > lim) { e.x *= lim / l; e.z *= lim / l; }
+    e.gy = H(e.x, e.z); e.y = e.gy + (e.def.fly ? 3.2 + Math.sin(e.age * 2 + e.phase) * 0.3 : 0);
+    // fastlåste eller fjerne fiender flyttes nær spilleren (som i RoR2)
+    if (!e.boss && (e.blk > 3.5 || dist > 90)) { const [x, z] = spawnPos(G, 30, 44); e.x = x; e.z = z; e.blk = 0; e.gy = H(x, z); e.y = e.gy + (e.def.fly ? 3.2 : 0); }
+    // nærkamp
+    const reach = e.r + 0.55 + (e.def.melee ? Math.max(0, e.def.melee - 2) * 0.4 : 0);
+    if (!cloak || e.boss) {
+      const vOK = p.y < e.y + e.h + 0.2 && p.y + 1.8 > e.gy;
+      if (dist < reach && vOK && e.cd <= 0 && e.stun <= 0 && e.st !== 'fuse' && e.ai !== 'boss' && e.ai !== 'queen' && e.ai !== 'shooter' && e.ai !== 'bomber') {
+        G.curSrc = e.type; if (hurtPlayer(G, e.dmg * (e.st === 'dash' ? 1.4 : 1), 'contact')) { e.cd = 1.1; const k = 7; p.vx += nx * k; p.vz += nz * k; if (p.grounded) { p.vy = Math.max(p.vy, 4); p.grounded = false; } } else e.cd = 0.3;
+      }
     }
-    if (e.ai === 'boss' && dist < e.r + 0.5 && e.cd2 <= 0) { if (hurtPlayer(G, 18, 'contact')) e.cd2 = 1; }
   }
-  // fjern døde
   let w = 0; for (let i = 0; i < es.length; i++) if (!es[i].dead) es[w++] = es[i]; es.length = w;
 }
 
-function fireE(G, x, z, dx, dz, spd, dmg, kind) {
-  if (G.eprojs.length > 200) return;
-  G.eprojs.push({ x, z, vx: dx * spd, vz: dz * spd, r: 0.35, dmg, life: 4, kind });
+function queenAI(G, e, dt, nx, nz, dist) {
+  const p2 = e.hp < e.max * 0.5;
+  e.cd2 -= dt; e.bvx = 0; e.bvz = 0;
+  if (e.stun > 0) return;
+  if (e.st === 'cast') { e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = p2 ? 1.6 : 2.4; } return; }
+  if (e.cd2 <= 0 && G.enemies.length < 40) { e.cd2 = p2 ? 14 : 22; for (let k = 0; k < (p2 ? 5 : 3); k++) spawnEnemy(G, ENEMIES.beetle, e.x + Math.cos(k * 2) * 3, e.z + Math.sin(k * 2) * 3, { force: true }); ev(G, { k: 'sfx', n: 'bossroar' }); }
+  if (dist > 5) { e.bvx = nx * e.spd * (p2 ? 1.3 : 1); e.bvz = nz * e.spd * (p2 ? 1.3 : 1); }
+  if (e.cd > 0) return;
+  const a = Math.atan2(nz, nx);
+  const pat = ((e.pi = (e.pi || 0) + 1) % 3);
+  e.st = 'cast'; e.dirx = nx; e.dirz = nz;
+  if (pat === 0 && dist < 14) { e.stT = 1.1; pushTele(G, { shape: 'cone', x: e.x, z: e.z, ang: a, r: 9, arc: 1.5, dur: 1.0, dmg: e.dmg * 1.8 }); }
+  else { e.stT = 1.0; const n = p2 ? 5 : 3; for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [G.p.x, G.p.z] : [G.p.x + (G.rng() - 0.5) * 10, G.p.z + (G.rng() - 0.5) * 10]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.8, dur: 1.2 + i * 0.15, dmg: e.dmg * 1.2, col: '#8ae04a' }); } }
 }
 
 function bossAI(G, e, dt, nx, nz, dist) {
   const p2 = e.hp < e.max * 0.5;
-  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; ev(G, { k: 'banner', text: 'Steintitanen brøler' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.6 }); for (let k = 0; k < 10; k++) spawnEnemy(G, 'draug', e.x + Math.cos(k * 0.63) * 5, e.z + Math.sin(k * 0.63) * 5, { force: true }); }
+  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; ev(G, { k: 'banner', text: e.name + ' brøler' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.6 }); for (let k = 0; k < 6; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.05) * 6, e.z + Math.sin(k * 1.05) * 6, { force: true }); }
   e.cd2 = (e.cd2 || 0) - dt;
   e.bvx = 0; e.bvz = 0;
+  if (e.stun > 0 && !e.boss) return;
   if (e.st === 'charge') {
-    e.stT -= dt; e.bvx = e.dirx * 15; e.bvz = e.dirz * 15;
+    e.stT -= dt; e.bvx = e.dirx * 16; e.bvz = e.dirz * 16;
     if (e.stT <= 0) { e.st = 'move'; e.cd = 1.4; }
     return;
   }
-  if (e.st === 'cast') { e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = p2 ? 1.0 : 1.7; if (e.next === 'charge') { e.st = 'charge'; e.stT = 0.55; } } return; }
-  // gå mot spiller til 6 m
-  if (dist > 6) { e.bvx = nx * e.spd * (p2 ? 1.3 : 1); e.bvz = nz * e.spd * (p2 ? 1.3 : 1); }
+  if (e.st === 'cast') { e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = p2 ? 1.0 : 1.8; if (e.next === 'charge') { e.st = 'charge'; e.stT = 0.55; } } return; }
+  if (dist > 7) { e.bvx = nx * e.spd * (p2 ? 1.3 : 1); e.bvz = nz * e.spd * (p2 ? 1.3 : 1); }
   if (e.cd > 0) return;
   const pats = p2 ? ['slam', 'rain', 'ring', 'charge', 'summon', 'rain'] : ['slam', 'rain', 'ring', 'charge', 'summon'];
   let pat = pats[e.pi = ((e.pi || 0) + 1) % pats.length];
-  if (pat === 'summon' && G.enemies.length > 300) pat = 'ring';
+  if (pat === 'summon' && G.enemies.length > 30) pat = 'ring';
   const a = Math.atan2(nz, nx);
   e.st = 'cast'; e.next = null; e.dirx = nx; e.dirz = nz;
   switch (pat) {
-    case 'slam': e.stT = 1.2; pushTele(G, { shape: 'cone', x: e.x, z: e.z, ang: a, r: 10, arc: 1.5, dur: 1.1, dmg: 38 }); break;
+    case 'slam': e.stT = 1.2; pushTele(G, { shape: 'cone', x: e.x, z: e.z, ang: a, r: 12, arc: 1.5, dur: 1.1, dmg: e.dmg * 1.6 }); break;
     case 'rain': {
-      e.stT = 1.0; const n = p2 ? 9 : 6;
-      for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [G.p.x, G.p.z] : [G.p.x + (G.rng() - 0.5) * 12, G.p.z + (G.rng() - 0.5) * 12]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.4, dur: 1.2 + i * 0.12, dmg: 26 }); }
+      e.stT = 1.0; const n = p2 ? 8 : 5;
+      for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [G.p.x, G.p.z] : [G.p.x + (G.rng() - 0.5) * 14, G.p.z + (G.rng() - 0.5) * 14]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.8, dur: 1.2 + i * 0.12, dmg: e.dmg * 1.1 }); }
       break;
     }
-    case 'ring': { e.stT = 0.7; const n = p2 ? 22 : 14; for (let i = 0; i < n; i++) { const aa = i / n * TAU + e.phase; fireE(G, e.x, e.z, Math.cos(aa), Math.sin(aa), 7, 14, 'bolt'); } ev(G, { k: 'sfx', n: 'boom' }); break; }
-    case 'charge': e.stT = 1.0; e.next = 'charge'; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: a, len: 15, w: 3.2, dur: 1.0, dmg: 40 }); break;
-    case 'summon': e.stT = 1.0; for (let k = 0; k < 8; k++) spawnEnemy(G, 'myling', e.x + Math.cos(k * 0.78) * 3, e.z + Math.sin(k * 0.78) * 3, { force: true }); ev(G, { k: 'sfx', n: 'bossroar' }); break;
+    case 'ring': { e.stT = 0.7; const n = p2 ? 20 : 12; for (let i = 0; i < n; i++) { const aa = i / n * TAU + e.phase; G.eprojs.push({ x: e.x, y: e.y + 1.2, z: e.z, vx: Math.cos(aa) * 12, vy: 0, vz: Math.sin(aa) * 12, r: 0.45, dmg: e.dmg * 0.5, life: 4, kind: 'bolt' }); } ev(G, { k: 'sfx', n: 'boom' }); break; }
+    case 'charge': e.stT = 1.0; e.next = 'charge'; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: a, len: 18, w: 3.6, dur: 1.0, dmg: e.dmg * 1.5 }); break;
+    case 'summon': e.stT = 1.0; for (let k = 0; k < 5; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.26) * 4, e.z + Math.sin(k * 1.26) * 4, { force: true }); ev(G, { k: 'sfx', n: 'bossroar' }); break;
   }
   e.phase += 0.37;
+  if (dist < e.r + 1 && e.cd2 <= 0) { G.curSrc = e.type; if (hurtPlayer(G, e.dmg, 'contact')) { e.cd2 = 1; } }
 }
 
 // ---------- telegrafer og fiende-prosjektiler ----------
@@ -551,429 +728,657 @@ function updateTele(G, dt) {
     const t = G.tele[i]; t.t += dt;
     if (t.owner) { const o = G.enemies.find(e => e.id === t.owner); if (!o || o.dead) { G.tele.splice(i, 1); continue; } if (t.shape !== 'circle') { t.x = o.x; t.z = o.z; } else if (t.killOwner) { t.x = o.x; t.z = o.z; } }
     if (t.t < t.dur) continue;
-    // løs opp
     let hit = false;
     if (t.dmg > 0) {
-      const dx = p.x - t.x, dz = p.z - t.z;
-      if (t.shape === 'circle') hit = dx * dx + dz * dz < (t.r + 0.35) ** 2;
-      else if (t.shape === 'cone') { const d = Math.hypot(dx, dz); if (d < t.r + 0.35) { let da = Math.atan2(dz, dx) - t.ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; hit = Math.abs(da) < t.arc / 2 || d < 1; } }
-      else if (t.shape === 'line') { const c = Math.cos(t.ang), s = Math.sin(t.ang), lx = dx * c + dz * s, lz = -dx * s + dz * c; hit = lx > -0.3 && lx < t.len && Math.abs(lz) < t.w / 2 + 0.35; }
+      const dx = p.x - t.x, dz = p.z - t.z, low = p.y - H(t.x, t.z) < 1.5 || t.shape === 'circle' && p.y - H(t.x, t.z) < 1.9;
+      if (low) {
+        if (t.shape === 'circle') hit = dx * dx + dz * dz < (t.r + 0.35) ** 2;
+        else if (t.shape === 'cone') { const d = Math.hypot(dx, dz); if (d < t.r + 0.35) { let da = Math.atan2(dz, dx) - t.ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; hit = Math.abs(da) < t.arc / 2 || d < 1; } }
+        else if (t.shape === 'line') { const c = Math.cos(t.ang), s = Math.sin(t.ang), lx = dx * c + dz * s, lz = -dx * s + dz * c; hit = lx > -0.3 && lx < t.len && Math.abs(lz) < t.w / 2 + 0.35; }
+      }
       if (hit) hurtPlayer(G, t.dmg, 'tele');
     }
-    if (t.shape === 'circle' && t.dmg > 0) { ev(G, { k: 'boom', x: t.x, z: t.z, r: t.r }); }
+    if (t.shape === 'circle' && t.dmg > 0) { ev(G, { k: 'boom', x: t.x, y: H(t.x, t.z), z: t.z, r: t.r }); }
     if (t.killOwner) { const o = G.enemies.find(e => e.id === t.owner); if (o) { o.hp = 0; killEnemy(G, o); } }
     G.tele.splice(i, 1);
   }
   for (let i = G.eprojs.length - 1; i >= 0; i--) {
-    const b = G.eprojs[i]; b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
-    if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.r + 0.4) ** 2) { hurtPlayer(G, b.dmg, 'proj'); b.life = 0; }
-    if (b.life <= 0 || Math.hypot(b.x, b.z) > WORLD_R + 4) G.eprojs.splice(i, 1);
+    const b = G.eprojs[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.life -= dt;
+    let gone = false;
+    for (const d of G.domes) if ((d.x - b.x) ** 2 + (d.z - b.z) ** 2 + (d.y + 1 - b.y) ** 2 < d.r * d.r) { gone = true; ev(G, { k: 'ring', x: b.x, y: b.y, z: b.z, r: 0.8, col: '#9ad8ff', life: 0.2 }); }
+    if (!gone && b.y < H(b.x, b.z)) gone = true;
+    if (!gone && (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.r + 0.45) ** 2 && b.y > p.y - 0.2 && b.y < p.y + 2.1) { hurtPlayer(G, b.dmg, 'proj'); gone = true; }
+    if (gone || b.life <= 0 || Math.hypot(b.x, b.z) > G.R + 6) G.eprojs.splice(i, 1);
   }
 }
 
-// ---------- våpen ----------
-function aimDir(G) { return G.aim; }
+// ---------- spiller: bevegelse og parkour ----------
+const isMelee = sv => sv.skills[0].k === 'melee' || sv.skills[0].strafe;
 
-function weaponTick(G, w, dt) {
-  const d = WEAPONS[w.id], s = wstats(G, w), p = G.p;
-  if (d.type === 'orbit') { orbitTick(G, w, s, dt); return; }
-  w.cd -= dt; if (w.cd > 0) return;
-  const A = aimDir(G);
-  const tgt = nearestEnemy(G, p.x, p.z, 22);
-  switch (d.type) {
-    case 'arc': {
-      if (!tgt && G.enemies.length === 0) { w.cd = 0.15; return; }
-      const a = Math.atan2(A.z, A.x);
-      const dirs = d.both ? [a, a + Math.PI] : [a];
-      for (const aa of dirs) {
-        query(G, p.x, p.z, s.range + 1.5, e => {
-          if (e.dead) return; const dx = e.x - p.x, dz = e.z - p.z, dd = Math.hypot(dx, dz);
-          if (dd > s.range + e.r) return;
-          let da = Math.atan2(dz, dx) - aa; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
-          if (Math.abs(da) < d.arc / 2 || dd < 1) damageEnemy(G, e, s.dmg, { kb: d.kb, bleed: s.e && s.e.bleed, sx: p.x, sz: p.z });
-        });
-        ev(G, { k: 'arc', x: p.x, z: p.z, a: aa, range: s.range, arc: d.arc, col: d.col });
-        if (s.e && s.e.wave) spawnProj(G, p.x, p.z, Math.cos(aa), Math.sin(aa), 16, s.dmg * 0.6, 99, 0.8, 'wave', d.col, 0.9);
-        if (s.e && s.e.bleed) p.hp = Math.min(p.max, p.hp + 0.4);
+function updatePlayer(G, inp, dt) {
+  const p = G.p, M = G.mods, sv = G.hero;
+  if (p.inv > 0) p.inv -= dt;
+  if (p.hurtT > 0) p.hurtT -= dt;
+  if (p.slowT > 0) p.slowT -= dt;
+  if (p.atkT > 0) p.atkT -= dt;
+  if (p.cloakT > 0) p.cloakT -= dt;
+  if (p.mantleCd > 0) p.mantleCd -= dt;
+  if (p.slideCd > 0) p.slideCd -= dt;
+  if (G.sbCd > 0) G.sbCd -= dt;
+  if (G.shMax > 0) { G.shT += dt; if (G.shT >= 5 && G.shield < G.shMax) G.shield = Math.min(G.shMax, G.shield + G.shMax * 0.6 * dt); }
+  if (G.medT > 0) { G.medT -= dt; if (G.medT <= 0 && G.items.medkit) { p.hp = Math.min(p.max, p.hp + (12 + 0.02 * p.max) * G.items.medkit); ev(G, { k: 'heal', x: p.x, z: p.z }); } }
+  if (p.buffT > 0) { p.buffT -= dt; if (p.buffT <= 0) { p.buff = null; recalc(G); } }
+  p.hp = Math.min(p.max, p.hp + M.regen * dt);
+  G.lsAcc = Math.max(0, G.lsAcc - p.max * 0.06 * dt);
+  if (G.predT > 0) { G.predT -= dt; if (G.predT <= 0 && G.pred) { G.pred = 0; recalc(G); } }
+  if (inp.mx || inp.mz) G.still = 0; else G.still += dt;
+  if (G.items.soppring && G.still > 1) p.hp = Math.min(p.max, p.hp + p.max * 0.02 * G.items.soppring * dt);
+
+  let mx = inp.mx || 0, mz = inp.mz || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  p.moving = ml > 0.05;
+  if (inp.sprintT) p.sprintOff = !p.sprintOff;
+  const meleeSprint = isMelee(sv);
+  p.sprint = p.moving && !p.sprintOff && (meleeSprint || p.atkT <= 0) && !p.slide && (inp.ax == null || (mx * inp.ax + mz * (inp.az || 0)) > -0.3 * ml);
+  // væske
+  p.liquid = null; let liqSlow = 1;
+  if (T.water > -50) { const lq = liquidAt(p.x, p.z); if (lq && p.y <= T.water + 0.4) { p.liquid = lq; liqSlow = lq === 'tar' ? 0.5 : lq === 'lava' ? 0.8 : 0.7; } }
+  let spd = sv.speed * M.speed * (p.slowT > 0 ? 0.65 : 1) * liqSlow * (p.sprint ? 1.45 : 1) * (p.rush ? p.rush.mul : 1);
+  const wx = ml > 0.05 ? mx / Math.max(ml, 1) : 0, wz = ml > 0.05 ? mz / Math.max(ml, 1) : 0;
+  const hs = Math.hypot(p.vx, p.vz);
+
+  // hopp / klatring
+  if (p.grounded) { p.coyote = 0.1; p.jumps = 0; p.wj = 0; } else p.coyote -= dt;
+  const wantJump = inp.jumpP || (inp.jump && p.grounded);
+  if (p.wall) { p.wall.t -= dt; if (p.wall.t <= 0) p.wall = null; }
+  if (wantJump && (p.grounded || p.coyote > 0) && !p.hook) {
+    p.vy = JUMP_V * (p.liquid === 'tar' ? 0.75 : 1); p.grounded = false; p.coyote = 0; p.airT = 0;
+    if (p.sprint && M.quail) { const d = hs > 1 ? [p.vx / hs, p.vz / hs] : [wx, wz]; p.vx += d[0] * 10 * M.quail; p.vz += d[1] * 10 * M.quail; ev(G, { k: 'sfx', n: 'dash' }); }
+    if (p.slide) { p.slide = 0; p.slideCd = 0.3; }
+    ev(G, { k: 'jump', x: p.x, y: p.y, z: p.z });
+  } else if (inp.jumpP && !p.grounded && p.wall && p.wj < 4) {
+    p.vx = p.wall.nx * 8 + wx * 3 + p.vx * 0.3; p.vz = p.wall.nz * 8 + wz * 3 + p.vz * 0.3; p.vy = 11.5; p.wj++; p.wall = null;
+    ev(G, { k: 'walljump', x: p.x, y: p.y, z: p.z });
+  } else if (inp.jumpP && !p.grounded && p.jumps < M.jumps) {
+    p.jumps++; p.vy = JUMP_V * 0.92; ev(G, { k: 'jump', x: p.x, y: p.y, z: p.z, air: true });
+  }
+  if (sv.hover && inp.jump && !p.grounded && p.vy < 0) p.vy = Math.max(p.vy, -1.4);
+
+  // slide
+  if (inp.slide && p.grounded && !p.slide && p.slideCd <= 0 && hs > 3 && !p.dash) { p.slide = 0.001; const k = Math.min(1, 6 / Math.max(hs, 1)); p.vx += p.vx / hs * 6 * k; p.vz += p.vz / hs * 6 * k; ev(G, { k: 'slide', x: p.x, y: p.y, z: p.z }); }
+  if (p.slide) {
+    if (!inp.slide || !p.grounded || Math.hypot(p.vx, p.vz) < 2.5) { if (!p.grounded && p.airT < 0.25) { /* behold */ } else { p.slide = 0; p.slideCd = 0.4; } }
+    else p.slide += dt;
+  }
+
+  // horisontal hastighet
+  if (p.dash) {
+    p.dash.t -= dt; p.vx = p.dash.dx * p.dash.spd; p.vz = p.dash.dz * p.dash.spd;
+    if (p.dash.inv > 0) p.dash.inv -= dt;
+    if (p.dash.hit) qr(G, p.x, p.z, p.dash.r, e => { if (!e.dead && !p.dash.ids.has(e.id)) { p.dash.ids.add(e.id); damageEnemy(G, e, G.bd * p.dash.dmg * M.dmg, { kb: 8, sx: p.x, sz: p.z, stun: 0.4 }); } });
+    if (p.dash.t <= 0) { const s2 = Math.min(spd * 1.2, p.dash.spd); p.vx = p.dash.dx * s2; p.vz = p.dash.dz * s2; p.dash = null; }
+  } else if (p.hook) {
+    const h = p.hook; h.t -= dt; const dx = h.x - p.x, dy = h.y - (p.y + 1), dz = h.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
+    p.vx = dx / d * 36; p.vz = dz / d * 36; p.vy = dy / d * 36 + 2; p.grounded = false;
+    if (d < 2.6 || h.t <= 0) { p.hook = null; p.vy = Math.max(p.vy, 6); }
+  } else if (p.evis) {
+    p.vx = p.vz = 0; p.vy = 0;
+  } else if (p.slide) {
+    const gx = (H(p.x + 1, p.z) - H(p.x - 1, p.z)) / 2, gz = (H(p.x, p.z + 1) - H(p.x, p.z - 1)) / 2;
+    p.vx += -gx * 34 * dt + wx * 6 * dt; p.vz += -gz * 34 * dt + wz * 6 * dt;
+    const s = Math.hypot(p.vx, p.vz), dec = Math.min(s, 3.5 * dt);
+    if (s > 0.01) { p.vx -= p.vx / s * dec; p.vz -= p.vz / s * dec; }
+    const s2 = Math.hypot(p.vx, p.vz); if (s2 > 26) { p.vx *= 26 / s2; p.vz *= 26 / s2; }
+  } else if (p.grounded) {
+    const tx = wx * spd, tz = wz * spd, dx = tx - p.vx, dz = tz - p.vz, dl = Math.hypot(dx, dz);
+    const over = hs > spd * 1.08 && p.moving;
+    const ac = (p.moving ? (over ? 16 : 90) : 70) * dt;
+    if (dl <= ac) { p.vx = tx; p.vz = tz; } else { p.vx += dx / dl * ac; p.vz += dz / dl * ac; }
+  } else {
+    // luftkontroll som i RoR2: god styring og momentum bevares
+    if (p.moving) {
+      const cur = p.vx * wx + p.vz * wz, add = clamp(spd - cur, 0, 34 * dt);
+      p.vx += wx * add; p.vz += wz * add;
+    }
+    const s = Math.hypot(p.vx, p.vz); if (s > 34) { p.vx *= 34 / s; p.vz *= 34 / s; }
+  }
+  if (p.rush) { p.rush.t -= dt; p.rush.hitT -= dt; if (p.rush.hitT <= 0) { p.rush.hitT = 0.25; qr(G, p.x, p.z, p.rush.r, e => { if (!e.dead) damageEnemy(G, e, G.bd * p.rush.dmg * M.dmg, { kb: 9, sx: p.x, sz: p.z, stun: 0.3 }); }); } if (p.rush.t <= 0) { p.rush = null; recalc(G); } }
+
+  // vertikal
+  if (!p.grounded && !p.hook && !p.evis) { p.vy -= GRAV * dt; if (p.vy < -55) p.vy = -55; p.airT += dt; }
+  if (p.slam && !p.grounded) { if (p.vy < 4) p.vy = -48; }
+  const oy = p.y;
+  movePlayer(G, inp, dt);
+  // fall/lava/banehopp
+  if (G.state !== 'play') return;
+  if (p.liquid === 'lava') {
+    G.lavaT = (G.lavaT || 0) - dt; if (G.lavaT <= 0) { G.lavaT = 0.25; G.curSrc = 'lava'; hurtPlayer(G, p.max * 0.035, 'lava'); p.vy = 11; p.grounded = false; ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 2, col: '#ff5a1c', life: 0.3 }); }
+  } else if (p.liquid === 'sulfur') { p.hp -= p.max * 0.008 * dt; if (p.hp <= 1) p.hp = 1; }
+  if (p.grounded) { p.safeT -= dt; if (p.safeT <= 0 && !p.liquid && Math.hypot(p.x, p.z) < G.R - 14) { p.safeT = 0.5; p.safeX = p.x; p.safeZ = p.z; } }
+  if (p.y < H(p.x, p.z) - 22 && p.y < -12) { G.curSrc = 'fall'; p.inv = 0; hurtPlayer(G, p.max * 0.25, 'fall'); p.x = p.safeX; p.z = p.safeZ; p.y = surfaceAt(G, p.x, p.z, 999) + 0.5; p.vx = p.vz = p.vy = 0; p.grounded = false; }
+  // hoppeputer
+  for (const pd of G.pads) {
+    if ((p.x - pd.x) ** 2 + (p.z - pd.z) ** 2 < pd.r * pd.r && p.y < pd.y + 1.2 && p.padT !== G.tick - 1) {
+      const Tt = 1.45, dy = pd.ty - p.y + 0.8, vy = (dy + 0.5 * GRAV * Tt * Tt) / Tt;
+      p.vx = (pd.tx - p.x) / Tt; p.vz = (pd.tz - p.z) / Tt; p.vy = vy; p.grounded = false; p.slide = 0; p.padT = G.tick; ev(G, { k: 'pad', x: pd.x, y: pd.y, z: pd.z }); break;
+    }
+  }
+  p.jy = p.y - surfaceAt(G, p.x, p.z, p.y + 8);
+  // retning karakteren ser mot
+  if (p.atkT > 0 || p.chan) { p.fx = G.aim.x; p.fz = G.aim.z; }
+  else { const s = Math.hypot(p.vx, p.vz); if (s > 1) { p.fx = p.vx / s; p.fz = p.vz / s; } }
+}
+
+function movePlayer(G, inp, dt) {
+  const p = G.p;
+  let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+  const wantMantle = (inp.jump || !p.grounded) && p.mantleCd <= 0 && !p.evis;
+  let g = surfaceAt(G, nx, nz, p.y), rise = g - p.y;
+  if (rise > STEP && !p.evis) {
+    // vegg i terrenget: prøv å gli langs den
+    const gx = surfaceAt(G, nx, p.z, p.y), gz = surfaceAt(G, p.x, nz, p.y);
+    if (wantMantle && rise <= 1.9) { p.y = g + 0.02; p.vy = 0; p.grounded = true; p.mantleCd = 0.25; ev(G, { k: 'mantle', x: nx, y: p.y, z: nz }); p.x = nx; p.z = nz; }
+    else {
+      const gnx = H(p.x + 1, p.z) - H(p.x - 1, p.z), gnz = H(p.x, p.z + 1) - H(p.x, p.z - 1), gl = Math.hypot(gnx, gnz) || 1;
+      const wnx = -gnx / gl, wnz = -gnz / gl;
+      if (!p.grounded || true) p.wall = { nx: wnx, nz: wnz, t: 0.25 };
+      if (gx - p.y <= STEP) { p.x = nx; } else if (gz - p.y <= STEP) { p.z = nz; } else { const dn = p.vx * wnx + p.vz * wnz; if (dn < 0) { p.vx -= wnx * dn; p.vz -= wnz * dn; } }
+      if (gx - p.y <= STEP && gx - p.y > -9) p.x = nx; else if (gz - p.y <= STEP) p.z = nz;
+    }
+  } else { p.x = nx; p.z = nz; }
+  // faste ting (trær, murer, mesaer)
+  p.wx = 0; p.wz = 0;
+  const hit = pushOut(G, p, 0.42, p.y);
+  if (hit) {
+    const l = Math.hypot(p.wx, p.wz) || 1, wnx = p.wx / l, wnz = p.wz / l;
+    const dn = p.vx * wnx + p.vz * wnz; if (dn < 0) { p.vx -= wnx * dn; p.vz -= wnz * dn; }
+    if (hit.land && hit.top - p.y > STEP && hit.top - p.y <= 1.9 && (inp.jump || !p.grounded) && p.mantleCd <= 0) { p.y = hit.top + 0.02; p.vy = 0; p.grounded = true; p.mantleCd = 0.25; p.x -= wnx * 0.45; p.z -= wnz * 0.45; ev(G, { k: 'mantle', x: p.x, y: p.y, z: p.z }); }
+    else if (!p.grounded && hit.top - p.y > 1.9) p.wall = { nx: wnx, nz: wnz, t: 0.25 };
+  }
+  const l = Math.hypot(p.x, p.z); if (l > G.R - 1) { p.x *= (G.R - 1) / l; p.z *= (G.R - 1) / l; }
+  // vertikal
+  const gnd = surfaceAt(G, p.x, p.z, p.y);
+  p.y += p.vy * dt;
+  if (p.grounded && p.vy <= 0 && p.y - gnd < 0.55 && gnd > p.y - 0.55 && !p.hook) { p.y = gnd; p.vy = 0; }
+  else if (p.y <= gnd + 0.001 && p.vy <= 0) {
+    const fallV = p.vy; p.y = gnd; p.vy = 0;
+    if (!p.grounded) { p.grounded = true; if (fallV < -9) ev(G, { k: 'land', x: p.x, y: p.y, z: p.z, v: -fallV }); landFx(G, fallV); }
+  } else if (p.y > gnd + 0.05) p.grounded = false;
+  // hodet mot undersiden av noe
+  if (p.vy > 0) { const l2 = G.solid.get(cellKey(p.x, p.z)); if (l2) for (const s of l2) if (s.y0 > p.y + 0.5 && s.y0 < p.y + 2.2 + p.vy * dt && inFoot(s, p.x, p.z, 0.3)) { p.vy = 0; } }
+  if (p.grounded) { p.airT = 0; }
+}
+function landFx(G, fallV) {
+  const p = G.p;
+  if (p.slam) {
+    const sk = G.hero.skills[3]; p.slam = false; const extra = 1 + Math.min(1, Math.max(0, -fallV - 20) / 40);
+    const R = (sk.r || 10) * G.mods.area, dm = G.bd * (sk.dmg || 20) * G.mods.dmg * (1 + G.mods.skillDmg) * extra * 0.5;
+    qr(G, p.x, p.z, R, e => { if (!e.dead) damageEnemy(G, e, dm, { kb: 10, stun: 1.2, sx: p.x, sz: p.z }); });
+    ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: R, col: '#ffd86a', life: 0.5 }); ev(G, { k: 'boom', x: p.x, y: p.y, z: p.z, r: R }); ev(G, { k: 'shake', v: 0.6 });
+  }
+  if (p.leap) {
+    const sk = p.leap; p.leap = null;
+    G.zones.push({ x: p.x, z: p.z, y: p.y, r: sk.r * G.mods.area, dmg: G.bd * sk.dmg * G.mods.dmg * 0.4, t: 0, dur: 4, tick: 0.5, acc: 0, poison: true, col: '#88c030' });
+    ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: sk.r, col: '#98d040', life: 0.5 });
+  }
+}
+
+// ---------- sikte ----------
+function computeAim(G, inp) {
+  const p = G.p;
+  const ax = inp.ax != null ? inp.ax : p.fx, az = inp.az != null ? inp.az : p.fz, l = Math.hypot(ax, az) || 1;
+  G.aim = { x: ax / l, z: az / l };
+  const c = inp.cam;
+  if (!c) { G.aimPt = { x: p.x + G.aim.x * 30, y: p.y + 1.3, z: p.z + G.aim.z * 30, e: null }; return; }
+  const dx = c.dx, dy = c.dy, dz = c.dz; let t = Math.max(1.5, Math.hypot(c.ox - p.x, c.oy - (p.y + 1.4), c.oz - p.z));
+  let hit = null, found = null;
+  for (let n = 0; n < 150; n++, t += 0.75) {
+    const x = c.ox + dx * t, y = c.oy + dy * t, z = c.oz + dz * t;
+    if (Math.hypot(x, z) > G.R + 6) { hit = { x, y, z }; break; }
+    qr(G, x, z, 2.6, e => { if (!found && !e.dead && y > e.y - (e.def.fly ? e.h * 0.6 : 0.2) && y < e.y + e.h + 0.2 && (e.x - x) ** 2 + (e.z - z) ** 2 < (e.r + 0.2) ** 2) found = e; });
+    if (found) { hit = { x, y: Math.min(y, found.y + found.h * 0.8), z }; break; }
+    if (y < H(x, z)) { hit = { x, y, z }; break; }
+    const l2 = G.solid.get(cellKey(x, z)); let st = false;
+    if (l2) for (const s of l2) if (y < s.top && y > s.y0 && inFoot(s, x, z, 0.05)) { st = true; break; }
+    if (st) { hit = { x, y, z }; break; }
+  }
+  if (!hit) hit = { x: c.ox + dx * 110, y: c.oy + dy * 110, z: c.oz + dz * 110 };
+  hit.e = found; G.aimPt = hit;
+}
+function muzzle(G) { const p = G.p; return { x: p.x + G.aim.x * 0.5, y: p.y + EYE - 0.1, z: p.z + G.aim.z * 0.5 }; }
+function aimDir3(G, auto) {
+  const m = muzzle(G); let t = G.aimPt;
+  if (auto) {
+    let best = null, bd = 1e9; const p = G.p;
+    for (const e of G.enemies) { if (e.dead) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d > 38 || d < 0.5) continue; const dot = (dx * G.aim.x + dz * G.aim.z) / d; if (dot < 0.55) continue; const sc = (e.x - t.x) ** 2 + (e.z - t.z) ** 2 + d * 0.5; if (sc < bd) { bd = sc; best = e; } }
+    if (best) t = { x: best.x, y: best.y + best.h * 0.55, z: best.z };
+  }
+  let dx = t.x - m.x, dy = t.y - m.y, dz = t.z - m.z; const l = Math.hypot(dx, dy, dz);
+  if (l < 2) return { x: G.aim.x, y: 0, z: G.aim.z };
+  return { x: dx / l, y: dy / l, z: dz / l };
+}
+
+// ---------- ferdigheter ----------
+const SLOTS = ['m1', 'm2', 'sh', 'r'];
+function skillReady(G, slot, sk) { const p = G.p; return sk.stocks ? (p.stk[slot] > 0) : p.cd[slot] <= 0; }
+function payCooldown(G, slot, sk) {
+  const p = G.p, M = G.mods;
+  const cdv = slot === 'm1' ? sk.cd / M.as : sk.cd * (1 - M.skillCd) * (slot === 'sh' ? M.dashCdM : 1);
+  if (sk.stocks) { p.stk[slot]--; if (!(p.rch[slot] > 0)) p.rch[slot] = cdv; } else p.cd[slot] = cdv;
+}
+function updateSkills(G, inp, dt) {
+  const p = G.p, sks = G.hero.skills, M = G.mods;
+  for (let i = 0; i < 4; i++) {
+    const slot = SLOTS[i], sk = sks[i];
+    if (sk.stocks) {
+      if (p.stk[slot] == null) p.stk[slot] = sk.stocks;
+      if (p.stk[slot] < sk.stocks) { p.rch[slot] -= dt * (slot === 'sh' ? 1 / M.dashCdM : 1); if (p.rch[slot] <= 0) { p.stk[slot]++; p.rch[slot] = p.stk[slot] < sk.stocks ? sk.cd * (1 - M.skillCd) : 0; } }
+    } else if (p.cd[slot] > 0) p.cd[slot] = Math.max(0, p.cd[slot] - dt * (slot === 'sh' ? 1 / M.dashCdM : 1));
+  }
+  // kø av skudd
+  for (let i = p.shotQ.length - 1; i >= 0; i--) { const q = p.shotQ[i]; q.t -= dt; if (q.t <= 0) { fireShot(G, q.sk, q.slot, q.mult); p.shotQ.splice(i, 1); } }
+  // kanalisering
+  if (p.chan) {
+    const c = p.chan; c.t -= dt; c.acc += dt; p.atkT = 0.3;
+    while (c.acc >= c.sk.tick) { c.acc -= c.sk.tick; channelTick(G, c.sk); }
+    if (c.t <= 0) p.chan = null;
+  }
+  if (p.evis) {
+    const v = p.evis; v.t -= dt; if (v.t <= 0) {
+      v.t = 0.11; let tg = v.target; if (!tg || tg.dead) { tg = nearestEnemy(G, p.x, p.z, v.sk.r); v.target = tg; }
+      if (!tg || v.left <= 0) { p.evis = null; p.vy = 7; p.inv = Math.max(p.inv, 0.3); }
+      else { v.left--; const a = Math.atan2(tg.z - p.z, tg.x - p.x); p.x = tg.x - Math.cos(a) * 1.3; p.z = tg.z - Math.sin(a) * 1.3; p.y = Math.max(p.y, tg.gy); damageEnemy(G, tg, G.bd * v.sk.dmg * M.dmg * (1 + M.skillDmg), { kb: 0.5, sx: p.x, sz: p.z }); ev(G, { k: 'arc', x: p.x, y: p.y, z: p.z, ang: a, r: 3.5, arc: 6.2 }); p.fx = Math.cos(a); p.fz = Math.sin(a); p.atkT = 0.3; }
+    }
+    p.inv = Math.max(p.inv, 0.2);
+  }
+  if (p.comboT > 0) { p.comboT -= dt; if (p.comboT <= 0) p.combo = 0; }
+  if (G.state !== 'play') return;
+  const lock = p.evis || p.slam;
+  // inndata
+  for (let i = 0; i < 4; i++) {
+    const slot = SLOTS[i], sk = sks[i], held = !!inp[slot], edge = slot === 'm1' || slot === 'm2' ? held : !!inp[slot + 'P'];
+    if (lock) continue;
+    if (sk.charge) {
+      const rdy = skillReady(G, slot, sk);
+      if (held && rdy && (!p.chg || p.chg.slot === slot)) { p.chg = p.chg || { slot, t: 0 }; p.chg.t = Math.min(sk.charge, p.chg.t + dt); p.atkT = 0.3; }
+      else if (p.chg && p.chg.slot === slot) { const f = p.chg.t / sk.charge; p.chg = null; if (rdy && f > 0.12) { payCooldown(G, slot, sk); doSkill(G, slot, sk, 1 + (sk.chargeMul - 1) * f); } }
+      continue;
+    }
+    if (edge && skillReady(G, slot, sk)) {
+      if (slot === 'm1' && !sk.hold && !inp.m1P) continue;
+      payCooldown(G, slot, sk); doSkill(G, slot, sk, 1);
+      p.atkT = slot === 'm1' ? 0.4 : 0.7;
+    }
+  }
+}
+
+function skillDmg(G, slot, sk, mult) { return sk.dmg * G.bd * G.mods.dmg * (slot === 'm1' ? 1 : 1 + G.mods.skillDmg) * (mult || 1); }
+
+function fireShot(G, sk, slot, mult) {
+  const M = G.mods, dir = aimDir3(G, sk.auto), m = muzzle(G);
+  let { x: dx, y: dy, z: dz } = dir;
+  const sp = sk.spread || 0;
+  if (sp) { dx += (G.rng() - 0.5) * sp * 2; dy += (G.rng() - 0.5) * sp * 2; dz += (G.rng() - 0.5) * sp * 2; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; }
+  const spd = sk.spd * M.pspd;
+  spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd, vz: dz * spd, dmg: skillDmg(G, slot, sk, mult), pierce: (sk.pierce || 0) + M.pierce, life: sk.life || 1, r: sk.size || 0.35, kind: 'bullet', col: sk.col,
+    opts: { kb: sk.kb || 1.5, stun: sk.stun, bleed: sk.bleed, crit: sk.crit, burn: sk.burn } });
+  ev(G, { k: 'fire', kind: 'bullet', x: m.x, y: m.y, z: m.z });
+  if (sk.selfCost) { G.p.hp = Math.max(1, G.p.hp - G.p.max * sk.selfCost); }
+}
+function spawnProj(G, o) {
+  if (G.projs.length >= CAP_P) return null;
+  const b = Object.assign({ hit: [], life: 1, pierce: 0, r: 0.4, grav: 0, kind: 'bullet', col: '#fff', bn: 0, opts: {} }, o); G.projs.push(b); return b;
+}
+
+function doSkill(G, slot, sk, mult) {
+  const p = G.p, M = G.mods, sv = G.hero;
+  const dm = skillDmg(G, slot, sk, mult);
+  switch (sk.k) {
+    case 'shot': {
+      const n = (sk.cnt || 1) + (sk.cnt > 1 ? 0 : M.proj * 0);
+      const extra = sk.cnt && sk.cnt <= 3 ? M.proj : 0;
+      for (let i = 0; i < n + extra; i++) {
+        const gap = sk.gap || 0;
+        if (gap > 0 && i > 0) p.shotQ.push({ t: gap * i, sk, slot, mult }); else fireShot(G, sk, slot, mult);
       }
-      ev(G, { k: 'sfx', n: 'swing' });
       break;
     }
     case 'proj': {
-      if (!tgt) { w.cd = 0.15; return; }
-      const base = d.type === 'proj' && d.id === 'kniv' ? Math.atan2(A.z, A.x) : Math.atan2(tgt.z - p.z, tgt.x - p.x);
-      const n = s.count, sp = s.spread;
-      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * sp; spawnProj(G, p.x, p.z, Math.cos(a), Math.sin(a), d.speed, s.dmg, s.pierce, d.life, d.id === 'bue' ? 'arrow' : 'knife', d.col, 0.3); }
-      ev(G, { k: 'sfx', n: 'shoot' });
-      break;
-    }
-    case 'frost': {
-      if (!tgt) { w.cd = 0.15; return; }
-      const set = new Set();
-      for (let i = 0; i < s.count; i++) {
-        const t2 = nearestEnemy(G, p.x, p.z, 22, set) || tgt; set.add(t2.id);
-        const a = Math.atan2(t2.z - p.z, t2.x - p.x);
-        const pr = spawnProj(G, p.x, p.z, Math.cos(a), Math.sin(a), d.speed, s.dmg, 0, d.life, 'frost', d.col, 0.4);
-        if (pr) { pr.aoe = s.range; pr.freeze = !!(s.e && s.e.freeze); }
+      const n = (sk.cnt || 1) + (sk.cnt > 1 ? 0 : M.proj);
+      for (let i = 0; i < n; i++) {
+        const dir = aimDir3(G), m = muzzle(G); let { x: dx, y: dy, z: dz } = dir; const sp = sk.spread || 0;
+        if (sp) { dx += (G.rng() - 0.5) * sp * 2; dz += (G.rng() - 0.5) * sp * 2; dy += 0.15 + (G.rng() - 0.5) * sp; }
+        const spd = sk.spd * M.pspd;
+        spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd + (sk.grav ? 4 : 0), vz: dz * spd, dmg: dm, life: sk.bounce ? 1.6 : 2.2, r: 0.4, grav: sk.grav || 0, bounce: !!sk.bounce, aoe: (sk.r || 0) * M.area, kind: sk.bounce ? 'grenade' : sk.poison ? 'spit' : sk.heal ? 'seed' : 'fireb', col: sk.col,
+          opts: { burn: sk.burn, poison: sk.poison, stun: sk.stun, kb: 3, heal: sk.heal }, pierce: 0 });
       }
-      ev(G, { k: 'sfx', n: 'shoot' });
+      ev(G, { k: 'fire', kind: 'proj' });
+      if (sk.selfCost) p.hp = Math.max(1, p.hp - p.max * sk.selfCost);
       break;
     }
-    case 'lyn': {
-      if (G.enemies.length === 0) { w.cd = 0.15; return; }
-      const cand = []; for (const e of G.enemies) if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 < d.reach * d.reach) cand.push(e);
-      if (!cand.length) { w.cd = 0.15; return; }
-      for (let i = 0; i < s.count; i++) {
-        const t2 = cand[(G.rng() * cand.length) | 0], x = t2.x, z = t2.z;
-        query(G, x, z, s.range + 1, e => { if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 < (s.range + e.r) ** 2) damageEnemy(G, e, s.dmg, { stun: 0.3 }); });
-        ev(G, { k: 'bolt', x, z, r: s.range, col: d.col });
+    case 'melee': {
+      p.combo++; p.comboT = 0.9; const big = sk.combo && p.combo >= sk.combo; if (big) p.combo = 0;
+      const R = sk.r * M.area, a0 = Math.atan2(G.aim.z, G.aim.x), dmm = dm * (big ? 1.5 : 1);
+      qr(G, p.x, p.z, R + 1.5, e => {
+        if (e.dead) return; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d > R + e.r) return;
+        let da = Math.atan2(dz, dx) - a0; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+        if (Math.abs(da) > sk.ang / 2 && d > 1.4 + e.r) return; if (Math.abs(e.gy - p.y) > 4.5 && !e.def.fly) return;
+        damageEnemy(G, e, dmm, { kb: (sk.kb || 3) * (big ? 1.6 : 1), bleed: sk.bleed && big, sx: p.x, sz: p.z });
+      });
+      ev(G, { k: 'arc', x: p.x, y: p.y, z: p.z, ang: a0, r: R, arc: sk.ang, big });
+      const lun = p.grounded ? 3 : 1; p.vx += G.aim.x * lun; p.vz += G.aim.z * lun;
+      break;
+    }
+    case 'nova': {
+      const R = sk.r * M.area;
+      qr(G, p.x, p.z, R + 1, e => { if (!e.dead && Math.abs(e.gy - p.y) < 6) damageEnemy(G, e, dm, { kb: sk.kb || 6, stun: sk.stun, sx: p.x, sz: p.z }); });
+      ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: R, col: '#ffd86a', life: 0.4 }); ev(G, { k: 'arc', x: p.x, y: p.y, z: p.z, ang: 0, r: R, arc: 6.3, big: true }); ev(G, { k: 'shake', v: 0.3 });
+      break;
+    }
+    case 'dash': {
+      let dx = p.moving ? p.vx : G.aim.x, dz = p.moving ? p.vz : G.aim.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      if (sk.hit && !p.moving) { /* mot sikte */ }
+      p.dash = { dx, dz, t: sk.t, spd: sk.dist / sk.t, inv: sk.inv || 0.2, hit: !!sk.hit, r: sk.r || 2.5, dmg: sk.dmg || 0, ids: new Set() };
+      ev(G, { k: 'sfx', n: 'dash' }); ev(G, { k: 'dash', x: p.x, y: p.y, z: p.z, roll: !!sk.roll });
+      p.slide = 0;
+      if (G.items.valkyrjevinger) qr(G, p.x, p.z, 6, e => { if (!e.dead) { ev(G, { k: 'bolt', x: e.x, y: e.y, z: e.z, r: 1.2, col: '#bfe8ff' }); damageEnemy(G, e, G.bd * 2 * G.mods.dmg * G.items.valkyrjevinger, { noCrit: true, chain: true }); } });
+      break;
+    }
+    case 'blink': {
+      let dx = p.moving ? p.vx : G.aim.x, dz = p.moving ? p.vz : G.aim.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      let x = p.x, z = p.z, y = p.y;
+      ev(G, { k: 'dash', x: p.x, y: p.y, z: p.z, blink: true });
+      for (let s = 1; s <= sk.dist; s += 1) {
+        const nx = p.x + dx * s, nz = p.z + dz * s;
+        if (Math.hypot(nx, nz) > G.R - 2) break; const g = surfaceAt(G, nx, nz, y);
+        if (g - y > 1.0) break; const tmp = { x: nx, z: nz }; if (pushOut(G, tmp, 0.42, y) && (Math.abs(tmp.x - nx) > 0.05 || Math.abs(tmp.z - nz) > 0.05)) break;
+        x = nx; z = nz; y = Math.max(y, g);
       }
-      ev(G, { k: 'sfx', n: 'zap' });
+      p.x = x; p.z = z; p.y = Math.max(p.y, surfaceAt(G, x, z, p.y)); p.inv = Math.max(p.inv, 0.2);
+      ev(G, { k: 'dash', x: p.x, y: p.y, z: p.z, blink: true });
       break;
     }
-    case 'pulse': {
-      query(G, p.x, p.z, s.range + 1, e => { if (!e.dead && (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < (s.range + e.r) ** 2) damageEnemy(G, e, s.dmg, { kb: 1.5 }); });
-      ev(G, { k: 'ring', x: p.x, z: p.z, r: s.range, col: d.col, life: 0.35 });
-      if (s.e && s.e.heal) p.hp = Math.min(p.max, p.hp + s.e.heal);
+    case 'leap': {
+      let dx = p.moving ? p.vx : G.aim.x, dz = p.moving ? p.vz : G.aim.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const T0 = 2 * sk.vy / GRAV; p.vx = dx * sk.dist / T0; p.vz = dz * sk.dist / T0; p.vy = sk.vy; p.grounded = false; p.leap = sk; p.slide = 0; ev(G, { k: 'jump', x: p.x, y: p.y, z: p.z });
       break;
     }
-    case 'ravn': {
-      if (!tgt) { w.cd = 0.2; return; }
-      for (let i = 0; i < s.count; i++) {
-        const a = G.rng() * TAU; const pr = spawnProj(G, p.x, p.z, Math.cos(a), Math.sin(a), d.speed, s.dmg, 0, d.life, 'ravn', d.col, 0.35);
-        if (pr) { pr.homing = true; pr.mark = !!(s.e && s.e.mark); }
+    case 'rush': {
+      p.rush = { t: sk.dur, mul: sk.speedMul, dmg: sk.dmg, r: sk.r, hitT: 0 }; p.buff = null; ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 3, col: '#ffcf50', life: 0.4 });
+      break;
+    }
+    case 'buff': {
+      p.buff = { as: sk.as || 0, speed: sk.speed || 0, armor: sk.armor || 0 }; p.buffT = sk.dur * M.dur; recalc(G);
+      ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 3, col: '#a7d18a', life: 0.4 });
+      break;
+    }
+    case 'smoke': {
+      const R = sk.r * M.area;
+      qr(G, p.x, p.z, R, e => { if (!e.dead) damageEnemy(G, e, dm, { stun: sk.stun, kb: 2, sx: p.x, sz: p.z }); });
+      p.cloakT = sk.dur; p.buff = { as: 0, speed: 0.3, armor: 0 }; p.buffT = sk.dur; recalc(G);
+      ev(G, { k: 'smoke', x: p.x, y: p.y, z: p.z, r: R });
+      break;
+    }
+    case 'glaive': {
+      const m = muzzle(G), tg = G.aimPt.e || nearestEnemy(G, G.aimPt.x, G.aimPt.z, 30) || nearestEnemy(G, p.x, p.z, 30);
+      G.chains.push({ x: m.x, y: m.y, z: m.z, left: sk.bounces, t: 0.05, hit: new Set(), dmg: dm, r: sk.r * M.area, cur: tg, col: sk.col, first: true });
+      ev(G, { k: 'fire', kind: 'glaive' });
+      break;
+    }
+    case 'zone': {
+      const at = sk.aim ? { x: p.x + G.aim.x * 0.01, z: p.z + G.aim.z * 0.01 } : G.aimPt;
+      const x = sk.aim ? p.x : at.x, z = sk.aim ? p.z : at.z;
+      G.zones.push({ x, z, y: H(x, z), r: sk.r * M.area, dmg: dm * (sk.tick || 0.25), t: 0, dur: sk.dur, tick: sk.tick || 0.25, acc: sk.tick || 0.25, freeze: sk.freeze, root: sk.root, col: sk.col });
+      ev(G, { k: 'ring', x, y: H(x, z), z, r: sk.r * M.area, col: sk.col || '#fff', life: 0.5 });
+      break;
+    }
+    case 'strike': {
+      const at = G.aimPt;
+      G.zones.push({ x: at.x, z: at.z, y: H(at.x, at.z), r: sk.r * M.area, dmg: dm, t: 0, dur: sk.delay + 0.1, tick: 99, acc: 0, delay: sk.delay, once: true, col: sk.col, strike: true });
+      break;
+    }
+    case 'mine': {
+      const at = G.aimPt; const d = Math.hypot(at.x - p.x, at.z - p.z); let x = at.x, z = at.z; if (d > 20) { x = p.x + (at.x - p.x) / d * 20; z = p.z + (at.z - p.z) / d * 20; }
+      G.mines.push({ x, z, y: H(x, z), r: sk.r * M.area, dmg: dm, arm: 0.9, life: 45 }); ev(G, { k: 'sfx', n: 'chest' });
+      break;
+    }
+    case 'dome': {
+      G.domes.push({ x: p.x, z: p.z, y: p.y, r: sk.r * M.area, t: sk.dur * M.dur, max: sk.dur * M.dur }); ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: sk.r, col: '#9ad8ff', life: 0.5 });
+      break;
+    }
+    case 'turret': {
+      const at = G.aimPt; let d = Math.hypot(at.x - p.x, at.z - p.z), x = at.x, z = at.z; if (d > 12) { x = p.x + (at.x - p.x) / d * 12; z = p.z + (at.z - p.z) / d * 12; }
+      G.drones = G.drones.filter(q => q.type !== 'turret');
+      G.drones.push({ id: G.nextId++, type: 'turret', x, z, y: surfaceAt(G, x, z, p.y + 3), cd: 0.5, dur: sk.dur, rate: sk.rate, dmg: dm });
+      ev(G, { k: 'ring', x, y: H(x, z), z, r: 2, col: '#ffd24a', life: 0.4 }); ev(G, { k: 'altar', x, z, kind: 'dgun' });
+      break;
+    }
+    case 'beacon': {
+      const x = p.x + G.aim.x * 3, z = p.z + G.aim.z * 3; addChest(G, x, z, 0, true, surfaceAt(G, x, z, p.y + 2));
+      ev(G, { k: 'banner', text: 'Forsyningsdrop: en gratis kiste landet' }); ev(G, { k: 'ring', x, y: p.y, z, r: 3, col: '#a0c8ff', life: 0.5 });
+      break;
+    }
+    case 'snipe': {
+      const dir = aimDir3(G), m = muzzle(G), hits = new Set(); let ex = m.x, ey = m.y, ez = m.z, killed = false;
+      for (let t = 1; t < 100; t += 0.9) {
+        ex = m.x + dir.x * t; ey = m.y + dir.y * t; ez = m.z + dir.z * t;
+        if (ey < H(ex, ez)) break; let stop = false;
+        qr(G, ex, ez, (sk.width || 1.2) + 2, e => { if (e.dead || hits.has(e.id) || stop) return; if (ey > e.y - 0.5 && ey < e.y + e.h + 0.4 && (e.x - ex) ** 2 + (e.z - ez) ** 2 < (e.r + (sk.width || 1.2) * 0.5) ** 2) { hits.add(e.id); damageEnemy(G, e, dm, { kb: 6, sx: m.x, sz: m.z, resetSkill: sk.reset }); if (!sk.pierce) stop = true; } });
+        if (stop) break;
       }
-      ev(G, { k: 'sfx', n: 'shoot' });
+      ev(G, { k: 'beam', x1: m.x, y1: m.y, z1: m.z, x2: ex, y2: ey, z2: ez, col: sk.col });
       break;
     }
-    case 'trap': {
-      if (G.enemies.length === 0) { w.cd = 0.3; return; }
-      const maxT = 4 + (s.e ? 2 : 0);
-      const n = 1 + (s.e ? 1 : 0);
-      for (let i = 0; i < n; i++) if (G.traps.length < maxT) G.traps.push({ x: p.x + (G.rng() - 0.5) * 3, z: p.z + (G.rng() - 0.5) * 3, dmg: s.dmg, r: s.range, life: 14, spike: !!s.e });
+    case 'hook': {
+      const dir = aimDir3(G), m = muzzle(G); let hit = null;
+      for (let t = 1.5; t < sk.dist; t += 0.7) {
+        const x = m.x + dir.x * t, y = m.y + dir.y * t, z = m.z + dir.z * t; let en = null;
+        qr(G, x, z, 2.6, e => { if (!en && !e.dead && y > e.y - 0.3 && y < e.y + e.h + 0.3 && (e.x - x) ** 2 + (e.z - z) ** 2 < (e.r + 0.4) ** 2) en = e; });
+        if (en) { hit = { e: en, x, y, z }; break; }
+        let wall = y < H(x, z); const l2 = G.solid.get(cellKey(x, z)); if (l2) for (const s of l2) if (y < s.top && y > s.y0 && inFoot(s, x, z, 0.1)) wall = true;
+        if (wall) { hit = { x, y, z }; break; }
+      }
+      if (!hit) { p.cd.sh = 0.8; break; }
+      ev(G, { k: 'beam', x1: m.x, y1: m.y, z1: m.z, x2: hit.x, y2: hit.y, z2: hit.z, col: '#ffcf50' });
+      if (hit.e) { const e = hit.e; damageEnemy(G, e, dm, { stun: 1.0 }); const a = Math.atan2(p.z - e.z, p.x - e.x); e.kx += Math.cos(a) * 20; e.kz += Math.sin(a) * 20; if (!e.boss) { p.vx += 0; } }
+      else { p.hook = { x: hit.x, y: hit.y, z: hit.z, t: 1.3 }; p.slide = 0; }
+      break;
+    }
+    case 'slam': {
+      p.slam = true; if (p.grounded) { p.vy = 13; p.grounded = false; } p.slide = 0; break;
+    }
+    case 'evis': {
+      const tg = nearestEnemy(G, p.x, p.z, sk.r); if (!tg) { p.cd.r = 0.3; break; }
+      p.evis = { target: tg, left: sk.hits, t: 0, sk }; ev(G, { k: 'sfx', n: 'dash' });
+      break;
+    }
+    case 'channel': case 'epidemic': {
+      p.chan = { sk, t: sk.dur, acc: 0 };
       break;
     }
   }
-  w.cd = s.cd;
+  if (slot !== 'm1') ev(G, { k: 'sfx', n: slot === 'r' ? 'bossroar' : 'boom' });
 }
 
-function spawnProj(G, x, z, dx, dz, spd, dmg, pierce, life, kind, col, r) {
-  if (G.projs.length >= CAP_P) return null;
-  spd *= G.mods.pspd; const pr = { x, z, vx: dx * spd, vz: dz * spd, dmg, pierce, life, kind, col, r, hit: [] };
-  G.projs.push(pr); ev(G, { k: 'fire', kind }); return pr;
+function channelTick(G, sk) {
+  const p = G.p, M = G.mods, R = sk.r * M.area, a0 = Math.atan2(G.aim.z, G.aim.x), dm = sk.dmg * sk.tick * G.bd * M.dmg * (1 + M.skillDmg);
+  qr(G, p.x, p.z, R + 1, e => {
+    if (e.dead) return; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d > R + e.r) return;
+    let da = Math.atan2(dz, dx) - a0; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+    if (Math.abs(da) > sk.ang && sk.ang < 3 && d > 1.2) return;
+    damageEnemy(G, e, dm, { burn: sk.k === 'channel' && sk.ang < 3, poison: sk.k === 'epidemic', noCrit: false });
+  });
+  ev(G, { k: 'flame', x: p.x, y: p.y + 1.2, z: p.z, dx: G.aim.x, dz: G.aim.z, ang: sk.ang, r: R, col: sk.col, wide: sk.ang >= 3 });
 }
 
-function orbitTick(G, w, s, dt) {
-  const p = G.p, d = WEAPONS[w.id];
-  w.ang += dt * 2.6;
-  const n = s.count, R = s.range;
-  w.orbs.length = n;
-  for (let i = 0; i < n; i++) {
-    const a = w.ang + i / n * TAU, x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R;
-    w.orbs[i] = { x, z };
-    query(G, x, z, 1.4, e => { if (!e.dead && e.orbCd <= 0 && (e.x - x) ** 2 + (e.z - z) ** 2 < (0.75 + e.r) ** 2) { e.orbCd = 0.35; damageEnemy(G, e, s.dmg, { burn: true, kb: 1.2, sx: p.x, sz: p.z }); } });
-  }
+// ---------- prosjektiler, soner, miner, kjeder ----------
+function blast(G, b, x, y, z) {
+  const R = b.aoe;
+  qr(G, x, z, R + 2, e => { if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= (R + e.r) ** 2 && y > e.gy - R && y < e.y + e.h + R) damageEnemy(G, e, b.dmg, Object.assign({ sx: x, sz: z }, b.opts)); });
+  ev(G, { k: 'boom', x, y, z, r: R, col: b.col }); ev(G, { k: 'ring', x, y, z, r: R, col: b.col, life: 0.35 });
 }
-
 function updateProjs(G, dt) {
   for (let i = G.projs.length - 1; i >= 0; i--) {
     const b = G.projs[i];
-    if (b.homing) {
-      const t = nearestEnemy(G, b.x, b.z, 16);
-      if (t) { const sp = Math.hypot(b.vx, b.vz), a = Math.atan2(b.vz, b.vx), ta = Math.atan2(t.z - b.z, t.x - b.x); let da = ta - a; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; const na = a + clamp(da, -6 * dt, 6 * dt); b.vx = Math.cos(na) * sp; b.vz = Math.sin(na) * sp; }
-    }
-    b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
-    let dead = b.life <= 0;
-    if (!dead) {
-      query(G, b.x, b.z, 1.6, e => {
+    const sp = Math.hypot(b.vx, b.vy, b.vz), steps = Math.max(1, Math.ceil(sp * dt / 0.7)), h = dt / steps;
+    let dead = false, impact = false;
+    b.life -= dt;
+    for (let s = 0; s < steps && !dead; s++) {
+      b.vy -= b.grav * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
+      const gh = surfaceAt(G, b.x, b.z, b.y);
+      if (b.y < gh) { if (b.bounce && b.bn < 5) { b.y = gh + 0.05; b.vy = Math.abs(b.vy) * 0.45; b.vx *= 0.7; b.vz *= 0.7; b.bn++; } else { dead = true; impact = true; } break; }
+      const l2 = G.solid.get(cellKey(b.x, b.z)); if (l2) for (const q of l2) { if (b.y < q.top && b.y > q.y0 && inFoot(q, b.x, b.z, 0)) { dead = true; impact = true; break; } }
+      if (dead) break;
+      query(G, b.x, b.z, b.r + 2.8, e => {
         if (dead || e.dead || b.hit.indexOf(e.id) >= 0) return;
-        if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.r + b.r) ** 2) {
-          if (b.aoe) { dead = true; return; }
-          damageEnemy(G, e, b.dmg, { kb: 1.5, sx: b.x - b.vx * 0.05, sz: b.z - b.vz * 0.05, mark: b.mark });
+        if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.r + b.r) ** 2 && b.y > e.y - (e.def.fly ? e.h * 0.6 : 0.3) - b.r && b.y < e.y + e.h + b.r) {
+          if (b.aoe) { dead = true; impact = true; return; }
+          damageEnemy(G, e, b.dmg, Object.assign({ sx: b.x - b.vx * 0.05, sz: b.z - b.vz * 0.05 }, b.opts));
           b.hit.push(e.id);
           if (b.pierce <= 0) dead = true; else b.pierce--;
         }
       });
     }
-    if (dead && b.aoe) frostBurst(G, b);
-    if (dead || Math.hypot(b.x, b.z) > WORLD_R + 4) G.projs.splice(i, 1);
+    if (b.life <= 0 && b.aoe) { dead = true; impact = true; }
+    if (dead && impact && b.aoe) blast(G, b, b.x, b.y, b.z);
+    else if (dead && impact) ev(G, { k: 'ring', x: b.x, y: b.y, z: b.z, r: 0.6, col: b.col, life: 0.15 });
+    if (dead || b.life <= 0 || Math.hypot(b.x, b.z) > G.R + 8 || b.y < -40) G.projs.splice(i, 1);
   }
 }
-function frostBurst(G, b) {
-  query(G, b.x, b.z, b.aoe + 1, e => { if (!e.dead && (e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (b.aoe + e.r) ** 2) damageEnemy(G, e, b.dmg, { frost: 2.5, stun: b.freeze ? 1.2 : 0 }); });
-  ev(G, { k: 'ring', x: b.x, z: b.z, r: b.aoe, col: '#8fd8ff', life: 0.35 });
-}
-
-function updateTraps(G, dt) {
-  for (let i = G.traps.length - 1; i >= 0; i--) {
-    const t = G.traps[i]; t.life -= dt; let snap = false;
-    query(G, t.x, t.z, t.r + 1, e => { if (!snap && !e.dead && (e.x - t.x) ** 2 + (e.z - t.z) ** 2 < (t.r + e.r) ** 2) snap = true; });
-    if (snap) {
-      const rr = t.spike ? t.r * 1.6 : t.r;
-      query(G, t.x, t.z, rr + 1, e => { if (!e.dead && (e.x - t.x) ** 2 + (e.z - t.z) ** 2 < (rr + e.r) ** 2) damageEnemy(G, e, t.dmg, { stun: 2, bleed: true, noCrit: false }); });
-      ev(G, { k: 'ring', x: t.x, z: t.z, r: rr, col: '#b9b0a0', life: 0.3 }); ev(G, { k: 'sfx', n: 'boom' });
-      G.traps.splice(i, 1);
-    } else if (t.life <= 0) G.traps.splice(i, 1);
+function updateZones(G, dt) {
+  for (let i = G.zones.length - 1; i >= 0; i--) {
+    const z = G.zones[i];
+    const hitAll = () => qr(G, z.x, z.z, z.r, e => { if (!e.dead && Math.abs(e.gy - z.y) < 7) damageEnemy(G, e, z.dmg, { stun: z.freeze ? z.freeze : z.root ? 0.7 : 0, frost: z.freeze ? 2 : 0, poison: z.poison, rootOk: true, noCrit: !!z.poison }); });
+    if (z.delay > 0) { z.delay -= dt; if (z.delay <= 0) { hitAll(); ev(G, { k: 'boom', x: z.x, y: z.y, z: z.z, r: z.r, col: z.col }); ev(G, { k: 'shake', v: 0.3 }); G.zones.splice(i, 1); } continue; }
+    z.t += dt; z.acc += dt;
+    while (z.acc >= z.tick && z.tick < 50) { z.acc -= z.tick; hitAll(); }
+    if (z.t >= z.dur) G.zones.splice(i, 1);
   }
-}
-
-// ---------- spiller ----------
-function updatePlayer(G, inp, dt) {
-  const p = G.p, M = G.mods;
-  if (p.inv > 0) p.inv -= dt;
-  if (p.hurtT > 0) p.hurtT -= dt;
-  if (p.slowT > 0) p.slowT -= dt;
-  if (G.sbCd > 0) G.sbCd -= dt;
-  if (G.shMax > 0) { G.shT += dt; if (G.shT >= 5 && G.shield < G.shMax) G.shield = Math.min(G.shMax, G.shield + G.shMax * 0.6 * dt); }
-  if (G.medT > 0) { G.medT -= dt; if (G.medT <= 0 && G.items.medkit) { p.hp = Math.min(p.max, p.hp + (12 + 0.02 * p.max) * G.items.medkit); ev(G, { k: 'heal', x: p.x, z: p.z }); } }
-  if (p.buffT > 0) { p.buffT -= dt; if (p.buffT <= 0) { p.buff = null; recalc(G); } }
-  if (p.huntT > 0) { p.huntT -= dt; if (p.huntT <= 0) recalc(G); }
-  if (p.qcd > 0) p.qcd -= dt; if (p.ecd > 0) p.ecd -= dt;
-  if (p.dashCd > 0) p.dashCd -= dt; if (p.jcd > 0) p.jcd -= dt;
-  p.hp = Math.min(p.max, p.hp + (M.regen + 0.15) * dt);
-  G.lsAcc = Math.max(0, G.lsAcc - p.max * 0.06 * dt);
-  if (G.predT > 0) { G.predT -= dt; if (G.predT <= 0 && G.pred) { G.pred = 0; recalc(G); } }
-  if (inp.mx || inp.mz) G.still = 0; else G.still += dt;
-  if (G.items.soppring && G.still > 1) p.hp = Math.min(p.max, p.hp + p.max * 0.02 * G.items.soppring * dt);
-  let mx = inp.mx || 0, mz = inp.mz || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  p.moving = ml > 0.05; p.vx = mx * G.hero.speed; p.vz = mz * G.hero.speed;
-  if (p.moving) { p.fx = mx / Math.max(ml, 0.0001) * (ml > 1 ? 1 : 1); p.fz = mz / Math.max(ml, 0.0001); const fl = Math.hypot(p.fx, p.fz) || 1; p.fx /= fl; p.fz /= fl; }
-  // dash
-  if (inp.dash && p.dashCd <= 0 && p.dashT <= 0) {
-    p.dashT = 0.18; p.dashId = ++G.dashId; p.dashCd = (G.hero.id === 'eirik' ? 1.8 : 2.2) * G.mods.dashCdM; p.inv = Math.max(p.inv, 0.25);
-    p.dx = p.moving ? mx : p.fx; p.dz = p.moving ? mz : p.fz; const l = Math.hypot(p.dx, p.dz) || 1; p.dx /= l; p.dz /= l;
-    ev(G, { k: 'sfx', n: 'dash' }); ev(G, { k: 'dash', x: p.x, z: p.z });
+  for (let i = G.mines.length - 1; i >= 0; i--) {
+    const m = G.mines[i]; m.arm -= dt; m.life -= dt; let go = false;
+    if (m.arm <= 0) qr(G, m.x, m.z, 3, e => { if (!go && !e.dead && Math.abs(e.gy - m.y) < 3) go = true; });
+    if (go) { blast(G, { aoe: m.r, dmg: m.dmg, opts: { kb: 5, stun: 0.6 }, col: '#ffd060' }, m.x, m.y + 0.3, m.z); G.mines.splice(i, 1); } else if (m.life <= 0) G.mines.splice(i, 1);
   }
-  if (p.dashT > 0) {
-    p.dashT -= dt; const sp = 5.5 / 0.18; p.x += p.dx * sp * dt; p.z += p.dz * sp * dt;
-    const vv = G.items.valkyrjevinger;
-    if (vv) qr(G, p.x, p.z, 2, e => { if (!e.dead && e.dashHit !== p.dashId) { e.dashHit = p.dashId; ev(G, { k: 'bolt', x: e.x, z: e.z, r: 1.2, col: '#bfe8ff' }); damageEnemy(G, e, (24 + 4 * G.level) * G.mods.dmg * vv, { noCrit: true, chain: true }); } });
-  }
-  else { const sp = G.hero.speed * M.speed * (p.slowT > 0 ? 0.65 : 1); p.x += mx * sp * dt; p.z += mz * sp * dt; }
-  // hopp
-  if (inp.jump && p.jcd <= 0 && p.jy <= 0.01) { p.jv = 7.2; p.jcd = 1.2; ev(G, { k: 'sfx', n: 'jump' }); }
-  if (p.jy > 0 || p.jv > 0) { p.jv -= 20 * dt; p.jy += p.jv * dt; if (p.jy <= 0) { p.jy = 0; p.jv = 0; } }
-  pushOut(G, p, 0.4);
-  const l = Math.hypot(p.x, p.z); if (l > WORLD_R - 0.5) { p.x *= (WORLD_R - 0.5) / l; p.z *= (WORLD_R - 0.5) / l; }
-  // sikte
-  if (inp.aim) { const dx = inp.aim.x - p.x, dz = inp.aim.z - p.z, d = Math.hypot(dx, dz); if (d > 0.3) G.aim = { x: dx / d, z: dz / d }; }
-  else {
-    const t = nearestEnemy(G, p.x, p.z, 20);
-    if (t) { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz) || 1; G.aim = { x: dx / d, z: dz / d }; } else G.aim = { x: p.fx, z: p.fz };
-  }
-  // ferdigheter
-  if (inp.q && p.qcd <= 0) useSkill(G, G.hero.skills.q, 'q');
-  if (inp.e && p.ecd <= 0) useSkill(G, G.hero.skills.e, 'e');
-  if (inp.r && p.ult >= 100) { p.ult = 0; useSkill(G, G.hero.skills.r, 'r'); }
-}
-
-function useSkill(G, s, slot) {
-  const p = G.p;
-  const M = G.mods, cdm = 1 - M.skillCd, sdm = 1 + M.skillDmg;
-  if (slot === 'q') p.qcd = s.cd * cdm; if (slot === 'e') p.ecd = s.cd * cdm;
-  ev(G, { k: 'sfx', n: slot === 'r' ? 'bossroar' : 'boom' });
-  if (s.kind === 'nova') {
-    query(G, p.x, p.z, s.r + 1, e => { if (!e.dead && (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < (s.r + e.r) ** 2) damageEnemy(G, e, s.dmg * G.mods.dmg * sdm, { kb: 7, stun: s.stun, sx: p.x, sz: p.z }); });
-    ev(G, { k: 'ring', x: p.x, z: p.z, r: s.r, col: '#ffd86a', life: 0.5 }); ev(G, { k: 'shake', v: 0.4 });
-    if (s.heal) p.hp = Math.min(p.max, p.hp + p.max * s.heal);
-  } else if (s.kind === 'buff') {
-    p.buff = { as: s.as, spd: s.spd }; p.buffT = s.dur * M.dur; if (s.resetDash) p.dashCd = 0; recalc(G);
-    ev(G, { k: 'ring', x: p.x, z: p.z, r: 3, col: '#a7d18a', life: 0.4 });
-  } else if (s.kind === 'volley') {
-    for (let i = 0; i < s.n; i++) { const a = i / s.n * TAU; spawnProj(G, p.x, p.z, Math.cos(a), Math.sin(a), 20, s.dmg * G.mods.dmg * sdm, 3 + M.pierce, 0.9, 'arrow', '#a7d18a', 0.3); }
-  } else if (s.kind === 'hunt') {
-    p.huntT = s.dur * M.dur; recalc(G);
-    query(G, p.x, p.z, s.r, e => { e.mark = 7; });
-    ev(G, { k: 'ring', x: p.x, z: p.z, r: s.r, col: '#ff6a5a', life: 0.6 });
+  for (let i = G.domes.length - 1; i >= 0; i--) { G.domes[i].t -= dt; if (G.domes[i].t <= 0) G.domes.splice(i, 1); }
+  for (let i = G.chains.length - 1; i >= 0; i--) {
+    const c = G.chains[i]; c.t -= dt; if (c.t > 0) continue;
+    let tg = c.first && c.cur && !c.cur.dead ? c.cur : null; c.first = false;
+    if (!tg) { let best = null, bd = c.r * c.r; for (const e of G.enemies) { if (e.dead || c.hit.has(e.id)) continue; const d = (e.x - c.x) ** 2 + (e.z - c.z) ** 2 + (e.y + e.h * 0.5 - c.y) ** 2 * 0.25; if (d < bd) { bd = d; best = e; } } tg = best; }
+    if (!tg || c.left <= 0) { G.chains.splice(i, 1); continue; }
+    ev(G, { k: 'beam', x1: c.x, y1: c.y, z1: c.z, x2: tg.x, y2: tg.y + tg.h * 0.5, z2: tg.z, col: c.col, glaive: true });
+    c.hit.add(tg.id); c.x = tg.x; c.y = tg.y + tg.h * 0.5; c.z = tg.z; c.left--; c.t = 0.1; damageEnemy(G, tg, c.dmg * (1 + 0.1 * c.hit.size), { kb: 2 });
   }
 }
 
-// ---------- plukk ----------
+// ---------- droner og tårn ----------
+function updateDrones(G, dt) {
+  const p = G.p, M = G.mods, n = G.drones.filter(d => d.type !== 'turret').length; let k = 0;
+  for (let i = G.drones.length - 1; i >= 0; i--) {
+    const d = G.drones[i];
+    if (d.type === 'turret') {
+      d.dur -= dt; if (d.dur <= 0) { G.drones.splice(i, 1); continue; }
+      d.cd -= dt; if (d.cd > 0) continue; const t = nearestEnemy(G, d.x, d.z, 30); if (!t) { d.cd = 0.2; continue; }
+      d.cd = 1 / (d.rate * M.as); ev(G, { k: 'dshot', x: d.x, y: d.y + 1.5, z: d.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z, col: '#ffe08a' });
+      damageEnemy(G, t, d.dmg, { kb: 0.6, sx: d.x, sz: d.z }); continue;
+    }
+    d.ang = (d.ang || 0) + dt * 0.9; const a = d.ang + k * TAU / Math.max(1, n); k++;
+    const tx = p.x + Math.cos(a) * (2.4 + (k % 2) * 0.5), tz = p.z + Math.sin(a) * (2.4 + (k % 2) * 0.5), kk = Math.min(1, dt * 5);
+    d.x += (tx - d.x) * kk; d.z += (tz - d.z) * kk; d.y = (d.y || p.y) + ((p.y + 2.3) - (d.y || p.y)) * kk; d.cd -= dt;
+    if (d.cd > 0) continue;
+    if (d.type === 'gun') {
+      const t = nearestEnemy(G, d.x, d.z, 28); if (!t) { d.cd = 0.2; continue; }
+      d.cd = 0.5 / Math.max(0.5, M.as); ev(G, { k: 'dshot', x: d.x, y: d.y, z: d.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z, col: '#ffd24a' });
+      damageEnemy(G, t, G.bd * 0.9 * M.dmg, { noCrit: true, chain: true, kb: 0.4, sx: d.x, sz: d.z });
+    } else if (d.type === 'heal') {
+      d.cd = 3.2; if (p.hp < p.max) { p.hp = Math.min(p.max, p.hp + 3 + p.max * 0.03); ev(G, { k: 'heal', x: p.x, z: p.z }); }
+    } else if (d.type === 'mis') {
+      const t = nearestEnemy(G, d.x, d.z, 32); if (!t) { d.cd = 0.3; continue; }
+      d.cd = 3.2 / Math.max(0.5, M.as); ev(G, { k: 'dshot', x: d.x, y: d.y, z: d.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z, col: '#ff7a5a' }); ev(G, { k: 'boom', x: t.x, y: t.y, z: t.z, r: 3.5, col: '#ff7a5a' });
+      const dm = G.bd * 3 * M.dmg; qr(G, t.x, t.z, 3.5, o => { if (!o.dead) damageEnemy(G, o, dm, { noCrit: true, chain: true, kb: 3, sx: t.x, sz: t.z }); });
+    } else if (d.type === 'inc') {
+      d.cd = 0.5; const dm = G.bd * 0.4 * M.dmg;
+      qr(G, d.x, d.z, 5, o => { if (!o.dead) { o.burn = Math.max(o.burn, 1.6); o.burnD = Math.max(o.burnD, dm * 2); } });
+    }
+  }
+}
+
+// ---------- plukk og erfaring ----------
 function updatePickups(G, dt) {
-  const p = G.p, mr = 4.5 * G.mods.magnet;
-  for (let i = G.gems.length - 1; i >= 0; i--) {
-    const g = G.gems[i], dx = p.x - g.x, dz = p.z - g.z, d2 = dx * dx + dz * dz;
-    if (!g.fly && d2 < mr * mr) g.fly = true;
-    if (g.fly) { const d = Math.sqrt(d2) || 0.001, sp = 14 + (1 - Math.min(1, d / mr)) * 8; g.x += dx / d * sp * dt; g.z += dz / d * sp * dt; }
-    if (d2 < 0.5) { addXp(G, g.v); G.gems.splice(i, 1); ev(G, { k: 'sfx', n: 'gem' }); }
-  }
+  const p = G.p, mr = 5 * G.mods.magnet;
   for (let i = G.pickups.length - 1; i >= 0; i--) {
     const k = G.pickups[i]; k.life -= dt; const dx = p.x - k.x, dz = p.z - k.z, d2 = dx * dx + dz * dz;
-    if (k.kind !== 'chest' && d2 < mr * mr) { const d = Math.sqrt(d2) || 0.001; k.x += dx / d * 12 * dt; k.z += dz / d * 12 * dt; }
-    const pr = k.kind === 'chest' ? 1.6 : 0.8;
-    if (d2 < pr * pr) {
-      if (k.kind === 'silver') { G.silver += k.v; ev(G, { k: 'sfx', n: 'gold' }); }
-      else if (k.kind === 'heal') { p.hp = Math.min(p.max, p.hp + p.max * k.v); ev(G, { k: 'sfx', n: 'gold' }); }
-      else if (k.kind === 'chest') { G.pendingLevels++; ev(G, { k: 'sfx', n: 'chest' }); ev(G, { k: 'banner', text: 'Kiste: gratis valg' }); }
+    if (d2 < mr * mr) { const d = Math.sqrt(d2) || 0.001; k.x += dx / d * 12 * dt; k.z += dz / d * 12 * dt; }
+    k.y = H(k.x, k.z);
+    if (d2 < 0.9 * 0.9) {
+      if (k.kind === 'heal') { p.hp = Math.min(p.max, p.hp + p.max * k.v); ev(G, { k: 'sfx', n: 'gold' }); }
       G.pickups.splice(i, 1);
     } else if (k.life <= 0) G.pickups.splice(i, 1);
   }
 }
-
 export function addXp(G, v) {
   G.xp += v * G.mods.xp;
-  while (G.xp >= G.xpNext) { G.xp -= G.xpNext; G.level++; G.xpNext = xpToNext(G.level); G.pendingLevels++; if (G.items.idunseple) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.15 * G.items.idunseple); }
+  while (G.xp >= G.xpNext) {
+    G.xp -= G.xpNext; G.level++; G.xpNext = xpToNext(G.level);
+    const was = G.p.max; recalc(G);
+    if (G.items.idunseple) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.15 * G.items.idunseple);
+    ev(G, { k: 'level', lvl: G.level }); ev(G, { k: 'sfx', n: 'level' });
+  }
 }
 
-// ---------- kort ----------
-export function makeCards(G) {
-  const r = G.rng, pool = [];
-  const wn = G.weapons.length, pn = Object.keys(G.passives).length;
-  for (const w of G.weapons) {
-    const d = WEAPONS[w.id];
-    if (w.evo) continue;
-    if (w.lvl < 5) pool.push({ kind: 'wup', id: w.id, w: 10 });
-    else if ((G.passives[d.evo.passive] || 0) >= 1) pool.push({ kind: 'evo', id: w.id, w: 100 });
-  }
-  if (wn < 6) for (const id in WEAPONS) if (!G.weapons.find(w => w.id === id)) pool.push({ kind: 'wnew', id, w: 6 });
-  for (const id in PASSIVES) {
-    const l = G.passives[id] || 0;
-    if (l >= 5) continue;
-    if (l === 0 && pn >= 8) continue;
-    const need = G.weapons.some(w => !w.evo && WEAPONS[w.id].evo.passive === id && w.lvl >= 3) ? 2.2 : 1;
-    pool.push({ kind: l ? 'pup' : 'pnew', id, w: (l ? 7 : 5) * need });
-  }
-  const ok = pool.filter(c => !G.banned[c.kind + c.id]);
-  const out = [];
-  const n = 3;
-  while (out.length < n && ok.length) {
-    const c = weighted(r, ok, c => c.w); out.push(c); ok.splice(ok.indexOf(c), 1);
-  }
-  if (!out.length) out.push({ kind: 'heal', id: 'heal' });
-  return out;
-}
-
-export function openLevelUp(G) { G.cards = makeCards(G); G.state = 'levelup'; G.pendingLevels--; ev(G, { k: 'sfx', n: 'level' }); }
-
-export function pickCard(G, idx) {
-  if (G.state !== 'levelup' || !G.cards) return false;
-  const c = G.cards[idx]; if (!c) return false;
-  if (G.cardMode === 'item') { grantItem(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6); return true; }
-  if (G.banMode) { G.banned[c.kind + c.id] = 1; G.banish--; G.banMode = false; G.cards = makeCards(G); return true; }
-  if (c.kind === 'wup') G.weapons.find(w => w.id === c.id).lvl++;
-  else if (c.kind === 'evo') G.weapons.find(w => w.id === c.id).evo = true;
-  else if (c.kind === 'wnew') G.weapons.push(mkWeapon(c.id));
-  else if (c.kind === 'pup' || c.kind === 'pnew') G.passives[c.id] = (G.passives[c.id] || 0) + 1;
-  else if (c.kind === 'heal') G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.3);
-  recalc(G); G.cards = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6);
-  return true;
-}
-export function rerollCards(G) { if (G.state === 'levelup' && !G.cardMode && G.rerolls > 0) { G.rerolls--; G.cards = makeCards(G); G.banMode = false; return true; } return false; }
-export function skipCards(G) { if (G.state === 'levelup' && !G.cardMode) { G.cards = null; G.state = 'play'; G.p.hp = Math.min(G.p.max, G.p.hp + 5); return true; } return false; }
-export function toggleBan(G) { if (G.state === 'levelup' && !G.cardMode && G.banish > 0) { G.banMode = !G.banMode; return true; } return false; }
-
-// ---------- kister og altere ----------
+// ---------- interaksjon: kister, skrin, teleporter ----------
 function updateWorld(G, inp, dt) {
   const p = G.p;
   if (G.denyT > 0) G.denyT -= dt;
-  for (let i = G.chests.length - 1; i >= 0; i--) {
-    const c = G.chests[i];
-    if (c.open) { c.t += dt; if (c.t > 6) G.chests.splice(i, 1); continue; }
-    const d2 = (p.x - c.x) ** 2 + (p.z - c.z) ** 2;
-    if (d2 < 2.2 * 2.2) {
-      const cost = chestCost(G, c);
-      if (G.silver >= cost) { G.silver -= cost; openChest(G, c); if (G.state !== 'play') return; }
-      else if (G.denyT <= 0) { G.denyT = 1.5; ev(G, { k: 'deny', x: c.x, z: c.z, cost }); }
-    }
-  }
-  // nye kister over tid
-  G.chestT += dt;
-  if (G.chestT > 60) {
-    G.chestT = 0;
-    if (G.chests.filter(c => !c.open).length < 18) { const q = freeSpot(G, 18, 38, p.x, p.z); if (q) { addChest(G, q[0], q[1], rollTier(G)); } }
-  }
-  for (const s of G.shrines) {
-    if (s.used) continue;
-    const d = Math.hypot(p.x - s.x, p.z - s.z);
-    if (d < 3 && (inp.interact || G.autoInteract)) s.hold += dt; else s.hold = Math.max(0, s.hold - dt * 2);
-    if (s.hold < 0.8) continue;
-    s.hold = 0;
+  for (const c of G.chests) { if (c.open) c.t += dt; }
+  G.chests = G.chests.filter(c => !c.open || c.t < 4);
+  // finn nærmeste interaktive objekt
+  let best = null, bd = 1e9;
+  const cand = (kind, o, rr, label, cost, extra) => { const d = Math.hypot(p.x - o.x, p.z - o.z), dy = Math.abs((o.y || 0) - p.y); if (d < rr && dy < 3 && d < bd) { bd = d; best = Object.assign({ kind, o, x: o.x, y: o.y || 0, z: o.z, label, cost }, extra); } };
+  for (const c of G.chests) if (!c.open) cand('chest', c, 3.4, CHEST_TIERS[c.tier].name, chestCost(G, c));
+  for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name, shrineCost(G, s));
+  const tp = G.tp;
+  if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, G.stageNo === 5 ? 'Gå inn i portalen til Commencement' : G.stage.hidden ? 'Forlat riket' : 'Neste bane', 0);
+  if (best) best.afford = G.silver >= best.cost;
+  G.prompt = best;
+  if (!best || !inp.eP) return;
+  const o = best.o;
+  if (best.kind === 'chest') {
+    if (G.silver >= best.cost) { G.silver -= best.cost; openChest(G, o); } else { ev(G, { k: 'deny', x: o.x, z: o.z, cost: best.cost }); }
+  } else if (best.kind === 'tp') activateTp(G);
+  else if (best.kind === 'exit') { if (G.stage.hidden) winRun(G); else G.goNext = true; }
+  else if (best.kind === 'shrine') {
+    const s = o;
     if (SHRINES[s.kind].drone) {
-      if (G.drones.length >= 6) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'Maks 6 droner' }); continue; }
-      const cost = shrineCost(G, s);
-      if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); continue; }
-      G.silver -= cost; s.used = true; G.drones.push({ id: G.nextId++, type: SHRINES[s.kind].drone, x: s.x, z: s.z, cd: 1, ang: G.drones.length * 1.7 });
-      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: SHRINES[s.kind].name.replace('Ødelagt ', '') + ' reparert' });
-      continue;
-    }
-    if (s.kind === 'blod') {
-      if (p.hp < p.max * 0.5) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'For lite liv' }); continue; }
-      p.hp -= p.max * 0.3; s.used = true; const v = Math.round(10 + 3 * minutes(G));
-      for (let k = 0; k < v; k++) G.pickups.push({ kind: 'silver', x: s.x + (G.rng() - 0.5) * 3, z: s.z + (G.rng() - 0.5) * 3, v: 1, life: 60 });
-      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Blodet ble godtatt: sølv strømmer ut' });
+      if (G.drones.filter(d => d.type !== 'turret').length >= 6) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'Maks 6 droner' }); return; }
+      const cost = best.cost; if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); return; }
+      G.silver -= cost; s.used = true; G.drones.push({ id: G.nextId++, type: SHRINES[s.kind].drone, x: s.x, z: s.z, y: p.y, cd: 1, ang: G.drones.length * 1.7 });
+      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: SHRINES[s.kind].name + ' tilhører deg nå' });
+    } else if (s.kind === 'blod') {
+      if (p.hp < p.max * 0.5) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'For lite liv' }); return; }
+      p.hp -= p.max * 0.3; s.used = true; const v = Math.round(25 * costMul(G) * 0.5 * 2); G.silver += v;
+      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Blodet ble godtatt: +' + v + ' gull' });
     } else if (s.kind === 'lykke') {
-      const cost = shrineCost(G, s);
-      if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); s.hold = 0; continue; }
+      const cost = best.cost; if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); return; }
       G.silver -= cost; s.uses++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
-      if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.35, 0.4, 0.2, 0.05], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
+      if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.6, 0.3, 0.1, 0], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
       if (s.uses >= 3) s.used = true;
     } else if (s.kind === 'kamp') {
       s.used = true; const f = { id: s.id, left: 4, x: s.x, z: s.z }; G.fights.push(f); ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
       ev(G, { k: 'banner', text: 'Kampskrinet kaller på fire eliter' }); ev(G, { k: 'sfx', n: 'bossroar' });
       const kinds = Object.keys(AFFIXES);
-      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? 'jernvarg' : 'draug', s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
-    } else if (s.kind === 'visdom') {
-      const cost = shrineCost(G, s);
-      if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); continue; }
-      G.silver -= cost; G.wisUsed++; s.used = true; G.pendingLevels++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
+      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? ENEMIES.lemurian : ENEMIES.beetle, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
+    } else if (s.kind === 'berg') {
+      s.used = true; G.mountain++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Fjellet har hørt deg: bossen gir ekstra gave' });
     }
   }
-  // Mjølnir-skår
+  // Royal Capacitor
   if (G.items.mjolnirskar) {
     G.mjT += dt;
     if (G.mjT >= 8) {
-      G.mjT = 0; const n = G.items.mjolnirskar; const cand = [];
-      qr(G, p.x, p.z, 16, e => { if (!e.dead) cand.push(e); });
-      cand.sort((a, b) => (b.elite ? 1e6 : 0) + b.hp - ((a.elite ? 1e6 : 0) + a.hp));
-      for (let k = 0; k < Math.min(3 * n, cand.length); k++) { const e = cand[k]; ev(G, { k: 'bolt', x: e.x, z: e.z, r: 2.4, col: '#ffe86a' }); damageEnemy(G, e, (90 + 10 * G.level) * G.mods.dmg, { noCrit: true, chain: true, stun: 0.6 }); }
-      if (cand.length) ev(G, { k: 'shake', v: 0.5 });
-    }
-  }
-}
-
-// ---------- droner (allierte) ----------
-function updateDrones(G, dt) {
-  const p = G.p, M = G.mods, n = G.drones.length;
-  for (let i = 0; i < n; i++) {
-    const d = G.drones[i]; d.ang += dt * 0.9;
-    const a = d.ang + i * TAU / n, tx = p.x + Math.cos(a) * (2.3 + (i % 2) * 0.5), tz = p.z + Math.sin(a) * (2.3 + (i % 2) * 0.5), k = Math.min(1, dt * 5);
-    d.x += (tx - d.x) * k; d.z += (tz - d.z) * k; d.cd -= dt;
-    if (d.cd > 0) continue;
-    if (d.type === 'gun') {
-      const t = nearestEnemy(G, d.x, d.z, 15); if (!t) { d.cd = 0.2; continue; }
-      d.cd = 0.45 / Math.max(0.5, M.as); ev(G, { k: 'dshot', x: d.x, z: d.z, tx: t.x, tz: t.z, col: '#ffd24a' });
-      damageEnemy(G, t, (6 + 1.3 * G.level) * M.dmg, { noCrit: true, chain: true, kb: 0.4, sx: d.x, sz: d.z });
-    } else if (d.type === 'heal') {
-      d.cd = 3.2; if (p.hp < p.max) { p.hp = Math.min(p.max, p.hp + 2 + p.max * 0.025); ev(G, { k: 'heal', x: p.x, z: p.z }); }
-    } else if (d.type === 'mis') {
-      const t = nearestEnemy(G, d.x, d.z, 20); if (!t) { d.cd = 0.3; continue; }
-      d.cd = 3.2 / Math.max(0.5, M.as); ev(G, { k: 'dshot', x: d.x, z: d.z, tx: t.x, tz: t.z, col: '#ff7a5a' }); ev(G, { k: 'boom', x: t.x, z: t.z, r: 3, col: '#ff7a5a' });
-      const dm = (32 + 5 * G.level) * M.dmg; qr(G, t.x, t.z, 3, o => { if (!o.dead) damageEnemy(G, o, dm, { noCrit: true, chain: true, kb: 3, sx: t.x, sz: t.z }); });
-    } else if (d.type === 'inc') {
-      d.cd = 0.5; const dm = (3 + 0.7 * G.level) * M.dmg;
-      qr(G, d.x, d.z, 4.5, o => { if (!o.dead) { o.burn = Math.max(o.burn, 1.6); o.burnD = Math.max(o.burnD, dm); } });
-    }
-  }
-}
-
-// ---------- varde ----------
-function updateVarde(G, inp, dt) {
-  const v = G.varde, p = G.p;
-  if (v.state === 'idle') {
-    const d = Math.hypot(p.x - v.x, p.z - v.z);
-    if (d < 3.2 && (inp.interact || G.autoInteract)) v.hold += dt; else v.hold = Math.max(0, v.hold - dt * 2);
-    if (v.hold >= 1) { v.state = 'charging'; v.charge = 0; ev(G, { k: 'banner', text: 'Varden er tent. Hold ut i 60 sekunder' }); ev(G, { k: 'sfx', n: 'varde' }); G.stormOn = false; }
-  } else if (v.state === 'charging') {
-    const d = Math.hypot(p.x - v.x, p.z - v.z);
-    v.inside = d < 14;
-    if (v.inside) v.charge += dt;
-    if (v.charge >= 60) {
-      v.state = 'boss'; ev(G, { k: 'banner', text: 'Steintitanen stiger frem' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 1 });
-      let xp = 0; for (const e of G.enemies) { xp += e.def.xp; e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
-      addXp(G, xp * 0.5);
-      const a = Math.atan2(v.z - p.z, v.x - p.x) || 0;
-      G.boss = spawnEnemy(G, 'angerboda', v.x, v.z, { def: { ...BOSS, ai: 'boss' }, elite: true, boss: true, force: true, hpMul: 1 + 0.05 * minutes(G) });
-      G.boss.hp = G.boss.max = BOSS.hp * (1 + 0.06 * minutes(G)); G.boss.cd = 1.5; G.boss.cd2 = 0;
+      G.mjT = 0; const n = G.items.mjolnirskar; const cand2 = [];
+      qr(G, p.x, p.z, 22, e => { if (!e.dead) cand2.push(e); });
+      cand2.sort((a, b) => (b.elite ? 1e6 : 0) + b.hp - ((a.elite ? 1e6 : 0) + a.hp));
+      for (let k = 0; k < Math.min(3 * n, cand2.length); k++) { const e = cand2[k]; ev(G, { k: 'bolt', x: e.x, y: e.y, z: e.z, r: 2.4, col: '#ffe86a' }); damageEnemy(G, e, G.bd * 8 * G.mods.dmg, { noCrit: true, chain: true, stun: 0.6 }); }
+      if (cand2.length) ev(G, { k: 'shake', v: 0.5 });
     }
   }
 }
@@ -982,27 +1387,40 @@ function updateVarde(G, inp, dt) {
 export function step(G, inp, dt = DT) {
   if (G.state === 'win' || G.state === 'lose') return;
   if (G.state === 'levelup') return;
-  if (G.pendingLevels > 0) { openLevelUp(G); return; }
-  G.tick++; G.t += dt;
-  const p = G.p;
-  // fjern fiender
+  if (G.pendingCases > 0 && !G.cards) { G.pendingCases--; startCase(G, 'Skattekiste: velg din belønning', [0, 0.25, 0.55, 0.2], 1); return; }
+  G.tick++; G.t += dt; G.stageT += dt;
+  buildHash(G);
+  computeAim(G, inp);
   updatePlayer(G, inp, dt);
   if (G.state !== 'play') return;
-  updateVarde(G, inp, dt);
+  updateSkills(G, inp, dt);
+  updateTp(G, dt);
   director(G, dt);
   updateEnemies(G, dt);
-  for (const w of G.weapons) weaponTick(G, w, dt);
   updateProjs(G, dt);
-  updateTraps(G, dt);
+  updateZones(G, dt);
   updateDrones(G, dt);
   updateTele(G, dt);
   updatePickups(G, dt);
   updateWorld(G, inp, dt);
   if (G.state !== 'play') return;
-  if (G.stormOn && G.t > 420) { G.stormT += dt; if (G.stormT >= 1) { G.stormT = 0; p.hp -= Math.max(1, p.max * 0.01); if (p.hp <= 0) loseRun(G); } }
-  // frigjør hvis fastlåst (U holdt)
-  if (inp.unstick) { G.unstick += dt; if (G.unstick > 2) { G.unstick = 0; p.x = 0; p.z = 0; p.inv = 1.5; } } else G.unstick = 0;
-  if (G.pendingLevels > 0 && G.state === 'play') openLevelUp(G);
+  if (G.goNext) {
+    G.goNext = false; G.stagesDone++; G.meta.stats.stages = (G.meta.stats.stages || 0) + 1; G.stageNo++;
+    if (G.stageNo === 5) G.meta.stats.reachedSky = true;
+    const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
+    startStage(G);
+  }
+  if (inp.unstick) { G.unstick += dt; if (G.unstick > 2) { G.unstick = 0; G.p.x = 0; G.p.z = 0; G.p.y = H(0, 0); G.p.inv = 1.5; } } else G.unstick = 0;
 }
 
 export function newRunSeed() { return (Math.random() * 4294967295) >>> 0; }
+export const wstats = () => ({});
+
+// kamera og effekter: er punktet inne i terreng eller en fast ting? (trær regnes ikke)
+export function solidAt(G, x, y, z) {
+  if (y < H(x, z) + 0.25) return true;
+  const l = G.solid.get(cellKey(x, z));
+  if (l) for (const s of l) if (s.kind !== 'tree' && y < s.top + 0.2 && y > s.y0 - 0.2 && inFoot(s, x, z, 0.3)) return true;
+  return false;
+}
+export const forfeit = G => loseRun(G);

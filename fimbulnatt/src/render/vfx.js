@@ -96,12 +96,13 @@ export function createVfx(scene, camera, H) {
   // ---------- sveipehugg ----------
   const arcCache = new Map(); const arcOf = arc => { const k = Math.round(arc * 20); if (!arcCache.has(k)) arcCache.set(k, crescentGeo(k / 20, 0.52)); return arcCache.get(k); };
   let swingDir = 1;
-  function slash(x, z, a, range, arc, hex, life = 0.24) {
+  function slash(x, z, a, range, arc, hex, life = 0.24, yy) {
+    const y0 = yy != null ? yy : H(x, z);
     const mat = new THREE.ShaderMaterial({ vertexShader: SLASH_VS, fragmentShader: SLASH_FS, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: new THREE.Color(hex) }, uHead: { value: 0 }, uDir: { value: swingDir }, uFade: { value: 1 } } });
-    const m = new THREE.Mesh(arcOf(arc), mat); m.renderOrder = 9; m.position.set(x, H(x, z) + 0.95, z); m.rotation.y = -a; m.scale.set(range, 1, range); scene.add(m);
-    fx.push({ kind: 'slash', m, x, z, a, range, arc, t: 0, life, dir: swingDir, c: new THREE.Color(hex) }); swingDir = -swingDir;
+    const m = new THREE.Mesh(arcOf(arc), mat); m.renderOrder = 9; m.position.set(x, y0 + 0.95, z); m.rotation.y = -a; m.scale.set(range, 1, range); scene.add(m);
+    fx.push({ kind: 'slash', m, x, z, y: y0, a, range, arc, t: 0, life, dir: swingDir, c: new THREE.Color(hex) }); swingDir = -swingDir;
     // gnister langs eggen
-    for (let i = 0; i < 6; i++) { const aa = a + (Math.random() - 0.5) * arc, rr = range * (0.7 + Math.random() * 0.3); emit(x + Math.cos(aa) * rr, H(x, z) + 0.95, z + Math.sin(aa) * rr, Math.cos(aa) * 2.2, 0.8 + Math.random() * 1.2, Math.sin(aa) * 2.2, hex, 0.3, 0.3 + Math.random() * 0.2, 4, 2); }
+    for (let i = 0; i < 6; i++) { const aa = a + (Math.random() - 0.5) * arc, rr = range * (0.7 + Math.random() * 0.3); emit(x + Math.cos(aa) * rr, y0 + 0.95, z + Math.sin(aa) * rr, Math.cos(aa) * 2.2, 0.8 + Math.random() * 1.2, Math.sin(aa) * 2.2, hex, 0.3, 0.3 + Math.random() * 0.2, 4, 2); }
   }
 
   // ---------- lyn ----------
@@ -122,35 +123,44 @@ export function createVfx(scene, camera, H) {
     for (let i = 0; i <= segs; i++) { const t = i / segs, k = i === 0 || i === segs ? 0 : 1; pts.push({ x: x0 + (x1 - x0) * t + (Math.random() - 0.5) * amp * k, y: y0 + (y1 - y0) * t, z: z0 + (z1 - z0) * t + (Math.random() - 0.5) * amp * k }); }
     return pts;
   }
-  function bolt(x, z, r, hex) {
-    const gy = H(x, z), top = gy + 17; const main = jag(x + (Math.random() - 0.5) * 3, top, z + (Math.random() - 0.5) * 3, x, gy + 0.05, z, 11, 2.2);
+  function bolt(x, z, r, hex, yy) {
+    const gy = yy != null ? yy : H(x, z), top = gy + 17; const main = jag(x + (Math.random() - 0.5) * 3, top, z + (Math.random() - 0.5) * 3, x, gy + 0.05, z, 11, 2.2);
     const group = new THREE.Group(); const c = new THREE.Color(hex);
     const mk = (pts, w, color, op) => { const m = new THREE.Mesh(ribbon(pts, w), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); m.renderOrder = 11; group.add(m); return m; };
     const halo = mk(main, 0.3, c, 0.4), core = mk(main, 0.08, 0xffffff, 1);
     for (let b = 0; b < 2; b++) { const k = 3 + ((Math.random() * 5) | 0), p0 = main[k], br = jag(p0.x, p0.y, p0.z, p0.x + (Math.random() - 0.5) * 6, p0.y - 4 - Math.random() * 4, p0.z + (Math.random() - 0.5) * 6, 4, 1.2); mk(br, 0.07, 0xffffff, 0.9); mk(br, 0.25, c, 0.35); }
     scene.add(group); fx.push({ kind: 'bolt', m: group, halo, core, t: 0, life: 0.3 });
-    ring(x, z, Math.max(1.4, r), hex, 0.35, { disc: true });
+    ring(x, z, Math.max(1.4, r), hex, 0.35, { disc: true, y: gy });
     sprite(x, gy + 0.5, z, r * 2.6, c.r * 1.2, c.g * 1.2, c.b * 1.2);
     flash.color.set(hex); flash.position.set(x, gy + 3, z); flashI = 90; flashT = 0.22;
     for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, s = 3 + Math.random() * 5; emit(x, gy + 0.3, z, Math.cos(a) * s, 2 + Math.random() * 4, Math.sin(a) * s, i % 3 ? 0xfff6c8 : hex, 0.35, 0.35 + Math.random() * 0.3, 14, 1); }
   }
 
   // ---------- boom og andre kraftige effekter ----------
-  function boom(x, z, r, hex = '#ff7a3c') {
-    ring(x, z, r, hex, 0.45, { disc: true }); ring(x, z, r * 0.7, '#ffe6a8', 0.3);
-    const gy = H(x, z), c = new THREE.Color(hex);
+  function boom(x, z, r, hex = '#ff7a3c', yy) {
+    const gy = yy != null ? yy : H(x, z);
+    ring(x, z, r, hex, 0.45, { disc: true, y: gy }); ring(x, z, r * 0.7, '#ffe6a8', 0.3, { y: gy });
+    const c = new THREE.Color(hex);
     sprite(x, gy + 0.6, z, r * 2.2, c.r, c.g * 0.8, c.b * 0.6);
     for (let i = 0; i < 18; i++) { const a = Math.random() * TAU, s = 2 + Math.random() * r * 1.6; emit(x, gy + 0.4, z, Math.cos(a) * s, 2 + Math.random() * 5, Math.sin(a) * s, i % 2 ? '#ffd27a' : hex, 0.5, 0.5 + Math.random() * 0.4, 12, 1.2); }
     flash.color.set(hex); flash.position.set(x, gy + 2, z); flashI = Math.max(flashI, 40); flashT = 0.25;
   }
 
-  // ---------- snø og aske i lufta ----------
-  const NS = 520, snowPos = new Float32Array(NS * 3), snowVel = new Float32Array(NS * 3);
-  for (let i = 0; i < NS; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 60; snowPos[i * 3 + 1] = Math.random() * 18; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 60; snowVel[i * 3] = (Math.random() - 0.5) * 0.8; snowVel[i * 3 + 1] = -(0.8 + Math.random() * 1.3); snowVel[i * 3 + 2] = (Math.random() - 0.5) * 0.8; }
+  // ---------- vær og partikler i lufta (per bane) ----------
+  const WEATHER = {
+    none: { n: 0 }, pollen: { n: 260, c: 0xfff2b0, size: 0.16, op: 0.7, vy: 0.15, wind: 0.5 }, mist: { n: 120, c: 0xe6f0f6, size: 2.6, op: 0.10, vy: 0.05, wind: 0.8 },
+    snow: { n: 520, c: 0xeaf2ff, size: 0.2, op: 0.8, vy: -1.4, wind: 0.9 }, spores: { n: 300, c: 0xb6ff9a, size: 0.2, op: 0.8, vy: 0.5, wind: 0.25 },
+    ash: { n: 360, c: 0xcfc6bc, size: 0.14, op: 0.6, vy: -0.7, wind: 1.1 }, dust: { n: 340, c: 0xe8c890, size: 0.17, op: 0.5, vy: -0.05, wind: 3.2 },
+    embers: { n: 340, c: 0xff8a3c, size: 0.17, op: 0.9, vy: 1.6, wind: 0.5 }, sulfur: { n: 300, c: 0xe4e070, size: 0.2, op: 0.7, vy: 0.7, wind: 0.4 },
+    void: { n: 300, c: 0xc89cff, size: 0.2, op: 0.85, vy: 0.3, wind: 0.2 },
+  };
+  const NS = 560, snowPos = new Float32Array(NS * 3), snowVel = new Float32Array(NS * 3);
+  for (let i = 0; i < NS; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 70; snowPos[i * 3 + 1] = Math.random() * 20; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 70; snowVel[i * 3] = (Math.random() - 0.5) * 0.8; snowVel[i * 3 + 1] = 0.5 + Math.random(); snowVel[i * 3 + 2] = (Math.random() - 0.5) * 0.8; }
   const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 3), 3));
   const snowMat = new THREE.PointsMaterial({ map: tex.glow, color: 0xdfe9ff, size: 0.2, transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending, fog: true });
   const snow = new THREE.Points(snowGeo, snowMat); snow.frustumCulled = false; snow.renderOrder = 6; scene.add(snow);
-  let wind = 0.4;
+  let wind = 0.4, wcfg = WEATHER.none;
+  function setWeather(kind) { wcfg = WEATHER[kind] || WEATHER.none; snowMat.color.set(wcfg.c || 0xffffff); snowMat.size = wcfg.size || 0.2; snowMat.opacity = wcfg.op || 0.7; snow.visible = wcfg.n > 0; snowGeo.setDrawRange(0, wcfg.n || 0); }
 
   function update(dt, G, time) {
     // fx
@@ -162,7 +172,7 @@ export function createVfx(scene, camera, H) {
         f.m.position.set(f.x, y, f.z); f.m.scale.set(s, 1, s); f.m.material.opacity = 0.95 * (1 - k) * (1 - k * 0.3);
       } else if (f.kind === 'slash') {
         const u = f.m.material.uniforms; u.uHead.value = Math.min(1.05, k / 0.55); u.uFade.value = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
-        f.m.position.y = H(f.x, f.z) + 0.95;
+        f.m.position.y = f.y + 0.95;
       } else if (f.kind === 'bolt') {
         const fl = (Math.floor(f.t * 60) % 2) ? 1 : 0.55; f.halo.material.opacity = 0.4 * (1 - k) * fl; f.core.material.opacity = (1 - k * k) * fl;
       }
@@ -175,19 +185,22 @@ export function createVfx(scene, camera, H) {
       const gy = H(q.x, q.z) + 0.05; if (q.y < gy) { q.y = gy; q.vy *= -0.25; q.vx *= 0.6; q.vz *= 0.6; }
       const k = q.t / q.life, a = Math.pow(1 - k, 0.8); spriteC(q.x, q.y, q.z, q.size * (0.35 + 0.65 * (1 - k)), q.c, a);
     }
-    // snø
-    const p = G.p, st = G.stormOn ? 2.6 : 1; wind += (Math.random() - 0.5) * dt; wind = Math.max(-0.2, Math.min(1.2, wind));
-    const sp = snowGeo.attributes.position.array;
-    for (let i = 0; i < NS; i++) {
-      const o = i * 3;
-      snowPos[o] += (snowVel[o] + wind * st * 1.6) * dt * st; snowPos[o + 1] += snowVel[o + 1] * dt * (0.8 + st * 0.3); snowPos[o + 2] += snowVel[o + 2] * dt * st;
-      if (snowPos[o + 1] < 0) snowPos[o + 1] = 18; if (snowPos[o] > 30) snowPos[o] -= 60; else if (snowPos[o] < -30) snowPos[o] += 60; if (snowPos[o + 2] > 30) snowPos[o + 2] -= 60; else if (snowPos[o + 2] < -30) snowPos[o + 2] += 60;
-      sp[o] = p.x + snowPos[o]; sp[o + 1] = H(p.x, p.z) + snowPos[o + 1]; sp[o + 2] = p.z + snowPos[o + 2];
+    // vær
+    const p = G.p; wind += (Math.random() - 0.5) * dt; wind = Math.max(-0.2, Math.min(1.2, wind));
+    if (wcfg.n) {
+      const sp = snowGeo.attributes.position.array, wf = wcfg.wind;
+      for (let i = 0; i < wcfg.n; i++) {
+        const o = i * 3;
+        snowPos[o] += (snowVel[o] + wind * wf) * dt; snowPos[o + 1] += wcfg.vy * snowVel[o + 1] * dt; snowPos[o + 2] += snowVel[o + 2] * dt * (0.5 + wf * 0.5);
+        if (snowPos[o + 1] < 0) snowPos[o + 1] += 20; else if (snowPos[o + 1] > 20) snowPos[o + 1] -= 20;
+        if (snowPos[o] > 35) snowPos[o] -= 70; else if (snowPos[o] < -35) snowPos[o] += 70; if (snowPos[o + 2] > 35) snowPos[o + 2] -= 70; else if (snowPos[o + 2] < -35) snowPos[o + 2] += 70;
+        sp[o] = p.x + snowPos[o]; sp[o + 1] = p.y - 3 + snowPos[o + 1]; sp[o + 2] = p.z + snowPos[o + 2];
+      }
+      snowGeo.attributes.position.needsUpdate = true;
     }
-    snowGeo.attributes.position.needsUpdate = true; snowMat.opacity = G.stormOn ? 0.95 : 0.7; snowMat.size = G.stormOn ? 0.28 : 0.2;
   }
   function begin() { sn = 0; }
   function end() { sMesh.count = sn; sMesh.instanceMatrix.needsUpdate = true; sMesh.instanceColor.needsUpdate = true; }
 
-  return { tex, sprite, spriteC, burst, emit, ring, slash, bolt, boom, update, begin, end, crescentGeo, arcOf };
+  return { setWeather, tex, sprite, spriteC, burst, emit, ring, slash, bolt, boom, update, begin, end, crescentGeo, arcOf };
 }

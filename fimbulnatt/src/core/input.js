@@ -1,19 +1,54 @@
-export const In={keys:{},pressed:{},mx:0,my:0,mdown:false,stick:{x:0,y:0},touch:false,clicked:false};
-const map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'q',KeyE:'e',KeyR:'r',KeyF:'f',KeyU:'u',Escape:'pause',Tab:'sheet',KeyI:'sheet',Digit1:'c1',Digit2:'c2',Digit3:'c3',Digit4:'c4',KeyX:'reroll',KeyC:'skip',KeyB:'ban'};
-export function initInput(){
-  addEventListener('keydown',e=>{const k=map[e.code];if(!k)return;if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(!In.keys[k])In.pressed[k]=true;In.keys[k]=true;});
-  addEventListener('keyup',e=>{const k=map[e.code];if(k)In.keys[k]=false;});
-  addEventListener('blur',()=>{for(const k in In.keys)In.keys[k]=false;});
-  const ov=document.getElementById('ov');
-  addEventListener('mousemove',e=>{In.mx=e.clientX;In.my=e.clientY;});
-  addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('#ui button,#ui .card,#ui .btn'))return;In.mdown=true;});
-  addEventListener('mouseup',()=>{In.mdown=false;});
-  // touch: venstre halvdel = stikke, høyre = knapper
-  let sid=null,sx=0,sy=0;
-  addEventListener('touchstart',e=>{In.touch=true;for(const t of e.changedTouches){if(t.target.closest&&t.target.closest('#ui .btn,#ui .card,#ui button,.tbtn'))continue;if(t.clientX<innerWidth*0.5&&sid===null){sid=t.identifier;sx=t.clientX;sy=t.clientY;}}},{passive:true});
-  addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===sid){let dx=(t.clientX-sx)/50,dy=(t.clientY-sy)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}In.stick.x=dx;In.stick.y=dy;}},{passive:true});
-  const end=e=>{for(const t of e.changedTouches)if(t.identifier===sid){sid=null;In.stick.x=In.stick.y=0;}};
-  addEventListener('touchend',end);addEventListener('touchcancel',end);
+// Inndata: tastatur, mus (pekerlås), berøring (stikke + styrefelt) og knapper.
+export const In = { keys: {}, pressed: {}, mdx: 0, mdy: 0, touch: false, stick: { x: 0, y: 0 }, locked: false, noLock: false, onGameClick: null, gameOn: () => false };
+const map = {
+  KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd',
+  Space: 'jump', ShiftLeft: 'sh', ShiftRight: 'sh', ControlLeft: 'sprint', ControlRight: 'sprint', KeyC: 'slide',
+  KeyR: 'r', KeyE: 'e', KeyF: 'e', KeyQ: 'q', Tab: 'sheet', Escape: 'pause', KeyU: 'u', KeyI: 'sheet',
+  Digit1: 'c1', Digit2: 'c2', Digit3: 'c3', Digit4: 'c4',
+};
+const inUI = t => t && t.closest && t.closest('#ui button,#ui .card,#ui .btn,#ui .panel,#ui .tbtn,#s2aBtn,a');
+export function initInput() {
+  addEventListener('keydown', e => {
+    const k = map[e.code]; if (!k) return;
+    if (e.code === 'Tab' || e.code === 'Space' || e.code === 'ControlLeft') e.preventDefault();
+    if (e.repeat) return;
+    if (!In.keys[k]) In.pressed[k] = true; In.keys[k] = true;
+  });
+  addEventListener('keyup', e => { const k = map[e.code]; if (k) In.keys[k] = false; });
+  addEventListener('blur', () => { for (const k in In.keys) In.keys[k] = false; });
+  const cv = document.getElementById('ov');
+  addEventListener('contextmenu', e => { if (In.gameOn()) e.preventDefault(); });
+  document.addEventListener('pointerlockchange', () => { In.locked = document.pointerLockElement === document.getElementById('gl'); if (!In.locked) { In.keys.m1 = In.keys.m2 = false; } if (In.onLockChange) In.onLockChange(In.locked); });
+  document.addEventListener('pointerlockerror', () => { In.noLock = true; });
+  addEventListener('mousemove', e => { if (In.touch) return; if (In.locked || (In.noLock && In.gameOn() && (e.buttons & 4))) { In.mdx += e.movementX || 0; In.mdy += e.movementY || 0; } });
+  addEventListener('mousedown', e => {
+    if (inUI(e.target) || !In.gameOn()) return;
+    if (!In.locked && !In.noLock) { if (In.onGameClick) In.onGameClick(); return; }
+    const k = e.button === 0 ? 'm1' : e.button === 2 ? 'm2' : null; if (!k) return;
+    if (!In.keys[k]) In.pressed[k] = true; In.keys[k] = true;
+  });
+  addEventListener('mouseup', e => { const k = e.button === 0 ? 'm1' : e.button === 2 ? 'm2' : null; if (k) In.keys[k] = false; });
+  // berøring: venstre halvdel = stikke, høyre halvdel = kamera
+  let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
+  addEventListener('touchstart', e => {
+    In.touch = true;
+    for (const t of e.changedTouches) {
+      if (inUI(t.target)) continue;
+      if (!In.gameOn()) continue;
+      if (t.clientX < innerWidth * 0.5 && sid === null) { sid = t.identifier; sx = t.clientX; sy = t.clientY; }
+      else if (lid === null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; }
+    }
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === sid) { let dx = (t.clientX - sx) / 50, dy = (t.clientY - sy) / 50; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } In.stick.x = dx; In.stick.y = dy; }
+      else if (t.identifier === lid) { In.mdx += (t.clientX - lx) * 1.5; In.mdy += (t.clientY - ly) * 1.5; lx = t.clientX; ly = t.clientY; }
+    }
+    if (In.gameOn()) e.preventDefault();
+  }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; In.stick.x = In.stick.y = 0; } if (t.identifier === lid) lid = null; } };
+  addEventListener('touchend', end); addEventListener('touchcancel', end);
+  void cv;
 }
-export function consume(k){const v=In.pressed[k];In.pressed[k]=false;return !!v;}
-export function clearPressed(){for(const k in In.pressed)In.pressed[k]=false;}
+export function consume(k) { const v = In.pressed[k]; In.pressed[k] = false; return !!v; }
+export function clearPressed() { for (const k in In.pressed) In.pressed[k] = false; }

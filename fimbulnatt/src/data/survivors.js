@@ -1,0 +1,161 @@
+// Overlevende (inspirert av og tilpasset Risk of Rain 2). Tall er tilnærmet vanlig RoR2-nivå, ikke eksakte.
+// skills: [primær (LMB), sekundær (RMB), utility (Shift), special (R)]. dmg er faktor av grunnskade.
+// body: kroppsmodell (asa=sverd/rustning, eirik=skytter), prop: hva som holdes, tint: fargetone på modellen.
+export const SURVIVORS = {
+  commando: {
+    id: 'commando', name: 'Commando', sub: 'Fallskjermsoldat', body: 'eirik', prop: 'gun', tint: '#9aa6ff', scale: 1,
+    hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'En allsidig soldat med to raske pistoler. Enkel å lære, vanskelig å mestre.',
+    skills: [
+      { n: 'Double Tap', d: 'Skyter to raske skudd for 100 % skade hver.', k: 'shot', cd: 0.2, cnt: 2, gap: 0.09, dmg: 1, spd: 90, life: 0.8, col: '#ffe9a0', hold: true },
+      { n: 'Phase Round', d: 'Gjennomtrengende kule for 230 % skade.', k: 'shot', cd: 3, cnt: 1, dmg: 2.3, spd: 70, life: 1.2, pierce: 99, size: 0.5, col: '#ffd060', kb: 4 },
+      { n: 'Tactical Dive', d: 'Rull fremover. Uskadelig under rullen.', k: 'dash', cd: 4, dist: 9, t: 0.28, inv: 0.4, roll: true },
+      { n: 'Suppressive Fire', d: 'Skyter 6 raske kuler for 100 % hver, med bedøvelse.', k: 'shot', cd: 9, cnt: 6, gap: 0.12, dmg: 1, spd: 90, life: 0.8, col: '#ffffff', stun: 0.4 },
+    ],
+    unlock: null,
+  },
+  huntress: {
+    id: 'huntress', name: 'Huntress', sub: 'Jeger i skyene', body: 'eirik', prop: 'bow', tint: '#ff9ac8', scale: 1,
+    hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'Rask og presis. Løper mens hun skyter, og svever kort gjennom lufta.',
+    skills: [
+      { n: 'Strafe', d: 'Auto-sikter på nærmeste fiende. Løper mens hun skyter. 160 % skade.', k: 'shot', cd: 0.4, cnt: 1, dmg: 1.6, spd: 60, life: 1.0, col: '#ffc0e0', hold: true, auto: true, strafe: true },
+      { n: 'Laser Glaive', d: 'Kast en glaive som spretter mellom opptil 6 fiender. 250 % skade.', k: 'glaive', cd: 4, dmg: 2.5, bounces: 6, r: 22, col: '#ff7ab4' },
+      { n: 'Blink', d: 'Teleporter deg en kort avstand.', k: 'blink', cd: 5, dist: 18, stocks: 1 },
+      { n: 'Arrow Rain', d: 'Marker et område. Pilregn for 400 % skade per sekund i 3 sekunder.', k: 'zone', cd: 10, dmg: 4, r: 8, dur: 3, tick: 0.25, col: '#ffe0f0' },
+    ],
+    unlock: null,
+  },
+  bandit: {
+    id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'eirik', prop: 'gun', tint: '#c8a070', scale: 1,
+    hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'Slår hardt og forsvinner i røyk. Kritiske treff gir blødning.',
+    skills: [
+      { n: 'Burst', d: 'Skyter hagle for 5 x 100 % skade.', k: 'shot', cd: 0.6, cnt: 5, spread: 0.07, dmg: 1, spd: 80, life: 0.35, col: '#ffe0b0', hold: true },
+      { n: 'Blast', d: 'Presist skudd for 360 % skade med høy kritisk sjanse.', k: 'shot', cd: 3, cnt: 1, dmg: 3.6, spd: 100, life: 1.2, col: '#fff2d0', crit: 0.4, bleed: true },
+      { n: 'Smoke Bomb', d: 'Skjul deg i røyk. Bedøver fiender i nærheten og øker bevegelsen.', k: 'smoke', cd: 8, r: 10, dmg: 2, dur: 3, stun: 1 },
+      { n: 'Lights Out', d: 'Presisjonsskudd for 600 % skade. Nullstilles ved drap.', k: 'snipe', cd: 6, dmg: 6, col: '#ff4040', reset: true },
+    ],
+    unlock: { id: 'bandit', ror: 'Warrior: nå og fullfør tredje teleporterhendelse uten å dø', fn: 'Fullfør 3 teleporterhendelser i én kjøring uten å dø', t: 'tpRun3' },
+  },
+  mult: {
+    id: 'mult', name: 'MUL-T', sub: 'Tung lastrobot', body: 'asa', prop: 'gun', tint: '#e8b040', scale: 1.18,
+    hp: 200, hpL: 60, dmg: 11, dmgL: 2.2, regen: 1, regenL: 0.2, speed: 7, armor: 12, jumps: 1,
+    lore: 'Bygget for å løfte kasser, brukt til å knuse ting. Seig og kraftig.',
+    skills: [
+      { n: 'Auto-Nailgun', d: 'Skyter spiker for 100 % skade. Fyrer raskere og raskere.', k: 'shot', cd: 0.15, cnt: 1, dmg: 1, spd: 70, life: 0.8, col: '#d8d8d8', hold: true, spread: 0.03 },
+      { n: 'Rebar Puncher', d: 'Slag av en jernstang for 360 % skade. Gjennomtrenger.', k: 'shot', cd: 2, cnt: 1, dmg: 3.6, spd: 80, life: 1, pierce: 99, size: 0.6, col: '#ffb860', kb: 6 },
+      { n: 'Transport Mode', d: 'Forvandler deg til en rullende kanonkule. Dobbelt fart og kroppsskade.', k: 'rush', cd: 6, dur: 2.4, speedMul: 2.2, dmg: 3, r: 3.2 },
+      { n: 'Power Mode', d: 'Overlad. 50 % raskere skyting og 40 % raskere bevegelse i 6 sekunder.', k: 'buff', cd: 12, dur: 6, as: 0.5, speed: 0.4, armor: 10 },
+    ],
+    unlock: { id: 'mult', ror: 'Verified: fullfør første teleporterhendelse 5 ganger', fn: 'Fullfør 5 teleporterhendelser totalt', t: 'tpTotal5' },
+  },
+  engi: {
+    id: 'engi', name: 'Engineer', sub: 'Feltingeniør', body: 'eirik', prop: 'gun', tint: '#f0c060', scale: 1,
+    hp: 130, hpL: 39, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'Bygger sin egen seier. Miner, skjold og en automatisk tårnkanon.',
+    skills: [
+      { n: 'Bouncing Grenades', d: 'Kast tre granater som spretter. 3 x 100 % skade.', k: 'proj', cd: 0.5, cnt: 3, spread: 0.12, dmg: 1, spd: 28, grav: 24, bounce: true, r: 3, col: '#c0d870', hold: true },
+      { n: 'Pressure Mines', d: 'Legg ut miner som detonerer nær fiender. 300 % skade.', k: 'mine', cd: 2, stocks: 4, dmg: 3, r: 5, col: '#ffd060' },
+      { n: 'Bubble Shield', d: 'Reis en kuppel som stopper alle fiendens prosjektiler.', k: 'dome', cd: 14, r: 8, dur: 12 },
+      { n: 'TR12 Gauss Auto-Turret', d: 'Plasser et tårn som skyter automatisk. 100 % skade, flere kuler per sekund.', k: 'turret', cd: 20, dur: 60, dmg: 1.2, rate: 6, hpMul: 4 },
+    ],
+    unlock: { id: 'engi', ror: 'Engineering Perfection: fullfør 30 baner', fn: 'Fullfør 30 baner totalt', t: 'stages30' },
+  },
+  arti: {
+    id: 'arti', name: 'Artificer', sub: 'Flytende magiker', body: 'eirik', prop: 'bow', tint: '#a0e8ff', scale: 1,
+    hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1, hover: true,
+    lore: 'Svever, brenner og fryser. Skjør, men dødelig på avstand.',
+    skills: [
+      { n: 'Flame Bolt', d: 'Ildkule for 280 % skade som setter fiender i brann.', k: 'proj', cd: 0.7, cnt: 1, dmg: 2.8, spd: 50, grav: 0, r: 0, col: '#ff8a30', burn: true, hold: true },
+      { n: 'Charged Nano-Bomb', d: 'Hold for å lade en eksploderende nanobombe. 400-1200 % skade.', k: 'proj', cd: 3, cnt: 1, dmg: 4, spd: 30, grav: 0, r: 7, col: '#70e0ff', charge: 1.2, chargeMul: 3 },
+      { n: 'Snapfreeze', d: 'Frys alle fiender i et område. 200 % skade.', k: 'zone', cd: 8, dmg: 2, r: 7, dur: 0.2, tick: 0.2, freeze: 2, aim: true, col: '#b8f0ff' },
+      { n: 'Flamethrower', d: 'Hold for å brenne fiender foran deg. 2000 % skade per sekund.', k: 'channel', cd: 8, dur: 2, dmg: 20, tick: 0.1, r: 12, ang: 0.45, col: '#ff6a20' },
+    ],
+    unlock: { id: 'arti', ror: 'Pause.: befri overlevende fra tiden', fn: 'Nå Sky Meadow', t: 'reachSky' },
+  },
+  merc: {
+    id: 'merc', name: 'Mercenary', sub: 'Sverdmester', body: 'asa', prop: 'blade', tint: '#9ae0e0', scale: 1,
+    hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
+    lore: 'Hurtigsveivende sverdkriger. Hopper mellom fiender og kappes mot tiden.',
+    skills: [
+      { n: 'Laser Sword', d: 'Tre raske sverdslag for 130 % skade.', k: 'melee', cd: 0.35, dmg: 1.3, r: 4.2, ang: 1.6, hold: true, combo: 3, kb: 3 },
+      { n: 'Whirlwind', d: 'Spinn rundt deg selv. 300 % skade.', k: 'nova', cd: 2, dmg: 3, r: 5, kb: 6, vfx: 'whirl' },
+      { n: 'Blinding Assault', d: 'Stup mot en fiende og slå gjennom dem. To lading.', k: 'dash', cd: 2, dist: 13, t: 0.18, dmg: 1.5, r: 3, inv: 0.2, stocks: 2, hit: true },
+      { n: 'Eviscerate', d: 'Hopp mot nærmeste fiende og hogg gjentatte ganger. 1100 % total skade.', k: 'evis', cd: 6, dmg: 1.1, hits: 8, r: 18 },
+    ],
+    unlock: { id: 'merc', ror: 'True Respite: utrydd overlevende ved obelisken', fn: 'Åpen fra start (beholder Åsa)', t: 'free' },
+  },
+  rex: {
+    id: 'rex', name: 'REX', sub: 'Plantemaskin', body: 'asa', prop: 'gun', tint: '#68b848', scale: 1.15,
+    hp: 130, hpL: 39, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
+    lore: 'Blomstrende robot som ofrer litt av seg selv for å drepe og helbrede.',
+    skills: [
+      { n: 'Bramble Volley', d: 'Skyter torner for 3 x 100 % skade. Koster litt av livet ditt.', k: 'shot', cd: 0.5, cnt: 3, spread: 0.04, gap: 0.05, dmg: 1, spd: 55, life: 0.8, col: '#a0e060', selfCost: 0.015, hold: true },
+      { n: 'DIRECTIVE: Inject', d: 'Plantefrø som suger liv fra fiender og helbreder deg. 350 % skade.', k: 'proj', cd: 3, dmg: 3.5, spd: 40, grav: 0, r: 4, col: '#80ff80', heal: 0.5, selfCost: 0.1 },
+      { n: 'Tangling Growth', d: 'Plant en rankefelle som fester og skader fiender.', k: 'zone', cd: 8, dmg: 1.5, r: 7, dur: 4, tick: 0.5, root: 1, aim: true, col: '#60c040' },
+      { n: 'Drill Blast', d: 'Bor en skarp stråle gjennom alle fiender foran deg. 1000 % skade.', k: 'snipe', cd: 8, dmg: 10, col: '#c0ff80', width: 3, pierce: true },
+    ],
+    unlock: { id: 'rex', ror: 'Power Plant: samle kraft fra planeten', fn: 'Fullfør 12 teleporterhendelser totalt', t: 'tpTotal12' },
+  },
+  loader: {
+    id: 'loader', name: 'Loader', sub: 'Mekanisk grappler', body: 'asa', prop: 'none', tint: '#ffcf50', scale: 1.1,
+    hp: 160, hpL: 48, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1, grapple: true,
+    lore: 'Svinger seg mellom steder med en vinsj og slår som en lastebil.',
+    skills: [
+      { n: 'Knuckleboom', d: 'Raske slag for 320 % skade. Hold for å fortsette.', k: 'melee', cd: 0.45, dmg: 3.2, r: 3.6, ang: 1.4, hold: true, combo: 2, kb: 5 },
+      { n: 'Grapple Fist', d: 'Skyt en krok. Svinger deg til punktet, eller trekker fiender mot deg.', k: 'hook', cd: 4, dist: 50, dmg: 3.2 },
+      { n: 'Charged Gauntlet', d: 'Hold for å lade et enormt slag: 600-2100 % skade.', k: 'melee', cd: 5, dmg: 6, r: 5, ang: 1.2, charge: 1.2, chargeMul: 3.5, kb: 14 },
+      { n: 'Thunderslam', d: 'Dunk i bakken. 2000 % skade i sirkel. Fall raskere for mer skade.', k: 'slam', cd: 8, dmg: 20, r: 12 },
+    ],
+    unlock: { id: 'loader', ror: 'Guidance Offline: beseir vokteren i Siren\u2019s Call', fn: 'Fullfør Siren\u2019s Call', t: 'clearSiren' },
+  },
+  acrid: {
+    id: 'acrid', name: 'Acrid', sub: 'Giftig bestie', body: 'asa', prop: 'none', tint: '#78a828', scale: 1.28,
+    hp: 160, hpL: 48, dmg: 15, dmgL: 3, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1, claws: true,
+    lore: 'Et glefsende dyr som sprer sykdom. Setter fiender i gift og lar det spre seg.',
+    skills: [
+      { n: 'Vicious Wounds', d: 'Slå med klørne for 200 % skade. Tredje slag gir blødning.', k: 'melee', cd: 0.5, dmg: 2, r: 3.8, ang: 1.5, hold: true, combo: 3, bleed: true, kb: 2 },
+      { n: 'Neurotoxin', d: 'Spytt gift for 200 % skade.', k: 'proj', cd: 1.2, dmg: 2, spd: 40, grav: 8, r: 2.5, col: '#98d040', poison: true },
+      { n: 'Caustic Leap', d: 'Hopp høyt. Lander du på bakken, etterlater du giftig sump.', k: 'leap', cd: 5, dist: 22, vy: 15, dmg: 2, r: 6 },
+      { n: 'Epidemic', d: 'Slipp løs en sykdom som sprer seg mellom nære fiender. 100 % per 0,5 sek.', k: 'epidemic', cd: 10, dmg: 1, r: 18, dur: 4, tick: 0.5, ang: 3.2, col: '#98d040' },
+    ],
+    unlock: { id: 'acrid', ror: '...To Be Left Alone: stabiliser en celle i Void Fields', fn: 'Fullfør Void Fields', t: 'clearVoid' },
+  },
+  captain: {
+    id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'eirik', prop: 'gun', tint: '#5a6ac8', scale: 1,
+    hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'Befaler luftstøtte og elektriske våpen. Ser etter folk å hjelpe, og noen å sprenge.',
+    skills: [
+      { n: 'Vulcan Shotgun', d: 'Skyter 8 hagleskudd for 80 % skade hver.', k: 'shot', cd: 0.5, cnt: 8, spread: 0.1, dmg: 0.8, spd: 80, life: 0.4, col: '#f0f0ff', hold: true },
+      { n: 'Power Tazer', d: 'Skyt en elektrisk kule for 200 % skade som bedøver i kort tid.', k: 'proj', cd: 3, dmg: 2, spd: 40, grav: 0, r: 5, col: '#80d0ff', stun: 1 },
+      { n: 'Orbital Probe', d: 'Kall en orbital sonde i et område. 500 % skade.', k: 'strike', cd: 10, dmg: 5, r: 7, delay: 1.2, col: '#a0c8ff', stocks: 2 },
+      { n: 'Supply Drop', d: 'Kall inn en gratis kiste som lander foran deg.', k: 'beacon', cd: 60 },
+    ],
+    unlock: { id: 'captain', ror: 'Washed Away: rømm fra månen', fn: 'Vinn en kjøring (beseir Commencement)', t: 'win' },
+  },
+};
+export const SURV_ORDER = ['commando', 'huntress', 'bandit', 'mult', 'engi', 'arti', 'merc', 'rex', 'loader', 'acrid', 'captain'];
+export const START_UNLOCKED = ['commando', 'huntress', 'merc'];
+
+// sjekk om en betingelse er oppfylt gitt meta.stats og kjøreresultat
+export function checkUnlock(meta, run) {
+  const st = meta.stats, got = [];
+  const has = id => meta.unlockedHeroes.includes(id);
+  for (const id of SURV_ORDER) {
+    const s = SURVIVORS[id]; if (!s.unlock || has(id)) continue;
+    let ok = false;
+    switch (s.unlock.t) {
+      case 'tpRun3': ok = (run?.tpRun || 0) >= 3 && run?.alive; break;
+      case 'tpTotal5': ok = (st.tpDone || 0) >= 5; break;
+      case 'tpTotal12': ok = (st.tpDone || 0) >= 12; break;
+      case 'stages30': ok = (st.stages || 0) >= 30; break;
+      case 'reachSky': ok = !!st.reachedSky; break;
+      case 'clearSiren': ok = !!(st.cleared && st.cleared.siren); break;
+      case 'clearVoid': ok = !!(st.cleared && st.cleared.voidfields); break;
+      case 'win': ok = (st.wins || 0) >= 1; break;
+    }
+    if (ok) { meta.unlockedHeroes.push(id); got.push(id); }
+  }
+  return got;
+}
