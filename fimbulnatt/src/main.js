@@ -1,3 +1,4 @@
+import { VERSION, BUILT } from './core/version.js';
 import { initInput, In, consume, clearPressed } from './core/input.js';
 import { initAudio, setVol, sfx } from './core/audio.js';
 import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.js';
@@ -21,7 +22,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=27')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=28')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -89,7 +90,8 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   // ---------- flerspiller: chat, pinger, tilskuer ----------
   const mk = (id, cls) => { const el = document.createElement('div'); el.id = id; if (cls) el.className = cls; document.body.appendChild(el); return el; };
-  const chatLog = mk('chatlog'), chatIn = mk('chatin'), specEl = mk('spec'), fpsEl = mk('fps');
+  const chatLog = mk('chatlog'), chatIn = mk('chatin'), specEl = mk('spec'), fpsEl = mk('fps'), verEl = mk('ver');
+  verEl.textContent = 'Fimbulnatt ' + VERSION + ' \u00B7 ' + BUILT;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const PCOL = ['#ffd86a', '#9ad8ff', '#ff9a8a', '#a8f0a0'];
   const chatLines = [];

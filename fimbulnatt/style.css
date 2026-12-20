@@ -288,3 +288,4 @@ select.sel option,select.sel optgroup{background:#0e141c;color:var(--ink)}
 .lb-pacts .pact:disabled{cursor:default;opacity:.85}
 .wi.it.r4{box-shadow:0 0 12px var(--c),inset 0 0 6px var(--c)}.toast.r4{box-shadow:0 0 30px var(--c)}.card.r4{box-shadow:0 0 34px rgba(111,210,255,.7);animation:glow 1.6s ease-in-out infinite alternate}
 .sk.eq{border-style:dashed}
+#ver{position:fixed;left:8px;top:6px;z-index:9;pointer-events:none;font:700 11px var(--font);letter-spacing:.04em;color:#e8edf2;opacity:.55;text-shadow:0 1px 3px #000}
