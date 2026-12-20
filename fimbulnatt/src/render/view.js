@@ -95,6 +95,7 @@ function enemyPose(type, e, t, out) {
   }
   out.y = y; out.rx = rx; out.rz = rz; out.sy = sy; out.sxz = sxz; return out;
 }
+const BOW_X = 0;
 const _pose = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1 };
 
 export function createView(canvas, models) {
@@ -407,7 +408,8 @@ export function createView(canvas, models) {
       if (rig.armL) { let x = aS * 0.8 - 0.05 * Math.sin(time * 1.7) * idle, z = 0.06 * idle + (air ? 0.7 : 0.04);
         if (eir) { x = -1.35 + (sh < 1 ? 0.0 : 0) + Math.sin(time * 3) * 0.02; z = 0.08; }            // buen holdes frem
         else { x += -0.45 * Math.sin(Math.min(1, sk * 2) * Math.PI) * (sk < 1 ? 1 : 0) - 0.25; }      // skjoldet løftes litt
-        rig.armL.rotation.x = x; rig.armL.rotation.z = z; }
+        rig.armL.rotation.x = x; rig.armL.rotation.z = z;
+        if (eir && rig.weapon) rig.weapon.rotation.x = BOW_X - x; }
       if (rig.armR) { let x = -aS * 0.8 + 0.05 * Math.sin(time * 1.7 + 1) * idle, z = -(0.05 + (air ? 0.7 : 0));
         if (eir) { x = sh < 1 ? -1.2 + 0.2 * sh : -0.55 - 0.1 * Math.sin(time * 2) * idle; z = -0.3; }  // trekker strengen
         else if (sk < 1) { const e = 1 - Math.pow(1 - Math.min(1, sk / 0.7), 3); x = 1.0 - 2.9 * e; z = -0.1 - 0.5 * (1 - e); }
