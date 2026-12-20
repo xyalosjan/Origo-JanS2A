@@ -379,7 +379,7 @@ function director(G, dt) {
   if (!G.chiefDone && t >= 180) {
     G.chiefDone = true; const [x, z] = spawnPos(G, 22, 26);
     spawnEnemy(G, 'hovding', x, z, { def: CHIEF, elite: true, chief: true, force: true });
-    ev(G, { k: 'banner', text: 'Draugehøvdingen reiser seg' }); ev(G, { k: 'sfx', n: 'bossroar' });
+    ev(G, { k: 'banner', text: 'Billedronningen våkner' }); ev(G, { k: 'sfx', n: 'bossroar' });
   }
   if (G.varde.state === 'hidden' && t >= 240) {
     const a = G.rng() * TAU, d = 32 + G.rng() * 12;
@@ -491,7 +491,7 @@ function fireE(G, x, z, dx, dz, spd, dmg, kind) {
 
 function bossAI(G, e, dt, nx, nz, dist) {
   const p2 = e.hp < e.max * 0.5;
-  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; ev(G, { k: 'banner', text: 'Angerboda skriker' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.6 }); for (let k = 0; k < 10; k++) spawnEnemy(G, 'draug', e.x + Math.cos(k * 0.63) * 5, e.z + Math.sin(k * 0.63) * 5, { force: true }); }
+  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; ev(G, { k: 'banner', text: 'Steintitanen brøler' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.6 }); for (let k = 0; k < 10; k++) spawnEnemy(G, 'draug', e.x + Math.cos(k * 0.63) * 5, e.z + Math.sin(k * 0.63) * 5, { force: true }); }
   e.cd2 = (e.cd2 || 0) - dt;
   e.bvx = 0; e.bvz = 0;
   if (e.st === 'charge') {
@@ -911,7 +911,7 @@ function updateVarde(G, inp, dt) {
     v.inside = d < 14;
     if (v.inside) v.charge += dt;
     if (v.charge >= 60) {
-      v.state = 'boss'; ev(G, { k: 'banner', text: 'Angerboda stiger frem' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 1 });
+      v.state = 'boss'; ev(G, { k: 'banner', text: 'Steintitanen stiger frem' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 1 });
       let xp = 0; for (const e of G.enemies) { xp += e.def.xp; e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
       addXp(G, xp * 0.5);
       const a = Math.atan2(v.z - p.z, v.x - p.x) || 0;

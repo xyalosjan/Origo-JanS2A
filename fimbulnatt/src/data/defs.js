@@ -67,15 +67,15 @@ export const PASSIVES = {
 
 // r: radius, spd: m/s, hp, dmg: kontaktskade, xp, ai: oppførsel, from: sekunder, w: vekt, cap: maks samtidig
 export const ENEMIES = {
-  myling: { id: 'myling', name: 'Myling', r: 0.42, spd: 3.3, hp: 9, dmg: 4, xp: 1, ai: 'chase', from: 0, w: 10, scale: 1, col: '#b8c8c4' },
-  draug: { id: 'draug', name: 'Draug', r: 0.55, spd: 2.5, hp: 32, dmg: 8, xp: 3, ai: 'chase', from: 20, w: 6, scale: 1, col: '#4a5a52' },
-  jernvarg: { id: 'jernvarg', name: 'Jernvarg', r: 0.65, spd: 3.2, hp: 30, dmg: 11, xp: 4, ai: 'charger', from: 60, w: 3, scale: 1, col: '#4a4f58' },
-  svartalv: { id: 'svartalv', name: 'Svartalv', r: 0.45, spd: 2.4, hp: 22, dmg: 8, xp: 4, ai: 'shooter', from: 90, w: 3, cap: 6, scale: 1, col: '#2a2145' },
-  rotesopp: { id: 'rotesopp', name: 'Råtesopp', r: 0.5, spd: 3.6, hp: 18, dmg: 5, xp: 3, ai: 'bomber', from: 120, w: 3, scale: 1, col: '#b5472f' },
-  skogtroll: { id: 'skogtroll', name: 'Skogtroll', r: 1.15, spd: 1.8, hp: 170, dmg: 22, xp: 16, ai: 'thrower', from: 210, w: 1, cap: 6, scale: 1, col: '#5b6b45' },
+  myling: { id: 'myling', name: 'Irrlys', r: 0.42, spd: 3.3, hp: 9, dmg: 4, xp: 1, ai: 'chase', from: 0, w: 10, scale: 1, col: '#b8c8c4' },
+  draug: { id: 'draug', name: 'Bille', r: 0.55, spd: 2.5, hp: 32, dmg: 8, xp: 3, ai: 'chase', from: 20, w: 6, scale: 1, col: '#4a5a52' },
+  jernvarg: { id: 'jernvarg', name: 'Lemurianer', r: 0.65, spd: 3.2, hp: 30, dmg: 11, xp: 4, ai: 'charger', from: 60, w: 3, scale: 1, col: '#4a4f58' },
+  svartalv: { id: 'svartalv', name: 'Imp', r: 0.45, spd: 2.4, hp: 22, dmg: 8, xp: 4, ai: 'shooter', from: 90, w: 3, cap: 6, scale: 1, col: '#2a2145' },
+  rotesopp: { id: 'rotesopp', name: 'Soppdyr', r: 0.5, spd: 3.6, hp: 18, dmg: 5, xp: 3, ai: 'bomber', from: 120, w: 3, scale: 1, col: '#b5472f' },
+  skogtroll: { id: 'skogtroll', name: 'Steingolem', r: 1.15, spd: 1.8, hp: 170, dmg: 22, xp: 16, ai: 'thrower', from: 210, w: 1, cap: 6, scale: 1, col: '#5b6b45' },
 };
-export const CHIEF = { id: 'hovding', name: 'Draugehøvding', model: 'draug', ai: 'chief', r: 1.0, spd: 2.2, hp: 1000, dmg: 22, xp: 60, scale: 1.8 };
-export const BOSS = { id: 'angerboda', name: 'Angerboda', model: 'angerboda', r: 1.7, spd: 1.9, hp: 5200, dmg: 28, xp: 0, scale: 1 };
+export const CHIEF = { id: 'hovding', name: 'Billedronning', model: 'draug', ai: 'chief', r: 1.0, spd: 2.2, hp: 1000, dmg: 22, xp: 60, scale: 1.8 };
+export const BOSS = { id: 'angerboda', name: 'Steintitan', model: 'angerboda', r: 1.7, spd: 1.9, hp: 5200, dmg: 28, xp: 0, scale: 1 };
 
 export const SMIA = {
   hp: { name: 'Herdet stål', desc: '+8 % maks liv', max: 5, cost: l => 40 + 35 * l, mod: (l, m) => { m.hp += 0.08 * l; } },
@@ -89,7 +89,7 @@ export const SMIA = {
 export const SAGAS = [
   { id: 'first', name: 'Første blod', desc: 'Drep 100 fiender totalt.', test: s => s.kills >= 100 },
   { id: 'ten', name: 'Ti minutter', desc: 'Overlev i 5 minutter.', test: s => s.bestTime >= 300 },
-  { id: 'win', name: 'Angerbodas fall', desc: 'Beseir Angerboda.', test: s => s.wins >= 1 },
+  { id: 'win', name: 'Titanens fall', desc: 'Beseir Steintitanen.', test: s => s.wins >= 1 },
 ];
 
 export const xpToNext = n => Math.round(8 + 4 * n + 0.35 * n * n);

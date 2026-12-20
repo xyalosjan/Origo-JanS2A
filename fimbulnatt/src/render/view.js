@@ -45,7 +45,8 @@ function mergedGeo(root) {
     const n = g.attributes.position.count, arr = new Float32Array(n * 3);
     const c = m.color || new THREE.Color(1, 1, 1), em = m.emissive, ei = m.emissiveIntensity || 1;
     const er = em ? em.r * ei : 0, eg = em ? em.g * ei : 0, eb = em ? em.b * ei : 0;
-    for (let i = 0; i < n; i++) { arr[i * 3] = c.r + er * 1.5; arr[i * 3 + 1] = c.g + eg * 1.5; arr[i * 3 + 2] = c.b + eb * 1.5; }
+    const vc = g.attributes.color, vs = vc ? vc.itemSize : 0; // malt AO fra Blender (COLOR_0) mørkner kroker og undersider
+    for (let i = 0; i < n; i++) { const k = vc ? vc.getX(i) : 1; arr[i * 3] = c.r * k + er * 1.5; arr[i * 3 + 1] = c.g * k + eg * 1.5; arr[i * 3 + 2] = c.b * k + eb * 1.5; }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
@@ -128,17 +129,17 @@ export function createView(canvas, models) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   const scene = new THREE.Scene();
-  const FOG_DAY = 0x22364f, FOG_STORM = 0x2a3340;
+  const FOG_DAY = 0x8dbbd8, FOG_STORM = 0x7a5a48;
   scene.background = new THREE.Color(FOG_DAY);
-  scene.fog = new THREE.FogExp2(FOG_DAY, 0.012);
+  scene.fog = new THREE.FogExp2(FOG_DAY, 0.0085);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 260);
   // lys: kald måne som nøkkel, varm kontralys fra motsatt side (RoR2-aktig farge-kontrast)
-  const hemi = new THREE.HemisphereLight(0x7f9fd8, 0x35432f, 0.85); scene.add(hemi);
-  const moon = new THREE.DirectionalLight(0xdbe6ff, 3.1); const moonOff = new THREE.Vector3(-20, 26, 12); moon.position.copy(moonOff); scene.add(moon); scene.add(moon.target);
+  const hemi = new THREE.HemisphereLight(0xbcd8f4, 0x6d7a45, 1.1); scene.add(hemi);
+  const moon = new THREE.DirectionalLight(0xfff0d0, 3.4); const moonOff = new THREE.Vector3(-20, 26, 12); moon.position.copy(moonOff); scene.add(moon); scene.add(moon.target);
   { const small = Math.min(innerWidth, innerHeight) < 600; moon.castShadow = true; moon.shadow.mapSize.set(small ? 1024 : 3072, small ? 1024 : 3072); const sc = moon.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 90; moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.05; moon.shadow.radius = 3; }
-  const rimL = new THREE.DirectionalLight(0xff9a58, 1.25); rimL.position.set(22, 9, -18); scene.add(rimL); scene.add(rimL.target);
+  const rimL = new THREE.DirectionalLight(0x9cc8ff, 0.9); rimL.position.set(22, 9, -18); scene.add(rimL); scene.add(rimL.target);
   const torch = new THREE.PointLight(0xffa860, 5, 13, 2); scene.add(torch);
 
   // etterbehandling: bloom, tonemapping, fargegradering + vignett
@@ -163,10 +164,10 @@ export function createView(canvas, models) {
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), z = p.getZ(i), h = H(x, z); p.setY(i, h); uv.setXY(i, x / REP, z / REP);
       const n1 = vnoise(x * 0.09 + 50, z * 0.09), n2 = vnoise(x * 0.4, z * 0.4), r = Math.hypot(x, z);
-      c.setRGB(0.74 + n2 * 0.18, 0.86 + n1 * 0.2, 0.78 + n2 * 0.12); c.multiplyScalar(0.75 + vnoise(x * 0.018 + 9, z * 0.018) * 0.5); // frisk mose-grønn base
-      if (vnoise(x * 0.05 + 200, z * 0.05 + 90) > 0.58) c.lerp(new THREE.Color(1.15, 0.92, 0.74), 0.55); // tørr jord/lyng
-      if (n1 > 0.6) c.lerp(new THREE.Color(1.55, 1.7, 1.95), clamp((n1 - 0.62) * 3.2, 0, 0.8)); // snøflekker
-      if (h > 0.8) c.lerp(new THREE.Color(0.9, 0.9, 1), 0.3);
+      c.setRGB(0.82 + n2 * 0.2, 1.0 + n1 * 0.22, 0.6 + n2 * 0.12); c.multiplyScalar(0.75 + vnoise(x * 0.018 + 9, z * 0.018) * 0.5); // frisk mose-grønn base
+      if (vnoise(x * 0.05 + 200, z * 0.05 + 90) > 0.58) c.lerp(new THREE.Color(1.3, 0.95, 0.6), 0.6); // tørr jord/oker
+      if (n1 > 0.6) c.lerp(new THREE.Color(1.5, 1.35, 1.0), clamp((n1 - 0.62) * 3.2, 0, 0.7)); // snøflekker
+      if (h > 0.8) c.lerp(new THREE.Color(1.1, 1.0, 0.8), 0.3);
       if (r > WORLD_R) c.multiplyScalar(0.5);
       cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b;
     }
@@ -262,6 +263,7 @@ export function createView(canvas, models) {
     heroId = id; const src = models[id];
     if (src) {
       hero = new THREE.Group(); const inner = src.clone(true); hero.add(inner);
+      inner.traverse(m => { if (m.isMesh) m.material = rimMat(m.material.clone(), 0xaed0ff, 0.38); });
       rig = { legL: findNode(inner, 'leg_L'), legR: findNode(inner, 'leg_R'), armL: findNode(inner, 'arm_L'), armR: findNode(inner, 'arm_R'), body: findNode(inner, 'body'), head: findNode(inner, 'head'), weapon: findNode(inner, 'weapon') };
       // overkropp-pivot i hoften slik at kroppen kan lene og vri seg
       const up = new THREE.Group(); up.position.set(0, 0.88, 0); inner.add(up); inner.updateMatrixWorld(true);
@@ -363,7 +365,7 @@ export function createView(canvas, models) {
   // damagenumre (2D)
   const ov = document.getElementById('ov'), octx = ov.getContext('2d');
   const nums = [];
-  const V = { renderer, scene, camera, H, setHero, buildWorld, nums, shake: 0, swing: 0, dashFx: 0, camPos: new THREE.Vector3(), models };
+  const V = { zoom: 1, zoomT: 1, renderer, scene, camera, H, setHero, buildWorld, nums, shake: 0, swing: 0, dashFx: 0, camPos: new THREE.Vector3(), models };
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
   V.screenToGround = (mx, my) => { ndc.set(mx / innerWidth * 2 - 1, -(my / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null; };
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
@@ -372,6 +374,7 @@ export function createView(canvas, models) {
     const dpr = Math.min(devicePixelRatio || 1, 2); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   V.resize();
+  addEventListener('wheel', e => { if (e.target && e.target.closest && e.target.closest('.card,.sheet,.panel,#screen .box')) return; V.zoomT = clamp(V.zoomT * (e.deltaY > 0 ? 1.1 : 0.9), 0.55, 1.5); }, { passive: true });
 
   const gemCol = v => v >= 10 ? [1, 0.82, 0.3] : v >= 3 ? [0.3, 0.95, 0.85] : [0.35, 0.65, 1];
   let time = 0; const _fogT = new THREE.Color();
@@ -412,7 +415,8 @@ export function createView(canvas, models) {
     const sh = settings.shake ? V.shake : 0; V.shake = Math.max(0, V.shake - dt * 1.6);
     const tx = p.x, tz = p.z, ty = hh;
     V.camPos.lerp(new THREE.Vector3(tx, ty, tz), 1 - Math.pow(0.0005, dt));
-    const pitch = 50 * Math.PI / 180, dist = camera.fov > 55 ? 19 : 15.5;
+    V.zoomT = clamp(V.zoomT, 0.55, 1.5); V.zoom += (V.zoomT - V.zoom) * Math.min(1, dt * 8 + 0.0001);
+    const pitch = (44 + 8 * V.zoom) * Math.PI / 180, dist = (camera.fov > 55 ? 15.5 : 12) * V.zoom;
     camera.position.set(V.camPos.x + (Math.random() - 0.5) * sh, V.camPos.y + Math.sin(pitch) * dist + (Math.random() - 0.5) * sh, V.camPos.z + Math.cos(pitch) * dist);
     camera.lookAt(V.camPos.x, V.camPos.y + 0.6, V.camPos.z);
     fadeU.uHero.value.set(V.camPos.x, V.camPos.y + 1.0, V.camPos.z); fadeU.uCam.value.copy(camera.position);
@@ -614,7 +618,7 @@ export function createView(canvas, models) {
     // sprites, partikler, snø, lyn
     vfx.update(dt, G, time); vfx.end();
     // vær: fimbulstorm
-    const tgtFog = G.stormOn ? 0.03 : 0.012; scene.fog.density += (tgtFog - scene.fog.density) * Math.min(1, dt * 0.8);
+    const tgtFog = G.stormOn ? 0.026 : 0.0085; scene.fog.density += (tgtFog - scene.fog.density) * Math.min(1, dt * 0.8);
     scene.fog.color.lerp(_fogT.set(G.stormOn ? FOG_STORM : FOG_DAY), Math.min(1, dt)); scene.background.copy(scene.fog.color);
     if (composer && settings.post !== false) composer.render(dt); else renderer.render(scene, camera);
     // 2D-lag: skadetall

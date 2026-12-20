@@ -84,7 +84,7 @@ export function createUI(root, H) {
       <tr><td>X / C / B</td><td>Bytt kort / hopp over / forby</td></tr><tr><td>Hold U</td><td>Frigjør deg hvis du sitter fast (2 sek)</td></tr>
       <tr><td>Mobil</td><td>Dra på venstre side for å gå. Knapper til høyre.</td></tr></table>
       <h3>Slik fungerer en runde</h3>
-      <p>Våpnene angriper automatisk. Samle erfaring og velg kort. Etter 4:00 tennes en varde et stykke unna: hold F ved den, og bli innenfor ringen i 60 sekunder. Da kommer Angerboda. Tenn varden før 7:00, ellers kommer Fimbulstormen.</p>
+      <p>Våpnene angriper automatisk. Samle erfaring og velg kort. Etter 4:00 tennes en varde et stykke unna: hold F ved den, og bli innenfor ringen i 60 sekunder. Da kommer Steintitanen. Tenn varden før 7:00, ellers kommer Fimbulstormen.</p>
       <div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
     $('#bBack').onclick = () => H.toTitle();
   };
@@ -221,7 +221,7 @@ export function createUI(root, H) {
 
   R.end = (G, gained, newBest) => {
     const r = G.result, win = r.win;
-    R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Angerboda er falt' : 'Du falt i Jernskogen'}</div>
+    R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Steintitanen er falt' : 'Du falt på Titanic Plains'}</div>
       <div class="sub">${win ? 'Varden brenner. Vinteren trekker seg tilbake, for denne gang.' : 'Mørket tok deg. Smia venter.'}</div>
       <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.level}</b><span>Nivå</span></div><div><b>${r.silver}</b><span>Sølv</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div></div>
       <div class="gain">+${gained} runestøv${newBest ? ' &middot; ny rekordtid' : ''}</div>

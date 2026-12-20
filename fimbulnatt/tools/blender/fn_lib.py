@@ -92,7 +92,7 @@ def export_glb(root, path):
         o.select_set(True)
     bpy.context.view_layer.objects.active = root
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
-        export_apply=True, export_materials='EXPORT', export_cameras=False,
+        export_apply=True, export_materials='EXPORT', export_vertex_color='ACTIVE', export_cameras=False,
         export_lights=False, export_animations=False, export_yup=True)
     with open(path, 'rb') as f:
         return f.read()

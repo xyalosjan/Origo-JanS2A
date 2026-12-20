@@ -80,12 +80,12 @@ def plate(name, sx, sy, sz, loc=(0, 0, 0), color="#888888", parent=None, rot=(0,
         _apply_mod(o, ss)
     return _finish(o, name, parent, color, loc, rot, rough, metal, emit)
 
-def ring(name, major, minor, loc=(0, 0, 0), color="#888888", parent=None, rot=(0, 0, 0), seg=24, mseg=8, sc=(1, 1, 1), rough=0.6, metal=0.0):
+def ring(name, major, minor, loc=(0, 0, 0), color="#888888", parent=None, rot=(0, 0, 0), seg=24, mseg=8, sc=(1, 1, 1), rough=0.6, metal=0.0, emit=0.0):
     bpy.ops.mesh.primitive_torus_add(major_segments=seg, minor_segments=mseg, major_radius=major, minor_radius=minor)
     o = bpy.context.active_object
     o.scale = sc
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    return _finish(o, name, parent, color, loc, rot, rough, metal, 0.0)
+    return _finish(o, name, parent, color, loc, rot, rough, metal, emit)
 
 def tube(name, r1, r2, h, loc=(0, 0, 0), color="#888888", parent=None, rot=(0, 0, 0), seg=12, sc=(1, 1, 1), rough=0.6, metal=0.0, bevel=0.0, emit=0.0, cap=True):
     bpy.ops.mesh.primitive_cone_add(vertices=seg, radius1=r1, radius2=r2, depth=h, end_fill_type='NGON' if cap else 'NOTHING', location=(0, 0, 0))
