@@ -105,7 +105,7 @@ function rimMat(m, col = 0x9cc4ff, k = 0.55, pw = 2.6) {
   const c = new THREE.Color(col);
   m.onBeforeCompile = sh => {
     sh.uniforms.uRim = { value: c };
-    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rf = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), ${pw.toFixed(1)}); outgoingLight += uRim * rf * ${k.toFixed(2)}; }\n#include <opaque_fragment>`);
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rf = pow(1.0 - clamp(dot(normal * inversesqrt(max(dot(normal, normal), 1e-6)), vViewPosition * inversesqrt(max(dot(vViewPosition, vViewPosition), 1e-6))), 0.0, 1.0), ${pw.toFixed(1)}); outgoingLight += uRim * rf * ${k.toFixed(2)}; }\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'rim' + col + k + pw;
   return m;
@@ -120,13 +120,21 @@ const GRADE = {
       vec2 d = vUv - 0.5; float v = smoothstep(0.85, 0.2, length(d * vec2(1.0, 0.9))); c *= mix(1.0 - uVig, 1.0, v);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }`
 };
-const SAFE = { // fjerner NaN/Inf og ekstreme HDR-verdier før bloom (ellers kan en eksplosjon gi ett helt svart bilde)
-  uniforms: { tDiffuse: { value: null } },
+const SAFE = { // fjerner NaN/Inf og ekstreme HDR-verdier før bloom (ellers kan lyseffekter gi svarte flekker)
+  uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-    void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb;
-      if (!(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b)) c = vec3(0.0);
-      c = clamp(c, vec3(0.0), vec3(24.0)); gl_FragColor = vec4(c, 1.0); }`
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uPx; varying vec2 vUv;
+    bool bad(vec3 c){ return !(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b) || c.r > 60000.0 || c.g > 60000.0 || c.b > 60000.0; }
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (bad(c)) { // fyll fra naboer i stedet for svart
+        vec3 s = vec3(0.0); float n = 0.0;
+        for (int i = 1; i <= 3; i++) { float d = float(i) * 2.0;
+          vec3 a = texture2D(tDiffuse, vUv + vec2(d, 0.0) * uPx).rgb; if (!bad(a)) { s += a; n += 1.0; }
+          vec3 b = texture2D(tDiffuse, vUv - vec2(d, 0.0) * uPx).rgb; if (!bad(b)) { s += b; n += 1.0; }
+          vec3 e = texture2D(tDiffuse, vUv + vec2(0.0, d) * uPx).rgb; if (!bad(e)) { s += e; n += 1.0; }
+          vec3 f = texture2D(tDiffuse, vUv - vec2(0.0, d) * uPx).rgb; if (!bad(f)) { s += f; n += 1.0; } }
+        c = n > 0.0 ? s / n : vec3(0.0); }
+      gl_FragColor = vec4(clamp(c, vec3(0.0), vec3(6.0)), 1.0); }`
 };
 const _pose = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1 };
 
@@ -147,13 +155,13 @@ export function createView(canvas, models) {
   const rimL = new THREE.DirectionalLight(0x9cc8ff, 0.7); rimL.position.set(22, 9, -18); scene.add(rimL); scene.add(rimL.target);
 
   // etterbehandling: bloom, tonemapping, fargegradering + vignett
-  let composer = null, bloom = null;
+  let composer = null, bloom = null, safePass = null;
   function initComposer() {
     try {
       const w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
       const rt = new THREE.WebGLRenderTarget(w * dpr, h * dpr, { type: THREE.HalfFloatType, samples: 4 });
       composer = new EffectComposer(renderer, rt); composer.setPixelRatio(dpr); composer.setSize(w, h);
-      composer.addPass(new RenderPass(scene, camera)); composer.addPass(new ShaderPass(SAFE));
+      composer.addPass(new RenderPass(scene, camera)); safePass = new ShaderPass(SAFE); safePass.uniforms.uPx.value.set(1 / (w * dpr), 1 / (h * dpr)); composer.addPass(safePass);
       bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.55, 0.92); composer.addPass(bloom);
       composer.addPass(new OutputPass());
       composer.addPass(new ShaderPass(GRADE));
@@ -385,8 +393,20 @@ export function createView(canvas, models) {
     const boxes = G.objs.filter(o => o.kind === 'mesa' || o.kind === 'step' || o.kind === 'wall' || o.kind === 'lintel');
     const pills = G.objs.filter(o => o.kind === 'pillar');
     if (boxes.length) {
-      const im = new THREE.InstancedMesh(boxG, matMesa, boxes.length);
-      boxes.forEach((o, i) => { const hx = o.hx, hz = o.hz, h = o.top - o.y0; dummy.position.set(o.x, o.y0 + h / 2, o.z); dummy.rotation.set(0, -(o.rot || 0), 0); dummy.scale.set(hx * 2, h, hz * 2); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2); im.setColorAt(i, col); });
+      // hver blokk får sokkel og overheng (som RoR2-ruinene) i stedet for å være en flat kasse; pynt ligger utenfor kollisjonen
+      const parts = [];
+      boxes.forEach(o => {
+        const h = o.top - o.y0, rot = o.rot || 0, k = o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
+        parts.push({ x: o.x, y: o.y0 + h / 2, z: o.z, rot, sx: o.hx * 2, sy: h, sz: o.hz * 2, k });
+        if (o.kind === 'mesa' || (o.kind === 'step' && h > 1.2)) {
+          const capH = Math.min(0.8, h * 0.25), baseH = Math.min(1.6, h * 0.35);
+          parts.push({ x: o.x, y: o.top - capH / 2, z: o.z, rot, sx: o.hx * 2 + 0.9, sy: capH, sz: o.hz * 2 + 0.9, k: k * 0.78 }); // overheng på toppen
+          parts.push({ x: o.x, y: o.y0 + baseH / 2, z: o.z, rot, sx: o.hx * 2 + 0.7, sy: baseH, sz: o.hz * 2 + 0.7, k: k * 0.7 }); // sokkel
+          if (h > 3.4) parts.push({ x: o.x, y: o.y0 + h * 0.55, z: o.z, rot, sx: o.hx * 2 + 0.35, sy: 0.35, sz: o.hz * 2 + 0.35, k: k * 0.74 }); // belte midt på
+        }
+      });
+      const im = new THREE.InstancedMesh(boxG, matMesa, parts.length);
+      parts.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, -q.rot, 0); dummy.scale.set(q.sx, q.sy, q.sz); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(q.k); im.setColorAt(i, col); });
       add(im);
     }
     if (pills.length) {
@@ -510,7 +530,7 @@ export function createView(canvas, models) {
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
   V.menuOrbit = on => { V.menu = !!on; };
   V.resize = () => {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); composer.setSize(w, h); } camera.aspect = w / h; camera.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); composer.setSize(w, h); if (safePass) safePass.uniforms.uPx.value.set(1 / (w * Math.min(devicePixelRatio || 1, 2)), 1 / (h * Math.min(devicePixelRatio || 1, 2))); } camera.aspect = w / h; camera.updateProjectionMatrix();
     const dpr = Math.min(devicePixelRatio || 1, 2); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   V.resize();

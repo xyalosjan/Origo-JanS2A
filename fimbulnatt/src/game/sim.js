@@ -10,7 +10,7 @@ export const DT = 1 / 60;
 const CELL = 3;
 const CAP_E = 300, CAP_P = 500;
 const TAU = Math.PI * 2;
-const GRAV = 30, JUMP_V = 13, STEP = 0.62, EYE = 1.5;
+const CLIMB = 12, GRAV = 30, JUMP_V = 13, STEP = 0.62, EYE = 1.5;
 export const TP_R = 34;
 
 // ---------- oppstart ----------
@@ -655,9 +655,19 @@ function updateEnemies(G, dt) {
         }
       }
     }
-    pushOut(G, e, e.r * 0.8);
+    const hitO = pushOut(G, e, e.r * 0.8, e.gy);
     const lim = G.R - 7, l = Math.hypot(e.x, e.z); if (l > lim) { e.x *= lim / l; e.z *= lim / l; }
-    e.gy = H(e.x, e.z); e.y = e.gy + (e.def.fly ? 3.2 + Math.sin(e.age * 2 + e.phase) * 0.3 : 0);
+    // bakkefiender klatrer opp murer, mesaer, steiner og søyler (opptil CLIMB høyt) i stedet for å sitte fast
+    e.climbT = Math.max(0, (e.climbT || 0) - dt);
+    if (!e.def.fly && hitO && hitO.land && hitO.top - e.gy <= CLIMB && e.stun <= 0) {
+      const cs = 6.5 / Math.sqrt(Math.max(1, e.scale)); e.climbT = 0.2; e.gy = Math.min(hitO.top, e.gy + cs * dt); e.blk = Math.max(0, e.blk - dt);
+    }
+    if (e.def.fly) e.gy = H(e.x, e.z);
+    else {
+      const gnd = surfaceAt(G, e.x, e.z, e.gy);
+      if (e.climbT > 0 && gnd < e.gy) { /* henger på veggen */ } else if (gnd >= e.gy) e.gy = gnd; else e.gy = Math.max(gnd, e.gy - 24 * dt);
+    }
+    e.y = e.gy + (e.def.fly ? 3.2 + Math.sin(e.age * 2 + e.phase) * 0.3 : 0);
     // fastlåste eller fjerne fiender flyttes nær spilleren (som i RoR2)
     if (!e.boss && (e.blk > 3.5 || dist > 90)) { const [x, z] = spawnPos(G, 30, 44); e.x = x; e.z = z; e.blk = 0; e.gy = H(x, z); e.y = e.gy + (e.def.fly ? 3.2 : 0); }
     // nærkamp

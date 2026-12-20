@@ -115,11 +115,13 @@ export function createUI(root, H) {
       <label class="set"><input type="checkbox" id="sInv" ${st.invertY ? 'checked' : ''}> Inverter Y-aksen</label>
       <label class="set"><input type="checkbox" id="sShake" ${st.shake ? 'checked' : ''}> Skjermristing</label>
       <label class="set"><input type="checkbox" id="sNums" ${st.dmgNums ? 'checked' : ''}> Skadetall</label>
+      <label class="set"><input type="checkbox" id="sPost" ${st.post !== false ? 'checked' : ''}> Glød og fargegradering (slå av hvis du ser svarte flekker)</label>
       <label class="set">Lyd <input type="range" id="sVol" min="0" max="100" value="${Math.round(st.vol * 100)}"></label>
       <div class="row"><button class="btn" id="bBack">Ferdig</button><button class="btn warn" id="bReset">Nullstill lagring</button></div></div>`);
     $('#sSens').oninput = e => H.setSetting('sens', e.target.value / 100); $('#sFov').oninput = e => H.setSetting('fov', +e.target.value);
     $('#sInv').onchange = e => H.setSetting('invertY', e.target.checked);
     $('#sShake').onchange = e => H.setSetting('shake', e.target.checked); $('#sNums').onchange = e => H.setSetting('dmgNums', e.target.checked);
+    $('#sPost').onchange = e => H.setSetting('post', e.target.checked);
     $('#sVol').oninput = e => H.setSetting('vol', e.target.value / 100);
     $('#bBack').onclick = () => H.toTitle();
     $('#bReset').onclick = () => { if (confirm('Slette all fremgang i Fimbulnatt?')) H.reset(); };
