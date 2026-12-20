@@ -132,7 +132,7 @@ export function createVfx(scene, camera, H) {
     scene.add(group); fx.push({ kind: 'bolt', m: group, halo, core, t: 0, life: 0.3 });
     ring(x, z, Math.max(1.4, r), hex, 0.35, { disc: true, y: gy });
     sprite(x, gy + 0.5, z, r * 2.6, c.r * 1.2, c.g * 1.2, c.b * 1.2);
-    flash.color.set(hex); flash.position.set(x, gy + 3, z); flashI = 90; flashT = 0.22;
+    flash.color.set(hex); flash.position.set(x, gy + 3, z); flashI = 28; flashT = 0.22;
     for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, s = 3 + Math.random() * 5; emit(x, gy + 0.3, z, Math.cos(a) * s, 2 + Math.random() * 4, Math.sin(a) * s, i % 3 ? 0xfff6c8 : hex, 0.35, 0.35 + Math.random() * 0.3, 14, 1); }
   }
 
@@ -143,7 +143,7 @@ export function createVfx(scene, camera, H) {
     const c = new THREE.Color(hex);
     sprite(x, gy + 0.6, z, r * 2.2, c.r, c.g * 0.8, c.b * 0.6);
     for (let i = 0; i < 18; i++) { const a = Math.random() * TAU, s = 2 + Math.random() * r * 1.6; emit(x, gy + 0.4, z, Math.cos(a) * s, 2 + Math.random() * 5, Math.sin(a) * s, i % 2 ? '#ffd27a' : hex, 0.5, 0.5 + Math.random() * 0.4, 12, 1.2); }
-    flash.color.set(hex); flash.position.set(x, gy + 2, z); flashI = Math.max(flashI, 40); flashT = 0.25;
+    flash.color.set(hex); flash.position.set(x, gy + 2, z); flashI = Math.max(flashI, 16); flashT = 0.25;
   }
 
   // ---------- vær og partikler i lufta (per bane) ----------

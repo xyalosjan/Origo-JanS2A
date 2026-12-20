@@ -18,12 +18,13 @@ export function initInput() {
   addEventListener('blur', () => { for (const k in In.keys) In.keys[k] = false; });
   const cv = document.getElementById('ov');
   addEventListener('contextmenu', e => { if (In.gameOn()) e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { In.locked = document.pointerLockElement === document.getElementById('gl'); if (!In.locked) { In.keys.m1 = In.keys.m2 = false; } if (In.onLockChange) In.onLockChange(In.locked); });
-  document.addEventListener('pointerlockerror', () => { In.noLock = true; });
+  document.addEventListener('pointerlockchange', () => { In.locked = document.pointerLockElement === document.getElementById('gl'); if (In.locked) { lockErrs = 0; In.noLock = false; } if (!In.locked) { In.keys.m1 = In.keys.m2 = false; } if (In.onLockChange) In.onLockChange(In.locked); });
+  let lockErrs = 0; // Chrome avviser ny lås rett etter Esc; ikke gi opp låsing for godt av én feil
+  document.addEventListener('pointerlockerror', () => { lockErrs++; if (lockErrs >= 4) In.noLock = true; });
   addEventListener('mousemove', e => { if (In.touch) return; if (In.locked || (In.noLock && In.gameOn() && (e.buttons & 4))) { In.mdx += e.movementX || 0; In.mdy += e.movementY || 0; } });
   addEventListener('mousedown', e => {
     if (inUI(e.target) || !In.gameOn()) return;
-    if (!In.locked && !In.noLock) { if (In.onGameClick) In.onGameClick(); return; }
+    if (!In.locked) { if (In.onGameClick) In.onGameClick(); if (!In.noLock) return; }
     const k = e.button === 0 ? 'm1' : e.button === 2 ? 'm2' : null; if (!k) return;
     if (!In.keys[k]) In.pressed[k] = true; In.keys[k] = true;
   });

@@ -120,6 +120,14 @@ const GRADE = {
       vec2 d = vUv - 0.5; float v = smoothstep(0.85, 0.2, length(d * vec2(1.0, 0.9))); c *= mix(1.0 - uVig, 1.0, v);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }`
 };
+const SAFE = { // fjerner NaN/Inf og ekstreme HDR-verdier før bloom (ellers kan en eksplosjon gi ett helt svart bilde)
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb;
+      if (!(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b)) c = vec3(0.0);
+      c = clamp(c, vec3(0.0), vec3(24.0)); gl_FragColor = vec4(c, 1.0); }`
+};
 const _pose = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1 };
 
 export function createView(canvas, models) {
@@ -145,7 +153,7 @@ export function createView(canvas, models) {
       const w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
       const rt = new THREE.WebGLRenderTarget(w * dpr, h * dpr, { type: THREE.HalfFloatType, samples: 4 });
       composer = new EffectComposer(renderer, rt); composer.setPixelRatio(dpr); composer.setSize(w, h);
-      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass(new RenderPass(scene, camera)); composer.addPass(new ShaderPass(SAFE));
       bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.55, 0.92); composer.addPass(bloom);
       composer.addPass(new OutputPass());
       composer.addPass(new ShaderPass(GRADE));

@@ -182,3 +182,5 @@ canvas#ov{pointer-events:none;z-index:2}
 .chips{display:flex;gap:6px;flex-wrap:wrap}.chip{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);border-radius:5px;padding:6px 12px;font:600 13px var(--font);cursor:pointer}.chip.sel{border-color:var(--gold);background:rgba(255,216,106,.14);color:var(--gold)}
 .mapgrp{width:100%;margin-top:6px}.mg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}.mg i{font-style:normal;color:var(--dim);font-size:12px;width:92px}
 @media(max-width:700px){#screen.titlescreen{background:rgba(4,6,10,.9)}#botl{width:44vw;bottom:12px}#topr{min-width:0}#dbar{width:120px}#timer{font-size:22px}#obj{font-size:12px;max-width:150px}#ilist{top:78px;max-width:60vw}#toasts{bottom:auto;top:130px;flex-direction:column}.sv{font-size:10px}}
+
+#lockhint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:6;pointer-events:none;background:rgba(0,0,0,.65);color:#ffd86a;border:1px solid rgba(255,216,106,.5);border-radius:8px;padding:8px 16px;font:700 14px var(--font)}

@@ -31,9 +31,10 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const lockOn = () => { if (In.touch || In.locked) return; try { const r = document.getElementById('gl').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ingen låsing */ } };
   const lockOff = () => { if (document.pointerLockElement) document.exitPointerLock(); };
 
+  const lockHint = document.createElement('div'); lockHint.id = 'lockhint'; lockHint.textContent = 'Klikk i spillet for å styre med musen'; lockHint.style.display = 'none'; document.body.appendChild(lockHint);
   In.gameOn = () => mode === 'play';
   In.onGameClick = lockOn;
-  In.onLockChange = locked => { if (!locked && mode === 'play' && !In.touch) { mode = 'pause'; ui.pause(G); } };
+  In.onLockChange = locked => { if (locked) lockHint.style.display = 'none'; if (!locked && mode === 'play' && !In.touch) { mode = 'pause'; ui.pause(G); } };
 
   const menuWorld = () => {
     const m = meta(); if (!SURVIVORS[selHero]) selHero = 'commando';
@@ -60,7 +61,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     pick(i) { if (!ui.caseReady()) { ui.caseSkip(); return; } if (pickCard(G, i)) { sfx('ui'); afterCards(); } },
     sheet() { mode = 'pause'; lockOff(); ui.sheet(G); },
     pauseMenu() { mode = 'pause'; lockOff(); ui.pause(G); },
-    resume() { mode = 'play'; ui.hideScreen(); last = performance.now(); clearPressed(); lockOn(); },
+    resume() { In.noLock = false; mode = 'play'; ui.hideScreen(); last = performance.now(); clearPressed(); lockOn(); },
     quit() { forfeit(G); finish(); },
     again() { startRun(selHero); },
   };
@@ -121,10 +122,10 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; if (mode !== 'play') lockHint.style.display = 'none';
     if (mode === 'play' || mode === 'levelup') {
       if (mode === 'play') {
-        const m = meta();
+        const m = meta(); lockHint.style.display = (!In.locked && !In.touch) ? 'block' : 'none';
         if (In.mdx || In.mdy) { view.look(In.mdx, In.mdy, m.settings.sens || 1, m.settings.invertY); In.mdx = In.mdy = 0; }
       } else { In.mdx = In.mdy = 0; }
       if (consume('pause') && mode === 'play') { mode = 'pause'; lockOff(); ui.pause(G); }
