@@ -24,13 +24,24 @@ def rot_between(a, b):
     return np.eye(3) + vx + vx @ vx / (1 + c)
 
 
-def fit(model, out, donor, weapon=None, sp=None, wscale=None):
+MIXAMO = {'Hips': 'Hips', 'Spine': 'Spine', 'Spine1': 'Chest', 'Spine2': 'Chest2', 'Neck': 'Neck', 'Head': 'Head'}
+for _s, _k in (('Left', 'L'), ('Right', 'R')):
+    MIXAMO.update({_s + 'Shoulder': 'Clavicle.' + _k, _s + 'Arm': 'UpperArm.' + _k, _s + 'ForeArm': 'Forearm.' + _k,
+                   _s + 'Hand': 'Hand.' + _k, _s + 'HandMiddle1': 'Fingers.' + _k, _s + 'UpLeg': 'Thigh.' + _k,
+                   _s + 'Leg': 'Shin.' + _k, _s + 'Foot': 'Foot.' + _k, _s + 'ToeBase': 'Toe.' + _k})
+    for _f in ('Thumb', 'Index', 'Ring', 'Pinky'):
+        for _i in (1, 2, 3): MIXAMO[_s + 'Hand' + _f + str(_i)] = 'Thumb.' + _k
+    for _i in (2, 3): MIXAMO[_s + 'HandMiddle' + str(_i)] = 'Thumb.' + _k
+
+
+def fit(model, out, donor, weapon=None, sp=None, wscale=None, rename=None, tex_max=None):
     sp = dict(CFG['sp'], **(sp or {}))
     T = Glb(model); D = Glb(donor)
     tj = T.j; dj = D.j
     TW, _ = world_mats(tj); DW, _ = world_mats(dj)
     tsk = tj['skins'][0]; dsk = dj['skins'][0]
     tn = [tj['nodes'][i]['name'] for i in tsk['joints']]
+    if rename: tn = [rename.get(n, n) for n in tn]
     dn = [dj['nodes'][i]['name'] for i in dsk['joints']]
     tpos = {n: TW[i][:3, 3].copy() for n, i in zip(tn, tsk['joints'])}
     dpos = {n: DW[i][:3, 3].copy() for n, i in zip(dn, dsk['joints'])}
@@ -60,7 +71,7 @@ def fit(model, out, donor, weapon=None, sp=None, wscale=None):
         fd = tpos['Toe.' + s] - tpos['Foot.' + s]
         seg('foot' + s, tpos['Foot.' + s], tpos['Toe.' + s], ankle[s], ankle[s] + fd * 1.8, sp['foot'])
     # Tripo-ledd -> (segment, målbein)
-    mp = {'Root': None, 'Hips': ('torso', 'Hips'), 'Spine': ('torso', 'Torso'), 'Chest': ('torso', 'Chest'),
+    mp = {'Root': None, 'Hips': ('torso', 'Hips'), 'Spine': ('torso', 'Torso'), 'Chest': ('torso', 'Chest'), 'Chest2': ('torso', 'Chest'),
           'Cape': ('torso', 'Hips'), 'CapeEnd': ('torso', 'Hips'), 'Tabard': ('torso', 'Hips'),
           'Neck': ('neck', 'Neck'), 'Head': ('head', 'Head')}
     for s in 'LR':
@@ -87,8 +98,11 @@ def fit(model, out, donor, weapon=None, sp=None, wscale=None):
     N = T.acc(prim['attributes']['NORMAL']).astype(np.float64)
     UV = T.acc(prim['attributes']['TEXCOORD_0'])
     IDX = T.acc(prim['indices']).reshape(-1)
-    J = T.acc(prim['attributes']['JOINTS_0']).astype(int)
-    Wt = T.acc(prim['attributes']['WEIGHTS_0']).astype(np.float64)
+    at = prim['attributes']; ks = sorted(k for k in at if k.startswith('JOINTS_'))
+    Jall = np.concatenate([T.acc(at[k]).astype(int) for k in ks], 1); Wall = np.concatenate([T.acc(at['WEIGHTS_' + k[7:]]).astype(np.float64) for k in ks], 1)
+    top = np.argsort(-Wall, 1)[:, :4]
+    J = np.take_along_axis(Jall, top, 1); Wt = np.take_along_axis(Wall, top, 1)
+    Wt = Wt / np.maximum(Wt.sum(1, keepdims=True), 1e-9)
     nv = len(P)
     newP = np.zeros_like(P); newN = np.zeros_like(N)
     # vekter -> målbein
@@ -134,6 +148,11 @@ def fit(model, out, donor, weapon=None, sp=None, wscale=None):
     wA = B.add_acc(Wo.astype(np.float32), 'VEC4', 5126)
     iA = B.add_acc(IDX.astype(np.uint32), 'SCALAR', 5125, target=34963)
     img, mime = T.image_bytes(tj['textures'][tj['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']]['source'])
+    if tex_max:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(img)).convert('RGB'); im.thumbnail((tex_max, tex_max), Image.LANCZOS)
+        bio = io.BytesIO(); im.save(bio, 'JPEG', quality=90); img = bio.getvalue(); mime = 'image/jpeg'
     ibv = B.add_bytes(img)
     j = {'asset': {'version': '2.0', 'generator': 'fimbulnatt fit.py'}, 'scene': 0, 'scenes': [{'nodes': dj['scenes'][0]['nodes']}],
          'nodes': json.loads(json.dumps(dj['nodes'])), 'skins': [dict(dsk, inverseBindMatrices=ibm_acc)],

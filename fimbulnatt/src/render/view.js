@@ -539,7 +539,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want], g => { models[want] = g.scene; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want], g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -557,12 +557,14 @@ export function createView(canvas, models) {
       const fixScale = (b, g, k = 1) => { const s = new THREE.Vector3(); b.getWorldScale(s); g.scale.setScalar((1 / (s.x || 1)) * k); };
       const tcol = tc.clone().lerp(new THREE.Color(0xffffff), 0.35);
       const wk = sv.wpn || sv.prop, WR = wr, WL = wl;
+      // egne riggede kropper (Rodin) har andre akser i håndledd/hode/bryst enn Quaternius-skjelettet: fix-kvaternionen i GLB-en retter dem
+      const mount = (bone, obj) => { const f = bone.userData && bone.userData.fix; if (!f) { bone.add(obj); return obj; } const h = new THREE.Group(); h.quaternion.fromArray(f); bone.add(h); h.add(obj); return h; };
       if (ownBody && sv.paint) paintHero(sv, inner);
       if (ownBody && wk && wk !== 'none') {
         const left = wk === 'bow';
         const bone = left ? WL : WR;
         if (bone) {
-          const p = makeWeapon(wk, tcol); bone.add(p); fixScale(bone, p);
+          const p = makeWeapon(wk, tcol); const hd = mount(bone, p); fixScale(bone, hd);
           if (wk === 'bow') p.rotation.set(0, Math.PI / 2, 0); else if (wk === 'blade') p.rotation.set(Math.PI - 0.35, 0, 0); else if (wk === 'staff') p.rotation.set(Math.PI - 0.12, 0, 0); else p.rotation.set(0.1, 0, 0);
           rig.prop = p;
         }
@@ -575,11 +577,11 @@ export function createView(canvas, models) {
         const BONE = { helmet: 'Head', visor: 'Head', brim: 'Head', hood: 'Head', horns: 'Head', halo: 'Head', antenna: 'Head', pauldrons: 'Chest', backpack: 'Chest', tanks: 'Chest' };
         for (const gr of sv.gear) {
           if (gr.k === 'fist' || gr.k === 'claws') {
-            for (const nm of ['WristR', 'WristL']) { const bn = findNode(inner, nm); if (!bn) continue; const o = makeGear(gr.k, gr.c, sv.tint); bn.add(o); fixScale(bn, o); }
+            for (const nm of ['WristR', 'WristL']) { const bn = findNode(inner, nm); if (!bn) continue; const o = makeGear(gr.k, gr.c, sv.tint); const hd = mount(bn, o); fixScale(bn, hd); }
             continue;
           }
           const bn = findNode(inner, BONE[gr.k] || 'Chest'); if (!bn) continue;
-          const o = makeGear(gr.k, gr.c, sv.tint); bn.add(o); fixScale(bn, o, gr.s || 1);
+          const o = makeGear(gr.k, gr.c, sv.tint); const hd = mount(bn, o); fixScale(bn, hd, gr.s || 1);
           const off = GEAR_OFF[gr.k]; if (off) { o.position.set(off[0], off[1], off[2]); if (off[3] !== undefined) o.rotation.set(off[3], off[4] || 0, off[5] || 0); }
         }
       }

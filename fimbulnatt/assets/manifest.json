@@ -43,6 +43,21 @@
     "chaos": "models/chaos.glb",
     "redcoat": "models/redcoat.glb",
     "corsair": "models/corsair.glb",
+    "r_bandit": "models/r_bandit.glb",
+    "r_mult": "models/r_mult.glb",
+    "r_engi": "models/r_engi.glb",
+    "r_arti": "models/r_arti.glb",
+    "r_merc": "models/r_merc.glb",
+    "r_rex": "models/r_rex.glb",
+    "r_loader": "models/r_loader.glb",
+    "r_acrid": "models/r_acrid.glb",
+    "r_captain": "models/r_captain.glb",
+    "r_adventurer": "models/r_adventurer.glb",
+    "r_operative": "models/r_operative.glb",
+    "r_chaos": "models/r_chaos.glb",
+    "r_redcoat": "models/r_redcoat.glb",
+    "soldier": "models/soldier.glb",
+    "bounty": "models/bounty.glb",
     "nun": "models/nun.glb"
   }
 }

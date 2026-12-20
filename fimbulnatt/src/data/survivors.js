@@ -3,7 +3,7 @@
 // body: kroppsmodell (asa=sverd/rustning, eirik=skytter), prop: hva som holdes, tint: fargetone på modellen.
 export const SURVIVORS = {
   commando: {
-    id: 'commando', name: 'Commando', sub: 'Fallskjermsoldat', body: 'corsair', prop: 'gun', tint: '#9aa6ff', scale: 0.92, wpn: 'rifle', paint: {acc:'#3f6ad8',cloth:'#242c44'}, gear: [{k:'helmet',c:'#3a5cc0'},{k:'visor'},{k:'backpack',c:'#2c3a60'}],
+    id: 'commando', name: 'Commando', sub: 'Fallskjermsoldat', body: 'soldier', prop: 'gun', tint: '#9aa6ff', scale: 1.0, wpn: 'rifle', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'En allsidig soldat med to raske pistoler. Enkel å lære, vanskelig å mestre.',
     skills: [
@@ -15,7 +15,7 @@ export const SURVIVORS = {
     unlock: null,
   },
   huntress: {
-    id: 'huntress', name: 'Huntress', sub: 'Jeger i skyene', body: 'corsair', prop: 'bow', tint: '#ff9ac8', scale: 0.9, wpn: 'bow', paint: {acc:'#e0589c',cloth:'#38243c'}, gear: [{k:'hood',c:'#4a2c58'},{k:'antenna',c:'#e0589c'}],
+    id: 'huntress', name: 'Huntress', sub: 'Jeger i skyene', body: 'bounty', prop: 'bow', tint: '#ff9ac8', scale: 1.0, wpn: 'bow', gear: [],
     hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Rask og presis. Løper mens hun skyter, og svever kort gjennom lufta.',
     skills: [
@@ -27,7 +27,7 @@ export const SURVIVORS = {
     unlock: null,
   },
   bandit: {
-    id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'corsair', prop: 'gun', tint: '#c8a070', scale: 0.92, wpn: 'revolver', paint: {acc:'#b08850',cloth:'#3c3022'}, gear: [{k:'brim',c:'#3a2c20'}],
+    id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'r_bandit', prop: 'gun', tint: '#c8a070', scale: 1.0, wpn: 'revolver', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Slår hardt og forsvinner i røyk. Kritiske treff gir blødning.',
     skills: [
@@ -39,7 +39,7 @@ export const SURVIVORS = {
     unlock: { id: 'bandit', ror: 'Warrior: nå og fullfør tredje teleporterhendelse uten å dø', fn: 'Fullfør 3 teleporterhendelser i én kjøring uten å dø', t: 'tpRun3' },
   },
   mult: {
-    id: 'mult', name: 'MUL-T', sub: 'Tung lastrobot', body: 'corsair', prop: 'gun', tint: '#e8b040', scale: 1.06, wpn: 'cannon', bulk: 1.22, paint: {acc:'#e8a830',cloth:'#34363c'}, gear: [{k:'helmet',c:'#e8a830'},{k:'pauldrons',c:'#e8a830'},{k:'tanks',c:'#444a52'}],
+    id: 'mult', name: 'MUL-T', sub: 'Tung lastrobot', body: 'r_mult', prop: 'gun', tint: '#e8b040', scale: 1.0, wpn: 'cannon', gear: [],
     hp: 200, hpL: 60, dmg: 11, dmgL: 2.2, regen: 1, regenL: 0.2, speed: 7, armor: 12, jumps: 1,
     lore: 'Bygget for å løfte kasser, brukt til å knuse ting. Seig og kraftig.',
     skills: [
@@ -51,7 +51,7 @@ export const SURVIVORS = {
     unlock: { id: 'mult', ror: 'Verified: fullfør første teleporterhendelse 5 ganger', fn: 'Fullfør 5 teleporterhendelser totalt', t: 'tpTotal5' },
   },
   engi: {
-    id: 'engi', name: 'Engineer', sub: 'Feltingeniør', body: 'corsair', prop: 'gun', tint: '#f0c060', scale: 0.9, wpn: 'blaster', paint: {acc:'#e8b84a',cloth:'#3a3a2c'}, gear: [{k:'helmet',c:'#e8b84a'},{k:'visor'},{k:'backpack',c:'#4a4a3a'}],
+    id: 'engi', name: 'Engineer', sub: 'Feltingeniør', body: 'r_engi', prop: 'gun', tint: '#f0c060', scale: 1.0, wpn: 'blaster', gear: [],
     hp: 130, hpL: 39, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Bygger sin egen seier. Miner, skjold og en automatisk tårnkanon.',
     skills: [
@@ -63,7 +63,7 @@ export const SURVIVORS = {
     unlock: { id: 'engi', ror: 'Engineering Perfection: fullfør 30 baner', fn: 'Fullfør 30 baner totalt', t: 'stages30' },
   },
   arti: {
-    id: 'arti', name: 'Artificer', sub: 'Flytende magiker', body: 'nun', prop: 'bow', tint: '#a0e8ff', scale: 0.92, wpn: 'orb', paint: {cloth:'#5a78c0'}, gear: [{k:'halo'}],
+    id: 'arti', name: 'Artificer', sub: 'Flytende magiker', body: 'r_arti', prop: 'bow', tint: '#a0e8ff', scale: 1.0, wpn: 'orb', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1, hover: true,
     lore: 'Svever, brenner og fryser. Skjør, men dødelig på avstand.',
     skills: [
@@ -75,7 +75,7 @@ export const SURVIVORS = {
     unlock: { id: 'arti', ror: 'Pause.: befri overlevende fra tiden', fn: 'Nå Sky Meadow', t: 'reachSky' },
   },
   merc: {
-    id: 'merc', name: 'Mercenary', sub: 'Sverdmester', body: 'nun', prop: 'blade', tint: '#9ae0e0', scale: 0.94, wpn: 'blade', paint: {cloth:'#245a5a'}, gear: [{k:'hood',c:'#1c4a4a'},{k:'visor'}],
+    id: 'merc', name: 'Mercenary', sub: 'Sverdmester', body: 'r_merc', prop: 'blade', tint: '#9ae0e0', scale: 1.0, wpn: 'blade', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
     lore: 'Hurtigsveivende sverdkriger. Hopper mellom fiender og kappes mot tiden.',
     skills: [
@@ -87,7 +87,7 @@ export const SURVIVORS = {
     unlock: { id: 'merc', ror: 'True Respite: utrydd overlevende ved obelisken', fn: 'Åpen fra start (beholder Åsa)', t: 'free' },
   },
   rex: {
-    id: 'rex', name: 'REX', sub: 'Plantemaskin', body: 'corsair', prop: 'gun', tint: '#68b848', scale: 1.0, wpn: 'blaster', bulk: 1.15, paint: {acc:'#5ab040',cloth:'#2a3a22'}, gear: [{k:'horns',c:'#4a8a30'},{k:'pauldrons',c:'#3a7a2c'},{k:'backpack',c:'#2a4a22'}],
+    id: 'rex', name: 'REX', sub: 'Plantemaskin', body: 'r_rex', prop: 'gun', tint: '#68b848', scale: 1.0, wpn: 'blaster', gear: [],
     hp: 130, hpL: 39, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
     lore: 'Blomstrende robot som ofrer litt av seg selv for å drepe og helbrede.',
     skills: [
@@ -99,7 +99,7 @@ export const SURVIVORS = {
     unlock: { id: 'rex', ror: 'Power Plant: samle kraft fra planeten', fn: 'Fullfør 12 teleporterhendelser totalt', t: 'tpTotal12' },
   },
   loader: {
-    id: 'loader', name: 'Loader', sub: 'Mekanisk grappler', body: 'corsair', prop: 'none', tint: '#ffcf50', scale: 1.04, bulk: 1.2, paint: {acc:'#f0c040',cloth:'#38383e'}, gear: [{k:'helmet',c:'#f0c040'},{k:'pauldrons',c:'#f0c040'},{k:'fist',c:'#f0c040'}],
+    id: 'loader', name: 'Loader', sub: 'Mekanisk grappler', body: 'r_loader', prop: 'none', tint: '#ffcf50', scale: 1.0, gear: [],
     hp: 160, hpL: 48, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1, grapple: true,
     lore: 'Svinger seg mellom steder med en vinsj og slår som en lastebil.',
     skills: [
@@ -111,7 +111,7 @@ export const SURVIVORS = {
     unlock: { id: 'loader', ror: 'Guidance Offline: beseir vokteren i Siren\u2019s Call', fn: 'Fullfør Siren\u2019s Call', t: 'clearSiren' },
   },
   acrid: {
-    id: 'acrid', name: 'Acrid', sub: 'Giftig bestie', body: 'nun', prop: 'none', tint: '#78a828', scale: 1.04, bulk: 1.1, paint: {cloth:'#4c6a1c'}, gear: [{k:'horns',c:'#6a8a28'}],
+    id: 'acrid', name: 'Acrid', sub: 'Giftig bestie', body: 'r_acrid', prop: 'none', tint: '#78a828', scale: 1.0, gear: [],
     hp: 160, hpL: 48, dmg: 15, dmgL: 3, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1, claws: true,
     lore: 'Et glefsende dyr som sprer sykdom. Setter fiender i gift og lar det spre seg.',
     skills: [
@@ -123,7 +123,7 @@ export const SURVIVORS = {
     unlock: { id: 'acrid', ror: '...To Be Left Alone: stabiliser en celle i Void Fields', fn: 'Fullfør Void Fields', t: 'clearVoid' },
   },
   captain: {
-    id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'nun', prop: 'gun', tint: '#5a6ac8', scale: 0.96, wpn: 'rifle', paint: {cloth:'#26306a'}, gear: [{k:'brim',c:'#222a58'},{k:'pauldrons',c:'#3a4aa0'}],
+    id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'r_captain', prop: 'gun', tint: '#5a6ac8', scale: 1.0, wpn: 'rifle', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Befaler luftstøtte og elektriske våpen. Ser etter folk å hjelpe, og noen å sprenge.',
     skills: [
@@ -135,7 +135,7 @@ export const SURVIVORS = {
     unlock: { id: 'captain', ror: 'Washed Away: rømm fra månen', fn: 'Vinn en kjøring (beseir Commencement)', t: 'win' },
   },
   adventurer: {
-    id: 'adventurer', name: 'Stifinner', sub: 'Ruinjeger', body: 'corsair', prop: 'gun', tint: '#3fa7a0', scale: 0.92, wpn: 'revolver', paint: {acc:'#2f9a94',cloth:'#4a3826'}, gear: [{k:'brim',c:'#5a4630'},{k:'backpack',c:'#3a2c1c'}],
+    id: 'adventurer', name: 'Stifinner', sub: 'Ruinjeger', body: 'r_adventurer', prop: 'gun', tint: '#3fa7a0', scale: 1.0, wpn: 'revolver', gear: [],
     hp: 105, hpL: 31, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.4, armor: 0, jumps: 2,
     lore: 'Klatrer, hopper og skyter fra begge hender. Hun har gravd opp mer enn noen burde, og kommer alltid ut igjen.',
     skills: [
@@ -147,7 +147,7 @@ export const SURVIVORS = {
     unlock: { id: 'adventurer', ror: 'Fullfør ti baner i én profil', fn: 'Fullfør 10 baner totalt', t: 'stages10' },
   },
   operative: {
-    id: 'operative', name: 'Skygge', sub: 'Hettekledd agent', body: 'nun', prop: 'gun', tint: '#c03040', scale: 0.94, wpn: 'pistol', paint: {acc:'#c03040',cloth:'#16161e'}, gear: [{k:'hood',c:'#1c1c26'},{k:'visor'}],
+    id: 'operative', name: 'Skygge', sub: 'Hettekledd agent', body: 'r_operative', prop: 'gun', tint: '#c03040', scale: 1.0, wpn: 'pistol', gear: [],
     hp: 95, hpL: 28, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.6, armor: 0, jumps: 1,
     lore: 'Svart drakt, rød hette og en lyddempet maskinpistol. Hun er borte før du rekker å se henne.',
     skills: [
@@ -159,7 +159,7 @@ export const SURVIVORS = {
     unlock: { id: 'operative', ror: 'Fullfør tjue teleporterhendelser', fn: 'Fullfør 20 teleporterhendelser totalt', t: 'tpTotal20' },
   },
   chaos: {
-    id: 'chaos', name: 'Knall', sub: 'Kaosskytter', body: 'corsair', prop: 'gun', tint: '#5ab8f0', scale: 0.92, wpn: 'cannon', paint: {acc:'#3aa8e8',cloth:'#1e3048'}, gear: [{k:'visor'},{k:'antenna',c:'#3aa8e8'},{k:'backpack',c:'#243a58'}],
+    id: 'chaos', name: 'Knall', sub: 'Kaosskytter', body: 'r_chaos', prop: 'gun', tint: '#5ab8f0', scale: 1.0, wpn: 'cannon', gear: [],
     hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.2, armor: 0, jumps: 1,
     lore: 'Sprengstoffekspert med en tung trommelkanon og et lager av raketter. Planen er alltid å lage mest mulig bråk.',
     skills: [
@@ -171,7 +171,7 @@ export const SURVIVORS = {
     unlock: { id: 'chaos', ror: 'Fullfør fire ulike baner', fn: 'Fullfør fire ulike baner (teleporter)', t: 'cleared4' },
   },
   redcoat: {
-    id: 'redcoat', name: 'Rødfrakk', sub: 'Revolverkvinne', body: 'nun', prop: 'gun', tint: '#7a2a30', scale: 0.92, wpn: 'revolver', paint: {cloth:'#7a2230'}, gear: [{k:'brim',c:'#5a1c28'}],
+    id: 'redcoat', name: 'Rødfrakk', sub: 'Revolverkvinne', body: 'r_redcoat', prop: 'gun', tint: '#7a2a30', scale: 1.0, wpn: 'revolver', gear: [],
     hp: 105, hpL: 31, dmg: 13, dmgL: 2.6, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Rødt hår, mørk frakk og en revolver som ikke bommer. Hun skyter sjelden, men aldri forgjeves.',
     skills: [
