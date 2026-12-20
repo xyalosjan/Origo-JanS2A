@@ -97,7 +97,7 @@ export function tickExtras(G, dt) {
   for (let i = G.drones.length - 1; i >= 0; i--) { const d = G.drones[i]; if (d.life != null) { d.life -= dt; if (d.life <= 0) G.drones.splice(i, 1); } }
   if (p.dead) return;
   if (G.eqCd > 0) G.eqCd = Math.max(0, G.eqCd - dt);
-  for (const k of ['jadeT', 'critT', 'opusT', 'bsT']) if (G[k] > 0) { G[k] -= dt; if (G[k] <= 0) { G[k] = 0; recalc(G); } }
+  for (const k of ['jadeT', 'critT', 'opusT', 'bsT', 'hornT', 'adrT']) if (G[k] > 0) { G[k] -= dt; if (G[k] <= 0) { G[k] = 0; recalc(G); } }
   if (G.hotT > 0) { G.hotT -= dt; p.hp = Math.min(p.max, p.hp + p.max * 0.05 * dt); if (Math.random() < dt * 4) ev(G, { k: 'heal', x: p.x, z: p.z }); }
   if (G.metT > 0) {
     G.metT -= dt; G.metAcc += dt;
@@ -115,6 +115,11 @@ export function tickExtras(G, dt) {
     }
   }
   if (IT.urn) { G.urnT = (G.urnT || 0) + dt; if (G.urnT >= 0.5) { G.urnT = 0; if (nearestEnemy(G, p.x, p.z, 12)) { p.hp = Math.min(p.max, p.hp + IT.urn); ev(G, { k: 'heal', x: p.x, z: p.z }); } } }
+  if (IT.dommedagsur) { G.calmT = (G.calmT || 0) + dt; if (!G.calm && G.calmT >= 20) { G.calm = true; recalc(G); ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 3, col: '#ffcf5a', life: 0.5 }); } }
+  if (IT.sverdsvarm) {
+    G.swT = (G.swT || 0) + dt;
+    if (G.swT >= 6) { const t = nearestEnemy(G, p.x, p.z, 38); if (t) { G.swT = 0; for (let i = 0; i < 3; i++) { const o = { x: t.x, y: t.y, z: t.z }; G.later.push({ t: 0.12 * i, fn: G2 => { if (t.dead) return; ev(G2, { k: 'bolt', x: o.x, y: o.y, z: o.z, r: 1.4, col: '#bfe6ff' }); damageEnemy(G2, t, dmgBase(G2) * 4 * IT.sverdsvarm / 3, { noCrit: true, chain: true }); } }); } } else G.swT = 5.5; }
+  }
   if (IT.gesture && G.equip && G.eqCd <= 0 && nearestEnemy(G, p.x, p.z, 32)) useEquip(G, true);
   // baneendringer: storm (kun verten)
   const mv = G.mv;
@@ -143,6 +148,12 @@ export function onHit(G, e, d) {
     let n = 0; qr(G, e.x, e.z, 14, t => { if (n < 3 && t !== e && !t.dead) { n++; ev(G, { k: 'dshot', x: p.x, y: p.y + 2, z: p.z, tx: t.x, ty: t.y + t.h * 0.5, tz: t.z, col: '#d8d8d8' }); damageEnemy(G, t, bd * IT.meathook, { noCrit: true, chain: true, kb: -4, sx: p.x, sz: p.z }); } });
   }
   if (IT.brittle) { G.brAcc = (G.brAcc || 0) + 0.5 * IT.brittle * Math.pow(Math.max(1, G.credits > 0 ? 1 + G.stageNo * 0.5 : 1), 1); while (G.brAcc >= 1) { G.brAcc -= 1; G.silver += 1; } }
+  if (IT.giftpil && rnd(G) < 0.10 * IT.giftpil) { e.bleed = Math.max(e.bleed, 4 * G.mods.dur); e.bleedD = Math.max(e.bleedD, d * 0.3); }
+  if (IT.drageoye && rnd(G) < 0.20) { e.burn = Math.max(e.burn, 3 * G.mods.dur); e.burnD = Math.max(e.burnD, d * 0.2); }
+  if (IT.ekkokammer && rnd(G) < Math.min(0.5, 0.08 * IT.ekkokammer)) { ev(G, { k: 'ring', x: e.x, y: e.y + 1, z: e.z, r: 1.2, col: '#c8b0ff', life: 0.2 }); damageEnemy(G, e, d * 0.6, { noCrit: true, chain: true }); }
+  if (IT.stormhjerte && (G.shC = (G.shC || 0) + 1) % 5 === 0) {
+    let n = 0; qr(G, e.x, e.z, 10, t => { if (n < 4 && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, y: t.y, z: t.z, r: 1.5, col: '#8ad0ff' }); damageEnemy(G, t, bd * 1.5 * IT.stormhjerte, { noCrit: true, chain: true }); } });
+  }
   void d;
 }
 export function onKill(G, e) {
@@ -154,15 +165,21 @@ export function onKill(G, e) {
   if (IT.brainstalks && (e.elite || e.boss)) setFlag(G, 'bsT', 4 * IT.brainstalks);
   if (IT.topaz && G.shMax > 0) G.shield = Math.min(G.shMax, G.shield + p.max * 0.03 * IT.topaz);
   if (IT.deskplant && !e.boss && rnd(G) < 0.06 * IT.deskplant) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, y: e.y, v: 0.08, life: 40 });
+  if (IT.jaktrop) { const w = G.hornT > 0; G.hornT = 2; if (!w) recalc(G); }
+  if (IT.tidsglass && rnd(G) < 0.12) { for (const k in p.cd) p.cd[k] = 0; ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 2.2, col: '#ffe08a', life: 0.3 }); }
   if (e.elite && !e.boss && rnd(G) < 0.04 * (1 + G.mods.luck)) { giveEquip(G, randomEquip(G)); }
 }
 export function onHurt(G) {
   const IT = G.items, p = G.p;
   if (IT.delicate && !G.wBroke) { G.wBroke = true; recalc(G); ev(G, { k: 'banner', text: 'Klokka knuste', sub: 'Den repareres på neste bane' }); }
   if (IT.brittle) G.silver = Math.floor(G.silver * 0.9);
+  if (IT.adrenalin) { const w = G.adrT > 0; G.adrT = 3; if (!w) recalc(G); }
+  if (IT.dommedagsur) { G.calmT = 0; if (G.calm) { G.calm = false; recalc(G); } }
   if (IT.elixir && p.hp > 0 && p.hp < p.max * 0.25 && (G.elx || 0) < IT.elixir) { G.elx = (G.elx || 0) + 1; p.hp = Math.min(p.max, p.hp + p.max * 0.75); ev(G, { k: 'heal', x: p.x, z: p.z }); ev(G, { k: 'banner', text: 'Eliksiren ble drukket', sub: '+75 % liv' }); }
 }
 export function onOpen(G) {
+  const sp = G.items.gnisteslipp;
+  if (sp) { let k = 0; qr(G, G.p.x, G.p.z, 30, e => { if (k < 3 && !e.dead) { k++; ev(G, { k: 'bolt', x: e.x, y: e.y, z: e.z, r: 1.6, col: '#ffe86a' }); damageEnemy(G, e, dmgBase(G) * 3 * sp, { noCrit: true, chain: true }); } }); }
   const n = G.items.fireworks; if (!n) return;
   const p = G.p, t = []; qr(G, p.x, p.z, 45, e => { if (!e.dead) t.push(e); }); if (!t.length) return;
   const cnt = 2 + 2 * n;
@@ -172,6 +189,7 @@ export function onOpen(G) {
 export function stageReset(G) {
   G.later.length = 0; G.elx = 0; G.hotT = 0; G.metT = 0; G.stormT = null;
   if (G.wBroke) { G.wBroke = false; recalc(G); }
+  if (G.items.skjoldkrans) { recalc(G); G.shield = G.shMax; }
 }
 
 // ---------- baneendring (velges med banens egen rng: lik for alle) ----------

@@ -1,6 +1,6 @@
 import { START_UNLOCKED } from '../data/survivors.js';
 const KEY='fimbulnatt_v1';
-export const defaultMeta=()=>({v:2,dust:0,thread:0,smia:{},unlockedHeroes:START_UNLOCKED.slice(),sagas:{},stats:{runs:0,wins:0,kills:0,bestTime:0,bestGrade:0,tpDone:0,stages:0,cleared:{},reachedSky:false},grade:0,lastHero:'commando',diff:'rainstorm',pacts:{},settings:{vol:0.6,shake:true,dmgNums:true,sens:1,fov:75,invertY:false}});
+export const defaultMeta=()=>({v:2,dust:0,thread:0,smia:{},unlockedHeroes:START_UNLOCKED.slice(),sagas:{},stats:{runs:0,wins:0,kills:0,bestTime:0,bestGrade:0,tpDone:0,stages:0,cleared:{},reachedSky:false},grade:0,mode:'std',alts:{},log:{items:{},kills:{},bosses:{},stages:{}},lastHero:'commando',diff:'rainstorm',pacts:{},settings:{vol:0.6,shake:true,dmgNums:true,sens:1,fov:75,invertY:false}});
 // eldre lagringer: gamle helter blir til nærmeste nye overlevende
 function migrate(m){
   const map={asa:'merc',eirik:'commando'};
@@ -8,6 +8,8 @@ function migrate(m){
   if(map[m.lastHero])m.lastHero=map[m.lastHero];
   const d=defaultMeta();
   m.stats=Object.assign({},d.stats,m.stats||{});m.settings=Object.assign({},d.settings,m.settings||{});
+  m.log=m.log||{};for(const k of['items','kills','bosses','stages'])m.log[k]=m.log[k]||{};
+  m.mode=m.mode||'std';m.alts=m.alts||{};
   m.diff=m.diff||'rainstorm';m.v=2;return m;
 }
 let meta=defaultMeta();

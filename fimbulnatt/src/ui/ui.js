@@ -1,7 +1,9 @@
 // DOM-grensesnitt: meny, HUD (Risk of Rain 2-oppsett), kasseåpning, pause, slutt. Norsk bokmål.
-import { SMIA, SAGAS, ITEMS, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
+import { SMIA, SAGAS, ITEMS, ENEMIES, BOSSES, SHRINES, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
 import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
-import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF } from '../data/stages.js';
+import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF, STAGES } from '../data/stages.js';
+import { dateKey, dailyHero, dailyLabel } from '../game/meta2.js';
+import '../data/quests.js';
 import { icon, skillIcon } from './icons.js';
 import { fmtTime, fmt } from '../core/util.js';
 import { coeff } from '../game/sim.js';
@@ -23,6 +25,7 @@ export function createUI(root, H) {
     <div id="botl"><div id="lvl">Nivå 1</div><div id="hpbar"><div id="shfill"></div><div id="hpfill"></div><span id="hptxt"></span></div><div id="xpbar"><div id="xpfill"></div></div><div id="gold"></div></div>
     <div id="skills"></div>
     <div id="bossbox" class="hide"><div id="bossname"></div><div id="bossbar"><div id="bossfill"></div></div></div>
+    <canvas id="mm" width="300" height="300"></canvas>
     <div id="tarrow" class="hide">&#9650;</div>
     <div id="banner"><b></b><span></span></div>
     <div id="hurt"></div>
@@ -53,8 +56,9 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=30" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=31" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
   const PACT_ICON = { tykk: 'liv', rask: 'hurtighet', flokk: 'ulvetann', hard: 'sverd', fattig: 'kiste', eliter: 'krone', glass: 'skjoldbrudd', ondskap: 'surtsflaske', sjel: 'willowisp', slekt: 'fenrisband', kommando: 'kunnskapstavle' };
   let csTab = 'sk';
@@ -65,6 +69,9 @@ export function createUI(root, H) {
     const items = [
       ['solo', 'Enspiller', 'Begynn en solorunde.'],
       ['multi', 'Flerspiller', 'Opprett en lobby eller finn et spill å bli med i. Opptil fire spillere.'],
+      ['quests', 'Oppdrag', 'Fullfør oppdrag for datakjerner.'],
+      ['log', 'Loggbok', 'Alt du har funnet og møtt: gjenstander, monstre, bosser og baner.'],
+      ['lb', 'Topplister', 'Daglig utfordring, endeløs modus og raskeste seier.'],
       ['lab', 'Laboratoriet', `Bruk datakjerner på varige oppgraderinger. Du har ${fmt(meta.dust)}.`],
       ['help', 'Kontroller', 'Se hvilke taster som gjør hva.'],
       ['set', 'Innstillinger', 'Lyd, grafikk og kamera.'],
@@ -89,7 +96,7 @@ export function createUI(root, H) {
 
   // valg av overlevende (opts.lobby: bekreft til lobbyen i stedet for å starte)
   R.select = (meta, sel, opts) => {
-    opts = opts || {}; const sv = SURVIVORS[sel] || SURVIVORS.commando, has = id => meta.unlockedHeroes.includes(id), unlocked = has(sel);
+    opts = opts || {}; const mode = opts.lobby ? 'std' : (meta.mode || 'std'), dkey = dateKey(); if (mode === 'daily') sel = dailyHero(dkey); const sv = SURVIVORS[sel] || SURVIVORS.commando, has = id => meta.unlockedHeroes.includes(id), unlocked = mode === 'daily' || has(sel);
     const tiles = SURV_ORDER.map(id => { const x = SURVIVORS[id], ok = has(id); return `<button class="cs-tile ${id === sel ? 'sel' : ''} ${ok ? '' : 'lock'}" data-hero="${id}" title="${ok ? x.name : 'Låst'}" aria-label="${ok ? x.name : 'Låst overlevende'}">${portrait(x, !ok)}</button>`; }).join('');
     let card;
     if (!unlocked) card = `<div class="cs-lock">${LOCK}<p>${unlockText(sv.unlock)}</p></div>`;
@@ -99,8 +106,11 @@ export function createUI(root, H) {
     const pacts = Object.entries(PACTS).map(([k, d]) => { const ok = pactOpen(meta, k); return `<button class="cs-ic ${ok && meta.pacts && meta.pacts[k] ? 'sel' : ''} ${ok ? '' : 'lock'}" data-pact="${k}" data-t="${esc(ok ? d.name + ': ' + d.desc + ' (+' + d.heat * 10 + ' % datakjerner)' : 'Låst: ' + PACT_REQ[k].desc)}" aria-label="${d.name}">${ok ? icon(PACT_ICON[k] || 'sverd', '#e8edf2', 30) : LOCK}</button>`; }).join('');
     const opt = st => `<option value="${st.id}" ${meta.pickStage === st.id ? 'selected' : ''}>${st.name}</option>`;
     const maps = `<select class="sel" id="selMap" aria-label="Bane"><option value="" ${!meta.pickStage ? 'selected' : ''}>Tilfeldig løp</option>${[1, 2, 3, 4, 5, 6].map(n => `<optgroup label="Trinn ${n}">${MAIN_STAGES.filter(x => x.stage === n).map(opt).join('')}</optgroup>`).join('')}<optgroup label="Skjulte riker">${HIDDEN_STAGES.map(opt).join('')}</optgroup></select>`;
-    const right = `${opts.lobby ? '' : `<div class="cs-h blue">Vanskelighetsgrad</div><div class="cs-grid">${diffs}</div><div class="cs-sub">Bane</div>${maps}`}
-      <div class="cs-h purple">Artefakter</div><div class="cs-grid">${pacts}</div>`;
+    const MODES = [['std', 'Standard', 'Seks trinn og Mithrix til slutt.'], ['endless', 'Endeløs', 'Ingen siste boss. Baner gjentas og blir stadig vanskeligere til du dør. Poeng for hvert trinn.'], ['daily', 'Daglig', 'Samme overlevende, bane og frø for alle i dag. Fast vanskelighet og ingen artefakter. Poengene kommer på topplisten.']];
+    const modeBar = opts.lobby ? '' : `<div class="cs-h">Spillmodus</div><div class="cs-modes">${MODES.map(([k, n, d]) => `<button class="cs-mode ${mode === k ? 'sel' : ''}" data-mode="${k}" data-t="${esc(d)}">${n}</button>`).join('')}</div>`;
+    const daily = mode === 'daily' ? `<div class="cs-daily"><b>Dagens utfordring ${dailyLabel(dkey)}</b><div>Overlevende: ${sv.name}</div><div>Vanskelighet: Rainstorm</div><div>Artefakter: ingen</div><div>Beste i dag: ${meta.lb && meta.lb.daily && meta.lb.daily.date === dkey ? fmt(meta.lb.daily.score) + ' poeng' : 'ikke spilt'}</div></div>` : '';
+    const right = `${modeBar}${mode === 'daily' ? daily : ''}${opts.lobby || mode === 'daily' ? '' : `<div class="cs-h blue">Vanskelighetsgrad</div><div class="cs-grid">${diffs}</div><div class="cs-sub">Bane</div>${maps}`}
+      ${mode === 'daily' ? '' : `<div class="cs-h purple">Artefakter</div><div class="cs-grid">${pacts}</div>`}`;
     R.showScreen(`<div class="cs">
       <section class="cs-l"><h1>${opts.lobby ? 'Velg overlevende til lobbyen' : 'Velg overlevende'}</h1><div class="cs-tiles">${tiles}</div>
         <div class="cs-name">${unlocked ? sv.name : 'Låst overlevende'}${unlocked ? `<small>${sv.sub}</small>` : ''}</div>
@@ -108,11 +118,12 @@ export function createUI(root, H) {
         <div class="cs-card">${card}</div></section>
       <section class="cs-r">${right}<div class="cs-tip" id="csTip">Hold over et ikon for å se hva det gjør.</div></section>
       <button class="cs-back btn" id="bBack">Tilbake</button>
-      <button class="cs-go" id="bGo" ${unlocked ? '' : 'disabled'}>${unlocked ? (opts.lobby ? 'Bekreft' : 'Start') : 'Låst'}</button>
+      <button class="cs-go" id="bGo" ${unlocked ? '' : 'disabled'}>${unlocked ? (opts.lobby ? 'Bekreft' : mode === 'daily' ? 'Start dagens' : 'Start') : 'Låst'}</button>
     </div>`, 'selscreen');
     screen.querySelectorAll('[data-hero]').forEach(b => b.onclick = () => H.selectHero(b.dataset.hero));
     screen.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { csTab = b.dataset.tab; H.refresh(); });
     screen.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => H.setDiff(b.dataset.diff));
+    screen.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => H.setMode(b.dataset.mode));
     screen.querySelectorAll('[data-pact]').forEach(b => b.onclick = () => { if (!b.classList.contains('lock')) H.togglePact(b.dataset.pact); });
     const tip = $('#csTip'); screen.querySelectorAll('[data-t]').forEach(b => { const f = () => { tip.textContent = b.dataset.t; }; b.onmouseenter = f; b.onfocus = f; });
     const sm = $('#selMap'); if (sm) sm.onchange = e => H.setMap(e.target.value);
@@ -241,6 +252,54 @@ export function createUI(root, H) {
     $('#bBack').onclick = () => H.toTitle();
   };
 
+
+  // ---------- oppdrag ----------
+  R.quests = meta => {
+    const st = meta.stats || {}, rows = SAGAS.map(q => { const done = !!(meta.sagas && meta.sagas[q.id]) || q.test(st, meta), pr = q.prog ? q.prog(st, meta) : null; return { q, done, pr }; });
+    rows.sort((a, b) => (a.done - b.done) || (b.pr ? b.pr[0] / b.pr[1] : 0) - (a.pr ? a.pr[0] / a.pr[1] : 0));
+    const nd = rows.filter(r => r.done).length;
+    const html = rows.map(({ q, done, pr }) => `<div class="qrow ${done ? 'done' : ''}"><div class="qh"><b>${done ? '&#10003; ' : ''}${q.name}</b><span class="lv">+${fmt(q.reward)}</span></div><div class="qd">${q.desc}</div>${pr && !done ? `<div class="qbar"><i style="width:${Math.round(pr[0] / pr[1] * 100)}%"></i></div><div class="qn">${fmt(pr[0])} / ${fmt(pr[1])}</div>` : ''}</div>`).join('');
+    R.showScreen(`<div class="panel wide"><h2>Oppdrag</h2><div class="small">${nd} av ${SAGAS.length} fullført. Belønningen utbetales når en runde er over.</div><div class="qgrid">${html}</div><div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
+    $('#bBack').onclick = () => H.toTitle();
+  };
+
+  // ---------- loggbok ----------
+  let logTab = 'items';
+  R.log = (meta, tab) => {
+    logTab = tab || logTab; const lg = meta.log || {}, seen = (lg.items || {}), kl = lg.kills || {}, bl = lg.bosses || {}, sl = lg.stages || {};
+    const tabs = [['items', 'Gjenstander', Object.keys(seen).length, Object.keys(ITEMS).length], ['mobs', 'Monstre', Object.keys(kl).filter(k => ENEMIES[k]).length, Object.keys(ENEMIES).length], ['bosses', 'Bosser', Object.keys(bl).length, Object.keys(BOSSES).length], ['stages', 'Baner', Object.keys(sl).length, Object.keys(STAGES).length]];
+    let tiles = '', det = 'Hold over en rute for å se detaljer.';
+    const tile = (id, ok, inner, d) => `<button class="lg-t ${ok ? '' : 'un'}" data-d="${esc(d)}">${ok ? inner : '?'}</button>`;
+    if (logTab === 'items') {
+      tiles = Object.entries(ITEMS).sort((a, b) => a[1].rar - b[1].rar).map(([id, d]) => { const ok = !!seen[id]; return tile(id, ok, icon(id, RARITY[d.rar].col, 34), ok ? `${d.name} (${RARITY[d.rar].name}): ${d.desc} Funnet ${seen[id]} ganger.` : 'Ukjent gjenstand. Finn den for å låse opp oppføringen.'); }).join('');
+    } else if (logTab === 'mobs') {
+      tiles = Object.values(ENEMIES).map(d => { const ok = !!kl[d.id]; return tile(d.id, ok, `<span class="lg-nm" style="color:${d.col || '#ccc'}">${d.name}</span>`, ok ? `${d.name}: ${d.hp} liv, ${d.dmg} skade. ${d.tip || ''} Drept ${kl[d.id]} ganger.` : 'Ikke møtt ennå.'); }).join('');
+    } else if (logTab === 'bosses') {
+      tiles = Object.values(BOSSES).map(d => { const ok = !!bl[d.id]; return tile(d.id, ok, `<span class="lg-nm" style="color:${d.col || '#ccc'}">${d.name}</span>`, ok ? `${d.name}: ${d.hp} liv. Beseiret ${bl[d.id]} ganger.` : 'Ikke beseiret ennå.'); }).join('');
+    } else {
+      tiles = Object.values(STAGES).map(d => { const ok = !!sl[d.id]; return tile(d.id, ok, `<span class="lg-nm">${d.name}</span>`, ok ? `${d.name}: ${d.quote || d.desc || ''} Besøkt ${sl[d.id]} ganger.` : 'Ikke besøkt ennå.'); }).join('');
+    }
+    R.showScreen(`<div class="panel wide"><h2>Loggbok</h2><div class="lg-tabs">${tabs.map(([k, n, a, b]) => `<button class="${k === logTab ? 'on' : ''}" data-lt="${k}">${n} <small>${a}/${b}</small></button>`).join('')}</div>
+      <div class="lg-grid ${logTab}">${tiles}</div><div class="lg-det" id="lgDet">${det}</div><div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
+    screen.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => R.log(meta, b.dataset.lt));
+    const dt = $('#lgDet'); screen.querySelectorAll('.lg-t').forEach(b => { const f = () => { dt.textContent = b.dataset.d; }; b.onmouseenter = f; b.onfocus = f; b.onclick = f; });
+    $('#bBack').onclick = () => H.toTitle();
+  };
+
+  // ---------- topplister ----------
+  R.lb = (meta, st) => {
+    const tab = st.tab, rows = st.rows, mine = st.me, key = dateKey();
+    const tabs = [['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier']];
+    const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong></div>`;
+    const body = st.loading ? '<p class="small">Henter topplisten ...</p>' : st.err ? `<p class="small">${esc(st.err)}</p>` : rows.length ? rows.map(fmtRow).join('') : '<p class="small">Ingen resultater ennå. Spill en runde og bli den første.</p>';
+    R.showScreen(`<div class="panel"><h2>Topplister</h2><div class="lg-tabs">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-lb="${k}">${n}</button>`).join('')}</div>
+      <div class="lb-list">${body}</div>
+      <p class="small">${st.user ? 'Du er logget inn som ' + esc(st.user) + '. Resultatene dine deles automatisk.' : 'Logg inn med knappen øverst til høyre for å dele resultatene dine. Du kan se listen uten innlogging.'} Poengene er selvrapporterte og ikke bekreftet av en server.</p>
+      <div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
+    screen.querySelectorAll('[data-lb]').forEach(b => b.onclick = () => H.lb(b.dataset.lb));
+    $('#bBack').onclick = () => H.toTitle();
+  };
+
   // ---------- kasseåpning (rulett) ----------
   let cs = null; // aktiv kasseåpning
   R.caseReady = () => !cs || cs.ready;
@@ -325,7 +384,8 @@ export function createUI(root, H) {
   R.end = (G, gained, newBest) => {
     const r = G.result, win = r.win, un = (r.unlocked || []).map(id => SURVIVORS[id] && SURVIVORS[id].name).filter(Boolean);
     R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Du slapp unna' : 'Du døde'}</div>
-      <div class="sub">${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
+      <div class="sub">${r.daily ? 'Daglig utfordring ' + dailyLabel(r.daily) + '. ' : r.endless ? 'Endeløs modus. ' : ''}${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
+      ${r.score != null && (r.endless || r.daily) ? `<div class="gain">Poeng: ${fmt(r.score)}</div>` : ''}
       <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.stages}</b><span>Baner fullført</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div><div><b>${r.level}</b><span>Nivå</span></div></div>
       ${un.length ? `<div class="gain">Ny overlevende låst opp: ${un.join(', ')}</div>` : ''}
       ${(r.sagas || []).length ? `<div class="gain">Oppdrag fullført: ${r.sagas.join(', ')} (+${r.sagaDust} datakjerner)</div>` : ''}
@@ -349,10 +409,33 @@ export function createUI(root, H) {
     const box = $('#toasts'); box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 4200);
   };
+
+  // ---------- minikart ----------
+  const mmC = $('#mm'), mmX = mmC.getContext('2d');
+  function drawMini(G) {
+    const W = 300, c = W / 2, rad = 142, view = 70, k = rad / view, p = G.p, ax = G.aim ? G.aim.x : 0, az = G.aim ? G.aim.z : 1;
+    mmX.clearRect(0, 0, W, W);
+    mmX.save(); mmX.beginPath(); mmX.arc(c, c, rad + 6, 0, 6.2832); mmX.fillStyle = 'rgba(8,12,18,.62)'; mmX.fill(); mmX.lineWidth = 3; mmX.strokeStyle = 'rgba(214,224,236,.55)'; mmX.stroke(); mmX.clip();
+    const T = (x, z) => { const dx = x - p.x, dz = z - p.z; return [c + (-az * dx + ax * dz) * k, c - (ax * dx + az * dz) * k]; };
+    { const [ox, oy] = T(0, 0); mmX.beginPath(); mmX.arc(ox, oy, G.R * k, 0, 6.2832); mmX.strokeStyle = 'rgba(255,120,90,.55)'; mmX.lineWidth = 3; mmX.setLineDash([8, 6]); mmX.stroke(); mmX.setLineDash([]); }
+    mmX.strokeStyle = 'rgba(255,255,255,.12)'; mmX.lineWidth = 1; for (const r of [25, 50]) { mmX.beginPath(); mmX.arc(c, c, r * k, 0, 6.2832); mmX.stroke(); }
+    const dot = (x, z, col, r, sq) => { const [px, py] = T(x, z); if (px < -10 || py < -10 || px > W + 10 || py > W + 10) return; mmX.fillStyle = col; if (sq) mmX.fillRect(px - r, py - r, r * 2, r * 2); else { mmX.beginPath(); mmX.arc(px, py, r, 0, 6.2832); mmX.fill(); } };
+    for (const ch of G.chests) if (!ch.open) dot(ch.x, ch.z, ch.tier >= 2 ? '#ffd86a' : ch.tier === 1 ? '#7bd96a' : '#d8c7a0', 6, true);
+    for (const sh of G.shrines) if (!sh.used) dot(sh.x, sh.z, SHRINES[sh.kind] ? SHRINES[sh.kind].col : '#fff', 6);
+    for (const e of G.enemies) { if (e.dead) continue; const b = e.boss, el = e.elite; dot(e.x, e.z, b ? '#ff3030' : el ? '#ff9a3c' : '#c8483c', b ? 9 : el ? 6 : 3.4); }
+    for (const m of G.mates) dot(m.x, m.z, m.dead ? '#888' : '#7fd8ff', 6);
+    const tp = G.tp; if (tp && tp.state !== 'none') {
+      const [px, py] = T(tp.x, tp.z), dx = px - c, dy = py - c, d = Math.hypot(dx, dy), col = tp.state === 'idle' ? '#9ad0ff' : '#ffffff';
+      if (d < rad - 12) { mmX.fillStyle = col; mmX.beginPath(); mmX.moveTo(px, py - 11); mmX.lineTo(px + 8, py); mmX.lineTo(px, py + 11); mmX.lineTo(px - 8, py); mmX.closePath(); mmX.fill(); mmX.lineWidth = 2; mmX.strokeStyle = '#06101a'; mmX.stroke(); }
+      else { const ux = dx / d, uy = dy / d, bx = c + ux * (rad - 14), by = c + uy * (rad - 14); mmX.fillStyle = col; mmX.beginPath(); mmX.moveTo(bx + ux * 10, by + uy * 10); mmX.lineTo(bx - ux * 6 - uy * 8, by - uy * 6 + ux * 8); mmX.lineTo(bx - ux * 6 + uy * 8, by - uy * 6 - ux * 8); mmX.closePath(); mmX.fill(); }
+    }
+    mmX.restore();
+    mmX.fillStyle = '#ffffff'; mmX.beginPath(); mmX.moveTo(c, c - 12); mmX.lineTo(c + 8, c + 9); mmX.lineTo(c, c + 4); mmX.lineTo(c - 8, c + 9); mmX.closePath(); mmX.fill(); mmX.lineWidth = 2; mmX.strokeStyle = '#06101a'; mmX.stroke();
+  }
   let lastHud = 0;
   R.hud = (G, view) => {
     const now = performance.now(); if (now - lastHud < 50) return; lastHud = now;
-    const p = G.p, tp = G.tp;
+    const p = G.p, tp = G.tp; drawMini(G);
     $('#hpfill').style.width = Math.max(0, p.hp / p.max * 100) + '%'; $('#shfill').style.width = G.shMax > 0 ? Math.min(100, G.shield / p.max * 100) + '%' : '0%';
     $('#hptxt').textContent = Math.ceil(Math.max(0, p.hp)) + ' / ' + Math.ceil(p.max);
     $('#xpfill').style.width = (G.xp / G.xpNext * 100) + '%'; $('#lvl').textContent = 'Nivå ' + G.level;

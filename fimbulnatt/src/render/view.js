@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { animMat, animTime, ANIM_KIND } from './anim.js';
+import { analyzeLegs } from './legs.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -34,7 +35,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=30', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=31', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -259,6 +260,18 @@ export function createView(canvas, models) {
     }
   }
 
+  // automatisk benfinning: samme analyse brukes for instanserte monstre og elite/boss-kopier av samme modell
+  const legMemo = {};
+  function legInfo(key, kind) {
+    if (key in legMemo) return legMemo[key]; const src = models[key]; let info = null;
+    if (src && (kind === 1 || kind === 2)) { try { const g = mergedGeo(src); info = analyzeLegs(g.attributes.position.array, kind, key); } catch (err) { info = null; } }
+    return (legMemo[key] = info);
+  }
+  function addLegAttr(geo, info, relM) {
+    if (!info || geo.attributes.aLeg) return; const pa = geo.attributes.position, n = pa.count, P = new Float32Array(n * 3), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i); if (relM) v.applyMatrix4(relM); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+    geo.setAttribute('aLeg', new THREE.BufferAttribute(info.weights(P), 4));
+  }
   // ---------- fiender (instansiert) ----------
   // enemyer (instansiert)
   const etypes = {};
@@ -268,7 +281,7 @@ export function createView(canvas, models) {
     let geo = tp ? tp.geo : (src ? mergedGeo(src) : null); if (!geo) geo = fallbackGeo(d.col, 1.3);
     const emat = tp ? rimMat(tp.mat.clone(), 0xaed0ff, 0.35) : rimMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }));
     const ak = ANIM_KIND[d.model];
-    if (ak && src) { geo.computeBoundingBox(); geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array(520 * 4), 4).setUsage(THREE.DynamicDrawUsage)); animMat(emat, ak, geo.boundingBox, true); }
+    if (ak && src) { geo.computeBoundingBox(); geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array(520 * 4), 4).setUsage(THREE.DynamicDrawUsage)); const li = legInfo(d.model, ak); addLegAttr(geo, li, null); animMat(emat, ak, geo.boundingBox, true, null, li); }
     const mesh = new THREE.InstancedMesh(geo, emat, 520);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(520 * 3).fill(1), 3);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; scene.add(mesh); etypes[id] = { mesh, n: 0 };
@@ -281,7 +294,7 @@ export function createView(canvas, models) {
     else { o = new THREE.Mesh(fallbackGeo(e.boss ? '#5a2a50' : '#7a3a2a', 2.2), new THREE.MeshLambertMaterial({ vertexColors: true })); }
     o.traverse(m => { if (m.isMesh) m.castShadow = true; }); const g = new THREE.Group(); g.add(o); g.userData.inner = o;
     g.userData.anims = [];
-    { const ak = ANIM_KIND[key]; if (src && ak) { o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o), inv = new THREE.Matrix4().copy(o.matrixWorld).invert(); o.traverse(m => { if (m.isMesh) { animMat(m.material, ak, box, false, inv.clone().multiply(m.matrixWorld)); g.userData.anims.push(m.material.userData.uA); } }); } }
+    { const ak = ANIM_KIND[key]; if (src && ak) { o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o), inv = new THREE.Matrix4().copy(o.matrixWorld).invert(); o.traverse(m => { if (m.isMesh) { const rel = inv.clone().multiply(m.matrixWorld), li = legInfo(key, ak); addLegAttr(m.geometry, li, rel); animMat(m.material, ak, box, false, rel, li); g.userData.anims.push(m.material.userData.uA); } }); } }
     if (e.affix) {
       const ac = new THREE.Color(AFFIXES[e.affix].col); g.userData.aff = ac;
       o.traverse(m => { if (m.isMesh && m.material.color) m.material.color.lerp(ac, 0.28); });
@@ -329,10 +342,18 @@ export function createView(canvas, models) {
     scene.add(g); return g;
   }
   const shrineLight = new THREE.PointLight(0xffffff, 0, 24, 1.5); scene.add(shrineLight);
+  const SH_MODEL = { blod: 'sh_blood', lykke: 'sh_chance', kamp: 'sh_combat', berg: 'sh_mountain', utstyr: 'sh_barrel', maane: 'sh_lunar', skriver1: 'sh_printer', skriver2: 'sh_printer', kjel1: 'sh_cauldron', kjel2: 'sh_cauldron' };
   function makeShrine(s) {
     const g = new THREE.Group(), cc = new THREE.Color(SHRINES[s.kind].col);
     const dk = SHRINES[s.kind].drone;
-    if (dk && models['d' + dk]) {
+    const shm = SH_MODEL[s.kind] && models[SH_MODEL[s.kind]];
+    if (shm) {
+      const o = shm.clone(true); o.scale.setScalar(1.3);
+      o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.material = m.material.clone(); if (m.material.color) m.material.color.lerp(cc, 0.16); m.material.emissive = cc.clone(); if (m.material.map) m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.3; (g.userData.shm || (g.userData.shm = [])).push(m.material); } });
+      g.add(o);
+      const rg = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      rg.position.y = 0.06; g.add(rg);
+    } else if (dk && models['d' + dk]) {
       const o = models['d' + dk].clone(true); o.scale.setScalar(1.7); o.rotation.set(0.45, 0.6, 0.3); o.position.y = 0.15;
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.clone(); if (m.material.color) m.material.color.multiplyScalar(0.55); if (m.material.emissive) m.material.emissiveIntensity = 0.25; } });
       g.add(o);
@@ -341,7 +362,7 @@ export function createView(canvas, models) {
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.name.startsWith('gem') || m.name.startsWith('rune')) { m.material = m.material.clone(); m.material.color.copy(cc); m.material.emissive = cc.clone(); m.material.emissiveIntensity = 2.4; if (m.name.startsWith('gem')) g.userData.gem = m; } } });
       g.add(o);
     } else g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x6b7078 })));
-    const shp = SHRINES[s.kind].shape;
+    const shp = shm ? null : SHRINES[s.kind].shape;
     if (shp) {
       const em = new THREE.MeshStandardMaterial({ color: cc.clone().multiplyScalar(0.5), emissive: cc, emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.3 }), dk2 = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.6, metalness: 0.6 });
       const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -630,7 +651,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=30', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=31', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -652,11 +673,25 @@ export function createView(canvas, models) {
       st.pre.copy(b.quaternion); b.updateWorldMatrix(true, false); b.getWorldQuaternion(_hq); _hs.set(1, 0, 0).applyQuaternion(_hr).applyQuaternion(_hq.invert()); b.quaternion.multiply(_hq.setFromAxisAngle(_hs, K.hfix * w)); st.applied.copy(b.quaternion);
     }
   }
+  // senker skuldrene: dreier Shoulder-beina rundt heltens fremoverakse (venstre/høyre dreies motsatt vei) slik at armene henger mer naturlig
+  const _ri = new THREE.Quaternion(), _sq = new THREE.Quaternion(), _sa = new THREE.Vector3(), _sp = new THREE.Vector3(), _rp = new THREE.Vector3();
+  function shoulderFix(K, root) {
+    if (!K || !K.sfix || !K.sh) return;
+    root.getWorldQuaternion(_hr); root.getWorldPosition(_rp); const rinv = _ri.copy(_hr).invert();
+    for (const b of K.sh) {
+      let st = b.userData._sf;
+      if (st && b.quaternion.equals(st.applied)) b.quaternion.copy(st.pre); else if (!st) st = b.userData._sf = { pre: new THREE.Quaternion(), applied: new THREE.Quaternion() };
+      st.pre.copy(b.quaternion); b.updateWorldMatrix(true, false); b.getWorldPosition(_sp);
+      const side = _sp.sub(_rp).applyQuaternion(rinv).x >= 0 ? -1 : 1; // +x i helteromrisset = senk ved negativ vinkel
+      b.getWorldQuaternion(_sq); _sa.set(0, 0, 1).applyQuaternion(_hr).applyQuaternion(_sq.invert());
+      b.quaternion.multiply(_sq.setFromAxisAngle(_sa, K.sfix * side)); st.applied.copy(b.quaternion);
+    }
+  }
   function buildHeroRig(sv) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=30', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=31', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -703,7 +738,7 @@ export function createView(canvas, models) {
           const off = GEAR_OFF[gr.k]; if (off) { o.position.set(off[0], off[1], off[2]); if (off[3] !== undefined) o.rotation.set(off[3], off[4] || 0, off[5] || 0); }
         }
       }
-      rig.skin = { head: findNode(inner, 'Head'), neck: findNode(inner, 'Neck'), hfix: sv.headFix || 0, mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none', unarmed: sv.prop === 'none' };
+      rig.skin = { head: findNode(inner, 'Head'), neck: findNode(inner, 'Neck'), hfix: sv.headFix || 0, sfix: sv.shFix || 0, sh: (() => { const a = []; inner.traverse(o => { if (o.isBone && /^Shoulder\.?[LR]$/.test(o.name)) a.push(o); }); return a; })(), mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none', unarmed: sv.prop === 'none' };
       V.mixer = mixer;
     } else {
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 8), new THREE.MeshLambertMaterial({ color: sv.tint })); m.position.y = 0.8; hero.add(m);
@@ -762,7 +797,7 @@ export function createView(canvas, models) {
     const key = new THREE.DirectionalLight(0xfff0dc, 2.6); key.position.set(2.2, 3, 3.5); ps.add(key);
     const rim = new THREE.DirectionalLight(new THREE.Color(sv.tint).lerp(new THREE.Color(0xffffff), 0.4), 2.0); rim.position.set(-3, 2, -2); ps.add(rim);
     ps.add(h); h.rotation.y = 0.35;
-    const idle = K.melee ? (K.unarmed && K.act.Idle_Neutral ? 'Idle_Neutral' : 'Idle_Sword') : 'Idle_Gun'; if (K.act[idle]) K.act[idle].play(); K.mixer.update(0.3); headFix(K, h);
+    const idle = K.melee ? (K.unarmed && K.act.Idle_Neutral ? 'Idle_Neutral' : 'Idle_Sword') : 'Idle_Gun'; if (K.act[idle]) K.act[idle].play(); K.mixer.update(0.3); headFix(K, h); shoulderFix(K, h);
     h.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(h), hh = box.max.y - box.min.y;
     const hb = findNode(h, 'Head'), hp = new THREE.Vector3(); if (hb) hb.getWorldPosition(hp); else hp.set((box.min.x + box.max.x) / 2, box.max.y - hh * 0.1, (box.min.z + box.max.z) / 2);
     V.lastPortrait = { id, head: hp.toArray().map(v => +v.toFixed(2)), hh: +hh.toFixed(2) };
@@ -852,6 +887,7 @@ export function createView(canvas, models) {
     const atk = e.st === 'wind' || e.st === 'fuse' || e.st === 'burst' || e.st === 'cast' || e.st === 'charge' ? 1 : 0;
     e._at = (e._at || 0) + (atk - (e._at || 0)) * Math.min(1, dt * 12);
     e._rn = e._rn === undefined ? ((e.id * 0.6180339) % 1) : e._rn;
+    if (V.animForce) { e._cy = V.animForce.cy; e._mv = V.animForce.mv; }
   };
   V.render = function (G, dt, settings) {
     time += dt; animTime.value = time; const p = G.p; const labels = [];
@@ -920,7 +956,7 @@ export function createView(canvas, models) {
         if (want !== K.cur && K.act[want]) { const n = K.act[want], o = K.act[K.cur]; n.reset().setEffectiveWeight(1).play(); if (o) o.crossFadeTo(n, 0.14, false); K.cur = want; }
         const cur = K.act[K.cur]; if (cur) { if (K.cur === 'Run' || K.cur === 'Run_Shoot') cur.timeScale = clamp(sp / 6.2, 0.6, 2.1); else if (K.cur === 'Roll') cur.timeScale = 0.35; else cur.timeScale = 1; }
         if (K.fireT <= 0 && K.act[shootN] && K.act[shootN].isRunning() && !atk) K.act[shootN].fadeOut(0.12);
-        K.mixer.update(dt); headFix(K, hero);
+        K.mixer.update(dt); headFix(K, hero); shoulderFix(K, hero);
         if (rig.aimProp && rig.prop && rig.prop.parent) { // skytevåpen og bue peker alltid dit helten ser, uansett håndleddets vridning i animasjonen
           hero.updateMatrixWorld(true); rig.prop.parent.getWorldQuaternion(_qa); hero.getWorldQuaternion(_qb);
           _qb.multiply(_qc.setFromEuler(_ea.set(-clamp(V.pitch, -0.6, 0.8) * 0.8, 0, 0))); rig.prop.quaternion.copy(_qa.invert().multiply(_qb));
@@ -946,7 +982,7 @@ export function createView(canvas, models) {
         const want = g.hp <= 0 ? 'Death' : g.spd > 1.2 && g.gr ? 'Run' : idleN;
         if (want !== K.cur && K.act[want]) { const n = K.act[want], old = K.act[K.cur]; n.reset().setEffectiveWeight(1).play(); if (old) old.crossFadeTo(n, 0.14, false); K.cur = want; }
         const cur = K.act[K.cur]; if (cur) cur.timeScale = K.cur === 'Run' ? clamp(g.spd / 6.2, 0.6, 2.1) : 1;
-        K.mixer.update(dt); headFix(K, o);
+        K.mixer.update(dt); headFix(K, o); shoulderFix(K, o);
       }
       labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.hp <= 0 ? g.name + ' (nede)' : g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
     }
@@ -1058,7 +1094,7 @@ export function createView(canvas, models) {
       if (!g) { g = makeShrine(s); shrineObjs.set(s.id, g); } g.visible = true; g.position.set(s.x, sy, s.z); g.rotation.y = s.id * 1.3;
       const cc = g.userData.col, gem = g.userData.gem;
       if (gem) { if (gem.userData.y0 == null) gem.userData.y0 = gem.position.y; gem.position.y = gem.userData.y0 + Math.sin(time * 1.6 + s.id) * 0.12 - (s.used ? 0.3 : 0); gem.rotation.y = time * 1.4; gem.material.emissiveIntensity = s.used ? 0.15 : 2.4 + Math.sin(time * 3) * 0.5; if (s.used) gem.scale.setScalar(0.7); }
-      g.userData.prog.material.opacity = 0;
+      g.userData.prog.material.opacity = 0; if (g.userData.shm) for (const mt of g.userData.shm) mt.emissiveIntensity = s.used ? 0.04 : 0.3 + Math.sin(time * 2 + s.id) * 0.1;
       if (g.userData.spin) g.userData.spin.rotation.y = time * 1.5;
       if (!s.used) {
         vfx.sprite(s.x, sy + 2.9, s.z, 3.4 + Math.sin(time * 3 + s.id) * 0.4, cc.r * 0.7, cc.g * 0.7, cc.b * 0.7); vfx.sprite(s.x, sy + 0.4, s.z, 4.5, cc.r * 0.18, cc.g * 0.18, cc.b * 0.18);

@@ -29,7 +29,7 @@ export const SURVIVORS = {
   },
   bandit: {
     headFix: 0.4,
-    id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'r_bandit', prop: 'gun', tint: '#c8a070', scale: 1.0, wpn: 'revolver', gear: [],
+    id: 'bandit', shFix: 0.4, name: 'Bandit', sub: 'Snikende leiemorder', body: 'r_bandit', prop: 'gun', tint: '#c8a070', scale: 1.0, wpn: 'revolver', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Slår hardt og forsvinner i røyk. Kritiske treff gir blødning.',
     skills: [
@@ -65,7 +65,7 @@ export const SURVIVORS = {
     unlock: { id: 'engi', ror: 'Engineering Perfection: fullfør 30 baner', fn: 'Fullfør 30 baner totalt', t: 'stages30' },
   },
   arti: {
-    id: 'arti', name: 'Artificer', sub: 'Flytende magiker', body: 'r_arti', prop: 'bow', tint: '#a0e8ff', scale: 1.0, wpn: 'orb', gear: [],
+    id: 'arti', shFix: 0.4, name: 'Artificer', sub: 'Flytende magiker', body: 'r_arti', prop: 'bow', tint: '#a0e8ff', scale: 1.0, wpn: 'orb', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1, hover: true,
     lore: 'Svever, brenner og fryser. Skjør, men dødelig på avstand.',
     skills: [
@@ -126,7 +126,7 @@ export const SURVIVORS = {
   },
   captain: {
     headFix: 0.4,
-    id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'r_captain', prop: 'gun', tint: '#5a6ac8', scale: 1.0, wpn: 'rifle', gear: [],
+    id: 'captain', shFix: 0.4, name: 'Captain', sub: 'Orbital taktiker', body: 'r_captain', prop: 'gun', tint: '#5a6ac8', scale: 1.0, wpn: 'rifle', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Befaler luftstøtte og elektriske våpen. Ser etter folk å hjelpe, og noen å sprenge.',
     skills: [
@@ -162,7 +162,7 @@ export const SURVIVORS = {
     unlock: { id: 'operative', ror: 'Fullfør tjue teleporterhendelser', fn: 'Fullfør 20 teleporterhendelser totalt', t: 'tpTotal20' },
   },
   chaos: {
-    id: 'chaos', name: 'Knall', sub: 'Kaosskytter', body: 'r_chaos', prop: 'gun', tint: '#5ab8f0', scale: 1.0, wpn: 'cannon', gear: [],
+    id: 'chaos', shFix: 0.4, name: 'Knall', sub: 'Kaosskytter', body: 'r_chaos', prop: 'gun', tint: '#5ab8f0', scale: 1.0, wpn: 'cannon', gear: [],
     hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.2, armor: 0, jumps: 1,
     lore: 'Sprengstoffekspert med en tung trommelkanon og et lager av raketter. Planen er alltid å lage mest mulig bråk.',
     skills: [
@@ -171,10 +171,10 @@ export const SURVIVORS = {
       { n: 'Hoppsprett', d: 'Slå opp en sprettball og hopp unna.', k: 'leap', cd: 5, dist: 16, vy: 11, dmg: 1.5, r: 5 },
       { n: 'Totalt kaos', d: 'Slipp løs en regn av raketter mot et område. 300 % skade per sekund i 3 sekunder.', k: 'zone', cd: 12, dmg: 3, r: 8, dur: 3, tick: 0.25, aim: true, col: '#ff7ad0' },
     ],
-    unlock: { id: 'chaos', ror: 'Fullfør fire ulike baner', fn: 'Fullfør fire ulike baner (teleporter)', t: 'cleared4' },
+    unlock: { id: 'chaos', shFix: 0.4, ror: 'Fullfør fire ulike baner', fn: 'Fullfør fire ulike baner (teleporter)', t: 'cleared4' },
   },
   redcoat: {
-    id: 'redcoat', name: 'Rødfrakk', sub: 'Revolverkvinne', body: 'r_redcoat', prop: 'gun', tint: '#7a2a30', scale: 1.0, wpn: 'revolver', gear: [],
+    id: 'redcoat', shFix: 0.4, name: 'Rødfrakk', sub: 'Revolverkvinne', body: 'r_redcoat', prop: 'gun', tint: '#7a2a30', scale: 1.0, wpn: 'revolver', gear: [],
     hp: 105, hpL: 31, dmg: 13, dmgL: 2.6, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Rødt hår, mørk frakk og en revolver som ikke bommer. Hun skyter sjelden, men aldri forgjeves.',
     skills: [

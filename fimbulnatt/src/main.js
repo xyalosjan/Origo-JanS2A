@@ -8,6 +8,7 @@ import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
 import { SMIA, pactOpen, PACTS, SHRINES } from './data/defs.js';
 import { SURVIVORS } from './data/survivors.js';
+import { dateKey, dailyHero, dailySeed } from './game/meta2.js';
 import { STAGES, DIFFS } from './data/stages.js';
 import { createNet, cleanName, roomCode, MAX_PLAYERS } from './net/net.js';
 
@@ -22,7 +23,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=30')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=31')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -267,11 +268,12 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     menu(k) {
       sfx('ui');
       if (k === 'solo') openSelect({}); else if (k === 'multi') { scr = 'mp'; mpMsg = ''; view.menuShift = -3.0; render(); H.mpSearch(true); }
+      else if (k === 'quests') ui.quests(meta()); else if (k === 'log') ui.log(meta()); else if (k === 'lb') H.lb('daily');
       else if (k === 'lab') H.smia(); else if (k === 'help') H.help(); else if (k === 'set') H.settings(); else if (k === 'hub') location.href = 'index.html';
     },
     back() { sfx('ui'); if (scr === 'select' && selOpts.lobby && MP) { showLobby(); return; } if (scr === 'mp') { net.browse(false); net.reset(); } showTitle(); },
     go() {
-      if (!meta().unlockedHeroes.includes(selHero)) return;
+      if (!(selOpts.lobby ? false : meta().mode === 'daily') && !meta().unlockedHeroes.includes(selHero)) return;
       if (selOpts.lobby && MP) { const me = MP.players.find(p => p.id === myPid()); if (me) { me.hero = selHero; me.ready = false; } if (MP.role === 'host') bcast(); else net.send({ k: 'me', hero: selHero, ready: false }); showLobby(); return; }
       H.start();
     },
@@ -298,7 +300,32 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       MP.players.forEach(p => { p.ready = false; });
       initAudio(meta().settings.vol); startRun(MP.players[0].hero, { seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
     },
-    start() { if (!meta().unlockedHeroes.includes(selHero)) return; initAudio(meta().settings.vol); sfx('ui'); startRun(selHero); },
+    setMode(k) { const m = meta(); m.mode = k; saveMeta(); sfx('ui'); view.setHero(k === 'daily' ? dailyHero() : selHero); render(); },
+    start() {
+      const m = meta(), md = m.mode || 'std'; initAudio(m.settings.vol); sfx('ui');
+      if (md === 'daily') { const key = dateKey(); startRun(dailyHero(key), { seed: dailySeed(key), diff: 'rainstorm', map: '', daily: key }); return; }
+      if (!m.unlockedHeroes.includes(selHero)) return;
+      if (md === 'endless') { startRun(selHero, { seed: newRunSeed(), diff: m.diff, map: m.pickStage, endless: true }); return; }
+      startRun(selHero);
+    },
+    lb(tab) {
+      const st = { tab, rows: [], loading: true, user: window.S2A && S2A.username || '' }, tok = H._lbTok = (H._lbTok || 0) + 1, key = dateKey();
+      ui.lb(meta(), st);
+      const url = 'https://hxhuyolaviqrfpherhtg.supabase.co/rest/v1/saves?select=username,lb:fimbulnatt-%3Elb&limit=1000';
+      fetch(url, { headers: { apikey: 'sb_publishable_DnFbeQnYffXsDXEGNNgybQ_T_-o9Kja' } }).then(r => { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(list => {
+        if (tok !== H._lbTok || scr !== 'main') return;
+        const mine = meta().lb, me = st.user, all = (list || []).filter(o => o && o.lb);
+        if (mine && !all.some(o => o.username === me)) all.push({ username: me || 'Du', lb: mine });
+        const fm = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), rows = [];
+        for (const o of all) {
+          const l = o.lb, self = !!me && o.username === me || o.username === 'Du';
+          if (tab === 'daily' && l.daily && l.daily.date === key) rows.push({ name: o.username, hero: l.daily.hero, n: l.daily.score, v: l.daily.score.toLocaleString('nb-NO') + ' p', me: self });
+          else if (tab === 'endless' && l.endless && l.endless.score > 0) rows.push({ name: o.username, hero: l.endless.hero, n: l.endless.score, v: l.endless.score.toLocaleString('nb-NO') + ' p', me: self });
+          else if (tab === 'time' && l.bestTime > 0) rows.push({ name: o.username, hero: '', n: -l.bestTime, v: fm(l.bestTime), me: self });
+        }
+        rows.sort((a, b) => b.n - a.n); st.rows = rows.slice(0, 50); st.loading = false; ui.lb(meta(), st);
+      }).catch(() => { if (tok !== H._lbTok) return; st.loading = false; st.err = 'Fikk ikke kontakt med topplisten. Prøv igjen senere.'; ui.lb(meta(), st); });
+    },
     smia() { ui.smia(meta()); }, help() { ui.help(); },
     pacts() { ui.pacts(meta()); }, togglePact(id) { const m = meta(); if (!pactOpen(m, id)) return; m.pacts = m.pacts || {}; m.pacts[id] = !m.pacts[id]; saveMeta(); sfx('ui'); if (scr === 'select' || scr === 'lobby') render(); else ui.pacts(m); },
     settings(fromPause) { ui.settings(meta()); H._from = fromPause ? 'pause' : 'title'; },
@@ -317,7 +344,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (MP && MP.role === 'host' && G.coop && G.state === 'play' && [...G.coop.remotes.values()].some(r => r.alive)) { G.coop.overSent = true; net.reset(); view.setGhosts([]); mates.clear(); MP = null; }
       forfeit(G); finish();
     },
-    again() { if (MP) { toLobby(); return; } startRun(selHero); },
+    again() { if (MP) { toLobby(); return; } H.start(); },
   };
   const ui = createUI(document.getElementById('ui'), H);
   addEventListener('keydown', e => {
@@ -346,7 +373,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const m = meta(), mid = mo ? mo.map : m.pickStage, st = mid && STAGES[mid] ? STAGES[mid] : null;
     prevBest = m.stats.bestTime || 0;
     m.pacts = m.pacts || {}; for (const k in m.pacts) if (m.pacts[k] && !pactOpen(m, k)) m.pacts[k] = false;
-    G = newRun(mo ? mo.seed : (q.get('seed') ? +q.get('seed') : newRunSeed()), hero, m, { diff: mo ? mo.diff : m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1, pacts: MP ? (mo && mo.pacts) || {} : undefined, net: MP ? MP.role : null });
+    G = newRun(mo && mo.seed != null ? mo.seed : (q.get('seed') ? +q.get('seed') : newRunSeed()), hero, m, { diff: mo ? mo.diff : m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1, pacts: MP ? (mo && mo.pacts) || {} : (mo && mo.daily ? {} : undefined), noPacts: !!(mo && mo.daily), endless: !!(mo && mo.endless), daily: mo && mo.daily || 0, net: MP ? MP.role : null });
     if (MP) { const co = makeCoop(G, MP.role, { send: (m, o) => net.send(m, o), me: myPid }); if (MP.role === 'host') for (const pl of MP.players) if (!pl.host) co.addRemote(pl.id, pl.name); }
     window.__FN.G = G;
     view.menuOrbit(false); view.setHero(hero); view.buildWorld(G); view.menuShift = -3.0;

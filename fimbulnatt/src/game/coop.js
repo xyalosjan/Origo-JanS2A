@@ -179,7 +179,7 @@ export function makeCoop(G, role, io) {
       case 'hurt': { G.curSrc = d.src; const p = G.p; if (hurtPlayer(G, +d.d || 1, d.kind || 'contact')) { p.vx += +d.kx || 0; p.vz += +d.kz || 0; if (p.grounded) { p.vy = Math.max(p.vy, 4); p.grounded = false; } } break; }
       case 'stg': if (d.no === G.stageNo + 1) { C.deadIds.clear(); advanceStage(G); } break;
       case 'tpr': {
-        G.tpRun++; const st = G.meta.stats; st.tpDone = (st.tpDone || 0) + 1; st.cleared = st.cleared || {}; st.cleared[G.stage.id] = true;
+        G.tpRun++; const st = G.meta.stats; st.heroTp = st.heroTp || {}; st.heroTp[G.heroId] = (st.heroTp[G.heroId] || 0) + 1; st.tpDone = (st.tpDone || 0) + 1; st.cleared = st.cleared || {}; st.cleared[G.stage.id] = true;
         for (const id of checkUnlock(G.meta, { tpRun: G.tpRun, alive: true })) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
         G.pendingCases += Math.max(0, Math.min(20, d.cases | 0)); break;
       }

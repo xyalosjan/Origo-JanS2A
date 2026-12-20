@@ -1,3 +1,4 @@
+import { NEW_ITEMS } from './items2.js';
 // Alle spilldata for Fimbulnatt. Norske tekster samlet her og i ui/ui.js.
 
 // Fiender (RoR2-tall: liv og skade ved nivå 1, kostnad i direktørens poeng). model peker til GLB i assets.
@@ -5,7 +6,7 @@
 export const ENEMIES = {
   beetle: { id: 'beetle', name: 'Beetle', model: 'n_beetle', tex: 1, r: 0.7, spd: 4.0, hp: 80, dmg: 20, cost: 8, grp: 3, minStage: 1, w: 10, ai: 'chase', scale: 1.05, h: 1.4, col: '#4a5a52', melee: 2.0 },
   lemurian: { id: 'lemurian', name: 'Lemurian', model: 'n_lemurian', tex: 1, r: 0.7, spd: 4.2, hp: 140, dmg: 12, cost: 10, grp: 2, minStage: 1, w: 8, ai: 'charger', scale: 1, h: 1.9, col: '#4a4f58', melee: 2.0 },
-  wisp: { id: 'wisp', name: 'Lesser Wisp', model: 'n_wisp', tex: 1, r: 0.5, spd: 3.8, hp: 70, dmg: 8, cost: 9, grp: 3, minStage: 1, w: 8, ai: 'shooter', fly: true, scale: 1, h: 1.2, col: '#b8c8c4' },
+  wisp: { id: 'wisp', name: 'Lesser Wisp', model: 'n_wisp', tex: 1, r: 0.5, spd: 3.8, hp: 70, dmg: 8, cost: 9, grp: 3, minStage: 1, w: 8, ai: 'shooter', fly: true, scale: 1.35, h: 1.6, col: '#b8c8c4' },
   jellyfish: { id: 'jellyfish', name: 'Jellyfish', model: 'n_jellyfish', tex: 1, r: 0.55, spd: 3.4, hp: 85, dmg: 8, cost: 10, grp: 2, minStage: 2, w: 5, ai: 'bomber', scale: 1, h: 1.2, col: '#b5472f' },
   imp: { id: 'imp', name: 'Imp', model: 'n_imp', tex: 1, r: 0.5, spd: 4.6, hp: 110, dmg: 20, cost: 14, grp: 2, minStage: 2, w: 6, ai: 'chase', scale: 1, h: 1.8, col: '#2a2145', melee: 2.0 },
   vulture: { id: 'vulture', name: 'Alloy Vulture', model: 'n_vulture', tex: 1, r: 0.7, spd: 4.0, hp: 140, dmg: 12, cost: 22, grp: 1, minStage: 2, w: 4, ai: 'shooter', fly: true, cap: 4, scale: 1, h: 1.4, col: '#6d7a8c' },
@@ -13,7 +14,7 @@ export const ENEMIES = {
   golem: { id: 'golem', name: 'Stone Golem', model: 'n_golem', tex: 1, r: 1.2, spd: 2.8, hp: 480, dmg: 20, cost: 40, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 5, scale: 1, h: 3.0, col: '#5b6b45', melee: 2.6 },
   // ---- nye fiender: hver har egen atferd (se updateEnemies i sim.js) ----
   hermit: { id: 'hermit', name: 'Mortar Hermit', model: 'n_hermit', tex: 1, r: 1.0, spd: 2.8, hp: 300, dmg: 12, cost: 24, grp: 1, minStage: 2, w: 5, ai: 'mortar', cap: 4, scale: 1, h: 2.2, col: '#b5693a', tip: 'Lober granater i bue. Se etter sirklene på bakken og beveg deg.' },
-  diver: { id: 'diver', name: 'Blast Wasp', model: 'n_diver', tex: 1, r: 0.5, spd: 6.2, hp: 60, dmg: 14, cost: 14, grp: 3, minStage: 2, w: 6, ai: 'diver', fly: true, scale: 1, h: 1.2, col: '#e08a2a', tip: 'Stuper mot deg og sprenger seg. Hopp unna når sirkelen dukker opp.' },
+  diver: { id: 'diver', name: 'Blast Wasp', model: 'n_diver', tex: 1, r: 0.5, spd: 6.2, hp: 60, dmg: 14, cost: 14, grp: 3, minStage: 2, w: 6, ai: 'diver', fly: true, scale: 1.25, h: 1.5, col: '#e08a2a', tip: 'Stuper mot deg og sprenger seg. Hopp unna når sirkelen dukker opp.' },
   spitter: { id: 'spitter', name: 'Acid Spitter', model: 'n_spitter', tex: 1, r: 0.8, spd: 3.6, hp: 200, dmg: 10, cost: 22, grp: 2, minStage: 2, w: 5, ai: 'spitter', cap: 6, scale: 1, h: 1.5, col: '#6fb83a', tip: 'Spytter syre i to sirkler om gangen.' },
   templar: { id: 'templar', name: 'Clay Templar', model: 'n_templar', tex: 1, r: 1.2, spd: 3.0, hp: 650, dmg: 9, cost: 46, grp: 1, minStage: 3, w: 4, ai: 'guard', cap: 3, scale: 1, h: 3.0, col: '#a84a2a', melee: 2.6, tip: 'Skjoldet tar 65 % av skaden forfra. Gå rundt og skyt ham i ryggen.' },
   sniper: { id: 'sniper', name: 'Stalker Mantis', model: 'n_sniper', tex: 1, r: 0.6, spd: 3.4, hp: 110, dmg: 14, cost: 30, grp: 1, minStage: 3, w: 4, ai: 'sniper', cap: 3, scale: 1, h: 2.4, col: '#2a3a4a', tip: 'Laserlinjen viser skuddet. Gå ut av linjen før den smeller.' },
@@ -81,7 +82,7 @@ export const SAGAS = [
 ];
 export function claimSagas(meta) {
   meta.sagas = meta.sagas || {}; const got = []; let dust = 0;
-  for (const s of SAGAS) if (!meta.sagas[s.id] && s.test(meta.stats || {})) { meta.sagas[s.id] = 1; got.push(s.name); dust += s.reward; }
+  for (const s of SAGAS) if (!meta.sagas[s.id] && s.test(meta.stats || {}, meta)) { meta.sagas[s.id] = 1; got.push(s.name); dust += s.reward; }
   return { got, dust };
 }
 
@@ -186,6 +187,7 @@ export const ITEMS = {
   lightflux: { name: 'Light Flux Pauldron', rar: 4, desc: '+35 % angrepsfart og -40 % nedkjøling, men du tar 30 % mer skade', mod: (n, m) => { m.as += 0.35 * n; m.skillCd += 0.40 * n; m.dr -= 0.30 * n; } },
   gesture: { name: 'Gesture of the Drowned', rar: 4, desc: 'Utstyret lader 50 % raskere og utløses av seg selv når fiender er i nærheten' },
 };
+Object.assign(ITEMS, NEW_ITEMS);
 // ---------- utstyr (aktiv gjenstand, tast Q) ----------
 export const EQUIP = {
   blast: { name: 'Blast Shower', cd: 20, col: '#7fd8ff', desc: 'Fjerner alle fiendeprosjektiler og farer rundt deg og renser bremsing' },

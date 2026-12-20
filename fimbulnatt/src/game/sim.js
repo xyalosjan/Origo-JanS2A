@@ -7,6 +7,8 @@ import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
 import { H, T, setTerrain, liquidAt } from '../core/terrain.js';
+import { logSee, bump, bumpHero, submitScore, scoreOf } from './meta2.js';
+import '../data/quests.js';
 
 export const DT = 1 / 60;
 const CELL = 3;
@@ -23,7 +25,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
   meta.stats = meta.stats || {};
   const diffId = opts.diff || meta.diff || 'rainstorm';
   const G = {
-    seed, rng, hero, heroId: hero.id, diffId, diffVal: (DIFFS[diffId] || DIFFS.rainstorm).val, t: 0, stageT: 0, tick: 0, state: 'play', result: null,
+    seed, rng, hero, heroId: hero.id, endless: !!opts.endless, daily: opts.daily || 0, diffId, diffVal: (DIFFS[diffId] || DIFFS.rainstorm).val, t: 0, stageT: 0, tick: 0, state: 'play', result: null,
     p: {
       x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, hp: 1, max: 1, inv: 0, hurtT: 0, fx: 0, fz: 1, grounded: true, coyote: 0, jumps: 0, wj: 0, sprint: false, sprintOff: false, slide: 0, slideCd: 0,
       cd: { m1: 0, m2: 0, sh: 0, r: 0 }, stk: {}, rch: {}, shotQ: [], combo: 0, comboT: 0, chg: null, chan: null, dash: null, rush: null, hook: null, evis: null, slam: false, leap: null,
@@ -68,8 +70,8 @@ export function startStage(G, forced) {
   try { startStage0(G, forced); } finally { G.rng = mainRng; }
 }
 function startStage0(G, forced) {
-  const st = forced ? STAGES[forced] : (G.stageNo === 6 ? STAGES.commencement : pickStage(G, G.stageNo));
-  G.stage = st; G.stageT = 0; G.R = st.R;
+  const st = forced ? STAGES[forced] : ((G.stageNo === 6 && !G.endless) ? STAGES.commencement : pickStage(G, G.stageNo));
+  G.stage = st; logSee(G, 'stages', st.id); G.stageT = 0; G.R = st.R;
   pickModifier(G, st); stageReset(G);
   setTerrain(st, (G.seed + G.stageNo * 7919) >>> 0);
   G.trees = []; G.rocks = []; G.props = []; G.objs = []; G.pads = []; G.chests = []; G.shrines = []; G.solid = new Map();
@@ -264,7 +266,7 @@ export function rollItem(G, w, noLuck) {
   return 'jernring';
 }
 export function grantItem(G, id) {
-  G.items[id] = (G.items[id] || 0) + 1; G.itemLog.push({ id, t: G.t });
+  G.items[id] = (G.items[id] || 0) + 1; G.itemLog.push({ id, t: G.t }); logSee(G, 'items', id); bump(G, 'itemsTotal');
   if (ITEMS[id].on) ITEMS[id].on(G, G.items[id]);
   recalc(G);
   ev(G, { k: 'item', id, rar: ITEMS[id].rar }); ev(G, { k: 'sfx', n: ITEMS[id].rar >= 2 ? 'level' : 'chest' });
@@ -282,7 +284,7 @@ export function startCase(G, title, w, pk, lunar) {
   G.cards = cards; G.cardMode = 'item'; G.cardTitle = title; G.state = 'levelup';
 }
 function openChest(G, c) {
-  const Tt = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++;
+  const Tt = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++; bump(G, 'chests');
   ev(G, { k: 'chest', x: c.x, y: c.y, z: c.z, tier: c.tier });
   if (c.secret) { G.meta.stats.secrets = (G.meta.stats.secrets || 0) + 1; ev(G, { k: 'banner', text: 'Skjult skatt funnet', sub: 'Totalt ' + G.meta.stats.secrets }); }
   onOpen(G);
@@ -325,9 +327,12 @@ export function recalc(G, init) {
   G.mods.speed = Math.max(0.25, G.mods.speed);
   if (G.pacts.glass) { G.mods.dmg += 1.5; G.mods.hp = Math.max(0.15, G.mods.hp - 0.6); }
   if (G.items.scythe) G.mods.crit += 0.05 * G.items.scythe;
+  if (G.adrT > 0 && G.items.adrenalin) G.mods.as += 0.4 * G.items.adrenalin;
+  if (G.hornT > 0 && G.items.jaktrop) G.mods.speed *= 1 + 0.2 * G.items.jaktrop;
+  if (G.calm && G.items.dommedagsur) G.mods.dmg += 0.8 * G.items.dommedagsur;
   const nm = Math.round((hero.hp + hero.hpL * L) * G.mods.hp + (G.infuse || 0));
   if (nm !== G.p.max) { const d = nm - G.p.max; G.p.max = nm; if (!init && d > 0) G.p.hp += d; G.p.hp = Math.min(G.p.hp, G.p.max); }
-  G.shMax = (G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0) + (G.items.topaz ? Math.round(G.p.max * 0.08 * G.items.topaz) : 0) + (G.items.transcend ? Math.round(G.p.max * 1.5 * Math.min(2, G.items.transcend)) : 0);
+  G.shMax = (G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0) + (G.items.topaz ? Math.round(G.p.max * 0.08 * G.items.topaz) : 0) + (G.items.skjoldkrans ? Math.round(G.p.max * 0.06 * G.items.skjoldkrans) : 0) + (G.items.transcend ? Math.round(G.p.max * 1.5 * Math.min(2, G.items.transcend)) : 0);
   if (G.shield > G.shMax) G.shield = G.shMax;
 }
 
@@ -490,7 +495,7 @@ export function killEnemy(G, e, o) {
   const sm = G.mods.silver, IT = G.items, lk = 1 + G.mods.luck;
   const mv = G.mv || {}, xpv = def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1) * (mv.xp || 1);
   if (!rem) {
-    G.kills++;
+    G.kills++; logSee(G, 'kills', e.type); if (e.boss) { logSee(G, 'bosses', e.type); bump(G, 'bosses'); } else if (e.elite || e.affix) bump(G, 'elites');
     const gold = Math.max(1, Math.round(def.cost * 0.5 * co * (e.affix ? 4 : 1) * sm * (e.boss ? 0.5 : 1) * (mv.gold || 1)));
     G.silver += gold; ev(G, { k: 'gold', x: e.x, y: e.y + 1, z: e.z, v: gold });
     addXp(G, xpv);
@@ -577,12 +582,15 @@ export const netEnd = (G, res) => endRun(G, res === 'win' ? 'win' : 'lose');
 function endRun(G, res) {
   if (G.state === 'win' || G.state === 'lose') return;
   G.state = res;
-  const st = G.meta.stats; st.runs = (st.runs || 0) + 1; st.kills = (st.kills || 0) + G.kills;
-  if (res === 'win') st.wins = (st.wins || 0) + 1;
+  const st = G.meta.stats; st.runs = (st.runs || 0) + 1; st.kills = (st.kills || 0) + G.kills; bumpHero(G, 'heroRuns'); bump(G, 'shrines', G.shrines.filter(x => x.used).length); st.maxLevel = Math.max(st.maxLevel || 0, G.level);
+  if (res === 'win') { st.wins = (st.wins || 0) + 1; bumpHero(G, 'heroWins'); const wd = st.winsDiff || (st.winsDiff = {}); wd[G.diffId] = (wd[G.diffId] || 0) + 1; }
+  if (G.endless) { st.endlessRuns = (st.endlessRuns || 0) + 1; st.endlessBest = Math.max(st.endlessBest || 0, G.stagesDone); }
+  if (G.daily) { st.dailyRuns = (st.dailyRuns || 0) + 1; if (res === 'win') st.dailyWins = (st.dailyWins || 0) + 1; }
+  const lbScore = G.net ? 0 : submitScore(G.meta, G, res);
   st.bestTime = Math.max(st.bestTime || 0, Math.floor(G.t));
   const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: res === 'win' || true });
   for (const id of got) G.newUnlocks.push(id);
-  G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm };
+  G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm, endless: G.endless, daily: G.daily, score: lbScore };
   const m = G.t / 60;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
   G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + G.silver / 90 + G.stagesDone * 25 + (res === 'win' ? 120 : 0)) * (1 + 0.1 * G.heat));
@@ -602,7 +610,7 @@ export function spawnEnemy(G, def, x, z, opt) {
   const gy = H(x, z);
   const e = {
     id: G.nextId++, type: def.id, name: def.name, def, model: def.model || def.id, x, z, y: gy + (def.fly ? 3.2 : 0), gy, vx: 0, vz: 0, kx: 0, kz: 0,
-    hp, max: hp, r: def.r, spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6) * (mv.spd || 1) * DF.spd, dmg: def.dmg * ds * (mv.dmg || 1),
+    hp, max: hp, r: def.r, hr: Math.max(def.r, def.fly ? 1.0 : (def.h < 2.2 ? 0.8 : 0)), spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6) * (mv.spd || 1) * DF.spd, dmg: def.dmg * ds * (mv.dmg || 1),
     h: def.h || 1.8, cd: 0.8 + G.rng() * 1.5, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0,
     scale: def.scale || 1, elite: !!opt.elite, boss: !!opt.boss, tpBoss: !!opt.tpBoss, big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0, lvl,
   };
@@ -672,7 +680,7 @@ function updateTp(G, dt) {
     if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
       tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E for å dra videre'); ev(G, { k: 'sfx', n: 'varde' });
       for (const e of G.enemies) { e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
-      G.tpRun++; G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
+      G.tpRun++; bumpHero(G, 'heroTp'); G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
       const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
       if (G.coop) G.coop.tpReady(G, G.bossCase);
       if (G.bossCase > 0) { G.pendingCases += G.bossCase; G.bossCase = 0; }
@@ -1165,7 +1173,7 @@ function computeAim(G, inp) {
   for (let n = 0; n < 150; n++, t += 0.75) {
     const x = c.ox + dx * t, y = c.oy + dy * t, z = c.oz + dz * t;
     if (Math.hypot(x, z) > G.R + 6) { hit = { x, y, z }; break; }
-    qr(G, x, z, 2.6, e => { if (!found && !e.dead && y > e.y - (e.def.fly ? e.h * 0.6 : 0.2) && y < e.y + e.h + 0.2 && (e.x - x) ** 2 + (e.z - z) ** 2 < (e.r + 0.2) ** 2) found = e; });
+    qr(G, x, z, 2.6, e => { if (!found && !e.dead && y > e.y - (e.def.fly ? e.h : 0.2) && y < e.y + e.h * (e.def.fly ? 1.4 : 1) + 0.2 && (e.x - x) ** 2 + (e.z - z) ** 2 < ((e.hr || e.r) + 0.2) ** 2) found = e; });
     if (found) { hit = { x, y: Math.min(y, found.y + found.h * 0.8), z }; break; }
     if (y < H(x, z)) { hit = { x, y, z }; break; }
     const l2 = G.solid.get(cellKey(x, z)); let st = false;
@@ -1393,7 +1401,7 @@ function doSkill(G, slot, sk, mult) {
       for (let t = 1; t < 100; t += 0.9) {
         ex = m.x + dir.x * t; ey = m.y + dir.y * t; ez = m.z + dir.z * t;
         if (ey < H(ex, ez)) break; let stop = false;
-        qr(G, ex, ez, (sk.width || 1.2) + 2, e => { if (e.dead || hits.has(e.id) || stop) return; if (ey > e.y - 0.5 && ey < e.y + e.h + 0.4 && (e.x - ex) ** 2 + (e.z - ez) ** 2 < (e.r + (sk.width || 1.2) * 0.5) ** 2) { hits.add(e.id); damageEnemy(G, e, dm, { kb: 6, sx: m.x, sz: m.z, resetSkill: sk.reset }); if (!sk.pierce) stop = true; } });
+        qr(G, ex, ez, (sk.width || 1.2) + 2, e => { if (e.dead || hits.has(e.id) || stop) return; if (ey > e.y - (e.def.fly ? e.h : 0.5) && ey < e.y + e.h * (e.def.fly ? 1.4 : 1) + 0.4 && (e.x - ex) ** 2 + (e.z - ez) ** 2 < ((e.hr || e.r) + (sk.width || 1.2) * 0.5) ** 2) { hits.add(e.id); damageEnemy(G, e, dm, { kb: 6, sx: m.x, sz: m.z, resetSkill: sk.reset }); if (!sk.pierce) stop = true; } });
         if (stop) break;
       }
       ev(G, { k: 'beam', x1: m.x, y1: m.y, z1: m.z, x2: ex, y2: ey, z2: ez, col: sk.col });
@@ -1403,7 +1411,7 @@ function doSkill(G, slot, sk, mult) {
       const dir = aimDir3(G), m = muzzle(G); let hit = null;
       for (let t = 1.5; t < sk.dist; t += 0.7) {
         const x = m.x + dir.x * t, y = m.y + dir.y * t, z = m.z + dir.z * t; let en = null;
-        qr(G, x, z, 2.6, e => { if (!en && !e.dead && y > e.y - 0.3 && y < e.y + e.h + 0.3 && (e.x - x) ** 2 + (e.z - z) ** 2 < (e.r + 0.4) ** 2) en = e; });
+        qr(G, x, z, 2.6, e => { if (!en && !e.dead && y > e.y - (e.def.fly ? e.h : 0.3) && y < e.y + e.h * (e.def.fly ? 1.4 : 1) + 0.3 && (e.x - x) ** 2 + (e.z - z) ** 2 < ((e.hr || e.r) + 0.4) ** 2) en = e; });
         if (en) { hit = { e: en, x, y, z }; break; }
         let wall = y < H(x, z); const l2 = G.solid.get(cellKey(x, z)); if (l2) for (const s of l2) if (y < s.top && y > s.y0 && inFoot(s, x, z, 0.1)) wall = true;
         if (wall) { hit = { x, y, z }; break; }
@@ -1461,7 +1469,7 @@ function updateProjs(G, dt) {
       if (dead) break;
       query(G, b.x, b.z, b.r + 2.8, e => {
         if (dead || e.dead || b.hit.indexOf(e.id) >= 0) return;
-        if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.r + b.r) ** 2 && b.y > e.y - (e.def.fly ? e.h * 0.6 : 0.3) - b.r && b.y < e.y + e.h + b.r) {
+        if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < ((e.hr || e.r) + b.r) ** 2 && b.y > e.y - (e.def.fly ? e.h : 0.3) - b.r && b.y < e.y + e.h * (e.def.fly ? 1.4 : 1) + b.r) {
           if (b.aoe) { dead = true; impact = true; return; }
           damageEnemy(G, e, b.dmg, Object.assign({ sx: b.x - b.vx * 0.05, sz: b.z - b.vz * 0.05 }, b.opts));
           b.hit.push(e.id);
@@ -1569,7 +1577,7 @@ function updateWorld(G, inp, dt) {
   for (const c of G.chests) if (!c.open) cand('chest', c, 3.4, CHEST_TIERS[c.tier].name, chestCost(G, c));
   for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name, shrineCost(G, s));
   const tp = G.tp;
-  if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, G.stageNo === 5 ? 'Gå inn i portalen til Commencement' : G.stage.hidden ? 'Forlat riket' : 'Neste bane', 0);
+  if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, (G.stageNo === 5 && !G.endless) ? 'Gå inn i portalen til Commencement' : G.stage.hidden ? 'Forlat riket' : 'Neste bane', 0);
   if (best) best.afford = G.silver >= best.cost;
   G.prompt = best;
   if (best && best.kind === 'revive') {
@@ -1635,6 +1643,7 @@ export function shrineGlobal(G, s) {
 
 // ---------- hovedsteg ----------
 export function advanceStage(G) {
+  bump(G, 'shrines', G.shrines.filter(x => x.used).length);
   G.stagesDone++; G.meta.stats.stages = (G.meta.stats.stages || 0) + 1; G.stageNo++;
   if (G.stageNo === 5) G.meta.stats.reachedSky = true;
   const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
