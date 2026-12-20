@@ -184,3 +184,5 @@ canvas#ov{pointer-events:none;z-index:2}
 @media(max-width:700px){#screen.titlescreen{background:rgba(4,6,10,.9)}#botl{width:44vw;bottom:12px}#topr{min-width:0}#dbar{width:120px}#timer{font-size:22px}#obj{font-size:12px;max-width:150px}#ilist{top:78px;max-width:60vw}#toasts{bottom:auto;top:130px;flex-direction:column}.sv{font-size:10px}}
 
 #lockhint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:6;pointer-events:none;background:rgba(0,0,0,.65);color:#ffd86a;border:1px solid rgba(255,216,106,.5);border-radius:8px;padding:8px 16px;font:700 14px var(--font)}
+
+.pact.locked{opacity:.55;cursor:default;border-style:dashed}.pact.locked b{color:var(--dim)}

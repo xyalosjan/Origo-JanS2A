@@ -1,5 +1,5 @@
 // DOM-grensesnitt: meny, HUD (Risk of Rain 2-oppsett), kasseåpning, pause, slutt. Norsk bokmål.
-import { SMIA, SAGAS, ITEMS, RARITY, PACTS } from '../data/defs.js';
+import { SMIA, SAGAS, ITEMS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
 import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
 import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF } from '../data/stages.js';
 import { icon, skillIcon } from './icons.js';
@@ -71,7 +71,7 @@ export function createUI(root, H) {
       <h3>Vanskelighetsgrad</h3><div class="chips">${diffs}</div><div class="small">${DIFFS[meta.diff].desc}</div>
       <h3>Bane</h3><div class="chips">${maps}</div>
       <div class="row"><button class="btn big" id="bStart" ${unlocked ? '' : 'disabled'}>Start</button></div>
-      <div class="row"><button class="btn" id="bPakt">Artefakter${heatOf(meta) ? ' (+' + heatOf(meta) * 20 + ' %)' : ''}</button><button class="btn" id="bSmia">Laboratoriet (${fmt(meta.dust)})</button><button class="btn" id="bSet">Innstillinger</button><button class="btn" id="bHelp">Kontroller</button></div>
+      <div class="row"><button class="btn" id="bPakt">Artefakter${heatOf(meta) ? ' (+' + heatOf(meta) * 10 + ' %)' : ''}</button><button class="btn" id="bSmia">Laboratoriet (${fmt(meta.dust)})</button><button class="btn" id="bSet">Innstillinger</button><button class="btn" id="bHelp">Kontroller</button></div>
       <div class="small">Runder: ${s.runs} &middot; Seire: ${s.wins} &middot; Teleportere: ${s.tpDone || 0} &middot; Beste tid: ${fmtTime(s.bestTime)} &middot; <a href="index.html">Tilbake til spillhuben</a></div>
     </div>`, 'titlescreen');
     screen.querySelectorAll('[data-hero]').forEach(b => b.onclick = () => H.selectHero(b.dataset.hero));
@@ -80,11 +80,13 @@ export function createUI(root, H) {
     const bm = $('#bMaps'); if (bm) bm.onclick = () => H.showMaps();
     $('#bStart').onclick = () => H.start(); $('#bPakt').onclick = () => H.pacts(); $('#bSmia').onclick = () => H.smia(); $('#bSet').onclick = () => H.settings(); $('#bHelp').onclick = () => H.help();
   };
-  const heatOf = meta => Object.keys(meta.pacts || {}).reduce((a, k) => a + ((meta.pacts[k] && PACTS[k]) ? PACTS[k].heat : 0), 0);
+  const heatOf = meta => Object.keys(meta.pacts || {}).reduce((a, k) => a + ((meta.pacts[k] && PACTS[k] && pactOpen(meta, k)) ? PACTS[k].heat : 0), 0);
   R.pacts = meta => {
-    const rows = Object.entries(PACTS).map(([k, d]) => `<button class="pact ${meta.pacts && meta.pacts[k] ? 'on' : ''}" data-p="${k}"><b>${d.name}</b><span>${d.desc}</span><i>+${d.heat * 20} %</i></button>`).join('');
+    const rows = Object.entries(PACTS).map(([k, d]) => pactOpen(meta, k)
+      ? `<button class="pact ${meta.pacts && meta.pacts[k] ? 'on' : ''}" data-p="${k}"><b>${d.name}</b><span>${d.desc}</span><i>+${d.heat * 10} %</i></button>`
+      : `<div class="pact locked"><b>Låst</b><span>${d.name}: ${PACT_REQ[k].desc}</span></div>`).join('');
     const h = heatOf(meta);
-    R.showScreen(`<div class="panel"><h2>Artefakter</h2><div class="small">Hvert artefakt gjør runden vanskeligere og gir mer datakjerner. Nå: <b>+${h * 20} % datakjerner</b></div><div class="pacts">${rows}</div>
+    R.showScreen(`<div class="panel"><h2>Artefakter</h2><div class="small">Hvert artefakt gjør runden vanskeligere og gir mer datakjerner. Nå: <b>+${h * 10} % datakjerner</b></div><div class="pacts">${rows}</div>
       <div class="row"><button class="btn big" id="bBack">Tilbake</button></div></div>`);
     screen.querySelectorAll('[data-p]').forEach(b => b.onclick = () => H.togglePact(b.dataset.p));
     $('#bBack').onclick = () => H.toTitle();
@@ -134,7 +136,7 @@ export function createUI(root, H) {
       return `<div class="srow"><div><b>${d.name}</b> <span class="lv">${l}/${d.max}</span><div class="small">${d.desc}</div></div>
         <button class="btn" data-id="${id}" ${max || meta.dust < cost ? 'disabled' : ''}>${max ? 'Maks' : cost + ' datakjerner'}</button></div>`;
     }).join('');
-    const sg = SAGAS.map(s => `<div class="saga ${s.test(meta.stats) ? 'done' : ''}">${s.test(meta.stats) ? '&#10003; ' : ''}<b>${s.name}</b>: ${s.desc}</div>`).join('');
+    const sg = SAGAS.map(s => `<div class="saga ${s.test(meta.stats) ? 'done' : ''}">${s.test(meta.stats) ? '&#10003; ' : ''}<b>${s.name}</b>: ${s.desc} <span class="lv">+${s.reward}</span></div>`).join('');
     R.showScreen(`<div class="panel"><h2>Laboratoriet</h2><div class="small">Datakjerner: <b>${fmt(meta.dust)}</b></div>${rows}<h3>Oppdrag</h3>${sg}
       <div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
     screen.querySelectorAll('[data-id]').forEach(b => b.onclick = () => H.buy(b.dataset.id));
@@ -228,6 +230,7 @@ export function createUI(root, H) {
       <div class="sub">${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
       <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.stages}</b><span>Baner fullført</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div><div><b>${r.level}</b><span>Nivå</span></div></div>
       ${un.length ? `<div class="gain">Ny overlevende låst opp: ${un.join(', ')}</div>` : ''}
+      ${(r.sagas || []).length ? `<div class="gain">Oppdrag fullført: ${r.sagas.join(', ')} (+${r.sagaDust} datakjerner)</div>` : ''}
       <div class="gain">+${gained} datakjerner${newBest ? ' &middot; ny rekordtid' : ''}</div>
       <div class="row"><button class="btn big" id="bAgain">Ny runde</button><button class="btn" id="bHub">Hovedmeny</button></div></div>`);
     $('#bAgain').onclick = () => H.again(); $('#bHub').onclick = () => H.toTitle();

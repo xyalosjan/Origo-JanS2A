@@ -4,7 +4,7 @@ import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.
 import { newRun, step, pickCard, forfeit, DT, newRunSeed, recalc, grantItem, startCase } from './game/sim.js';
 import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
-import { SMIA } from './data/defs.js';
+import { SMIA, pactOpen, PACTS } from './data/defs.js';
 import { SURVIVORS } from './data/survivors.js';
 import { STAGES } from './data/stages.js';
 
@@ -19,7 +19,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=16')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=17')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -49,7 +49,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     showMaps() { mapsOpen = true; ui.title(meta(), selHero, { maps: true }); },
     start() { if (!meta().unlockedHeroes.includes(selHero)) return; initAudio(meta().settings.vol); sfx('ui'); startRun(selHero); },
     smia() { ui.smia(meta()); }, help() { ui.help(); },
-    pacts() { ui.pacts(meta()); }, togglePact(id) { const m = meta(); m.pacts = m.pacts || {}; m.pacts[id] = !m.pacts[id]; saveMeta(); sfx('ui'); ui.pacts(m); },
+    pacts() { ui.pacts(meta()); }, togglePact(id) { const m = meta(); if (!pactOpen(m, id)) return; m.pacts = m.pacts || {}; m.pacts[id] = !m.pacts[id]; saveMeta(); sfx('ui'); ui.pacts(m); },
     settings(fromPause) { ui.settings(meta()); H._from = fromPause ? 'pause' : 'title'; },
     toTitle() {
       if (H._from === 'pause') { H._from = null; ui.pause(G); return; }
@@ -72,6 +72,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   function startRun(hero) {
     const m = meta(), st = m.pickStage && STAGES[m.pickStage] ? STAGES[m.pickStage] : null;
     prevBest = m.stats.bestTime || 0;
+    m.pacts = m.pacts || {}; for (const k in m.pacts) if (m.pacts[k] && !pactOpen(m, k)) m.pacts[k] = false;
     G = newRun(q.get('seed') ? +q.get('seed') : newRunSeed(), hero, m, { diff: m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1 });
     window.__FN.G = G;
     view.menuOrbit(false); view.setHero(hero); view.buildWorld(G);

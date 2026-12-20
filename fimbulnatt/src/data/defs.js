@@ -19,20 +19,46 @@ export const BOSSES = {
   mithrix: { id: 'mithrix', name: 'Mithrix', model: 'n_mithrix', tex: 1, ai: 'boss', r: 1.5, spd: 3.6, hp: 1000, dmg: 16, cost: 600, scale: 1, h: 4, minStage: 6, col: '#aab4d8', final: true, melee: 3.5 },
 };
 
+// Laboratoriet: dyre, mange nivåer. Prisen vokser jevnt (r = vekstfaktor), slik at full utbygging tar mange runder.
+const gc = (base, r) => l => Math.round(base * Math.pow(r, l) / 5) * 5;
 export const SMIA = {
-  hp: { name: 'Herdet stål', desc: '+8 % maks liv', max: 5, cost: l => 40 + 35 * l, mod: (l, m) => { m.hp += 0.08 * l; } },
-  dmg: { name: 'Skarp egg', desc: '+5 % skade', max: 5, cost: l => 50 + 45 * l, mod: (l, m) => { m.dmg += 0.05 * l; } },
-  speed: { name: 'Lette støvler', desc: '+3 % fart', max: 5, cost: l => 40 + 30 * l, mod: (l, m) => { m.speed += 0.03 * l; } },
-  xp: { name: 'Dataminne', desc: '+8 % erfaring', max: 5, cost: l => 45 + 40 * l, mod: (l, m) => { m.xp += 0.08 * l; } },
-  magnet: { name: 'Magnetspole', desc: '+15 % plukkradius', max: 3, cost: l => 35 + 30 * l, mod: (l, m) => { m.magnet += 0.15 * l; } },
-  revive: { name: 'Nødreaktor', desc: 'Gjenreis deg én gang per runde', max: 1, cost: () => 180, mod: (l, m) => { m.revive += l; } },
+  hp: { name: 'Herdet stål', desc: '+6 % maks liv per nivå', max: 8, cost: gc(60, 1.5), mod: (l, m) => { m.hp += 0.06 * l; } },
+  dmg: { name: 'Skarp egg', desc: '+4 % skade per nivå', max: 8, cost: gc(80, 1.5), mod: (l, m) => { m.dmg += 0.04 * l; } },
+  speed: { name: 'Lette støvler', desc: '+2 % fart per nivå', max: 6, cost: gc(70, 1.55), mod: (l, m) => { m.speed += 0.02 * l; } },
+  xp: { name: 'Dataminne', desc: '+6 % erfaring per nivå', max: 8, cost: gc(75, 1.5), mod: (l, m) => { m.xp += 0.06 * l; } },
+  magnet: { name: 'Magnetspole', desc: '+12 % plukkradius per nivå', max: 4, cost: gc(60, 1.6), mod: (l, m) => { m.magnet += 0.12 * l; } },
+  armor: { name: 'Panserplater', desc: '+2 rustning per nivå', max: 5, cost: gc(120, 1.6), mod: (l, m) => { m.armor += 2 * l; } },
+  regen: { name: 'Nanoreparasjon', desc: '+0,3 liv per sekund per nivå', max: 5, cost: gc(130, 1.6), mod: (l, m) => { m.regen += 0.3 * l; } },
+  crit: { name: 'Presisjonsoptikk', desc: '+2 % krittsjanse per nivå', max: 5, cost: gc(150, 1.65), mod: (l, m) => { m.crit += 0.02 * l; } },
+  silver: { name: 'Handelslisens', desc: '+5 % gull per nivå', max: 5, cost: gc(110, 1.6), mod: (l, m) => { m.silver += 0.05 * l; } },
+  chest: { name: 'Innkjøpsavtale', desc: '-3 % kistepris per nivå', max: 4, cost: gc(200, 1.7), mod: (l, m) => { m.chestDisc += 0.03 * l; } },
+  cd: { name: 'Kjølesystem', desc: '-2 % nedkjøling på ferdigheter per nivå', max: 5, cost: gc(180, 1.7), mod: (l, m) => { m.skillCd += 0.02 * l; } },
+  revive: { name: 'Nødreaktor', desc: 'Gjenreis deg én gang per runde', max: 1, cost: () => 1500, mod: (l, m) => { m.revive += l; } },
 };
 
+// Oppdrag: gir datakjerner første gang de fullføres (utbetales ved slutten av neste runde)
 export const SAGAS = [
-  { id: 'first', name: 'Første blod', desc: 'Drep 100 fiender totalt.', test: s => s.kills >= 100 },
-  { id: 'ten', name: 'Ti minutter', desc: 'Overlev i 5 minutter.', test: s => s.bestTime >= 300 },
-  { id: 'win', name: 'Titanens fall', desc: 'Beseir Steintitanen.', test: s => s.wins >= 1 },
+  { id: 'first', name: 'Første blod', desc: 'Drep 100 fiender totalt.', reward: 30, test: s => (s.kills || 0) >= 100 },
+  { id: 'runs10', name: 'Fast gjest', desc: 'Spill 10 runder.', reward: 50, test: s => (s.runs || 0) >= 10 },
+  { id: 'ten', name: 'Fem minutter', desc: 'Overlev i 5 minutter.', reward: 40, test: s => (s.bestTime || 0) >= 300 },
+  { id: 'tp10', name: 'Teleporterkjører', desc: 'Fullfør 10 teleporterhendelser.', reward: 80, test: s => (s.tpDone || 0) >= 10 },
+  { id: 'k1000', name: 'Slakter', desc: 'Drep 1 000 fiender totalt.', reward: 100, test: s => (s.kills || 0) >= 1000 },
+  { id: 't15', name: 'Kvarter', desc: 'Overlev i 15 minutter.', reward: 120, test: s => (s.bestTime || 0) >= 900 },
+  { id: 'st25', name: 'Globetrotter', desc: 'Fullfør 25 baner totalt.', reward: 150, test: s => (s.stages || 0) >= 25 },
+  { id: 'win', name: 'Titanens fall', desc: 'Vinn en kjøring.', reward: 200, test: s => (s.wins || 0) >= 1 },
+  { id: 'sky', name: 'Over skyene', desc: 'Nå himmelbanen.', reward: 150, test: s => !!s.reachedSky },
+  { id: 'cl8', name: 'Kartlegger', desc: 'Fullfør 8 ulike baner.', reward: 250, test: s => Object.keys(s.cleared || {}).length >= 8 },
+  { id: 't30', name: 'Utholdenhet', desc: 'Overlev i 30 minutter.', reward: 300, test: s => (s.bestTime || 0) >= 1800 },
+  { id: 'wins5', name: 'Veteran', desc: 'Vinn fem kjøringer.', reward: 400, test: s => (s.wins || 0) >= 5 },
+  { id: 'k10000', name: 'Utrydder', desc: 'Drep 10 000 fiender totalt.', reward: 500, test: s => (s.kills || 0) >= 10000 },
+  { id: 'st100', name: 'Verdensreisende', desc: 'Fullfør 100 baner totalt.', reward: 600, test: s => (s.stages || 0) >= 100 },
+  { id: 'wins15', name: 'Legende', desc: 'Vinn femten kjøringer.', reward: 1200, test: s => (s.wins || 0) >= 15 },
 ];
+export function claimSagas(meta) {
+  meta.sagas = meta.sagas || {}; const got = []; let dust = 0;
+  for (const s of SAGAS) if (!meta.sagas[s.id] && s.test(meta.stats || {})) { meta.sagas[s.id] = 1; got.push(s.name); dust += s.reward; }
+  return { got, dust };
+}
 
 export const xpToNext = n => Math.round(20 * Math.pow(n, 1.55));
 export const armorRed = r => r >= 0 ? r / (r + 100) : 1 - 100 / (100 - r);
@@ -121,7 +147,7 @@ export const SHRINES = {
   blod: { name: 'Shrine of Blood', col: '#d8433c', desc: 'Ofre 30 % av livet for gull. Krever over 50 % liv.' },
   lykke: { name: 'Shrine of Chance', col: '#ffd86a', desc: 'Betal gull og prøv lykken: 45 % sjanse for en gjenstand. Tre forsøk.' },
   kamp: { name: 'Shrine of Combat', col: '#ff8a3c', desc: 'Kall på fire elitefiender. Beseir dem for en stor kiste.' },
-  berg: { name: 'Shrine of the Mountain', col: '#9ad0ff', desc: 'Gratis. Teleporterbossen blir sterkere, og du får en ekstra gjenstand fra den.' },
+  berg: { name: 'Shrine of the Mountain', col: '#9ad0ff', desc: 'Gratis. Teleporterbossen blir sterkere, du får en ekstra gjenstand fra den, og hele spillet blir 10 % vanskeligere resten av runden for hvert fjell-alter.' },
   dgun: { name: 'Gunner Drone', col: '#ffd24a', drone: 'gun', cost: 40, desc: 'Reparer en drone som skyter nærmeste fiende. Maks 6 droner.' },
   dheal: { name: 'Healing Drone', col: '#46e07a', drone: 'heal', cost: 40, desc: 'Reparer en drone som leger deg jevnlig. Maks 6 droner.' },
   dmis: { name: 'Missile Drone', col: '#ff7a5a', drone: 'mis', cost: 60, desc: 'Reparer en drone som skyter missiler. Maks 6 droner.' },
@@ -137,6 +163,21 @@ export const AFFIXES = {
 };
 
 // ---------- pakter (frivillige vansker, mer datakjerner) ----------
+// Artefakter låses opp av prestasjoner, som i Risk of Rain 2
+export const PACT_REQ = {
+  kommando: { desc: 'Spill 3 runder', test: s => (s.runs || 0) >= 3 },
+  slekt: { desc: 'Spill 6 runder', test: s => (s.runs || 0) >= 6 },
+  tykk: { desc: 'Fullfør 10 baner totalt', test: s => (s.stages || 0) >= 10 },
+  rask: { desc: 'Overlev i 10 minutter', test: s => (s.bestTime || 0) >= 600 },
+  hard: { desc: 'Fullfør 15 teleporterhendelser', test: s => (s.tpDone || 0) >= 15 },
+  flokk: { desc: 'Drep 2 000 fiender totalt', test: s => (s.kills || 0) >= 2000 },
+  fattig: { desc: 'Vinn en kjøring', test: s => (s.wins || 0) >= 1 },
+  glass: { desc: 'Overlev i 20 minutter', test: s => (s.bestTime || 0) >= 1200 },
+  ondskap: { desc: 'Drep 6 000 fiender totalt', test: s => (s.kills || 0) >= 6000 },
+  sjel: { desc: 'Vinn tre kjøringer', test: s => (s.wins || 0) >= 3 },
+  eliter: { desc: 'Vinn fem kjøringer', test: s => (s.wins || 0) >= 5 },
+};
+export const pactOpen = (meta, k) => !PACT_REQ[k] || PACT_REQ[k].test(meta.stats || {});
 export const PACTS = {
   tykk: { name: 'Evolusjon', heat: 1, desc: 'Fiender får +25 % liv og blir sterkere raskere' },
   rask: { name: 'Frenesi', heat: 1, desc: 'Fiender er 15 % raskere' },

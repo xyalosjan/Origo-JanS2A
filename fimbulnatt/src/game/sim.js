@@ -1,7 +1,7 @@
 // Ren simulering: ingen DOM og ingen three.js. Kjører i nettleser og i Node (tests/sim.mjs).
 // Tredjepersons-skytter etter Risk of Rain 2: baner med teleporter, direktør, overlevende med fire ferdigheter, parkour.
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
-import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS } from '../data/defs.js';
+import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS, claimSagas } from '../data/defs.js';
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { H, T, setTerrain, liquidAt } from '../core/terrain.js';
@@ -46,7 +46,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
 // ---------- vanskelighet ----------
 export function coeff(G) {
   const tf = 0.0506 * G.diffVal;
-  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone);
+  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone) * (1 + 0.1 * (G.mountain || 0));
 }
 export const enemyLevel = G => 1 + (coeff(G) - 1) / 0.33;
 
@@ -479,7 +479,8 @@ function endRun(G, res) {
   G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm };
   const m = G.t / 60;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
-  G.result.dust = Math.floor((G.kills / 8 + m * 6 + G.silver / 40 + G.stagesDone * 40 + (res === 'win' ? 150 : 0)) * (1 + 0.2 * G.heat));
+  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + G.silver / 90 + G.stagesDone * 25 + (res === 'win' ? 120 : 0)) * (1 + 0.1 * G.heat));
+  { const sg = claimSagas(G.meta); G.result.sagas = sg.got; G.result.dust += sg.dust; G.result.sagaDust = sg.dust; }
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
 }
 function winRun(G) { endRun(G, 'win'); }
@@ -1393,7 +1394,7 @@ function updateWorld(G, inp, dt) {
       const kinds = Object.keys(AFFIXES);
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? ENEMIES.lemurian : ENEMIES.beetle, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
     } else if (s.kind === 'berg') {
-      s.used = true; G.mountain++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Fjellet har hørt deg: bossen gir ekstra gave' });
+      s.used = true; G.mountain++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Fjellet har hørt deg: ekstra gave fra bossen, og spillet blir 10 % vanskeligere (' + G.mountain * 10 + ' % totalt)' });
     }
   }
   // Royal Capacitor
