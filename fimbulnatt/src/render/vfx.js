@@ -67,6 +67,9 @@ export function createVfx(scene, camera, H) {
   let sn = 0;
   function sprite(x, y, z, size, r, g, b) {
     if (sn >= MAXS) return;
+    // vern mot NaN/Inf/negative verdier: én slik sprite gir en svart, skjermvendt firkant (NaN i additiv blanding)
+    if (!(size > 0) || size > 80 || !Number.isFinite(x + y + z + r + g + b)) return;
+    r = Math.min(Math.max(r, 0), 6); g = Math.min(Math.max(g, 0), 6); b = Math.min(Math.max(b, 0), 6);
     dummy.position.set(x, y, z); dummy.quaternion.copy(camera.quaternion); dummy.scale.set(size, size, 1); dummy.updateMatrix();
     sMesh.setMatrixAt(sn, dummy.matrix); sMesh.instanceColor.setXYZ(sn, r, g, b); sn++;
   }
@@ -82,7 +85,7 @@ export function createVfx(scene, camera, H) {
     }
   }
   function emit(x, y, z, vx, vy, vz, hex, size, life, g = 0, drag = 0.5) {
-    if (parts.length >= 1100) return; parts.push({ x, y, z, vx, vy, vz, t: 0, life, size, c: new THREE.Color(hex), g, drag });
+    if (parts.length >= 1100 || !Number.isFinite(x + y + z + vx + vy + vz + size + life)) return; parts.push({ x, y, z, vx, vy, vz, t: 0, life, size, c: new THREE.Color(hex), g, drag });
   }
 
   // ---------- bakkeringer ----------
