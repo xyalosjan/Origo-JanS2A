@@ -1361,3 +1361,14 @@ Skill alltid mellom «målt i simuleringen», «sett i hodeløs nettleser» og �
 - [ ] README og `STATUS.md` er oppdatert, med kjente mangler.
 
 Det som ikke kan krysses av, skal stå i sluttrapporten med årsak.
+
+## 26. Grafikk v3: gjenstander, kister, altere og effekter
+
+- Gjenstander: 25 stk i fire sjeldenhetsgrader (Vanlig, Sjelden, Episk, Legendarisk), definert i `src/data/defs.js` (`ITEMS`, `RARITY`). Legendariske er unike per runde.
+- Kister (`CHEST_TIERS`): tre, jern og gull. Koster sølv, åpnes ved å gå inn i dem. Gullkiste gir valg mellom tre gjenstander. 16 kister ved start, ny kiste nær spilleren hvert 60. sekund.
+- Altere (`SHRINES`): blod, lykke, kamp og visdom. Hold F i 0,8 sek (automatisk på mobil).
+- Elite-affikser (`AFFIXES`): brann, is, lyn og jern. Elitene har egen aura, navn og livslinje, og slipper sølv og noen ganger gratis kiste.
+- Pakter (`PACTS`): seks frivillige vanskeligheter fra tittelskjermen. Hver gir +20 % runestøv (Ætteslederne +40 %).
+- Effekter: `src/render/vfx.js` (additive sprites, partikler, sveipende sverdbuer, lynnedslag, snø). Ikoner: `src/ui/icons.js`.
+- Modeller: `tools/blender/fn_props.py` bygger `chest.glb` og `altar.glb`; de må stå i `assets/manifest.json`.
+- Kamera: nærmere (avstand 15,5 på desktop) og trær mellom kamera og helt toner ut med dithering.

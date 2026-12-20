@@ -1,6 +1,6 @@
 // Ren simulering: ingen DOM og ingen three.js. Kjører i nettleser og i Node (tests/sim.mjs).
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
-import { HEROES, WEAPONS, PASSIVES, ENEMIES, CHIEF, BOSS, SMIA, WORLD_R, xpToNext, armorRed, fscale } from '../data/defs.js';
+import { HEROES, WEAPONS, PASSIVES, ENEMIES, CHIEF, BOSS, SMIA, WORLD_R, xpToNext, armorRed, fscale, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS } from '../data/defs.js';
 
 export const DT = 1 / 60;
 const CELL = 3;
@@ -21,7 +21,10 @@ export function newRun(seed, heroId, meta) {
     varde: { state: 'hidden', x: 0, z: 0, hold: 0, charge: 0 }, boss: null, bossDead: false,
     trees: [], rocks: [], mods: null, aim: { x: 0, z: 1 }, noEnemyT: 0, unstick: 0,
     stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
+    items: {}, itemLog: [], chests: [], shrines: [], opened: 0, wisUsed: 0, chestT: 0, eliteT: 0, mjT: 0, sbCd: 0, rk: 0, dashId: 0, denyT: 0,
+    cardMode: null, cardTitle: '', fights: [], pacts: Object.assign({}, (meta && meta.pacts) || {}),
   };
+  G.heat = Object.keys(G.pacts).reduce((a, k) => a + (G.pacts[k] && PACTS[k] ? PACTS[k].heat : 0), 0);
   G.weapons.push(mkWeapon(hero.weapon));
   genWorld(G);
   recalc(G, true);
@@ -48,6 +51,65 @@ function genWorld(G) {
     let l = h.get(k); if (!l) h.set(k, l = []); l.push(o);
   }
   G.solid = h;
+  for (let i = 0; i < 16; i++) { const q = freeSpot(G, 10, WORLD_R - 6, 0, 0); if (q) addChest(G, q[0], q[1], rollTier(G)); }
+  for (const kind of ['blod', 'blod', 'lykke', 'lykke', 'kamp', 'kamp', 'visdom', 'visdom']) {
+    const q = freeSpot(G, 16, WORLD_R - 8, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], used: false, hold: 0, uses: 0, fight: 0 });
+  }
+}
+function nearSolid(G, x, z, rad) {
+  const cx = Math.floor(x / 6), cz = Math.floor(z / 6);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const l = G.solid.get((cx + i + 600) * 2048 + (cz + j + 600)); if (!l) continue;
+    for (const s of l) { const dx = x - s.x, dz = z - s.z, m = s.r + rad; if (dx * dx + dz * dz < m * m) return true; }
+  }
+  return false;
+}
+function freeSpot(G, d0, d1, cx, cz, sep) {
+  for (let k = 0; k < 40; k++) {
+    const a = G.rng() * TAU, d = d0 + G.rng() * (d1 - d0);
+    const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    if (Math.hypot(x, z) > WORLD_R - 3 || nearSolid(G, x, z, 2.2)) continue;
+    let ok = true;
+    for (const c of G.chests) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 36) { ok = false; break; }
+    if (ok) for (const c of G.shrines) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 100) { ok = false; break; }
+    if (ok && sep && Math.hypot(x, z) < sep) ok = false;
+    if (ok) return [x, z];
+  }
+  return null;
+}
+function rollTier(G) { const r = G.rng(); return r < 0.68 ? 0 : r < 0.93 ? 1 : 2; }
+function addChest(G, x, z, tier, free) { const c = { id: G.nextId++, x, z, tier, free: !!free, open: false, t: 0 }; G.chests.push(c); return c; }
+export function chestCost(G, c) {
+  if (c.free) return 0;
+  return Math.round(CHEST_TIERS[c.tier].cost * (1 + 0.32 * G.opened) * (G.pacts.fattig ? 1.3 : 1));
+}
+export function shrineCost(G, s) {
+  if (s.kind === 'lykke') return Math.round(10 * (1 + 0.35 * s.uses));
+  if (s.kind === 'visdom') return Math.round(14 * (1 + 0.4 * G.wisUsed));
+  return 0;
+}
+function rollItem(G, w) {
+  const rr = G.rng(); let acc = 0, rar = 0;
+  for (let i = 0; i < w.length; i++) { acc += w[i]; if (rr < acc) { rar = i; break; } rar = i; }
+  for (let r = rar; r >= 0; r--) {
+    const c = Object.keys(ITEMS).filter(id => ITEMS[id].rar === r && !(ITEMS[id].uniq && G.items[id]));
+    if (c.length) return pick(G.rng, c);
+  }
+  return 'jernring';
+}
+function grantItem(G, id) {
+  G.items[id] = (G.items[id] || 0) + 1; G.itemLog.push({ id, t: G.t });
+  recalc(G);
+  ev(G, { k: 'item', id, rar: ITEMS[id].rar }); ev(G, { k: 'sfx', n: ITEMS[id].rar >= 2 ? 'level' : 'chest' });
+}
+function openChest(G, c) {
+  const T = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++;
+  ev(G, { k: 'chest', x: c.x, z: c.z, tier: c.tier });
+  if (T.pick > 1) {
+    const ids = [];
+    for (let k = 0; k < 12 && ids.length < T.pick; k++) { const id = rollItem(G, T.w); if (!ids.includes(id)) ids.push(id); }
+    G.cards = ids.map(id => ({ kind: 'item', id })); G.cardMode = 'item'; G.cardTitle = T.name + ': velg en gave'; G.state = 'levelup'; G.banMode = false;
+  } else grantItem(G, rollItem(G, T.w));
 }
 const hkey = (x, z, c) => ((Math.floor(x / c) + 600) * 2048) + (Math.floor(z / c) + 600);
 
@@ -64,16 +126,18 @@ function pushOut(G, o, rad) {
 
 // ---------- mods ----------
 export function recalc(G, init) {
-  const m = { dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0 };
+  const m = { dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0 };
   const sm = G.meta.smia || {};
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
   for (const k in G.passives) PASSIVES[k].mod(G.passives[k], m);
+  for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) ITEMS[k].mod(G.items[k], m);
   const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null;
   const hunt = G.p.huntT > 0 ? 1 : 0;
   G.mods = {
     dmg: 1 + m.dmg, as: 1 + m.as + (b ? b.as : 0) + hunt, area: 1 + m.area, speed: (1 + m.speed) * (1 + (b ? b.spd : 0)),
     hp: 1 + m.hp, regen: m.regen, magnet: 1 + m.magnet, armor: G.hero.armor + m.armor, crit: G.hero.crit + m.crit,
     proj: m.proj, xp: 1 + m.xp, dodge: Math.min(0.6, m.dodge), revive: m.revive,
+    silver: 1 + m.silver, critMul: 2 + m.critMul, bossDmg: m.bossDmg, dashCdM: 1 / (1 + m.dashCd),
   };
   const nm = Math.round(G.hero.hp * G.mods.hp);
   if (nm !== G.p.max) { const d = nm - G.p.max; G.p.max = nm; if (!init && d > 0) G.p.hp += d; G.p.hp = Math.min(G.p.hp, G.p.max); }
@@ -123,14 +187,19 @@ function query(G, x, z, r, fn) {
   }
 }
 
+function qr(G, x, z, r, fn) { const r2 = r * r; query(G, x, z, r, e => { if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r2) fn(e); }); }
+
 // ---------- skade ----------
 export function damageEnemy(G, e, dmg, o) {
   if (e.dead) return;
   o = o || {};
   let d = dmg;
   let crit = false;
-  if (!o.noCrit && G.rng() < G.mods.crit) { d *= 2; crit = true; }
+  if (!o.noCrit && G.rng() < G.mods.crit) { d *= G.mods.critMul; crit = true; }
   if (e.mark > 0) d *= 1.25;
+  const IT = G.items;
+  if (G.mods.bossDmg && (e.elite || e.boss)) d *= 1 + G.mods.bossDmg;
+  if (IT.helskyss && !e.elite && !e.boss && e.hp - d < e.max * (0.10 + 0.04 * (IT.helskyss - 1))) { d = e.hp + 1; }
   e.hp -= d; e.flash = 0.1;
   G.stats.dmgDealt += d; G.stats.hits++;
   if (o.kb && !e.boss) { const dx = e.x - (o.sx ?? G.p.x), dz = e.z - (o.sz ?? G.p.z), l = Math.hypot(dx, dz) || 1; const kb = o.kb / (e.big ? 3 : 1); e.kx += dx / l * kb; e.kz += dz / l * kb; }
@@ -139,6 +208,14 @@ export function damageEnemy(G, e, dmg, o) {
   if (o.frost) e.frost = Math.max(e.frost, o.frost);
   if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
   if (o.mark) e.mark = 6;
+  if (!o.chain) {
+    if (crit && IT.brannmerke) { e.burn = Math.max(e.burn, 3); e.burnD = Math.max(e.burnD, d * 0.2); }
+    if (IT.frostrune && G.rng() < 0.10 * IT.frostrune) e.frost = Math.max(e.frost, 2);
+    if (crit && IT.torsgnist) {
+      let n = 0;
+      qr(G, e.x, e.z, 7, t => { if (n < 2 && t !== e && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, z: t.z, r: 1.6, col: '#ffe86a' }); damageEnemy(G, t, d * 0.4 * IT.torsgnist, { chain: true, noCrit: true }); } });
+    }
+  }
   ev(G, { k: 'dmg', x: e.x, z: e.z, v: Math.round(d), crit });
   if (e.hp <= 0) killEnemy(G, e);
 }
@@ -148,10 +225,22 @@ function killEnemy(G, e) {
   G.kills++;
   G.p.ult = Math.min(100, G.p.ult + (e.elite ? 12 : 1));
   const def = e.def;
-  dropGem(G, e.x, e.z, Math.max(1, Math.round(def.xp * (e.elite ? 1 : 1))));
-  if (!e.boss && G.rng() < 0.1) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5), z: e.z + (G.rng() - 0.5), v: 1, life: 40 });
+  dropGem(G, e.x, e.z, Math.max(1, Math.round(def.xp * (e.xpMul || 1))));
+  const sm = G.mods.silver * (G.pacts.fattig ? 0.6 : 1), IT = G.items;
+  if (!e.boss && G.rng() < 0.15 * sm) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5), z: e.z + (G.rng() - 0.5), v: 1, life: 40 });
+  if (e.affix) {
+    for (let k = 0; k < 5; k++) G.pickups.push({ kind: 'silver', x: e.x + (G.rng() - 0.5) * 2, z: e.z + (G.rng() - 0.5) * 2, v: 1, life: 40 });
+    if (!e.fight && G.rng() < 0.45) addChest(G, e.x, e.z, 1, true);
+    if (e.fight) { const f = G.fights.find(f => f.id === e.fight); if (f && --f.left <= 0) { addChest(G, f.x, f.z, 1, true); ev(G, { k: 'banner', text: 'Kampalteret er stilnet. Belønningen venter' }); G.fights.splice(G.fights.indexOf(f), 1); } }
+  }
+  if (IT.blodhorn && G.rng() < 0.06 * IT.blodhorn) { G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.04); ev(G, { k: 'heal', x: e.x, z: e.z }); }
+  if (IT.ragnarokhorn && ++G.rk % 25 === 0) {
+    const dm = (50 + 6 * G.level) * G.mods.dmg;
+    ev(G, { k: 'boom', x: G.p.x, z: G.p.z, r: 9 }); ev(G, { k: 'ring', x: G.p.x, z: G.p.z, r: 9, col: '#ffb040', life: 0.5 });
+    qr(G, G.p.x, G.p.z, 9, t => { if (!t.dead && t !== e) damageEnemy(G, t, dm, { noCrit: true, chain: true, kb: 6 }); });
+  }
   if (!e.boss && G.rng() < 0.012) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, v: 0.12, life: 40 });
-  if (e.chief) { G.pickups.push({ kind: 'chest', x: e.x, z: e.z, life: 120 }); ev(G, { k: 'sfx', n: 'chest' }); }
+  if (e.chief) { addChest(G, e.x, e.z, 2, true); ev(G, { k: 'banner', text: 'Høvdingen slapp en gullkiste' }); }
   ev(G, { k: 'kill', x: e.x, z: e.z, big: !!e.elite, t: e.type });
   if (e.boss) { G.bossDead = true; winRun(G); }
 }
@@ -172,7 +261,13 @@ export function hurtPlayer(G, dmg, kind) {
   if (kind !== 'tele' && p.jy > 0.7) return false;
   if (G.rng() < G.mods.dodge) { ev(G, { k: 'dodge', x: p.x, z: p.z }); p.inv = 0.2; return false; }
   let d = dmg * (1 + 0.04 * minutes(G)) * G.hero.taken * (1 - armorRed(G.mods.armor));
+  if (G.pacts.hard) d *= 1.25;
   d = Math.max(1, Math.min(d, p.max * 0.35));
+  if (G.items.skjoldbrudd && G.sbCd <= 0) {
+    G.sbCd = 2; const n = G.items.skjoldbrudd;
+    ev(G, { k: 'ring', x: p.x, z: p.z, r: 5, col: '#9ad8ff', life: 0.35 });
+    qr(G, p.x, p.z, 5, e => { if (!e.dead) damageEnemy(G, e, (30 + 5 * G.level) * G.mods.dmg * n, { noCrit: true, chain: true, kb: 9 }); });
+  }
   p.hp -= d; p.inv = 0.6; p.hurtT = 0.25;
   ev(G, { k: 'hurt', v: Math.round(d), x: p.x, z: p.z, kind, src: G.curSrc });
   if (p.hp <= 0) {
@@ -189,7 +284,8 @@ function endRun(G, res) {
   if (G.state === 'win' || G.state === 'lose') return;
   G.state = res; G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0 };
   const m = G.t / 60;
-  G.result.dust = Math.floor(G.kills / 8 + m * 6 + G.silver / 4 + (res === 'win' ? 120 : 0));
+  G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
+  G.result.dust = Math.floor((G.kills / 8 + m * 6 + G.silver / 4 + (res === 'win' ? 120 : 0)) * (1 + 0.2 * G.heat));
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
 }
 function winRun(G) { endRun(G, 'win'); }
@@ -202,11 +298,15 @@ function spawnEnemy(G, type, x, z, opt) {
   const F = fscale(minutes(G));
   const e = {
     id: G.nextId++, type: def.id, def, model: def.model || def.id, x, z, vx: 0, vz: 0, kx: 0, kz: 0,
-    hp: def.hp * F * (opt && opt.hpMul || 1), max: 0, r: def.r * (def.scale > 1 ? 1 : 1), spd: def.spd * (0.92 + G.rng() * 0.16), dmg: def.dmg,
+    hp: def.hp * F * (opt && opt.hpMul || 1) * (G.pacts.tykk && !(opt && (opt.boss || opt.chief)) ? 1.25 : 1), max: 0, r: def.r * (def.scale > 1 ? 1 : 1), spd: def.spd * (0.92 + G.rng() * 0.16) * (G.pacts.rask ? 1.15 : 1), dmg: def.dmg,
     cd: 0.5 + G.rng(), st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, orbCd: 0,
-    scale: def.scale || 1, elite: !!(opt && opt.elite), chief: !!(opt && opt.chief), boss: !!(opt && opt.boss), big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6,
+    scale: def.scale || 1, elite: !!(opt && opt.elite), chief: !!(opt && opt.chief), boss: !!(opt && opt.boss), big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0,
   };
   e.max = e.hp;
+  if (opt && opt.affix) {
+    const A = AFFIXES[opt.affix]; e.affix = opt.affix; e.fight = opt.fight || 0; e.xpMul = 8; e.elite = true; e.scale *= 1.45; e.r *= 1.3; e.dmg *= 1.4; e.hp = e.max = e.hp * 6 * A.hp; e.big = true; e.fx = 1 + G.rng() * 2;
+    if (opt.affix === 'jern') e.spd *= 0.8;
+  }
   G.enemies.push(e);
   return e;
 }
@@ -220,9 +320,10 @@ function spawnPos(G, minD, maxD) {
 
 function director(G, dt) {
   const t = G.t;
-  const target = Math.min(CAP_E, 14 + 0.35 * t + 190 * (t / 600) * (t / 600) + (G.stormOn ? 160 : 0) + (G.varde.state === 'charging' ? 70 : 0));
+  const fl = G.pacts.flokk ? 1.3 : 1;
+  const target = Math.min(CAP_E, (14 + 0.35 * t + 190 * (t / 600) * (t / 600) + (G.stormOn ? 160 : 0) + (G.varde.state === 'charging' ? 70 : 0)) * fl);
   if (G.varde.state === 'boss') return;
-  const rate = 9 + t / 35 + (G.varde.state === 'charging' ? 6 : 0) + (G.stormOn ? 8 : 0);
+  const rate = (9 + t / 35 + (G.varde.state === 'charging' ? 6 : 0) + (G.stormOn ? 8 : 0)) * fl;
   G.spawnAcc += rate * dt;
   let n = 0;
   while (G.spawnAcc >= 1 && n < 6) {
@@ -234,6 +335,15 @@ function director(G, dt) {
     if (d.id === 'myling' && G.rng() < 0.35) { for (let i = 0; i < 4; i++) spawnEnemy(G, 'myling', x + (G.rng() - 0.5) * 3, z + (G.rng() - 0.5) * 3); }
     else spawnEnemy(G, d.id, x, z);
     n++;
+  }
+  if (t >= 120) {
+    G.eliteT -= dt;
+    if (G.eliteT <= 0) {
+      G.eliteT = Math.max(24, 52 - t / 18) / (G.pacts.eliter ? 2 : 1);
+      const tp = pick(G.rng, Object.values(ENEMIES).filter(d => t >= d.from && ['draug', 'jernvarg', 'skogtroll'].includes(d.id)));
+      const [x, z] = spawnPos(G, 20, 26);
+      if (tp) { const af = pick(G.rng, Object.keys(AFFIXES)); spawnEnemy(G, tp.id, x, z, { affix: af, force: true }); ev(G, { k: 'banner', text: AFFIXES[af].name + ' elitefiende nærmer seg' }); ev(G, { k: 'sfx', n: 'bossroar' }); }
+    }
   }
   if (!G.chiefDone && t >= 180) {
     G.chiefDone = true; const [x, z] = spawnPos(G, 22, 26);
@@ -259,6 +369,7 @@ function updateEnemies(G, dt) {
   for (let i = 0; i < es.length; i++) {
     const e = es[i]; if (e.dead) continue;
     // status
+    e.age += dt;
     if (e.flash > 0) e.flash -= dt;
     if (e.cd > 0) e.cd -= dt;
     if (e.orbCd > 0) e.orbCd -= dt;
@@ -267,6 +378,15 @@ function updateEnemies(G, dt) {
     if (e.bleed > 0) { e.bleed -= dt; e.hp -= e.bleedD * dt; if (e.hp <= 0) { killEnemy(G, e); continue; } }
     if (e.frost > 0) e.frost -= dt;
     const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.001, nx = dx / dist, nz = dz / dist;
+    if (e.affix && e.stun <= 0) {
+      e.fx -= dt;
+      if (e.affix === 'is' && dist < 6) p.slowT = 0.2;
+      if (e.fx <= 0 && dist < 22) {
+        if (e.affix === 'brann') { e.fx = 2.6; pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.3, z: p.z + p.vz * 0.3, r: 2.3, dur: 1.0, dmg: 16, col: '#ff6a2a' }); }
+        else if (e.affix === 'lyn') { e.fx = 3.2; pushTele(G, { shape: 'circle', x: p.x, z: p.z, r: 1.7, dur: 0.85, dmg: 24, col: '#f2e65a', bolt: true }); }
+        else e.fx = 3;
+      }
+    }
     if (dist < 55) e.face = Math.atan2(nx, nz);
     let mx = 0, mz = 0, speed = e.spd * (e.frost > 0 ? 0.55 : 1) * (G.stormOn && !e.boss ? 1.25 : 1);
     if (e.stun > 0) { e.stun -= dt; speed = 0; }
@@ -487,7 +607,7 @@ function weaponTick(G, w, dt) {
 function spawnProj(G, x, z, dx, dz, spd, dmg, pierce, life, kind, col, r) {
   if (G.projs.length >= CAP_P) return null;
   const pr = { x, z, vx: dx * spd, vz: dz * spd, dmg, pierce, life, kind, col, r, hit: [] };
-  G.projs.push(pr); return pr;
+  G.projs.push(pr); ev(G, { k: 'fire', kind }); return pr;
 }
 
 function orbitTick(G, w, s, dt) {
@@ -549,22 +669,28 @@ function updatePlayer(G, inp, dt) {
   const p = G.p, M = G.mods;
   if (p.inv > 0) p.inv -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
+  if (p.slowT > 0) p.slowT -= dt;
+  if (G.sbCd > 0) G.sbCd -= dt;
   if (p.buffT > 0) { p.buffT -= dt; if (p.buffT <= 0) { p.buff = null; recalc(G); } }
   if (p.huntT > 0) { p.huntT -= dt; if (p.huntT <= 0) recalc(G); }
   if (p.qcd > 0) p.qcd -= dt; if (p.ecd > 0) p.ecd -= dt;
   if (p.dashCd > 0) p.dashCd -= dt; if (p.jcd > 0) p.jcd -= dt;
   p.hp = Math.min(p.max, p.hp + (M.regen + 0.15) * dt);
   let mx = inp.mx || 0, mz = inp.mz || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  p.moving = ml > 0.05;
+  p.moving = ml > 0.05; p.vx = mx * G.hero.speed; p.vz = mz * G.hero.speed;
   if (p.moving) { p.fx = mx / Math.max(ml, 0.0001) * (ml > 1 ? 1 : 1); p.fz = mz / Math.max(ml, 0.0001); const fl = Math.hypot(p.fx, p.fz) || 1; p.fx /= fl; p.fz /= fl; }
   // dash
   if (inp.dash && p.dashCd <= 0 && p.dashT <= 0) {
-    p.dashT = 0.18; p.dashCd = G.hero.id === 'eirik' ? 1.8 : 2.2; p.inv = Math.max(p.inv, 0.25);
+    p.dashT = 0.18; p.dashId = ++G.dashId; p.dashCd = (G.hero.id === 'eirik' ? 1.8 : 2.2) * G.mods.dashCdM; p.inv = Math.max(p.inv, 0.25);
     p.dx = p.moving ? mx : p.fx; p.dz = p.moving ? mz : p.fz; const l = Math.hypot(p.dx, p.dz) || 1; p.dx /= l; p.dz /= l;
     ev(G, { k: 'sfx', n: 'dash' }); ev(G, { k: 'dash', x: p.x, z: p.z });
   }
-  if (p.dashT > 0) { p.dashT -= dt; const sp = 5.5 / 0.18; p.x += p.dx * sp * dt; p.z += p.dz * sp * dt; }
-  else { const sp = G.hero.speed * M.speed; p.x += mx * sp * dt; p.z += mz * sp * dt; }
+  if (p.dashT > 0) {
+    p.dashT -= dt; const sp = 5.5 / 0.18; p.x += p.dx * sp * dt; p.z += p.dz * sp * dt;
+    const vv = G.items.valkyrjevinger;
+    if (vv) qr(G, p.x, p.z, 2, e => { if (!e.dead && e.dashHit !== p.dashId) { e.dashHit = p.dashId; ev(G, { k: 'bolt', x: e.x, z: e.z, r: 1.2, col: '#bfe8ff' }); damageEnemy(G, e, (24 + 4 * G.level) * G.mods.dmg * vv, { noCrit: true, chain: true }); } });
+  }
+  else { const sp = G.hero.speed * M.speed * (p.slowT > 0 ? 0.65 : 1); p.x += mx * sp * dt; p.z += mz * sp * dt; }
   // hopp
   if (inp.jump && p.jcd <= 0 && p.jy <= 0.01) { p.jv = 7.2; p.jcd = 1.2; ev(G, { k: 'sfx', n: 'jump' }); }
   if (p.jy > 0 || p.jv > 0) { p.jv -= 20 * dt; p.jy += p.jv * dt; if (p.jy <= 0) { p.jy = 0; p.jv = 0; } }
@@ -626,7 +752,7 @@ function updatePickups(G, dt) {
 
 export function addXp(G, v) {
   G.xp += v * G.mods.xp;
-  while (G.xp >= G.xpNext) { G.xp -= G.xpNext; G.level++; G.xpNext = xpToNext(G.level); G.pendingLevels++; }
+  while (G.xp >= G.xpNext) { G.xp -= G.xpNext; G.level++; G.xpNext = xpToNext(G.level); G.pendingLevels++; if (G.items.idunseple) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.15 * G.items.idunseple); }
 }
 
 // ---------- kort ----------
@@ -662,6 +788,7 @@ export function openLevelUp(G) { G.cards = makeCards(G); G.state = 'levelup'; G.
 export function pickCard(G, idx) {
   if (G.state !== 'levelup' || !G.cards) return false;
   const c = G.cards[idx]; if (!c) return false;
+  if (G.cardMode === 'item') { grantItem(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6); return true; }
   if (G.banMode) { G.banned[c.kind + c.id] = 1; G.banish--; G.banMode = false; G.cards = makeCards(G); return true; }
   if (c.kind === 'wup') G.weapons.find(w => w.id === c.id).lvl++;
   else if (c.kind === 'evo') G.weapons.find(w => w.id === c.id).evo = true;
@@ -671,9 +798,70 @@ export function pickCard(G, idx) {
   recalc(G); G.cards = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6);
   return true;
 }
-export function rerollCards(G) { if (G.state === 'levelup' && G.rerolls > 0) { G.rerolls--; G.cards = makeCards(G); G.banMode = false; return true; } return false; }
-export function skipCards(G) { if (G.state === 'levelup') { G.cards = null; G.state = 'play'; G.p.hp = Math.min(G.p.max, G.p.hp + 5); return true; } return false; }
-export function toggleBan(G) { if (G.state === 'levelup' && G.banish > 0) { G.banMode = !G.banMode; return true; } return false; }
+export function rerollCards(G) { if (G.state === 'levelup' && !G.cardMode && G.rerolls > 0) { G.rerolls--; G.cards = makeCards(G); G.banMode = false; return true; } return false; }
+export function skipCards(G) { if (G.state === 'levelup' && !G.cardMode) { G.cards = null; G.state = 'play'; G.p.hp = Math.min(G.p.max, G.p.hp + 5); return true; } return false; }
+export function toggleBan(G) { if (G.state === 'levelup' && !G.cardMode && G.banish > 0) { G.banMode = !G.banMode; return true; } return false; }
+
+// ---------- kister og altere ----------
+function updateWorld(G, inp, dt) {
+  const p = G.p;
+  if (G.denyT > 0) G.denyT -= dt;
+  for (let i = G.chests.length - 1; i >= 0; i--) {
+    const c = G.chests[i];
+    if (c.open) { c.t += dt; if (c.t > 6) G.chests.splice(i, 1); continue; }
+    const d2 = (p.x - c.x) ** 2 + (p.z - c.z) ** 2;
+    if (d2 < 2.2 * 2.2) {
+      const cost = chestCost(G, c);
+      if (G.silver >= cost) { G.silver -= cost; openChest(G, c); if (G.state !== 'play') return; }
+      else if (G.denyT <= 0) { G.denyT = 1.5; ev(G, { k: 'deny', x: c.x, z: c.z, cost }); }
+    }
+  }
+  // nye kister over tid
+  G.chestT += dt;
+  if (G.chestT > 60) {
+    G.chestT = 0;
+    if (G.chests.filter(c => !c.open).length < 18) { const q = freeSpot(G, 18, 38, p.x, p.z); if (q) { addChest(G, q[0], q[1], rollTier(G)); } }
+  }
+  for (const s of G.shrines) {
+    if (s.used) continue;
+    const d = Math.hypot(p.x - s.x, p.z - s.z);
+    if (d < 3 && (inp.interact || G.autoInteract)) s.hold += dt; else s.hold = Math.max(0, s.hold - dt * 2);
+    if (s.hold < 0.8) continue;
+    s.hold = 0;
+    if (s.kind === 'blod') {
+      if (p.hp < p.max * 0.5) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'For lite liv' }); continue; }
+      p.hp -= p.max * 0.3; s.used = true; const v = Math.round(10 + 3 * minutes(G));
+      for (let k = 0; k < v; k++) G.pickups.push({ kind: 'silver', x: s.x + (G.rng() - 0.5) * 3, z: s.z + (G.rng() - 0.5) * 3, v: 1, life: 60 });
+      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Blodet ble godtatt: sølv strømmer ut' });
+    } else if (s.kind === 'lykke') {
+      const cost = shrineCost(G, s);
+      if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); s.hold = 0; continue; }
+      G.silver -= cost; s.uses++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
+      if (G.rng() < 0.45) { grantItem(G, rollItem(G, [0.35, 0.4, 0.2, 0.05])); } else ev(G, { k: 'banner', text: 'Norne-trådene snudde seg bort' });
+      if (s.uses >= 3) s.used = true;
+    } else if (s.kind === 'kamp') {
+      s.used = true; const f = { id: s.id, left: 4, x: s.x, z: s.z }; G.fights.push(f); ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
+      ev(G, { k: 'banner', text: 'Kampalteret kaller på fire eliter' }); ev(G, { k: 'sfx', n: 'bossroar' });
+      const kinds = Object.keys(AFFIXES);
+      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? 'jernvarg' : 'draug', s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
+    } else if (s.kind === 'visdom') {
+      const cost = shrineCost(G, s);
+      if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); continue; }
+      G.silver -= cost; G.wisUsed++; s.used = true; G.pendingLevels++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
+    }
+  }
+  // Mjølnir-skår
+  if (G.items.mjolnirskar) {
+    G.mjT += dt;
+    if (G.mjT >= 8) {
+      G.mjT = 0; const n = G.items.mjolnirskar; const cand = [];
+      qr(G, p.x, p.z, 16, e => { if (!e.dead) cand.push(e); });
+      cand.sort((a, b) => (b.elite ? 1e6 : 0) + b.hp - ((a.elite ? 1e6 : 0) + a.hp));
+      for (let k = 0; k < Math.min(3 * n, cand.length); k++) { const e = cand[k]; ev(G, { k: 'bolt', x: e.x, z: e.z, r: 2.4, col: '#ffe86a' }); damageEnemy(G, e, (90 + 10 * G.level) * G.mods.dmg, { noCrit: true, chain: true, stun: 0.6 }); }
+      if (cand.length) ev(G, { k: 'shake', v: 0.5 });
+    }
+  }
+}
 
 // ---------- varde ----------
 function updateVarde(G, inp, dt) {
@@ -715,6 +903,8 @@ export function step(G, inp, dt = DT) {
   updateTraps(G, dt);
   updateTele(G, dt);
   updatePickups(G, dt);
+  updateWorld(G, inp, dt);
+  if (G.state !== 'play') return;
   if (G.stormOn && G.t > 420) { G.stormT += dt; if (G.stormT >= 1) { G.stormT = 0; p.hp -= Math.max(1, p.max * 0.01); if (p.hp <= 0) loseRun(G); } }
   // frigjør hvis fastlåst (U holdt)
   if (inp.unstick) { G.unstick += dt; if (G.unstick > 2) { G.unstick = 0; p.x = 0; p.z = 0; p.inv = 1.5; } } else G.unstick = 0;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Modeller bygget i Blender med tools/blender/fn_lib.py + fn_models.py. Mangler en fil, brukes reservemodell i koden. Trær og steiner: tree_*.glb (prosedyrelle) og ph_*.glb (Poly Haven, CC0). Teksturer: assets/tex (Poly Haven forrest_ground_01, CC0).",
+  "note": "Modeller bygget i Blender med tools/blender/fn_lib.py + fn_models.py. Mangler en fil, brukes reservemodell i koden. Tr\u00e6r og steiner: tree_*.glb (prosedyrelle) og ph_*.glb (Poly Haven, CC0). Teksturer: assets/tex (Poly Haven forrest_ground_01, CC0).",
   "models": {
     "asa": "models/asa.glb",
     "eirik": "models/eirik.glb",
@@ -16,6 +16,8 @@
     "tree_c": "models/tree_c.glb",
     "ph_boulder": "models/ph_boulder.glb",
     "ph_stump": "models/ph_stump.glb",
-    "ph_log": "models/ph_log.glb"
+    "ph_log": "models/ph_log.glb",
+    "chest": "models/chest.glb",
+    "altar": "models/altar.glb"
   }
 }

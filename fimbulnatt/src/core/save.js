@@ -1,5 +1,5 @@
 const KEY='fimbulnatt_v1';
-export const defaultMeta=()=>({v:1,dust:0,thread:0,smia:{},unlockedHeroes:['asa','eirik'],unlockedW:[],unlockedP:[],sagas:{},stats:{runs:0,wins:0,kills:0,bestTime:0,bestGrade:0},grade:0,lastHero:'asa',settings:{autoAim:true,vol:0.6,shake:true,dmgNums:true}});
+export const defaultMeta=()=>({v:1,dust:0,thread:0,smia:{},unlockedHeroes:['asa','eirik'],unlockedW:[],unlockedP:[],sagas:{},stats:{runs:0,wins:0,kills:0,bestTime:0,bestGrade:0},grade:0,lastHero:'asa',pacts:{},settings:{autoAim:true,vol:0.6,shake:true,dmgNums:true}});
 let meta=defaultMeta();
 export const M=()=>meta;
 export function load(){

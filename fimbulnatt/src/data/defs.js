@@ -95,3 +95,68 @@ export const SAGAS = [
 export const xpToNext = n => Math.round(8 + 4 * n + 0.35 * n * n);
 export const armorRed = r => r / (r + 30);
 export const fscale = min => 1 + 0.08 * min;
+
+// ---------- gjenstander (gaver fra kister, altere og elitefiender) ----------
+// rar: 0 vanlig, 1 sjelden, 2 episk, 3 legendarisk. Stables uten grense (unntatt legendariske: unike).
+export const RARITY = [
+  { name: 'Vanlig', col: '#d8dee6' }, { name: 'Sjelden', col: '#5ab0ff' }, { name: 'Episk', col: '#c07bff' }, { name: 'Legendarisk', col: '#ffc640' },
+];
+export const ITEMS = {
+  ulvetann: { name: 'Ulvetann', rar: 0, desc: '+4 % krittsjanse', mod: (n, m) => { m.crit += 0.04 * n; } },
+  jernring: { name: 'Jernring', rar: 0, desc: '+2 rustning', mod: (n, m) => { m.armor += 2 * n; } },
+  mjodhorn: { name: 'Mjødhorn', rar: 0, desc: '+0,4 liv per sekund', mod: (n, m) => { m.regen += 0.4 * n; } },
+  ornefjaer: { name: 'Ørnefjær', rar: 0, desc: '+5 % fart', mod: (n, m) => { m.speed += 0.05 * n; } },
+  bjornepels: { name: 'Bjørnepels', rar: 0, desc: '+10 % maks liv', mod: (n, m) => { m.hp += 0.10 * n; } },
+  flintestein: { name: 'Flintestein', rar: 0, desc: '+8 % skade', mod: (n, m) => { m.dmg += 0.08 * n; } },
+  draupnir: { name: 'Draupnir-lenke', rar: 0, desc: '+30 % sølv fra drepte fiender', mod: (n, m) => { m.silver += 0.30 * n; } },
+  skaldeskrift: { name: 'Skaldeskrift', rar: 0, desc: '+8 % erfaring', mod: (n, m) => { m.xp += 0.08 * n; } },
+  blodhorn: { name: 'Blodhorn', rar: 1, desc: 'Drap har 6 % sjanse til å gi 4 % liv tilbake' },
+  torsgnist: { name: 'Tors gnist', rar: 1, desc: 'Kritiske treff sender lyn til 2 fiender i nærheten (40 % skade)' },
+  frostrune: { name: 'Frostrune', rar: 1, desc: 'Treff har 10 % sjanse til å fryse fienden' },
+  brannmerke: { name: 'Brannmerke', rar: 1, desc: 'Kritiske treff setter fienden i brann' },
+  ravnefot: { name: 'Ravnefot', rar: 1, desc: '+6 % unnvikelse', mod: (n, m) => { m.dodge += 0.06 * n; } },
+  skjoldbrudd: { name: 'Skjoldbrudd', rar: 1, desc: 'Når du blir truffet, støtes fiender bort og tar skade (maks hvert 2. sek)' },
+  idunseple: { name: 'Iduns eple', rar: 1, desc: 'Leger 15 % liv ved hvert nivå' },
+  fenrisband: { name: 'Fenrisbånd', rar: 1, desc: '+25 % skade mot eliter og bosser', mod: (n, m) => { m.bossDmg += 0.25 * n; } },
+  mjolnirskar: { name: 'Mjølnir-skår', rar: 2, desc: 'Hvert 8. sekund slår lyn ned på 3 fiender (stor skade)' },
+  helskyss: { name: 'Hels kyss', rar: 2, desc: 'Vanlige fiender under 10 % liv dør på stedet' },
+  gungnir: { name: 'Gungnir-spiss', rar: 2, desc: '+1 prosjektil på alle våpen', mod: (n, m) => { m.proj += n; } },
+  midgardskjell: { name: 'Ormeskjell', rar: 2, desc: '+6 rustning og +10 % maks liv', mod: (n, m) => { m.armor += 6 * n; m.hp += 0.10 * n; } },
+  brisingamen: { name: 'Brisingamen', rar: 2, desc: '+20 % område på våpen og ferdigheter', mod: (n, m) => { m.area += 0.20 * n; } },
+  valkyrjevinger: { name: 'Valkyrjevinger', rar: 2, desc: 'Dash lader 35 % raskere og etterlater lynglimt', mod: (n, m) => { m.dashCd += 0.35 * n; } },
+  odinsoye: { name: 'Odins øye', rar: 3, desc: '+15 % krittsjanse. Kritiske treff gjør 3x skade i stedet for 2x', uniq: true, mod: (n, m) => { m.crit += 0.15; m.critMul += 1; } },
+  yggdrasilsfro: { name: 'Yggdrasils frø', rar: 3, desc: '+25 % maks liv, +1 liv per sekund og gjenreis deg én gang', uniq: true, mod: (n, m) => { m.hp += 0.25; m.regen += 1; m.revive += 1; } },
+  ragnarokhorn: { name: 'Ragnarok-horn', rar: 3, desc: 'Hvert 25. drap lager en eksplosjon rundt deg som svir fiender', uniq: true },
+};
+// kistetyper: sannsynlighet for [vanlig, sjelden, episk, legendarisk]
+export const CHEST_TIERS = [
+  { id: 'tre', name: 'Trekiste', cost: 10, w: [0.70, 0.26, 0.04, 0], pick: 1 },
+  { id: 'jern', name: 'Jernkiste', cost: 22, w: [0.30, 0.45, 0.22, 0.03], pick: 1 },
+  { id: 'gull', name: 'Gullkiste', cost: 38, w: [0, 0.30, 0.50, 0.20], pick: 3 },
+];
+
+// ---------- altere ----------
+export const SHRINES = {
+  blod: { name: 'Blodalter', col: '#d8433c', desc: 'Ofre 30 % av livet for sølv. Krever over 50 % liv.' },
+  lykke: { name: 'Lykkealter', col: '#ffd86a', desc: 'Betal sølv og prøv lykken: 45 % sjanse for en gjenstand. Tre forsøk.' },
+  kamp: { name: 'Kampalter', col: '#ff8a3c', desc: 'Kall på fire elitefiender. Beseir dem for en jernkiste.' },
+  visdom: { name: 'Visdomssteinen', col: '#6fd4ff', desc: 'Betal sølv og få et nivå umiddelbart.' },
+};
+
+// ---------- eliteegenskaper ----------
+export const AFFIXES = {
+  brann: { name: 'Brennende', col: '#ff6a2a', hp: 1.0, desc: 'Setter gulvet i brann' },
+  is: { name: 'Frossen', col: '#7fd8ff', hp: 1.2, desc: 'Bremser deg i nærheten' },
+  lyn: { name: 'Lynende', col: '#f2e65a', hp: 0.9, desc: 'Kaller lyn ned på deg' },
+  jern: { name: 'Herdet', col: '#b8bcc8', hp: 1.6, desc: 'Tåler mye mer, går tregere' },
+};
+
+// ---------- pakter (frivillige vansker, mer runestøv) ----------
+export const PACTS = {
+  tykk: { name: 'Seigt mørke', heat: 1, desc: 'Fiender har +25 % liv' },
+  rask: { name: 'Jaktens hast', heat: 1, desc: 'Fiender er 15 % raskere' },
+  flokk: { name: 'Ulveflokk', heat: 1, desc: '+30 % flere fiender' },
+  hard: { name: 'Kalde slag', heat: 1, desc: 'Fiender gjør +25 % skade' },
+  fattig: { name: 'Magert sølv', heat: 1, desc: '40 % mindre sølv, kistene koster 30 % mer' },
+  eliter: { name: 'Ættelederne', heat: 2, desc: 'Eliter kommer dobbelt så ofte' },
+};

@@ -30,6 +30,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     selectHero(id) { selHero = id; meta.lastHero = id; saveMeta(); menuG = newRun(1, id, meta); view.setHero(id); ui.title(meta, id); },
     start() { initAudio(meta.settings.vol); sfx('ui'); startRun(selHero); },
     smia() { ui.smia(meta); }, help() { ui.help(); },
+    pacts() { ui.pacts(meta); }, togglePact(id) { meta.pacts = meta.pacts || {}; meta.pacts[id] = !meta.pacts[id]; saveMeta(); sfx('ui'); ui.pacts(meta); },
     settings(fromPause) { ui.settings(meta); H._from = fromPause ? 'pause' : 'title'; },
     toTitle() { if (H._from === 'pause') { H._from = null; ui.pause(G); return; } mode = 'title'; ui.showHud(false); showS2A(true); ui.title(meta, selHero); menuG = newRun(1, selHero, meta); view.setHero(selHero); view.buildWorld(menuG); },
     setSetting(k, v) { meta.settings[k] = v; if (k === 'vol') setVol(v); saveMeta(); },
@@ -88,6 +89,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     for (const e of G.ev) {
       if (e.k === 'sfx') sfx(e.n); else if (e.k === 'banner') ui.banner(e.text); else if (e.k === 'hurt') { ui.hurt(); sfx('hurt'); }
       else if (e.k === 'kill') sfx('kill'); else if (e.k === 'dmg') sfx('hit'); else if (e.k === 'boom') sfx('boom'); else if (e.k === 'dash') sfx('dash');
+      else if (e.k === 'item') ui.itemToast(e.id); else if (e.k === 'deny') ui.banner(e.text || ('Trenger ' + e.cost + ' sølv')); else if (e.k === 'chest' || e.k === 'altar') sfx('chest');
     }
   }
 

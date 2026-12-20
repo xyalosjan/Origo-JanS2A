@@ -1,7 +1,8 @@
 // DOM-grensesnitt: meny, HUD, kort, pause, slutt. Alle tekster er på norsk bokmål.
-import { HEROES, WEAPONS, PASSIVES, SMIA, SAGAS, ENEMIES, BOSS, CHIEF } from '../data/defs.js';
+import { HEROES, WEAPONS, PASSIVES, SMIA, SAGAS, ENEMIES, BOSS, CHIEF, ITEMS, RARITY, SHRINES, PACTS } from '../data/defs.js';
+import { icon, SKILL_ICON } from './icons.js';
 import { fmtTime, fmt } from '../core/util.js';
-import { wstats } from '../game/sim.js';
+import { wstats, shrineCost, chestCost } from '../game/sim.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -12,7 +13,7 @@ export function createUI(root, H) {
     <div id="xpbar"><div id="xpfill"></div></div>
     <div id="hpbox"><div id="hpbar"><div id="hpfill"></div><span id="hptxt"></span></div><div id="lvl"></div></div>
     <div id="topc"><div id="timer">00:00</div><div id="kills"></div></div>
-    <div id="wlist"></div>
+    <div id="wlist"></div><div id="ilist"></div><div id="toasts"></div><div id="hint" class="hide"></div>
     <div id="skills"></div>
     <div id="vbox" class="hide"><div id="vtxt"></div><div id="vbar"><div id="vfill"></div></div></div>
     <div id="bossbox" class="hide"><div id="bossname"></div><div id="bossbar"><div id="bossfill"></div></div></div>
@@ -28,7 +29,7 @@ export function createUI(root, H) {
   <div id="screen" class="hide"></div>`;
   const hud = $('#hud'), screen = $('#screen');
   const R = {};
-  let skillEls = null, lastW = '';
+  let skillEls = null, lastW = '', lastI = '';
 
   R.showScreen = html => { screen.innerHTML = html; screen.classList.remove('hide'); };
   R.hideScreen = () => { screen.classList.add('hide'); screen.innerHTML = ''; };
@@ -54,13 +55,22 @@ export function createUI(root, H) {
       <div class="early">Tidlig versjon: ett rike (Jernskogen), to helter, ti våpen</div>
       <div class="heroes">${heroes}</div>
       <div class="row"><button class="btn big" id="bStart">Gå ut i Jernskogen</button></div>
-      <div class="row"><button class="btn" id="bSmia">Smia (${fmt(meta.dust)} runestøv)</button><button class="btn" id="bSet">Innstillinger</button><button class="btn" id="bHelp">Kontroller</button></div>
+      <div class="row"><button class="btn" id="bPakt">Pakter${heatOf(meta) ? " (+" + heatOf(meta) * 20 + " %)" : ""}</button><button class="btn" id="bSmia">Smia (${fmt(meta.dust)} runestøv)</button><button class="btn" id="bSet">Innstillinger</button><button class="btn" id="bHelp">Kontroller</button></div>
       <div class="small">Runder: ${s.runs} &middot; Seire: ${s.wins} &middot; Drepte: ${fmt(s.kills)} &middot; Beste tid: ${fmtTime(s.bestTime)} &middot; <a href="index.html">Tilbake til spillhuben</a></div>
     </div>`);
     screen.querySelectorAll('.hero').forEach(b => b.onclick = () => H.selectHero(b.dataset.hero));
-    $('#bStart').onclick = () => H.start(); $('#bSmia').onclick = () => H.smia(); $('#bSet').onclick = () => H.settings(); $('#bHelp').onclick = () => H.help();
+    $('#bStart').onclick = () => H.start(); $('#bPakt').onclick = () => H.pacts(); $('#bSmia').onclick = () => H.smia(); $('#bSet').onclick = () => H.settings(); $('#bHelp').onclick = () => H.help();
   };
 
+  const heatOf = meta => Object.keys(meta.pacts || {}).reduce((a, k) => a + ((meta.pacts[k] && PACTS[k]) ? PACTS[k].heat : 0), 0);
+  R.pacts = meta => {
+    const rows = Object.entries(PACTS).map(([k, d]) => `<button class="pact ${meta.pacts && meta.pacts[k] ? 'on' : ''}" data-p="${k}"><b>${d.name}</b><span>${d.desc}</span><i>+${d.heat * 20} %</i></button>`).join('');
+    const h = heatOf(meta);
+    R.showScreen(`<div class="panel"><h2>Pakter med mørket</h2><div class="small">Hver pakt gjør runden vanskeligere og gir mer runestøv. Nå: <b>+${h * 20} % runestøv</b></div><div class="pacts">${rows}</div>
+      <div class="row"><button class="btn big" id="bBack">Tilbake</button></div></div>`);
+    screen.querySelectorAll('[data-p]').forEach(b => b.onclick = () => H.togglePact(b.dataset.p));
+    $('#bBack').onclick = () => H.toTitle();
+  };
   R.help = () => {
     R.showScreen(`<div class="panel"><h2>Kontroller</h2>
       <table class="keys">
@@ -106,25 +116,27 @@ export function createUI(root, H) {
   // ---------- kort ----------
   const cardInfo = (c, G) => {
     if (c.kind === 'heal') return { t: 'Hvile', s: 'Gjenvinn 30 % liv', tag: 'Bonus', col: '#e05a5a' };
-    if (c.kind === 'wnew') { const d = WEAPONS[c.id]; return { t: d.name, s: d.desc, tag: 'Nytt våpen', col: d.col, icon: d.icon }; }
-    if (c.kind === 'wup') { const d = WEAPONS[c.id], w = G.weapons.find(w => w.id === c.id); const a = wstats(G, w), nx = wstats(G, { ...w, lvl: w.lvl + 1 }); return { t: d.name, s: `Nivå ${w.lvl} &rarr; ${w.lvl + 1}. Skade ${Math.round(a.dmg)} &rarr; ${Math.round(nx.dmg)}${nx.count > a.count ? ', +1 treff/prosjektil' : ''}`, tag: 'Oppgrader', col: d.col, icon: d.icon }; }
-    if (c.kind === 'evo') { const d = WEAPONS[c.id]; return { t: d.evo.name, s: d.evo.desc, tag: 'Utvikling', col: '#ffd86a', icon: d.icon, evo: true }; }
+    if (c.kind === 'wnew') { const d = WEAPONS[c.id]; return { t: d.name, s: d.desc, tag: 'Nytt våpen', col: d.col, icon: icon(d.id, d.col, 34) }; }
+    if (c.kind === 'wup') { const d = WEAPONS[c.id], w = G.weapons.find(w => w.id === c.id); const a = wstats(G, w), nx = wstats(G, { ...w, lvl: w.lvl + 1 }); return { t: d.name, s: `Nivå ${w.lvl} &rarr; ${w.lvl + 1}. Skade ${Math.round(a.dmg)} &rarr; ${Math.round(nx.dmg)}${nx.count > a.count ? ', +1 treff/prosjektil' : ''}`, tag: 'Oppgrader', col: d.col, icon: icon(d.id, d.col, 34) }; }
+    if (c.kind === 'evo') { const d = WEAPONS[c.id]; return { t: d.evo.name, s: d.evo.desc, tag: 'Utvikling', col: '#ffd86a', icon: icon(d.id, '#ffd86a', 34), evo: true }; }
+    if (c.kind === 'item') { const d = ITEMS[c.id], r = RARITY[d.rar], n = G.items[c.id] || 0; return { t: d.name, s: d.desc + (n ? ` (du har ${n})` : ''), tag: r.name + ' gave', col: r.col, icon: icon(c.id, r.col, 34), evo: d.rar >= 3, rar: d.rar }; }
     const d = PASSIVES[c.id], l = G.passives[c.id] || 0;
-    return { t: d.name, s: d.desc, tag: l ? `Nivå ${l} &rarr; ${l + 1}` : 'Ny egenskap', col: '#9ec1ff', icon: d.name[0] };
+    return { t: d.name, s: d.desc, tag: l ? `Nivå ${l} &rarr; ${l + 1}` : 'Ny egenskap', col: '#9ec1ff', icon: icon(c.id, '#9ec1ff', 34) };
   };
   R.cards = G => {
-    const html = G.cards.map((c, i) => { const x = cardInfo(c, G); return `<button class="card ${x.evo ? 'evo' : ''} ${G.banMode ? 'banmode' : ''}" data-i="${i}" style="--c:${x.col}">
+    const html = G.cards.map((c, i) => { const x = cardInfo(c, G); return `<button class="card r${x.rar ?? ''} ${x.evo ? 'evo' : ''} ${G.banMode ? 'banmode' : ''}" data-i="${i}" style="--c:${x.col}">
       <div class="ctag">${x.tag}</div><div class="cicon">${x.icon || ''}</div><div class="ctitle">${x.t}</div><div class="cdesc">${x.s}</div><div class="ckey">${i + 1}</div></button>`; }).join('');
-    R.showScreen(`<div class="panel lv"><h2>Nivå ${G.level}</h2><div class="small">${G.banMode ? 'Velg et kort å forby' : 'Velg ett kort'}</div><div class="cards">${html}</div>
-      <div class="row"><button class="btn" id="bRe" ${G.rerolls ? '' : 'disabled'}>Bytt (X) &times;${G.rerolls}</button><button class="btn" id="bBan" ${G.banish ? '' : 'disabled'}>Forby (B) &times;${G.banish}</button><button class="btn" id="bSkip">Hopp over (C)</button></div></div>`);
+    R.showScreen(`<div class="panel lv ${G.cardMode ? 'itemmode' : ''}"><h2>${G.cardMode ? G.cardTitle : 'Nivå ' + G.level}</h2><div class="small">${G.banMode ? 'Velg et kort å forby' : 'Velg ett kort'}</div><div class="cards">${html}</div>
+      ${G.cardMode ? '' : `<div class="row"><button class="btn" id="bRe" ${G.rerolls ? '' : 'disabled'}>Bytt (X) &times;${G.rerolls}</button><button class="btn" id="bBan" ${G.banish ? '' : 'disabled'}>Forby (B) &times;${G.banish}</button><button class="btn" id="bSkip">Hopp over (C)</button></div>`}</div>`);
     screen.querySelectorAll('.card').forEach(b => b.onclick = () => H.pick(+b.dataset.i));
-    $('#bRe').onclick = () => H.reroll(); $('#bBan').onclick = () => H.ban(); $('#bSkip').onclick = () => H.skip();
+    if (!G.cardMode) { $('#bRe').onclick = () => H.reroll(); $('#bBan').onclick = () => H.ban(); $('#bSkip').onclick = () => H.skip(); }
   };
 
   R.pause = G => {
     const ws = G.weapons.map(w => `<div>${WEAPONS[w.id].name} ${w.evo ? WEAPONS[w.id].evo.name : 'nivå ' + w.lvl}</div>`).join('');
     const ps = Object.entries(G.passives).map(([k, l]) => `<div>${PASSIVES[k].name} ${l}</div>`).join('') || '<div class="small">Ingen ennå</div>';
-    R.showScreen(`<div class="panel"><h2>Pause</h2><div class="two"><div><h3>Våpen</h3>${ws}</div><div><h3>Egenskaper</h3>${ps}</div></div>
+    const its = Object.entries(G.items).map(([k, n]) => `<div class="pit" style="color:${RARITY[ITEMS[k].rar].col}">${icon(k, RARITY[ITEMS[k].rar].col, 20)}<b>${ITEMS[k].name}${n > 1 ? ' x' + n : ''}</b><span>${ITEMS[k].desc}</span></div>`).join('') || '<div class="small">Ingen gjenstander ennå. Åpne kister og bruk altere.</div>';
+    R.showScreen(`<div class="panel"><h2>Pause</h2><div class="two"><div><h3>Våpen</h3>${ws}</div><div><h3>Egenskaper</h3>${ps}</div></div><h3>Gjenstander</h3><div class="pitems">${its}</div>
       <div class="row"><button class="btn big" id="bRes">Fortsett</button><button class="btn" id="bSet">Innstillinger</button><button class="btn warn" id="bQuit">Gi opp runden</button></div></div>`);
     $('#bRes').onclick = () => H.resume(); $('#bQuit').onclick = () => H.quit(); $('#bSet').onclick = () => H.settings(true);
   };
@@ -133,7 +145,7 @@ export function createUI(root, H) {
     const r = G.result, win = r.win;
     R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Angerboda er falt' : 'Du falt i Jernskogen'}</div>
       <div class="sub">${win ? 'Varden brenner. Vinteren trekker seg tilbake, for denne gang.' : 'Mørket tok deg. Smia venter.'}</div>
-      <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.level}</b><span>Nivå</span></div><div><b>${r.silver}</b><span>Sølv</span></div></div>
+      <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.level}</b><span>Nivå</span></div><div><b>${r.silver}</b><span>Sølv</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div></div>
       <div class="gain">+${gained} runestøv${newBest ? ' &middot; ny rekordtid' : ''}</div>
       <div class="row"><button class="btn big" id="bAgain">Ny runde</button><button class="btn" id="bHub">Langhuset</button></div></div>`);
     $('#bAgain').onclick = () => H.again(); $('#bHub').onclick = () => H.toTitle();
@@ -142,8 +154,17 @@ export function createUI(root, H) {
   // ---------- HUD ----------
   R.hudInit = G => {
     const sk = G.hero.skills;
-    $('#skills').innerHTML = ['q', 'e', 'r'].map(k => `<div class="sk" data-k="${k}"><b>${k.toUpperCase()}</b><span>${sk[k].name}</span><i></i></div>`).join('') + `<div class="sk" data-k="dash"><b>&#8679;</b><span>Dash</span><i></i></div>`;
+    $('#skills').innerHTML = ['q', 'e', 'r'].map(k => `<div class="sk" data-k="${k}"><u>${k.toUpperCase()}</u><b>${icon(SKILL_ICON[sk[k].name] || 'styrke', '#e8edf2', 28)}</b><span>${sk[k].name}</span><i></i></div>`).join('') + `<div class="sk" data-k="dash"><u>SP</u><b>${icon('dash', '#e8edf2', 28)}</b><span>Dash</span><i></i></div>`;
     skillEls = {}; document.querySelectorAll('#skills .sk').forEach(el => skillEls[el.dataset.k] = el); lastW = '';
+  };
+  let chestCostUI = () => 0;
+  R.setChestCost = f => { chestCostUI = f; };
+  R.itemToast = (id) => {
+    const d = ITEMS[id], r = RARITY[d.rar], el = document.createElement('div');
+    el.className = 'toast r' + d.rar; el.style.setProperty('--c', r.col);
+    el.innerHTML = `<div class="ti">${icon(id, r.col, 34)}</div><div><div class="tr">${r.name} gave</div><div class="tn">${d.name}</div><div class="td">${d.desc}</div></div>`;
+    const box = $('#toasts'); box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 4200);
   };
   let lastHud = 0;
   R.hud = (G, view) => {
@@ -152,8 +173,15 @@ export function createUI(root, H) {
     $('#hpfill').style.width = Math.max(0, p.hp / p.max * 100) + '%'; $('#hptxt').textContent = Math.ceil(Math.max(0, p.hp)) + ' / ' + p.max;
     $('#xpfill').style.width = (G.xp / G.xpNext * 100) + '%'; $('#lvl').textContent = 'Nivå ' + G.level;
     $('#timer').textContent = fmtTime(G.t); $('#kills').textContent = G.kills + ' drepte \u00B7 ' + G.silver + ' sølv';
-    const wl = G.weapons.map(w => `<div class="wi" style="--c:${WEAPONS[w.id].col}" title="${WEAPONS[w.id].name}"><b>${WEAPONS[w.id].icon}</b><span>${w.evo ? '*' : w.lvl}</span></div>`).join('') + Object.entries(G.passives).map(([k, l]) => `<div class="wi pa" title="${PASSIVES[k].name}"><b>${PASSIVES[k].name[0]}</b><span>${l}</span></div>`).join('');
+    const wl = G.weapons.map(w => `<div class="wi" style="--c:${WEAPONS[w.id].col}" title="${WEAPONS[w.id].name}"><b>${icon(w.id, WEAPONS[w.id].col, 22)}</b><span>${w.evo ? '*' : w.lvl}</span></div>`).join('') + Object.entries(G.passives).map(([k, l]) => `<div class="wi pa" title="${PASSIVES[k].name}"><b>${icon(k, '#b7c4d4', 20)}</b><span>${l}</span></div>`).join('');
     if (wl !== lastW) { $('#wlist').innerHTML = wl; lastW = wl; }
+    const il = Object.entries(G.items).map(([k, n]) => `<div class="wi it r${ITEMS[k].rar}" style="--c:${RARITY[ITEMS[k].rar].col}" title="${ITEMS[k].name}: ${ITEMS[k].desc}"><b>${icon(k, RARITY[ITEMS[k].rar].col, 20)}</b>${n > 1 ? `<span>${n}</span>` : ''}</div>`).join('');
+    if (il !== lastI) { $('#ilist').innerHTML = il; lastI = il; }
+    // veiledning ved kister og altere
+    let hint = '';
+    for (const c of G.chests) { if (c.open) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < 5) { const cost = chestCost(G, c); hint = `${['Trekiste', 'Jernkiste', 'Gullkiste'][c.tier]}: ${cost ? cost + ' sølv' : 'gratis'} (gå inn i kisten)`; break; } }
+    for (const sh of G.shrines) { if (sh.used) continue; const d = Math.hypot(sh.x - p.x, sh.z - p.z); if (d < 4.5) { const cst = shrineCost(G, sh); hint = `Hold F: ${SHRINES[sh.kind].name}${cst ? ' (' + cst + ' sølv)' : ''}. ${SHRINES[sh.kind].desc}`; if (sh.hold > 0) hint += ' ...'; break; } }
+    const hb = $('#hint'); hb.classList.toggle('hide', !hint); if (hint) hb.textContent = hint;
     const cd = (k, cur, max) => { const el = skillEls[k]; el.classList.toggle('rdy', cur <= 0); el.querySelector('i').style.height = Math.max(0, Math.min(1, cur / max)) * 100 + '%'; };
     const sk = G.hero.skills; cd('q', p.qcd, sk.q.cd); cd('e', p.ecd, sk.e.cd); cd('dash', p.dashCd, 2.2);
     document.querySelectorAll('.tbtn').forEach(b=>{const el=skillEls[b.dataset.k];if(el)b.classList.toggle('cd',!el.classList.contains('rdy'));});
