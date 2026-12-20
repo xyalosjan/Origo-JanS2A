@@ -59,5 +59,20 @@
     "soldier": "models/soldier.glb",
     "bounty": "models/bounty.glb",
     "nun": "models/nun.glb"
+  },
+  "weapons": {
+    "adventurer": "models/w_adventurer.glb",
+    "arti": "models/w_arti.glb",
+    "bandit": "models/w_bandit.glb",
+    "captain": "models/w_captain.glb",
+    "chaos": "models/w_chaos.glb",
+    "commando": "models/w_commando.glb",
+    "engi": "models/w_engi.glb",
+    "huntress": "models/w_huntress.glb",
+    "merc": "models/w_merc.glb",
+    "mult": "models/w_mult.glb",
+    "operative": "models/w_operative.glb",
+    "redcoat": "models/w_redcoat.glb",
+    "rex": "models/w_rex.glb"
   }
 }

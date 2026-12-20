@@ -533,6 +533,17 @@ export function createView(canvas, models) {
       if (_paintCache[key]) { m.material.map = _paintCache[key]; m.material.needsUpdate = true; }
     });
   }
+  // egne våpenmodeller (Hyper3D): lastes ved behov, klones per helt. Per-helt-justering av grep (x,y,z, rotasjon) i WOFF.
+  const WPNS = {}, WLOAD = new Set(), WOFF = {};
+  function wpnModel(id) {
+    const f = _manifest.weapons && _manifest.weapons[id]; if (!f) return null;
+    if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
+    if (_loader && !WLOAD.has(id)) {
+      WLOAD.add(id);
+      _loader.load(_base + f + '?v=11', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+    }
+    return null;
+  }
   function setHero(id) {
     if (hero) scene.remove(hero);
     const sv = SURVIVORS[id] || SURVIVORS.commando; heroId = sv.id;
@@ -564,8 +575,9 @@ export function createView(canvas, models) {
         const left = wk === 'bow';
         const bone = left ? WL : WR;
         if (bone) {
-          const p = makeWeapon(wk, tcol); const hd = mount(bone, p); fixScale(bone, hd);
+          const wm = wpnModel(sv.id); const p = wm || makeWeapon(wk, tcol); const hd = mount(bone, p); fixScale(bone, hd);
           if (wk === 'bow') p.rotation.set(0, Math.PI / 2, 0); else if (wk === 'blade') p.rotation.set(Math.PI - 0.35, 0, 0); else if (wk === 'staff') p.rotation.set(Math.PI - 0.12, 0, 0); else p.rotation.set(0.1, 0, 0);
+          const wo = wm && WOFF[sv.id]; if (wo) { p.position.set(wo[0] || 0, wo[1] || 0, wo[2] || 0); if (wo[3] !== undefined) p.rotation.set(wo[3], wo[4] || 0, wo[5] || 0); }
           rig.prop = p;
         }
       } else if (!ownBody) {
