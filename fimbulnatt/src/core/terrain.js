@@ -15,6 +15,33 @@ export function setTerrain(stage, seed) {
   Object.assign(T, { style: 'hills', amp: 3, water: -99, liq: 'none', steps: 3, stepH: 3, f: 1 }, stage.terrain || {});
   T.R = stage.R || 120;
   T.ox = (seed % 997) * 1.7 + 11; T.oz = ((seed >>> 8) % 991) * 1.3 + 5;
+  // fjell inne i banen: terrassert og klatrbare (avsatser på ca. 2,6 m kan hoppes og mantles), spredt med fast frø per bane
+  T.peaks = [];
+  if (T.style !== 'arena' && !stage.final) {
+    const cnt = Math.round(T.R / 22) + (T.style === 'island' ? -2 : 0), big = stage.hidden ? 0.7 : 1;
+    let k = 0, tries = 0;
+    while (T.peaks.length < cnt && tries++ < 200) {
+      const a = hash2(seed % 65521 + k, 91) * Math.PI * 2, d = T.R * (0.28 + hash2(k, seed % 4093) * 0.55);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d, rad = (24 + hash2(k + 7, seed % 977) * 28) * big, hm = (18 + hash2(k + 3, seed % 313) * 26) * big * (0.8 + Math.min(T.amp, 12) / 24);
+      k++;
+      if (Math.hypot(x, z) - rad * 1.3 < 24) continue; // startområdet holdes åpent
+      if (T.peaks.some(q => Math.hypot(q.x - x, q.z - z) < (q.rad + rad) * 0.9)) continue;
+      T.peaks.push({ x, z, rad, hm });
+    }
+  }
+}
+const STEPM = 2.6;
+// fjellprofil: kjegle med ujevn kant, så terrassert slik at hver avsats kan hoppes opp
+function mountains(x, z) {
+  let m = 0; const P = T.peaks;
+  for (let i = 0; i < P.length; i++) {
+    const q = P[i], dx = x - q.x, dz = z - q.z, d2 = dx * dx + dz * dz, R2 = q.rad * q.rad * 1.6;
+    if (d2 > R2) continue;
+    const d = Math.sqrt(d2) / q.rad, wob = 0.82 + 0.36 * n(x, z, 0.045, i * 5), pr = Math.max(0, 1 - d * wob);
+    const hh = Math.pow(pr, 1.25) * q.hm, t = hh / STEPM, fl = Math.floor(t), fr = t - fl;
+    m = Math.max(m, (fl + sstep(0.74, 0.98, fr)) * STEPM * sstep(0, 0.12, pr));
+  }
+  return m;
 }
 
 const n = (x, z, f, o = 0) => vnoise(x * f + T.ox + o, z * f + T.oz - o);
@@ -43,9 +70,11 @@ export function H(x, z) {
     case 'arena': { h = (n(x, z, 0.06) - 0.5) * 0.6; const rim = sstep(R * 0.55, R * 0.75, r); h += rim * A + Math.max(0, Math.sin(r * 0.5)) * 0.15; return h * sstep(4, 10, r) + (r < 10 ? 0 : 0); }
     default: h = (n(x, z, 0.03) - 0.5) * 2 * A;
   }
-  // kantvegg
+  // kantvegg og fjellkjede utenfor banen (rygger som gir silhuett mot horisonten)
   const rim = Math.max(0, r - (R - 7));
-  return h * f0 + rim * 0.9 + rim * rim * 0.05;
+  const ridge = 1 - Math.abs(n(x, z, 0.017, 31) * 2 - 1), far = sstep(R - 10, R + 55, r);
+  const mnt = T.style === 'arena' ? 0 : mountains(x, z) * f0;
+  return h * f0 + mnt + rim * 0.9 + rim * rim * 0.05 + far * (18 + ridge * ridge * 80);
 }
 
 export function liquidAt(x, z) { return T.water > -50 && H(x, z) < T.water - 0.15 ? T.liq : null; }

@@ -130,6 +130,21 @@ function genStageWorld(G) {
     }
     if (r() < 0.8) { const c = addChest(G, x + rnd(-hx * 0.5, hx * 0.5), z + rnd(-hz * 0.5, hz * 0.5), r() < 0.35 ? 1 : 0, false, top); if (c) c.top = true; }
   }
+  // parkour-kjeder: runde steinsøyler som stiger ca. 1,7 m per hopp (≈ 6,6 m mellom midtpunktene), med kiste og hoppeplate tilbake på toppen
+  const nCh = st.final ? 0 : Math.round(R / 45);
+  for (let c = 0; c < nCh; c++) {
+    const [sx, sz] = place(26, R - 40), a0 = r() * TAU, cnt = 5 + ((r() * 4) | 0);
+    let x = sx, z = sz, ang = a0, top0 = null, last = null; const made = [];
+    for (let i = 0; i < cnt; i++) {
+      if (Math.hypot(x, z) > R - 16 || liquidHere(x, z) || nearSolid(G, x, z, 2.4)) break;
+      const gy = H(x, z); if (top0 == null) top0 = gy + 2.2; const top = top0 + i * 1.7;
+      if (top < gy + 1.2) break;
+      const last_i = i === cnt - 1, rr = last_i ? 3.0 : 1.9;
+      made.push({ x, z, r: rr, y0: gy - 1.5, top, land: true, kind: 'pillar', big: true, chain: true });
+      ang += (r() - 0.5) * 0.9; x += Math.cos(ang) * 6.6; z += Math.sin(ang) * 6.6;
+    }
+    if (made.length >= 4) { for (const o of made) last = addObj(G, o); const ch = addChest(G, last.x, last.z, made.length >= 6 ? 1 : 0, false, last.top); if (ch) ch.top = true; }
+  }
   // ruiner: søyler, murer og trinn
   for (let i = 0; i < st.ruins; i++) {
     const [cx, cz] = place(14, R - 12); if (liquidHere(cx, cz)) continue;
@@ -180,6 +195,7 @@ function freeSpot(G, d0, d1, cx, cz, sep, flat) {
     const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
     if (Math.hypot(x, z) > G.R - 8 || nearSolid(G, x, z, 2.4) || liquidHere(x, z) || grad(x, z) > (flat ? 0.12 : 0.35)) continue;
     let ok = true;
+    if (flat) { const h0 = H(x, z); for (let q = 0; q < 8; q++) if (Math.abs(H(x + Math.cos(q * 0.785) * 16, z + Math.sin(q * 0.785) * 16) - h0) > 3.2) { ok = false; break; } }
     for (const c of G.chests) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 49) { ok = false; break; }
     if (ok) for (const c of G.shrines) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 100) { ok = false; break; }
     if (ok && sep && Math.hypot(x, z) < sep) ok = false;

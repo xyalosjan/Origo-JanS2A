@@ -1,7 +1,14 @@
 // Baner (miljøer) etter Risk of Rain 2: fem trinn som gjentar, siste kamp og skjulte riker.
 // Alle tegnes prosedyralt av view.js ut fra disse temaene (palett, tåke, terrengtype, rekvisitter, partikler).
 // terrain.style: hills | plateaus | terraces | dunes | swamp | canyon | crater | island | arena
-const S = (id, name, stage, quote, desc, o) => ({ id, name, stage, quote, desc, R: 125, ...o });
+// banene er gjort større enn før: radius ×1,55 (skjulte riker ×1,25, siste kamp uendret), og innholdet vokser med arealet
+const S = (id, name, stage, quote, desc, o) => {
+  const st = { id, name, stage, quote, desc, R: 125, ...o };
+  const k = st.final ? 1 : (st.hidden || st.R < 100 ? 1.25 : 1.55), a = k * k * 0.75;
+  st.R = Math.round(st.R * k);
+  if (k > 1) { for (const f of ['rocks', 'ruins', 'arches', 'mesas']) if (st[f] != null) st[f] = Math.round(st[f] * a); if (st.trees) st.trees = { ...st.trees, n: Math.round(st.trees.n * a) }; }
+  return st;
+};
 
 export const STAGES = {
   // ---------- trinn 1 ----------
