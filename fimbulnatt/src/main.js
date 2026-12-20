@@ -20,7 +20,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=22')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=23')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -203,7 +203,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const m = meta(), mid = mo ? mo.map : m.pickStage, st = mid && STAGES[mid] ? STAGES[mid] : null;
     prevBest = m.stats.bestTime || 0;
     m.pacts = m.pacts || {}; for (const k in m.pacts) if (m.pacts[k] && !pactOpen(m, k)) m.pacts[k] = false;
-    G = newRun(mo ? mo.seed : (q.get('seed') ? +q.get('seed') : newRunSeed()), hero, m, { diff: mo ? mo.diff : m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1 });
+    G = newRun(mo ? mo.seed : (q.get('seed') ? +q.get('seed') : newRunSeed()), hero, m, { diff: mo ? mo.diff : m.diff, stage: st ? st.id : null, stageNo: st && st.stage > 0 ? st.stage : 1, noPacts: !!MP });
     window.__FN.G = G;
     view.menuOrbit(false); view.setHero(hero); view.buildWorld(G); view.menuShift = -3.0;
     mates.clear(); view.setGhosts(MP ? MP.players.filter(p => p.id !== myPid()).map(p => ({ id: p.id, name: p.name, hero: p.hero })) : []); posT = 0;

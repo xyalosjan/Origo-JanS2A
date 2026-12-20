@@ -32,7 +32,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
     stageNo: opts.stageNo || 1, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
     mods: null, aim: { x: 0, z: 1 }, aim3: null, aimTick: -1, unstick: 0, stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
     items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
-    cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: Object.assign({}, meta.pacts || {}),
+    cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.noPacts ? {} : Object.assign({}, meta.pacts || {}),
     flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
   };
   G.heat = Object.keys(G.pacts).reduce((a, k) => a + (G.pacts[k] && PACTS[k] ? PACTS[k].heat : 0), 0);
@@ -58,6 +58,11 @@ function pickStage(G, no) {
 }
 
 export function startStage(G, forced) {
+  // Banevalg og kartoppsett bruker egen deterministisk rng per trinn, slik at alle spillere i en flerspillerøkt får samme bane
+  const mainRng = G.rng; G.rng = rngMake(((G.seed >>> 0) ^ Math.imul(G.stageNo + 1, 2654435761)) >>> 0);
+  try { startStage0(G, forced); } finally { G.rng = mainRng; }
+}
+function startStage0(G, forced) {
   const st = forced ? STAGES[forced] : (G.stageNo === 6 ? STAGES.commencement : pickStage(G, G.stageNo));
   G.stage = st; G.stageT = 0; G.R = st.R;
   setTerrain(st, (G.seed + G.stageNo * 7919) >>> 0);
