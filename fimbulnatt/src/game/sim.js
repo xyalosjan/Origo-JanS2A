@@ -31,7 +31,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
     },
     meta, enemies: [], projs: [], eprojs: [], pickups: [], tele: [], zones: [], mines: [], domes: [], chains: [], ev: [], drones: [],
     level: 1, xp: 0, xpNext: xpToNext(1), kills: 0, silver: 0, nextId: 1, bd: hero.dmg,
-    stageNo: opts.stageNo || 1, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
+    stageNo: opts.stageNo || 1, stageBias: opts.stage ? Math.max(0, (opts.stageNo || 1) - 1) * 0.5 : 0, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
     mods: null, aim: { x: 0, z: 1 }, aim3: null, aimTick: -1, unstick: 0, stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
     items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
     cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
@@ -51,7 +51,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
 // ---------- vanskelighet ----------
 export function coeff(G) {
   const tf = 0.0506 * G.diffVal;
-  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone) * (1 + 0.1 * (G.mountain || 0));
+  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.1 * (G.mountain || 0));
 }
 export const enemyLevel = G => 1 + (coeff(G) - 1) / 0.33;
 
@@ -538,10 +538,9 @@ export function hurtPlayer(G, dmg, kind) {
   if (p.dash && p.dash.inv > 0) return false;
   if (G.rng() < G.mods.dodge) { ev(G, { k: 'dodge', x: p.x, z: p.z }); p.inv = 0.2; return false; }
   let d = dmg * (1 - armorRed(G.mods.armor));
-  if (G.diffId === 'drizzle') d *= 0.75;
   if (G.pacts.hard) d *= 1.25;
   d *= 1 - G.mods.dr;
-  d = Math.max(1, Math.min(d, p.max * 0.7));
+  d = Math.max(1, Math.min(d, p.max * ((DIFFS[G.diffId] || DIFFS.rainstorm).cap || 0.7)));
   G.shT = 0; if (G.items.medkit) G.medT = 1.5;
   if (G.shield > 0) { const ab = Math.min(G.shield, d); G.shield -= ab; d -= ab; }
   if (G.items.skjoldbrudd && G.sbCd <= 0) {
@@ -597,13 +596,13 @@ function loseRun(G) { endRun(G, 'lose'); }
 export function spawnEnemy(G, def, x, z, opt) {
   opt = opt || {};
   if (G.enemies.length >= CAP_E && !opt.force) return null;
-  const lvl = enemyLevel(G), hs = 1 + 0.3 * (lvl - 1), ds = 1 + 0.2 * (lvl - 1);
+  const lvl = enemyLevel(G), DF = DIFFS[G.diffId] || DIFFS.rainstorm, hs = (1 + 0.3 * (lvl - 1)) * DF.hp, ds = (1 + 0.2 * (lvl - 1) * DF.lvl + 0.012 * DF.late * Math.pow(Math.max(0, lvl - 3), 1.5)) * DF.dmg;
   const mv = G.mv || {};
   const hp = def.hp * hs * (mv.hp || 1) * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1) * (opt.boss || !G.coop ? 1 : 1 + 0.2 * (Math.max(1, G.coop.nPlayers) - 1));
   const gy = H(x, z);
   const e = {
     id: G.nextId++, type: def.id, name: def.name, def, model: def.model || def.id, x, z, y: gy + (def.fly ? 3.2 : 0), gy, vx: 0, vz: 0, kx: 0, kz: 0,
-    hp, max: hp, r: def.r, spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6) * (mv.spd || 1), dmg: def.dmg * ds * (mv.dmg || 1) * (G.diffId === 'monsoon' ? 1.0 : 1),
+    hp, max: hp, r: def.r, spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6) * (mv.spd || 1) * DF.spd, dmg: def.dmg * ds * (mv.dmg || 1),
     h: def.h || 1.8, cd: 0.8 + G.rng() * 1.5, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0,
     scale: def.scale || 1, elite: !!opt.elite, boss: !!opt.boss, tpBoss: !!opt.tpBoss, big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0, lvl,
   };
@@ -642,8 +641,8 @@ function director(G, dt) {
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
   if (ts && !ts.length) return;
   const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf;
-  G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * ((G.mv && G.mv.cr) || 1) * dt);
-  const maxAlive = clamp(8 + 5 * co, 8, 70) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1);
+  G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * ((G.mv && G.mv.cr) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).cr * dt);
+  const maxAlive = clamp(8 + 5 * co, 8, 70) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).alive;
   G.spawnT -= dt; if (G.spawnT > 0) return;
   G.spawnT = 0.35;
   let guard = 0;
@@ -654,7 +653,7 @@ function director(G, dt) {
     if (grp < 1) return;
     G.credits -= grp * d.cost;
     const [x, z] = spawnPos(G, 26, 46, ts ? ts[(G.rng() * ts.length) | 0] : null);
-    const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45) * ((G.mv && G.mv.el) || 1);
+    const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45) * ((G.mv && G.mv.el) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).el;
     for (let i = 0; i < grp; i++) {
       const o = { force: false };
       if (G.rng() < elChance && d.cost >= 8) { o.affix = pick(G.rng, Object.keys(AFFIXES)); G.credits -= d.cost * 3; }

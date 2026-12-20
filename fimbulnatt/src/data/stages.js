@@ -117,9 +117,10 @@ export const HIDDEN_STAGES = Object.values(STAGES).filter(s => s.stage === 0);
 
 // vanskelighetsgrader (RoR2): verdi brukes i tidsfaktoren
 export const DIFFS = {
-  drizzle: { name: 'Drizzle', val: 1, desc: 'Lett. Mindre skade fra fiender og mer liv til deg.' },
-  rainstorm: { name: 'Rainstorm', val: 2, desc: 'Standard. Slik spillet er ment å spilles.' },
-  monsoon: { name: 'Monsoon', val: 3, desc: 'Vanskelig. Fiendene vokser raskt.' },
+  // dmg/hp/spd: fiendens grunnverdier, lvl: hvor raskt skaden vokser per nivå, late: ekstra sen-spill-skalering, cr: spawn-kreditter, el: elitesjanse, cap: maks andel av livet ett treff kan ta
+  drizzle: { name: 'Drizzle', val: 1, dmg: 0.8, hp: 1, spd: 1, lvl: 1, late: 0.5, cr: 0.85, el: 0.7, cap: 0.6, alive: 0.9, desc: 'Lett. Mindre skade fra fiender og mer liv til deg.' },
+  rainstorm: { name: 'Rainstorm', val: 2, dmg: 1.05, hp: 1, spd: 1, lvl: 1.1, late: 1, cr: 1, el: 1, cap: 0.7, alive: 1, desc: 'Standard. Slik spillet er ment å spilles.' },
+  monsoon: { name: 'Monsoon', val: 3, dmg: 1.2, hp: 1.25, spd: 1.05, lvl: 1.45, late: 2, cr: 1.25, el: 1.4, cap: 0.85, alive: 1.15, desc: 'Vanskelig. Fiender slår hardere, har mer liv, kommer flere og vokser raskt. Gjenstandene dine må holde tritt.' },
 };
 // delvanskeligheter (navn i RoR2 etter koeffisient)
 export const SUBDIFF = [[0, 'Easy'], [1.5, 'Normal'], [3, 'Hard'], [4.5, 'Very Hard'], [6, 'Insane'], [8, 'Impossible'], [10, 'I SEE YOU'], [12, "I'M COMING FOR YOU"], [14, 'HAHAHAHA']];
