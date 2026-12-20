@@ -3,7 +3,7 @@
 // body: kroppsmodell (asa=sverd/rustning, eirik=skytter), prop: hva som holdes, tint: fargetone på modellen.
 export const SURVIVORS = {
   commando: {
-    id: 'commando', name: 'Commando', sub: 'Fallskjermsoldat', body: 'eirik', prop: 'gun', tint: '#9aa6ff', scale: 1,
+    id: 'commando', name: 'Commando', sub: 'Fallskjermsoldat', body: 'commando', prop: 'gun', tint: '#9aa6ff', scale: 0.92,
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'En allsidig soldat med to raske pistoler. Enkel å lære, vanskelig å mestre.',
     skills: [
@@ -15,7 +15,7 @@ export const SURVIVORS = {
     unlock: null,
   },
   huntress: {
-    id: 'huntress', name: 'Huntress', sub: 'Jeger i skyene', body: 'eirik', prop: 'bow', tint: '#ff9ac8', scale: 1,
+    id: 'huntress', name: 'Huntress', sub: 'Jeger i skyene', body: 'huntress', prop: 'bow', tint: '#ff9ac8', scale: 0.92,
     hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Rask og presis. Løper mens hun skyter, og svever kort gjennom lufta.',
     skills: [
@@ -27,7 +27,7 @@ export const SURVIVORS = {
     unlock: null,
   },
   bandit: {
-    id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'eirik', prop: 'gun', tint: '#c8a070', scale: 1,
+    id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'bandit', prop: 'gun', tint: '#c8a070', scale: 0.92,
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Slår hardt og forsvinner i røyk. Kritiske treff gir blødning.',
     skills: [
@@ -39,7 +39,7 @@ export const SURVIVORS = {
     unlock: { id: 'bandit', ror: 'Warrior: nå og fullfør tredje teleporterhendelse uten å dø', fn: 'Fullfør 3 teleporterhendelser i én kjøring uten å dø', t: 'tpRun3' },
   },
   mult: {
-    id: 'mult', name: 'MUL-T', sub: 'Tung lastrobot', body: 'asa', prop: 'gun', tint: '#e8b040', scale: 1.18,
+    id: 'mult', name: 'MUL-T', sub: 'Tung lastrobot', body: 'mult', prop: 'gun', tint: '#e8b040', scale: 1.12,
     hp: 200, hpL: 60, dmg: 11, dmgL: 2.2, regen: 1, regenL: 0.2, speed: 7, armor: 12, jumps: 1,
     lore: 'Bygget for å løfte kasser, brukt til å knuse ting. Seig og kraftig.',
     skills: [
@@ -51,7 +51,7 @@ export const SURVIVORS = {
     unlock: { id: 'mult', ror: 'Verified: fullfør første teleporterhendelse 5 ganger', fn: 'Fullfør 5 teleporterhendelser totalt', t: 'tpTotal5' },
   },
   engi: {
-    id: 'engi', name: 'Engineer', sub: 'Feltingeniør', body: 'eirik', prop: 'gun', tint: '#f0c060', scale: 1,
+    id: 'engi', name: 'Engineer', sub: 'Feltingeniør', body: 'engi', prop: 'gun', tint: '#f0c060', scale: 0.88,
     hp: 130, hpL: 39, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Bygger sin egen seier. Miner, skjold og en automatisk tårnkanon.',
     skills: [
@@ -63,7 +63,7 @@ export const SURVIVORS = {
     unlock: { id: 'engi', ror: 'Engineering Perfection: fullfør 30 baner', fn: 'Fullfør 30 baner totalt', t: 'stages30' },
   },
   arti: {
-    id: 'arti', name: 'Artificer', sub: 'Flytende magiker', body: 'eirik', prop: 'bow', tint: '#a0e8ff', scale: 1,
+    id: 'arti', name: 'Artificer', sub: 'Flytende magiker', body: 'arti', prop: 'bow', tint: '#a0e8ff', scale: 0.92,
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1, hover: true,
     lore: 'Svever, brenner og fryser. Skjør, men dødelig på avstand.',
     skills: [
@@ -75,7 +75,7 @@ export const SURVIVORS = {
     unlock: { id: 'arti', ror: 'Pause.: befri overlevende fra tiden', fn: 'Nå Sky Meadow', t: 'reachSky' },
   },
   merc: {
-    id: 'merc', name: 'Mercenary', sub: 'Sverdmester', body: 'asa', prop: 'blade', tint: '#9ae0e0', scale: 1,
+    id: 'merc', name: 'Mercenary', sub: 'Sverdmester', body: 'merc', prop: 'blade', tint: '#9ae0e0', scale: 0.92,
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
     lore: 'Hurtigsveivende sverdkriger. Hopper mellom fiender og kappes mot tiden.',
     skills: [
@@ -87,7 +87,7 @@ export const SURVIVORS = {
     unlock: { id: 'merc', ror: 'True Respite: utrydd overlevende ved obelisken', fn: 'Åpen fra start (beholder Åsa)', t: 'free' },
   },
   rex: {
-    id: 'rex', name: 'REX', sub: 'Plantemaskin', body: 'asa', prop: 'gun', tint: '#68b848', scale: 1.15,
+    id: 'rex', name: 'REX', sub: 'Plantemaskin', body: 'rex', prop: 'gun', tint: '#68b848', scale: 1.0,
     hp: 130, hpL: 39, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
     lore: 'Blomstrende robot som ofrer litt av seg selv for å drepe og helbrede.',
     skills: [
@@ -99,7 +99,7 @@ export const SURVIVORS = {
     unlock: { id: 'rex', ror: 'Power Plant: samle kraft fra planeten', fn: 'Fullfør 12 teleporterhendelser totalt', t: 'tpTotal12' },
   },
   loader: {
-    id: 'loader', name: 'Loader', sub: 'Mekanisk grappler', body: 'asa', prop: 'none', tint: '#ffcf50', scale: 1.1,
+    id: 'loader', name: 'Loader', sub: 'Mekanisk grappler', body: 'loader', prop: 'none', tint: '#ffcf50', scale: 1.0,
     hp: 160, hpL: 48, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1, grapple: true,
     lore: 'Svinger seg mellom steder med en vinsj og slår som en lastebil.',
     skills: [
@@ -111,7 +111,7 @@ export const SURVIVORS = {
     unlock: { id: 'loader', ror: 'Guidance Offline: beseir vokteren i Siren\u2019s Call', fn: 'Fullfør Siren\u2019s Call', t: 'clearSiren' },
   },
   acrid: {
-    id: 'acrid', name: 'Acrid', sub: 'Giftig bestie', body: 'asa', prop: 'none', tint: '#78a828', scale: 1.28,
+    id: 'acrid', name: 'Acrid', sub: 'Giftig bestie', body: 'acrid', prop: 'none', tint: '#78a828', scale: 1.08,
     hp: 160, hpL: 48, dmg: 15, dmgL: 3, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1, claws: true,
     lore: 'Et glefsende dyr som sprer sykdom. Setter fiender i gift og lar det spre seg.',
     skills: [
@@ -123,7 +123,7 @@ export const SURVIVORS = {
     unlock: { id: 'acrid', ror: '...To Be Left Alone: stabiliser en celle i Void Fields', fn: 'Fullfør Void Fields', t: 'clearVoid' },
   },
   captain: {
-    id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'eirik', prop: 'gun', tint: '#5a6ac8', scale: 1,
+    id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'captain', prop: 'gun', tint: '#5a6ac8', scale: 0.95,
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Befaler luftstøtte og elektriske våpen. Ser etter folk å hjelpe, og noen å sprenge.',
     skills: [
@@ -134,8 +134,56 @@ export const SURVIVORS = {
     ],
     unlock: { id: 'captain', ror: 'Washed Away: rømm fra månen', fn: 'Vinn en kjøring (beseir Commencement)', t: 'win' },
   },
+  adventurer: {
+    id: 'adventurer', name: 'Stifinner', sub: 'Ruinjeger', body: 'adventurer', prop: 'gun', tint: '#3fa7a0', scale: 0.92,
+    hp: 105, hpL: 31, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.4, armor: 0, jumps: 2,
+    lore: 'Klatrer, hopper og skyter fra begge hender. Hun har gravd opp mer enn noen burde, og kommer alltid ut igjen.',
+    skills: [
+      { n: 'Tvillingpistoler', d: 'Skyter to raske skudd for 90 % skade hver.', k: 'shot', cd: 0.22, cnt: 2, gap: 0.07, spread: 0.02, dmg: 0.9, spd: 90, life: 0.8, col: '#ffe9a0', hold: true },
+      { n: 'Krokspark', d: 'Et kraftig skudd for 300 % skade som slår fiender bakover.', k: 'shot', cd: 2.5, cnt: 1, dmg: 3, spd: 80, life: 1, size: 0.5, col: '#9ae8e0', kb: 8 },
+      { n: 'Sidesprang', d: 'Kast deg unna med et rullehopp. Uskadelig under rullen.', k: 'dash', cd: 3, dist: 10, t: 0.25, inv: 0.4, roll: true },
+      { n: 'Skattejakt', d: 'Skyter 8 raske skudd for 110 % skade hver mot nærmeste fiender.', k: 'shot', cd: 9, cnt: 8, gap: 0.08, spread: 0.05, dmg: 1.1, spd: 90, life: 0.8, col: '#ffffff', auto: true },
+    ],
+    unlock: { id: 'adventurer', ror: 'Fullfør ti baner i én profil', fn: 'Fullfør 10 baner totalt', t: 'stages10' },
+  },
+  operative: {
+    id: 'operative', name: 'Skygge', sub: 'Hettekledd agent', body: 'operative', prop: 'gun', tint: '#c03040', scale: 0.92,
+    hp: 95, hpL: 28, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.6, armor: 0, jumps: 1,
+    lore: 'Svart drakt, rød hette og en lyddempet maskinpistol. Hun er borte før du rekker å se henne.',
+    skills: [
+      { n: 'Lyddempet salve', d: 'Rask maskinpistol for 70 % skade per skudd.', k: 'shot', cd: 0.11, cnt: 1, spread: 0.035, dmg: 0.7, spd: 95, life: 0.7, col: '#ff8090', hold: true },
+      { n: 'Merkeskudd', d: 'Presist skudd for 320 % skade som markerer fienden.', k: 'shot', cd: 3, cnt: 1, dmg: 3.2, spd: 110, life: 1.2, col: '#ff4050', crit: 0.35 },
+      { n: 'Skyggeskritt', d: 'Teleporter deg en kort avstand.', k: 'blink', cd: 4, dist: 14, stocks: 2 },
+      { n: 'Røykgardin', d: 'Skjul deg i røyk og bedøv fiender i nærheten.', k: 'smoke', cd: 9, r: 9, dmg: 1.5, dur: 3, stun: 1.2 },
+    ],
+    unlock: { id: 'operative', ror: 'Fullfør tjue teleporterhendelser', fn: 'Fullfør 20 teleporterhendelser totalt', t: 'tpTotal20' },
+  },
+  chaos: {
+    id: 'chaos', name: 'Knall', sub: 'Kaosskytter', body: 'chaos', prop: 'gun', tint: '#5ab8f0', scale: 0.92,
+    hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.2, armor: 0, jumps: 1,
+    lore: 'Blå fletter til knærne, en gatespylende minigun og en haiformet rakettkaster på ryggen. Planen er alltid å lage mest mulig bråk.',
+    skills: [
+      { n: 'Smellkule', d: 'Spyr ut kuler fra minigunen for 60 % skade hver. Fyrer raskt.', k: 'shot', cd: 0.09, cnt: 1, spread: 0.06, dmg: 0.6, spd: 80, life: 0.7, col: '#ff9ad8', hold: true },
+      { n: 'Haiskudd', d: 'Skyt en rakett fra haien for 450 % skade i området.', k: 'proj', cd: 3, dmg: 4.5, spd: 38, grav: 0, r: 6, col: '#7ad8ff' },
+      { n: 'Hoppsprett', d: 'Slå opp en sprettball og hopp unna.', k: 'leap', cd: 5, dist: 16, vy: 11, dmg: 1.5, r: 5 },
+      { n: 'Totalt kaos', d: 'Slipp løs en regn av raketter mot et område. 300 % skade per sekund i 3 sekunder.', k: 'zone', cd: 12, dmg: 3, r: 8, dur: 3, tick: 0.25, aim: true, col: '#ff7ad0' },
+    ],
+    unlock: { id: 'chaos', ror: 'Fullfør fire ulike baner', fn: 'Fullfør fire ulike baner (teleporter)', t: 'cleared4' },
+  },
+  redcoat: {
+    id: 'redcoat', name: 'Rødfrakk', sub: 'Revolverkvinne', body: 'redcoat', prop: 'gun', tint: '#7a2a30', scale: 0.92,
+    hp: 105, hpL: 31, dmg: 13, dmgL: 2.6, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'Rødt hår, mørk frakk og en revolver som ikke bommer. Hun skyter sjelden, men aldri forgjeves.',
+    skills: [
+      { n: 'Revolverskudd', d: 'Presist skudd for 180 % skade.', k: 'shot', cd: 0.38, cnt: 1, spread: 0.01, dmg: 1.8, spd: 100, life: 1, col: '#ffd890', hold: true },
+      { n: 'Vifteskudd', d: 'Skyt seks skudd i vifte for 90 % skade hver.', k: 'shot', cd: 3, cnt: 6, gap: 0.04, spread: 0.08, dmg: 0.9, spd: 90, life: 0.6, col: '#ffb060' },
+      { n: 'Frakkevending', d: 'Rull unna med frakken flaksende. Uskadelig under rullen.', k: 'dash', cd: 4, dist: 9, t: 0.28, inv: 0.4, roll: true },
+      { n: 'Dødens time', d: 'Presisjonsskudd for 800 % skade. Nullstilles ved drap.', k: 'snipe', cd: 7, dmg: 8, col: '#ff3030', reset: true },
+    ],
+    unlock: { id: 'redcoat', ror: 'Vinn to kjøringer', fn: 'Vinn to kjøringer', t: 'wins2' },
+  },
 };
-export const SURV_ORDER = ['commando', 'huntress', 'bandit', 'mult', 'engi', 'arti', 'merc', 'rex', 'loader', 'acrid', 'captain'];
+export const SURV_ORDER = ['commando', 'huntress', 'bandit', 'mult', 'engi', 'arti', 'merc', 'rex', 'loader', 'acrid', 'captain', 'adventurer', 'operative', 'chaos', 'redcoat'];
 export const START_UNLOCKED = ['commando', 'huntress', 'merc'];
 
 // sjekk om en betingelse er oppfylt gitt meta.stats og kjøreresultat
@@ -154,6 +202,10 @@ export function checkUnlock(meta, run) {
       case 'clearSiren': ok = !!(st.cleared && st.cleared.siren); break;
       case 'clearVoid': ok = !!(st.cleared && st.cleared.voidfields); break;
       case 'win': ok = (st.wins || 0) >= 1; break;
+      case 'wins2': ok = (st.wins || 0) >= 2; break;
+      case 'stages10': ok = (st.stages || 0) >= 10; break;
+      case 'tpTotal20': ok = (st.tpDone || 0) >= 20; break;
+      case 'cleared4': ok = Object.keys(st.cleared || {}).length >= 4; break;
     }
     if (ok) { meta.unlockedHeroes.push(id); got.push(id); }
   }

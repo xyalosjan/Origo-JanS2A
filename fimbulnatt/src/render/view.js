@@ -21,8 +21,10 @@ const col = new THREE.Color();
 
 // ---------- modeller ----------
 const ANIMS = {};
+let _base = '', _manifest = { models: {}, heroes: {} }, _loader = null; const _loading = new Set();
 export async function loadModels(base, manifest) {
   const loader = new GLTFLoader(), out = {};
+  _base = base; _manifest = manifest; _loader = loader;
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
@@ -480,24 +482,31 @@ export function createView(canvas, models) {
   function setHero(id) {
     if (hero) scene.remove(hero);
     const sv = SURVIVORS[id] || SURVIVORS.commando; heroId = sv.id;
-    const bodyId = models[sv.body] ? sv.body : (models.asa ? 'asa' : 'eirik'), src = models[bodyId];
+    const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
+    if (own && !models[want] && _loader && !_loading.has(want)) {
+      _loading.add(want);
+      _loader.load(_base + _manifest.heroes[want], g => { models[want] = g.scene; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+    }
+    const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
+    const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
     rig = {}; V.mixer = null;
     hero = new THREE.Group(); hero.rotation.order = 'YXZ';
-    if (src && ANIMS[bodyId]) {
+    if (src && animSrc) {
       const inner = skClone(src); hero.add(inner);
       const tc = new THREE.Color(sv.tint);
-      inner.traverse(m => { if (m.isMesh) { m.material = rimMat(m.material.clone(), 0xaed0ff, 0.3); m.frustumCulled = false; if (m.material.color) m.material.color.lerp(tc, 0.42); } });
+      inner.traverse(m => { if (m.isMesh) { m.material = rimMat(m.material.clone(), 0xaed0ff, ownBody ? 0.22 : 0.3); m.frustumCulled = false; if (!ownBody && m.material.color) m.material.color.lerp(tc, 0.42); } });
       const mixer = new THREE.AnimationMixer(inner), act = {};
-      for (const c of ANIMS[bodyId]) act[c.name] = mixer.clipAction(c);
+      for (const c of animSrc) act[c.name] = mixer.clipAction(c);
       for (const n of ['Sword_Slash', 'Gun_Shoot', 'Roll', 'Death']) if (act[n]) { act[n].setLoop(THREE.LoopOnce, 1); act[n].clampWhenFinished = true; }
       const wr = findNode(inner, 'WristR'), wl = findNode(inner, 'WristL');
       inner.updateMatrixWorld(true);
       const fixScale = (b, g, k = 1) => { const s = new THREE.Vector3(); b.getWorldScale(s); g.scale.setScalar((1 / (s.x || 1)) * k); };
       const tcol = tc.clone().lerp(new THREE.Color(0xffffff), 0.35);
-      if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
+      if (ownBody) { /* våpenet er en del av modellen */ }
+      else if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
       else if (sv.prop === 'bow' && wl) { const p = makeProp('bow', tcol); wl.add(p); fixScale(wl, p); p.rotation.set(0, Math.PI / 2, 0); rig.prop = p; }
       else if (sv.prop === 'blade' && wr) { const p = makeProp('blade', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(Math.PI - 0.35, 0, 0); rig.prop = p; }
-      rig.skin = { mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none' };
+      rig.skin = { mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none', unarmed: sv.prop === 'none' };
       V.mixer = mixer;
     } else {
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 8), new THREE.MeshLambertMaterial({ color: sv.tint })); m.position.y = 0.8; hero.add(m);
@@ -620,7 +629,7 @@ export function createView(canvas, models) {
         const mel = K.melee, shootN = mel ? 'Sword_Slash' : 'Gun_Shoot';
         const atk = mel ? V.swing > 0.18 : V.shoot > 0.14;
         const sliding = p.slide > 0 && !air;
-        const idleN = mel ? 'Idle_Sword' : 'Idle_Gun';
+        const idleN = mel ? (K.unarmed && K.act.Idle_Neutral ? 'Idle_Neutral' : 'Idle_Sword') : 'Idle_Gun';
         const want = p.hp <= 0 ? 'Death' : sliding ? 'Roll' : sp > 1.2 && !air ? (!mel && V.shoot > 0 ? 'Run_Shoot' : 'Run') : idleN;
         if (atk && !K.fireOn && K.act[shootN] && want !== 'Death' && (want === idleN || mel)) { K.fireOn = true; const a = K.act[shootN]; a.reset().setEffectiveWeight(1).fadeIn(0.04).play(); a.timeScale = mel ? 1.4 : 1.6; K.fireT = 0.4; }
         if (!atk) K.fireOn = false; K.fireT = Math.max(0, (K.fireT || 0) - dt);

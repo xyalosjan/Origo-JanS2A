@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Modeller bygget i Blender (egne design) med tools/blender/fn_*.py. Heltene bruker skjelett og animasjoner fra Quaternius SWAT (CC0). Mangler en fil, brukes reservemodell i koden. Trær og steiner: tree_*.glb (prosedyrelle) og ph_*.glb (Poly Haven, CC0). Teksturer: assets/tex (Poly Haven forrest_ground_01, CC0).",
+  "note": "Modeller bygget i Blender (egne design) med tools/blender/fn_*.py. Heltene (heroes) lastes ved behov, er egne Blender-modeller og bruker skjelett og animasjoner fra Quaternius SWAT (CC0). Mangler en fil, brukes reservemodell i koden. Trær og steiner: tree_*.glb (prosedyrelle) og ph_*.glb (Poly Haven, CC0). Teksturer: assets/tex (Poly Haven forrest_ground_01, CC0).",
   "models": {
     "asa": "models/asa.glb",
     "eirik": "models/eirik.glb",
@@ -25,5 +25,22 @@
     "dheal": "models/dheal.glb",
     "dmis": "models/dmis.glb",
     "dinc": "models/dinc.glb"
+  },
+  "heroes": {
+    "commando": "models/commando.glb",
+    "huntress": "models/huntress.glb",
+    "bandit": "models/bandit.glb",
+    "mult": "models/mult.glb",
+    "engi": "models/engi.glb",
+    "arti": "models/arti.glb",
+    "merc": "models/merc.glb",
+    "rex": "models/rex.glb",
+    "loader": "models/loader.glb",
+    "acrid": "models/acrid.glb",
+    "captain": "models/captain.glb",
+    "adventurer": "models/adventurer.glb",
+    "operative": "models/operative.glb",
+    "chaos": "models/chaos.glb",
+    "redcoat": "models/redcoat.glb"
   }
 }
