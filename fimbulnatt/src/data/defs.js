@@ -33,6 +33,15 @@ export const SMIA = {
   silver: { name: 'Handelslisens', desc: '+5 % gull per nivå', max: 5, cost: gc(110, 1.6), mod: (l, m) => { m.silver += 0.05 * l; } },
   chest: { name: 'Innkjøpsavtale', desc: '-3 % kistepris per nivå', max: 4, cost: gc(200, 1.7), mod: (l, m) => { m.chestDisc += 0.03 * l; } },
   cd: { name: 'Kjølesystem', desc: '-2 % nedkjøling på ferdigheter per nivå', max: 5, cost: gc(180, 1.7), mod: (l, m) => { m.skillCd += 0.02 * l; } },
+  // Avanserte oppgraderinger: minst 10 000 datakjerner per nivå
+  psize: { adv: 1, name: 'Overdimensjonert ammo', desc: '+15 % prosjektilstørrelse per nivå (større treffflate)', max: 3, cost: gc(10000, 1.5), mod: (l, m) => { m.psize += 0.15 * l; } },
+  pspd: { adv: 1, name: 'Forsterket drivladning', desc: '+15 % prosjektilfart per nivå', max: 3, cost: gc(10000, 1.5), mod: (l, m) => { m.pspd += 0.15 * l; } },
+  pierce: { adv: 1, name: 'Gjennomtrengende spiss', desc: 'Prosjektiler går gjennom +1 fiende per nivå', max: 2, cost: gc(12000, 1.7), mod: (l, m) => { m.pierce += l; } },
+  as: { adv: 1, name: 'Overklokket mekanikk', desc: '+5 % angrepsfart per nivå', max: 4, cost: gc(10000, 1.5), mod: (l, m) => { m.as += 0.05 * l; } },
+  area: { adv: 1, name: 'Bredere sprengning', desc: '+8 % områdestørrelse per nivå', max: 3, cost: gc(10000, 1.5), mod: (l, m) => { m.area += 0.08 * l; } },
+  critMul: { adv: 1, name: 'Dødelig presisjon', desc: '+15 % kritisk skade per nivå', max: 3, cost: gc(11000, 1.5), mod: (l, m) => { m.critMul += 0.15 * l; } },
+  dur: { adv: 1, name: 'Langvarig effekt', desc: '+10 % varighet på soner og kupler per nivå', max: 3, cost: gc(10000, 1.5), mod: (l, m) => { m.dur += 0.1 * l; } },
+  proj: { adv: 1, name: 'Ekstra løp', desc: '+1 prosjektil på enkeltskudd', max: 1, cost: () => 30000, mod: (l, m) => { m.proj += l; } },
   revive: { name: 'Nødreaktor', desc: 'Gjenreis deg én gang per runde', max: 1, cost: () => 1500, mod: (l, m) => { m.revive += l; } },
 };
 

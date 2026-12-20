@@ -266,7 +266,7 @@ export const skipCards = () => false; export const rerollCards = () => false; ex
 
 // ---------- mods ----------
 export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0,
-  pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0 });
+  pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0 });
 export function recalc(G, init) {
   const m = modDefaults();
   const sm = G.meta.smia || {};
@@ -280,7 +280,7 @@ export function recalc(G, init) {
     proj: m.proj, xp: (1 + m.xp) * (1 + m.curse * 0.8), dodge: Math.min(0.6, m.dodge), revive: m.revive,
     silver: (1 + m.silver) * (1 + m.curse), critMul: 2 + m.critMul, bossDmg: m.bossDmg, dashCdM: 1 / (1 + m.dashCd),
     pierce: m.pierce, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
-    dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc), jumps: m.jumps, quail: m.quail,
+    dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc), jumps: m.jumps, quail: m.quail, psize: 1 + m.psize,
   };
   if (G.pacts.glass) { G.mods.dmg += 1.5; G.mods.hp = Math.max(0.15, G.mods.hp - 0.6); }
   if (G.items.scythe) G.mods.crit += 0.05 * G.items.scythe;
@@ -1046,7 +1046,7 @@ function fireShot(G, sk, slot, mult) {
   const sp = sk.spread || 0;
   if (sp) { dx += (G.rng() - 0.5) * sp * 2; dy += (G.rng() - 0.5) * sp * 2; dz += (G.rng() - 0.5) * sp * 2; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; }
   const spd = sk.spd * M.pspd;
-  spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd, vz: dz * spd, dmg: skillDmg(G, slot, sk, mult), pierce: (sk.pierce || 0) + M.pierce, life: sk.life || 1, r: sk.size || 0.35, kind: 'bullet', col: sk.col,
+  spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd, vz: dz * spd, dmg: skillDmg(G, slot, sk, mult), pierce: (sk.pierce || 0) + M.pierce, life: sk.life || 1, r: (sk.size || 0.35) * M.psize, kind: 'bullet', col: sk.col,
     opts: { kb: sk.kb || 1.5, stun: sk.stun, bleed: sk.bleed, crit: sk.crit, burn: sk.burn } });
   ev(G, { k: 'fire', kind: 'bullet', x: m.x, y: m.y, z: m.z });
   if (sk.selfCost) { G.p.hp = Math.max(1, G.p.hp - G.p.max * sk.selfCost); }
@@ -1075,7 +1075,7 @@ function doSkill(G, slot, sk, mult) {
         const dir = aimDir3(G), m = muzzle(G); let { x: dx, y: dy, z: dz } = dir; const sp = sk.spread || 0;
         if (sp) { dx += (G.rng() - 0.5) * sp * 2; dz += (G.rng() - 0.5) * sp * 2; dy += 0.15 + (G.rng() - 0.5) * sp; }
         const spd = sk.spd * M.pspd;
-        spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd + (sk.grav ? 4 : 0), vz: dz * spd, dmg: dm, life: sk.bounce ? 1.6 : 2.2, r: 0.4, grav: sk.grav || 0, bounce: !!sk.bounce, aoe: (sk.r || 0) * M.area, kind: sk.bounce ? 'grenade' : sk.poison ? 'spit' : sk.heal ? 'seed' : 'fireb', col: sk.col,
+        spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd + (sk.grav ? 4 : 0), vz: dz * spd, dmg: dm, life: sk.bounce ? 1.6 : 2.2, r: 0.4 * M.psize, grav: sk.grav || 0, bounce: !!sk.bounce, aoe: (sk.r || 0) * M.area, kind: sk.bounce ? 'grenade' : sk.poison ? 'spit' : sk.heal ? 'seed' : 'fireb', col: sk.col,
           opts: { burn: sk.burn, poison: sk.poison, stun: sk.stun, kb: 3, heal: sk.heal }, pierce: 0 });
       }
       ev(G, { k: 'fire', kind: 'proj' });
@@ -1154,7 +1154,7 @@ function doSkill(G, slot, sk, mult) {
     case 'zone': {
       const at = sk.aim ? { x: p.x + G.aim.x * 0.01, z: p.z + G.aim.z * 0.01 } : G.aimPt;
       const x = sk.aim ? p.x : at.x, z = sk.aim ? p.z : at.z;
-      G.zones.push({ x, z, y: H(x, z), r: sk.r * M.area, dmg: dm * (sk.tick || 0.25), t: 0, dur: sk.dur, tick: sk.tick || 0.25, acc: sk.tick || 0.25, freeze: sk.freeze, root: sk.root, col: sk.col });
+      G.zones.push({ x, z, y: H(x, z), r: sk.r * M.area, dmg: dm * (sk.tick || 0.25), t: 0, dur: sk.dur * M.dur, tick: sk.tick || 0.25, acc: sk.tick || 0.25, freeze: sk.freeze, root: sk.root, col: sk.col });
       ev(G, { k: 'ring', x, y: H(x, z), z, r: sk.r * M.area, col: sk.col || '#fff', life: 0.5 });
       break;
     }
