@@ -12,6 +12,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { makeWeapon, makeGear, paintTexture } from './gear.js';
 import { ENEMIES, RARITY, SHRINES, AFFIXES } from '../data/defs.js';
 import { PROP_KINDS } from '../data/props.js';
+import { rockBlock, pillarGeo } from './rockgeo.js';
 import { SURVIVORS } from '../data/survivors.js';
 import { H, T as TERR, vnoise } from '../core/terrain.js';
 import { createVfx } from './vfx.js';
@@ -31,17 +32,28 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=28', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=29', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
 
+// meshopt/quantization gir heltallsattributter (normalisert). applyMatrix4 på dem klipper til [-1,1], så vi gjør dem om til flyttall først
+function cloneF(src) {
+  const g = src.clone();
+  for (const k of ['position', 'normal', 'tangent', 'uv', 'uv1']) {
+    const a = g.attributes[k]; if (!a || a.array instanceof Float32Array) continue;
+    const n = a.count, sz = a.itemSize, arr = new Float32Array(n * sz);
+    for (let i = 0; i < n; i++) { arr[i * sz] = a.getX(i); if (sz > 1) arr[i * sz + 1] = a.getY(i); if (sz > 2) arr[i * sz + 2] = a.getZ(i); if (sz > 3) arr[i * sz + 3] = a.getW(i); }
+    g.setAttribute(k, new THREE.BufferAttribute(arr, sz));
+  }
+  return g;
+}
 function mergedGeo(root) {
   root.updateMatrixWorld(true);
   const geos = [];
   root.traverse(o => {
     if (!o.isMesh) return;
-    const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+    const g = cloneF(o.geometry); g.applyMatrix4(o.matrixWorld);
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     const n = g.attributes.position.count, arr = new Float32Array(n * 3);
     const c = m.color || new THREE.Color(1, 1, 1), em = m.emissive, ei = m.emissiveIntensity || 1;
@@ -59,13 +71,13 @@ function mergedGeo(root) {
 // første mesh med eget (teksturert) materiale, bakt til verdensrom
 function texturedPart(root) {
   if (!root) return null; root.updateMatrixWorld(true); let r = null;
-  root.traverse(o => { if (!r && o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (!g.attributes.normal) g.computeVertexNormals(); g.computeBoundingBox(); const m = Array.isArray(o.material) ? o.material[0] : o.material; r = { geo: g, mat: m }; } });
+  root.traverse(o => { if (!r && o.isMesh) { const g = cloneF(o.geometry); g.applyMatrix4(o.matrixWorld); if (!g.attributes.normal) g.computeVertexNormals(); g.computeBoundingBox(); const m = Array.isArray(o.material) ? o.material[0] : o.material; r = { geo: g, mat: m }; } });
   return r;
 }
 // tregeometri med vertexfarger, uten UV
 function colorGeo(root) {
   if (!root) return null; root.updateMatrixWorld(true); const geos = [];
-  root.traverse(o => { if (!o.isMesh) return; let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals();
+  root.traverse(o => { if (!o.isMesh) return; let g = cloneF(o.geometry); g.applyMatrix4(o.matrixWorld); if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count; if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
     else if (g.attributes.color.itemSize === 4) { const c4 = g.attributes.color, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c4.getX(i); a[i * 3 + 1] = c4.getY(i); a[i * 3 + 2] = c4.getZ(i); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); geos.push(g); });
@@ -352,8 +364,8 @@ export function createView(canvas, models) {
   const phRock = phPart('ph_boulder'), phStump = phPart('ph_stump'), phLog = phPart('ph_log');
   // prosedyrelt stein-materiale (banens farge ganger inn via instansfarge)
   const stoneU = { uTop: { value: new THREE.Color('#6f7f3c') } };
-  function stoneMat(cap) {
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  function stoneMat(cap, vc) {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, vertexColors: !!vc });
     m.onBeforeCompile = sh => {
       sh.uniforms.uTop = stoneU.uTop;
       sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);');
@@ -369,10 +381,10 @@ export function createView(canvas, models) {
           ${cap ? 'if (vWN.y > 0.7) st = uTop * (0.55 + 0.8 * nn);' : ''}
           diffuseColor.rgb = st; }`);
     };
-    m.customProgramCacheKey = () => 'stone' + cap;
+    m.customProgramCacheKey = () => 'stone' + cap + (vc ? 'v' : '');
     return m;
   }
-  const matMesa = stoneMat(true), matPillar = stoneMat(false);
+  const matMesa = stoneMat(true), matPillar = stoneMat(false), matMesaV = stoneMat(true, true), matStoneV = stoneMat(false, true);
   const boxG = new THREE.BoxGeometry(1, 1, 1), cylG = new THREE.CylinderGeometry(0.82, 1, 1, 10, 1);
   let worldMeshes = [], tpGroup = null, lodMeshes = [];
   const tpParts = {};
@@ -452,32 +464,37 @@ export function createView(canvas, models) {
     // mesaer, murer, søyler, buer (stein med prosedyrelt mønster)
     const boxes = G.objs.filter(o => o.kind === 'mesa' || o.kind === 'step' || o.kind === 'wall' || o.kind === 'lintel');
     const pills = G.objs.filter(o => o.kind === 'pillar');
-    if (boxes.length) {
-      // hver blokk får sokkel og overheng (som RoR2-ruinene) i stedet for å være en flat kasse; pynt ligger utenfor kollisjonen
-      const parts = [];
-      boxes.forEach(o => {
+    if (boxes.length || pills.length) {
+      // avrundede, forvitrede blokker og søyler (egen geometri per del; slått sammen per rute). Nedfalne steiner ligger rundt foten.
+      const byCell = new Map(), rubble = [];
+      const put = (o, geo, k) => {
+        const c = geo.attributes.color, tn = stoneC; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * tn.r * k, c.getY(i) * tn.g * k, c.getZ(i) * tn.b * k);
+        const key = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL), cap = o.kind === 'mesa' ? 'm' : 's';
+        const kk = key + cap; let e = byCell.get(kk); if (!e) byCell.set(kk, e = { cap: o.kind === 'mesa', geos: [] }); e.geos.push(geo);
+      };
+      boxes.forEach((o, n) => {
         const h = o.top - o.y0, rot = o.rot || 0, k = o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
-        parts.push({ x: o.x, y: o.y0 + h / 2, z: o.z, rot, sx: o.hx * 2, sy: h, sz: o.hz * 2, k });
+        const g = rockBlock(o.hx * 2, h, o.hz * 2, n + 1 + G.stageNo * 3, o.kind === 'lintel' ? 'lintel' : o.kind); g.rotateY(-rot); g.translate(o.x, o.y0 + h / 2, o.z); put(o, g, k);
         if (o.kind === 'mesa' || (o.kind === 'step' && h > 1.2)) {
-          const capH = Math.min(0.8, h * 0.25), baseH = Math.min(1.6, h * 0.35);
-          parts.push({ x: o.x, y: o.top - capH / 2, z: o.z, rot, sx: o.hx * 2 + 0.9, sy: capH, sz: o.hz * 2 + 0.9, k: k * 0.78 }); // overheng på toppen
-          parts.push({ x: o.x, y: o.y0 + baseH / 2, z: o.z, rot, sx: o.hx * 2 + 0.7, sy: baseH, sz: o.hz * 2 + 0.7, k: k * 0.7 }); // sokkel
-          if (h > 3.4) parts.push({ x: o.x, y: o.y0 + h * 0.55, z: o.z, rot, sx: o.hx * 2 + 0.35, sy: 0.35, sz: o.hz * 2 + 0.35, k: k * 0.74 }); // belte midt på
+          const cnt = Math.round(3 + (o.hx + o.hz) * 0.55);
+          for (let j = 0; j < cnt; j++) { const a = rr() * TAU, ex = Math.cos(a) * (o.hx + 0.6 + rr() * 1.4), ez = Math.sin(a) * (o.hz + 0.6 + rr() * 1.4); rubble.push({ x: o.x + ex, z: o.z + ez, w: 0.9 + rr() * (o.kind === 'mesa' ? 2.2 : 1.1), rot: rr() * TAU }); }
         }
       });
-      const im = new THREE.InstancedMesh(boxG, matMesa, parts.length);
-      parts.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, -q.rot, 0); dummy.scale.set(q.sx, q.sy, q.sz); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(q.k); im.setColorAt(i, col); });
-      add(im);
-    }
-    if (pills.length) {
-      const im = new THREE.InstancedMesh(cylG, matPillar, pills.length);
-      pills.forEach((o, i) => { const h = o.top - o.y0; dummy.position.set(o.x, o.y0 + h / 2, o.z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.set(o.r, h, o.r); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(0.88 + rr() * 0.2); im.setColorAt(i, col); });
-      add(im);
+      pills.forEach((o, n) => { const h = o.top - o.y0; const g = pillarGeo(o.r, h, n + 5); g.translate(o.x, o.y0, o.z); put(o, g, 0.88 + rr() * 0.2); });
+      for (const e of byCell.values()) {
+        const m = new THREE.InstancedMesh(mergeGeometries(e.geos), e.cap ? matMesaV : matStoneV, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.instanceMatrix.needsUpdate = true; add(m);
+      }
+      const rb = (G.rockSet ? phPart('pr_rock_' + G.rockSet) : null) || phRock;
+      if (rb && rubble.length) {
+        const im = new THREE.InstancedMesh(rb.geo, rb.mat, rubble.length);
+        rubble.forEach((q, i) => { dummy.position.set(q.x, H(q.x, q.z) - 0.18, q.z); dummy.rotation.set((rr() - 0.5) * 0.3, q.rot, (rr() - 0.5) * 0.3); dummy.scale.set(q.w / rb.size, q.w * 0.6 / rb.h, q.w / rb.size); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar(G.rockSet ? 0.85 + rr() * 0.3 : 0.5 + rr() * 0.35); col.multiply(G.rockSet ? new THREE.Color(1, 1, 1) : stoneC); im.setColorAt(i, col); });
+        const lo = phPart((G.rockSet ? 'pr_rock_' + G.rockSet : 'ph_boulder') + '_lo'); add(im, lo && lo.geo);
+      }
     }
     // stubber og stammer (pynt)
     const scatter = (part, every, off, scl) => { if (!part || !G.trees.length) return; const pts = G.trees.filter((_, i) => i % every === off); if (!pts.length) return; const im = new THREE.InstancedMesh(part.geo, part.mat, pts.length);
       pts.forEach((t, i) => { const a = rr() * TAU, d = 2 + rr() * 2, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, s = scl * (0.8 + rr() * 0.5) / part.size; dummy.position.set(x, H(x, z) - 0.05, z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); add(im); };
-    scatter(phStump, 9, 3, 1.1); scatter(phLog, 14, 5, 3.4);
+    if (st.trees.n >= 60 && !G.rockSet) { scatter(phStump, 9, 3, 1.1); scatter(phLog, 14, 5, 3.4); }
     // hoppeputer
     for (const pd of G.pads) {
       const g = new THREE.Group(); g.position.set(pd.x, pd.y + 0.05, pd.z);
@@ -581,7 +598,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=28', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=29', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -607,7 +624,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=28', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=29', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;

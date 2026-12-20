@@ -19,10 +19,20 @@ export function initInput() {
   addEventListener('blur', () => { for (const k in In.keys) In.keys[k] = false; });
   const cv = document.getElementById('ov');
   addEventListener('contextmenu', e => { if (In.gameOn()) e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { In.locked = document.pointerLockElement === document.getElementById('gl'); if (In.locked) { lockErrs = 0; In.noLock = false; } if (!In.locked) { In.keys.m1 = In.keys.m2 = false; } if (In.onLockChange) In.onLockChange(In.locked); });
+  document.addEventListener('pointerlockchange', () => { In.locked = document.pointerLockElement === document.getElementById('gl'); if (In.locked) { lockErrs = 0; In.noLock = false; } if (!In.locked) { In.keys.m1 = In.keys.m2 = false; } skip = 3; In.mdx = In.mdy = 0; if (In.onLockChange) In.onLockChange(In.locked); });
   let lockErrs = 0; // Chrome avviser ny lås rett etter Esc; ikke gi opp låsing for godt av én feil
   document.addEventListener('pointerlockerror', () => { lockErrs++; if (lockErrs >= 4) In.noLock = true; });
-  addEventListener('mousemove', e => { if (In.touch) return; if (In.locked || (In.noLock && In.gameOn() && (e.buttons & 4))) { In.mdx += e.movementX || 0; In.mdy += e.movementY || 0; } });
+  // Chrome sender av og til et falskt, enormt museutslag (særlig rett etter låsing eller fokusbytte): kameraet snur da brått. Slike utslag forkastes.
+  let skip = 3; const MAXD = 380;
+  const resetSkip = () => { skip = 3; In.mdx = In.mdy = 0; };
+  addEventListener('blur', resetSkip); document.addEventListener('visibilitychange', resetSkip);
+  addEventListener('mousemove', e => {
+    if (In.touch) return; if (!(In.locked || (In.noLock && In.gameOn() && (e.buttons & 4)))) return;
+    const dx = e.movementX || 0, dy = e.movementY || 0;
+    if (skip > 0) { skip--; return; }
+    if (Math.abs(dx) > MAXD || Math.abs(dy) > MAXD) return;
+    In.mdx += dx; In.mdy += dy;
+  });
   addEventListener('mousedown', e => {
     if (inUI(e.target) || !In.gameOn()) return;
     if (!In.locked) { if (In.onGameClick) In.onGameClick(); if (!In.noLock) return; }

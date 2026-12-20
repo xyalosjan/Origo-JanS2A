@@ -22,7 +22,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=28')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=29')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -31,7 +31,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   let selHero = meta().lastHero && SURVIVORS[meta().lastHero] ? meta().lastHero : 'commando';
   const s2a = () => document.getElementById('s2aBtn');
   const showS2A = on => { const b = s2a(); if (b) b.style.display = on ? '' : 'none'; };
-  const lockOn = () => { if (In.touch || In.locked) return; try { const r = document.getElementById('gl').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ingen låsing */ } };
+  const lockOn = () => { if (In.touch || In.locked) return; try { const gl = document.getElementById('gl'); let r; try { r = gl.requestPointerLock({ unadjustedMovement: true }); } catch (e) { r = gl.requestPointerLock(); } if (r && r.catch) r.catch(() => { if (!In.locked) { try { const r2 = gl.requestPointerLock(); if (r2 && r2.catch) r2.catch(() => {}); } catch (e2) { /* ingen låsing */ } } }); } catch (e) { /* ingen låsing */ } };
   const lockOff = () => { if (document.pointerLockElement) document.exitPointerLock(); };
 
   const lockHint = document.createElement('div'); lockHint.id = 'lockhint'; lockHint.textContent = 'Klikk i spillet for å styre med musen'; lockHint.style.display = 'none'; document.body.appendChild(lockHint);
@@ -417,7 +417,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     if (mode === 'play' || mode === 'levelup') {
       if (mode === 'play') {
         const m = meta(); lockHint.style.display = (!In.locked && !In.touch) ? 'block' : 'none';
-        if (In.mdx || In.mdy) { view.look(In.mdx, In.mdy, m.settings.sens || 1, m.settings.invertY); In.mdx = In.mdy = 0; }
+        if (In.mdx || In.mdy) { const cap = 420; In.mdx = Math.max(-cap, Math.min(cap, In.mdx)); In.mdy = Math.max(-cap, Math.min(cap, In.mdy)); view.look(In.mdx, In.mdy, m.settings.sens || 1, m.settings.invertY); In.mdx = In.mdy = 0; }
       } else { In.mdx = In.mdy = 0; }
       if (consume('pause') && mode === 'play') { mode = 'pause'; lockOff(); ui.pause(G); }
       else if (mode === 'play' && consume('sheet')) { mode = 'pause'; lockOff(); ui.sheet(G); }
