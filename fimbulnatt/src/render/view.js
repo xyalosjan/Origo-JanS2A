@@ -47,6 +47,22 @@ function mergedGeo(root) {
   return geos.length ? mergeGeometries(geos) : null;
 }
 
+// første mesh med eget (teksturert) materiale, bakt til verdensrom
+function texturedPart(root) {
+  if (!root) return null; root.updateMatrixWorld(true); let r = null;
+  root.traverse(o => { if (!r && o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (!g.attributes.normal) g.computeVertexNormals(); g.computeBoundingBox(); const m = Array.isArray(o.material) ? o.material[0] : o.material; r = { geo: g, mat: m }; } });
+  return r;
+}
+// tregeometri med vertexfarger, uten UV
+function colorGeo(root) {
+  if (!root) return null; root.updateMatrixWorld(true); const geos = [];
+  root.traverse(o => { if (!o.isMesh) return; let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals();
+    const n = g.attributes.position.count; if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    else if (g.attributes.color.itemSize === 4) { const c4 = g.attributes.color, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c4.getX(i); a[i * 3 + 1] = c4.getY(i); a[i * 3 + 2] = c4.getZ(i); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); geos.push(g); });
+  if (!geos.length) return null; const g = mergeGeometries(geos); g.computeBoundingBox(); return g;
+}
+
 function fallbackGeo(hex, h) {
   const g = new THREE.CylinderGeometry(0.4, 0.5, h, 6); g.translate(0, h / 2, 0);
   const c = new THREE.Color(hex); const n = g.attributes.position.count, arr = new Float32Array(n * 3);
@@ -67,39 +83,44 @@ export function createView(canvas, models) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a1018);
   scene.fog = new THREE.FogExp2(0x0a1018, 0.016);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 220);
   const hemi = new THREE.HemisphereLight(0x9fb4d8, 0x22301f, 0.95); scene.add(hemi);
-  const moon = new THREE.DirectionalLight(0xb8c8ff, 1.7); moon.position.set(-18, 30, 14); scene.add(moon);
+  const moon = new THREE.DirectionalLight(0xb8c8ff, 1.9); const moonOff = new THREE.Vector3(-18, 30, 14); moon.position.copy(moonOff); scene.add(moon); scene.add(moon.target);
+  { const small = Math.min(innerWidth, innerHeight) < 600; moon.castShadow = true; moon.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); const sc = moon.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 90; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.05; }
   const torch = new THREE.PointLight(0xffa860, 4, 12, 2); scene.add(torch);
 
-  // terreng
+  // terreng (Poly Haven forrest_ground_01, CC0)
   const SEG = 150, SIZE = (WORLD_R + 40) * 2;
   const tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); tg.rotateX(-Math.PI / 2);
-  { const p = tg.attributes.position, n = p.count, cs = new Float32Array(n * 3), c = new THREE.Color();
+  { const p = tg.attributes.position, n = p.count, cs = new Float32Array(n * 3), c = new THREE.Color(), uv = tg.attributes.uv, REP = 7;
     for (let i = 0; i < n; i++) {
-      const x = p.getX(i), z = p.getZ(i), h = H(x, z); p.setY(i, h);
+      const x = p.getX(i), z = p.getZ(i), h = H(x, z); p.setY(i, h); uv.setXY(i, x / REP, z / REP);
       const n1 = vnoise(x * 0.09 + 50, z * 0.09), n2 = vnoise(x * 0.4, z * 0.4), r = Math.hypot(x, z);
-      c.setRGB(0.07 + n2 * 0.03, 0.12 + n1 * 0.07 + n2 * 0.03, 0.08 + n2 * 0.02);
-      if (n1 > 0.64) c.lerp(new THREE.Color(0.3, 0.34, 0.4), clamp((n1 - 0.64) * 3.5, 0, 0.7)); // snøflekker
-      if (h > 0.8) c.lerp(new THREE.Color(0.3, 0.3, 0.32), 0.3);
+      c.setRGB(0.6 + n2 * 0.16, 0.66 + n1 * 0.12, 0.86 + n2 * 0.1); // kald tone over teksturen
+      if (n1 > 0.6) c.lerp(new THREE.Color(1.5, 1.6, 1.8), clamp((n1 - 0.6) * 3.2, 0, 0.75)); // snøflekker
+      if (h > 0.8) c.lerp(new THREE.Color(0.9, 0.9, 1), 0.3);
       if (r > WORLD_R) c.multiplyScalar(0.55);
       cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b;
     }
     tg.setAttribute('color', new THREE.BufferAttribute(cs, 3)); tg.computeVertexNormals(); }
-  const terrain = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ vertexColors: true })); scene.add(terrain);
+  const tl = new THREE.TextureLoader(), TB = 'fimbulnatt/assets/tex/';
+  const ltex = (f, srgb) => { const t = tl.load(TB + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const tmat = new THREE.MeshStandardMaterial({ vertexColors: true, map: ltex('fg_diff.jpg', true), normalMap: ltex('fg_nor_gl.jpg'), roughnessMap: ltex('fg_rough.jpg'), roughness: 1, metalness: 0 });
+  const terrain = new THREE.Mesh(tg, tmat); terrain.receiveShadow = true; scene.add(terrain);
 
   // enemyer (instansiert)
   const etypes = {};
   for (const id in ENEMIES) {
     const d = ENEMIES[id]; const src = models[id];
     let geo = src ? mergedGeo(src) : null; if (!geo) geo = fallbackGeo(d.col, 1.3);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), 520);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }), 520);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(520 * 3).fill(1), 3);
-    mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); etypes[id] = { mesh, n: 0 };
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; scene.add(mesh); etypes[id] = { mesh, n: 0 };
   }
   const specials = new Map();
   function makeSpecial(e) {
@@ -107,10 +128,11 @@ export function createView(canvas, models) {
     let o;
     if (src) { o = src.clone(true); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); if (e.chief) m.material.color.multiplyScalar(0.8).lerp(new THREE.Color(0.5, 0.1, 0.05), 0.25); } }); }
     else { o = new THREE.Mesh(fallbackGeo(e.boss ? '#5a2a50' : '#7a3a2a', 2.2), new THREE.MeshLambertMaterial({ vertexColors: true })); }
-    const g = new THREE.Group(); g.add(o); g.userData.inner = o; scene.add(g); return g;
+    o.traverse(m => { if (m.isMesh) m.castShadow = true; }); const g = new THREE.Group(); g.add(o); g.userData.inner = o; scene.add(g); return g;
   }
 
   // trær og stein
+  const treeGeos = ['tree_a', 'tree_b', 'tree_c'].map(k => colorGeo(models[k]));
   const solidGeo = (() => {
     const t = new THREE.CylinderGeometry(0.14, 0.22, 1.4, 5); t.translate(0, 0.7, 0);
     const f1 = new THREE.ConeGeometry(1.15, 2.2, 6); f1.translate(0, 2.0, 0);
@@ -119,17 +141,37 @@ export function createView(canvas, models) {
     const parts = [[t, [0.2, 0.12, 0.07]], [f1, [0.06, 0.2, 0.12]], [f2, [0.07, 0.24, 0.14]], [f3, [0.1, 0.28, 0.16]]].map(([g, c]) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; });
     return mergeGeometries(parts);
   })();
-  let treeMesh = null, rockMesh = null;
+  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+  const phPart = id => { const q = texturedPart(models[id]); if (!q) return null; const m = q.mat.clone(); m.color.multiply(new THREE.Color(0.8, 0.9, 1.05)); const b = q.geo.boundingBox, sz = new THREE.Vector3(); b.getSize(sz); return { geo: q.geo, mat: m, size: Math.max(sz.x, sz.y, sz.z), h: sz.y }; };
+  const phRock = phPart('ph_boulder'), phStump = phPart('ph_stump'), phLog = phPart('ph_log');
+  let worldMeshes = [];
   function buildWorld(G) {
-    if (treeMesh) { scene.remove(treeMesh); scene.remove(rockMesh); }
-    treeMesh = new THREE.InstancedMesh(solidGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), G.trees.length);
+    for (const m of worldMeshes) scene.remove(m); worldMeshes = [];
+    const add = m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); worldMeshes.push(m); return m; };
     const rr = rngMake(G.seed + 7);
-    G.trees.forEach((t, i) => { dummy.position.set(t.x, H(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, rr() * TAU, 0); const s = t.s * 0.9; dummy.scale.set(s, s * (0.9 + rr() * 0.4), s); dummy.updateMatrix(); treeMesh.setMatrixAt(i, dummy.matrix); col.setHSL(0.33 + (rr() - 0.5) * 0.08, 0.3, 0.8 + rr() * 0.4); treeMesh.setColorAt(i, col); });
-    scene.add(treeMesh);
-    const rg = new THREE.DodecahedronGeometry(1, 0); const n = rg.attributes.position.count; const ca = new Float32Array(n * 3).fill(0.28); rg.setAttribute('color', new THREE.BufferAttribute(ca, 3));
-    rockMesh = new THREE.InstancedMesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true }), G.rocks.length);
-    G.rocks.forEach((t, i) => { dummy.position.set(t.x, H(t.x, t.z) + t.r * 0.25, t.z); dummy.rotation.set(rr() * 3, rr() * 3, rr() * 3); dummy.scale.set(t.r * 1.05, t.r * 0.8, t.r * 1.05); dummy.updateMatrix(); rockMesh.setMatrixAt(i, dummy.matrix); col.setScalar(0.7 + rr() * 0.5); rockMesh.setColorAt(i, col); });
-    scene.add(rockMesh);
+    // trær: tre varianter
+    const groups = [[], [], []]; G.trees.forEach(t => groups[(t.k | 0) % 3].push(t));
+    groups.forEach((arr, v) => {
+      const geo = treeGeos[v] || solidGeo, real = !!treeGeos[v];
+      const im = new THREE.InstancedMesh(geo, treeMat, Math.max(1, arr.length)); im.count = arr.length;
+      arr.forEach((t, i) => { dummy.position.set(t.x, H(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, rr() * TAU, 0); const s = real ? t.s * 0.7 : t.s * 0.9; dummy.scale.set(s, s * (0.9 + rr() * 0.3), s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setHSL(0.33 + (rr() - 0.5) * 0.06, 0.15, 0.85 + rr() * 0.25); im.setColorAt(i, col); });
+      add(im);
+    });
+    // steiner (fotoskannet Poly Haven-bolder)
+    if (phRock) {
+      const im = new THREE.InstancedMesh(phRock.geo, phRock.mat, G.rocks.length);
+      G.rocks.forEach((t, i) => { const s = t.r * 2.2 / phRock.size; dummy.position.set(t.x, H(t.x, t.z) - 0.1, t.z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.set(s * (0.9 + rr() * 0.3), s * (0.8 + rr() * 0.3), s * (0.9 + rr() * 0.3)); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+      add(im);
+    } else {
+      const rg = new THREE.DodecahedronGeometry(1, 0); const n = rg.attributes.position.count; rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.28), 3));
+      const im = new THREE.InstancedMesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true }), G.rocks.length);
+      G.rocks.forEach((t, i) => { dummy.position.set(t.x, H(t.x, t.z) + t.r * 0.25, t.z); dummy.rotation.set(rr() * 3, rr() * 3, rr() * 3); dummy.scale.set(t.r * 1.05, t.r * 0.8, t.r * 1.05); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+      add(im);
+    }
+    // stubber og fallne stammer, spredt ved enkelte trær (kun pynt)
+    const scatter = (part, every, off, scl, tilt) => { if (!part) return; const pts = G.trees.filter((_, i) => i % every === off); const im = new THREE.InstancedMesh(part.geo, part.mat, Math.max(1, pts.length)); im.count = pts.length;
+      pts.forEach((t, i) => { const a = rr() * TAU, d = 2 + rr() * 2, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, s = scl * (0.8 + rr() * 0.5) / part.size; dummy.position.set(x, H(x, z) - 0.05, z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); add(im); };
+    scatter(phStump, 9, 3, 1.1, 0); scatter(phLog, 14, 5, 3.4, 0);
   }
 
   // hjelte
@@ -140,7 +182,7 @@ export function createView(canvas, models) {
     heroId = id; const src = models[id];
     if (src) { hero = new THREE.Group(); const inner = src.clone(true); hero.add(inner); rig = { legL: findNode(inner, 'leg_L'), legR: findNode(inner, 'leg_R'), armL: findNode(inner, 'arm_L'), armR: findNode(inner, 'arm_R'), body: findNode(inner, 'body'), head: findNode(inner, 'head'), weapon: findNode(inner, 'weapon') }; }
     else { hero = new THREE.Group(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 8), new THREE.MeshLambertMaterial({ color: id === 'eirik' ? 0x3f6a47 : 0x3b5f8f })); m.position.y = 0.8; hero.add(m); rig = {}; }
-    scene.add(hero);
+    hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(hero);
   }
 
   // dekaler
@@ -224,6 +266,7 @@ export function createView(canvas, models) {
     camera.position.set(V.camPos.x + (Math.random() - 0.5) * sh, V.camPos.y + Math.sin(pitch) * dist + (Math.random() - 0.5) * sh, V.camPos.z + Math.cos(pitch) * dist);
     camera.lookAt(V.camPos.x, V.camPos.y + 0.6, V.camPos.z);
     torch.position.set(p.x, hh + 3.2, p.z);
+    moon.target.position.set(p.x, hh, p.z); moon.position.set(p.x + moonOff.x, hh + moonOff.y, p.z + moonOff.z);
     // hjelte
     if (hero) {
       hero.position.set(p.x, hh + p.jy, p.z); hero.scale.setScalar(1.25);
