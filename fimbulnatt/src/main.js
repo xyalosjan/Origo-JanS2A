@@ -19,7 +19,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=14')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=15')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -55,7 +55,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (H._from === 'pause') { H._from = null; ui.pause(G); return; }
       lockOff(); menuWorld(); showTitle();
     },
-    setSetting(k, v) { meta().settings[k] = v; if (k === 'vol') setVol(v); saveMeta(); },
+    setSetting(k, v) { meta().settings[k] = v; if (k === 'vol') setVol(v); if (k === 'gfx') view.setGfx(v); saveMeta(); },
     reset() { Object.assign(meta(), defaultMeta()); saveMeta(); H._from = null; selHero = 'commando'; H.toTitle(); },
     buy(id) { const m = meta(), d = SMIA[id], l = m.smia[id] || 0, c = d.cost(l); if (l < d.max && m.dust >= c) { m.dust -= c; m.smia[id] = l + 1; saveMeta(); sfx('chest'); ui.smia(m); } },
     pick(i) { if (!ui.caseReady()) { ui.caseSkip(); return; } if (pickCard(G, i)) { sfx('ui'); afterCards(); } },
@@ -189,7 +189,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     },
   };
 
-  menuWorld(); showTitle();
+  view.setGfx(meta().settings.gfx); menuWorld(); showTitle();
   boot.remove();
   if (q.get('hero')) { window.__FN.start(q.get('hero')); }
   requestAnimationFrame(frame);

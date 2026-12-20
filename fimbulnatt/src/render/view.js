@@ -29,7 +29,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=14', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=15', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -198,7 +198,7 @@ export function createView(canvas, models) {
   tmat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n vec4 sdc = texture2D( map, vMapUv ); float lum = dot(sdc.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb *= vec3(clamp(lum * 2.4, 0.45, 1.6));\n#endif`); };
   let terrain = null, liquid = null, liqMat = null;
   function buildTerrain(G) {
-    if (terrain) { scene.remove(terrain); terrain.geometry.dispose(); terrain = null; }
+    if (terrain) { scene.remove(terrain); terrain.children.forEach(c => c.geometry.dispose()); terrain.userData.tg && terrain.userData.tg.dispose(); terrain = null; }
     if (liquid) { scene.remove(liquid); liquid.geometry.dispose(); liquid = null; }
     const st = G.stage, R = G.R, SIZE = (R + 70) * 2, SEG = R > 170 ? 260 : R > 100 ? 190 : 130;
     const tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); tg.rotateX(-Math.PI / 2);
@@ -221,7 +221,19 @@ export function createView(canvas, models) {
       cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b;
     }
     tg.setAttribute('color', new THREE.BufferAttribute(cs, 3)); tg.computeVertexNormals();
-    terrain = new THREE.Mesh(tg, tmat); terrain.receiveShadow = true; scene.add(terrain);
+    // terrenget deles i fliser med egen avgrensning, slik at kamera og sol hopper over det som ikke er i nærheten
+    terrain = new THREE.Group(); terrain.userData.tg = tg;
+    { const NT = SEG > 150 ? 10 : 6, per = Math.ceil(SEG / NT), ia = tg.index.array;
+      for (let ty = 0; ty < NT; ty++) for (let tx = 0; tx < NT; tx++) {
+        const ix0 = tx * per, ix1 = Math.min(SEG, ix0 + per), iy0 = ty * per, iy1 = Math.min(SEG, iy0 + per); if (ix0 >= SEG || iy0 >= SEG) continue;
+        const arr = new Uint32Array((ix1 - ix0) * (iy1 - iy0) * 6); let o = 0;
+        for (let iy = iy0; iy < iy1; iy++) for (let ix = ix0; ix < ix1; ix++) { const q = (iy * SEG + ix) * 6; for (let k = 0; k < 6; k++) arr[o++] = ia[q + k]; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', tg.attributes.position); g.setAttribute('normal', tg.attributes.normal); g.setAttribute('uv', tg.attributes.uv); g.setAttribute('color', tg.attributes.color); g.setIndex(new THREE.BufferAttribute(arr, 1)); { let ylo = 1e9, yhi = -1e9; for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) { const h = hs[iy * (SEG + 1) + ix]; if (h < ylo) ylo = h; if (h > yhi) yhi = h; }
+          const x0 = -SIZE / 2 + ix0 * step, x1 = -SIZE / 2 + ix1 * step, z0 = -SIZE / 2 + iy0 * step, z1 = -SIZE / 2 + iy1 * step;
+          g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, ylo, z0), new THREE.Vector3(x1, yhi, z1)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); }
+        const m = new THREE.Mesh(g, tmat); m.receiveShadow = true; terrain.add(m);
+      } }
+    scene.add(terrain);
     if (TERR.water > -50) {
       const lava = TERR.liq === 'lava', col = new THREE.Color((st.terrain && st.terrain.liqCol) || st.liqCol || '#3a7a90');
       liqMat = lava ? new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.4), toneMapped: false })
@@ -545,7 +557,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=14', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=15', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -555,7 +567,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=14', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=15', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -635,14 +647,39 @@ export function createView(canvas, models) {
   V.fwd = () => ({ x: -Math.sin(V.yaw), z: Math.cos(V.yaw) });
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
   V.menuFace = 2.4; V.menuOrbit = on => { V.menu = !!on; if (on) { V.yaw = 0.35; V.pitch = -0.1; } };
-  V.quality = 0; let pfN = 0, pfSum = 0;
-  // automatisk kvalitetsregulering: hvis snittet av bildetidene er for høyt, senkes oppløsning og så skygger
-  V.perf = ms => {
-    if (V.quality >= 2 || ms > 250) return; pfSum += ms; pfN++;
-    if (pfN < 100) return;
-    const avg = pfSum / pfN; pfN = 0; pfSum = 0;
-    if (avg > 27) { V.quality++; if (V.quality === 1) dprCap = 1; else { dprCap = 0.75; sun.castShadow = false; } renderer.setPixelRatio(dprNow()); V.resize(); }
+  // kvalitetsnivåer: 0 høy, 1 middels, 2 lav (uten glød), 3 svært lav (uten skygger)
+  const QDPR = [1.5, 1.1, 0.9, 0.7], QSH = [2048, 1024, 1024, 1024], QSR = [46, 46, 34, 30];
+  const smallScr = Math.min(innerWidth, innerHeight) < 600;
+  V.quality = 0; let pfN = 0, pfSum = 0, pfCool = 0; V.auto = true;
+  V.setQuality = q => {
+    q = Math.max(0, Math.min(3, q | 0)); V.quality = q; dprCap = QDPR[q];
+    const sz = smallScr ? Math.min(1024, QSH[q]) : QSH[q];
+    if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    const sc = sun.shadow.camera, r = QSR[q]; if (sc.right !== r) { sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.updateProjectionMatrix(); }
+    sun.castShadow = q < 3; for (const k in etypes) etypes[k].mesh.castShadow = q < 2;
+    renderer.setPixelRatio(dprNow()); V.resize(); pfN = 0; pfSum = 0; pfCool = 120;
   };
+  // første valg: lagret nivå, ellers gjetning etter maskinvare (mobil og integrert grafikk starter lavere)
+  V.initQuality = () => {
+    let q = parseInt(localStorage.getItem('fn_q'), 10);
+    if (!(q >= 0 && q <= 3)) {
+      q = 0; let gpu = ''; try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { /* ingen info */ }
+      const weak = /swiftshader|llvmpipe|mali|adreno|powervr|apple gpu a|intel.*(hd|uhd|iris)/i.test(gpu);
+      if (smallScr || (navigator.hardwareConcurrency || 8) <= 4 || weak) q = 1;
+      if (/swiftshader|llvmpipe/i.test(gpu)) q = 2;
+    }
+    V.setQuality(q);
+  };
+  // automatisk regulering: snittet av bildetidene over ca. 1,5 sekund; for tregt gir ett nivå ned, og valget huskes til neste gang
+  V.perf = ms => {
+    if (!V.auto || V.quality >= 3 || ms > 250) return;
+    if (pfCool > 0) { pfCool--; return; }
+    pfSum += ms; pfN++;
+    if (pfN < 90) return;
+    const avg = pfSum / pfN; pfN = 0; pfSum = 0;
+    if (avg > 25) { V.setQuality(V.quality + 1); try { localStorage.setItem('fn_q', String(V.quality)); } catch (e) { /* fullt */ } }
+  };
+  V.setGfx = g => { V.auto = g === 'auto' || g == null; if (V.auto) V.initQuality(); else { V.setQuality(+g); } };
   V.resize = () => {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(dprNow()); composer.setSize(w, h); if (safePass) safePass.uniforms.uPx.value.set(1 / (w * dprNow()), 1 / (h * dprNow())); } camera.aspect = w / h; camera.updateProjectionMatrix();
     const dpr = dprNow(); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -908,7 +945,7 @@ export function createView(canvas, models) {
     for (const m of worldMeshes) if (m.userData.pad) { const pd = m.userData.pad; vfx.sprite(pd.x, pd.y + 0.6, pd.z, pd.r * 1.6 + Math.sin(time * 4) * 0.3, 0.2, 0.7, 0.9); }
     // sprites, partikler og vær
     vfx.update(dt, G, time); vfx.end();
-    if (composer && settings.post !== false) composer.render(dt); else renderer.render(scene, camera);
+    if (composer && settings.post !== false && V.quality < 2) composer.render(dt); else renderer.render(scene, camera);
     // ---------- 2D-lag ----------
     octx.clearRect(0, 0, innerWidth, innerHeight);
     octx.textAlign = 'center'; octx.lineJoin = 'round';
