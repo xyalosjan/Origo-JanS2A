@@ -3,6 +3,7 @@
 // body: kroppsmodell (asa=sverd/rustning, eirik=skytter), prop: hva som holdes, tint: fargetone på modellen.
 export const SURVIVORS = {
   commando: {
+    headFix: 0.4,
     id: 'commando', name: 'Commando', sub: 'Fallskjermsoldat', body: 'soldier', prop: 'gun', tint: '#9aa6ff', scale: 1.0, wpn: 'rifle', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'En allsidig soldat med to raske pistoler. Enkel å lære, vanskelig å mestre.',
@@ -27,6 +28,7 @@ export const SURVIVORS = {
     unlock: null,
   },
   bandit: {
+    headFix: 0.4,
     id: 'bandit', name: 'Bandit', sub: 'Snikende leiemorder', body: 'r_bandit', prop: 'gun', tint: '#c8a070', scale: 1.0, wpn: 'revolver', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Slår hardt og forsvinner i røyk. Kritiske treff gir blødning.',
@@ -123,6 +125,7 @@ export const SURVIVORS = {
     unlock: { id: 'acrid', ror: '...To Be Left Alone: stabiliser en celle i Void Fields', fn: 'Fullfør Void Fields', t: 'clearVoid' },
   },
   captain: {
+    headFix: 0.4,
     id: 'captain', name: 'Captain', sub: 'Orbital taktiker', body: 'r_captain', prop: 'gun', tint: '#5a6ac8', scale: 1.0, wpn: 'rifle', gear: [],
     hp: 110, hpL: 33, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Befaler luftstøtte og elektriske våpen. Ser etter folk å hjelpe, og noen å sprenge.',

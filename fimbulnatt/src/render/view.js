@@ -30,7 +30,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=21', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=22', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -558,7 +558,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=21', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=22', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -569,11 +569,22 @@ export function createView(canvas, models) {
     hero.userData.sv = sv;
     hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(hero); V.hero = hero; V.rig = rig;
   }
+  // retter hodet på modeller der nakken står bakoverlent i animasjonene: dreier hodet (og litt av nakken) fremover rundt heltens sideakse
+  const _hq = new THREE.Quaternion(), _hs = new THREE.Vector3(), _hr = new THREE.Quaternion();
+  function headFix(K, root) {
+    if (!K || !K.hfix || !K.head) return;
+    root.getWorldQuaternion(_hr); const bones = K.neck ? [[K.neck, 0.35], [K.head, 0.65]] : [[K.head, 1]];
+    for (const [b, w] of bones) {
+      let st = b.userData._hf; // hvis animasjonen ikke styrer benet, må forrige rettelse først angres
+      if (st && b.quaternion.equals(st.applied)) b.quaternion.copy(st.pre); else if (!st) st = b.userData._hf = { pre: new THREE.Quaternion(), applied: new THREE.Quaternion() };
+      st.pre.copy(b.quaternion); b.updateWorldMatrix(true, false); b.getWorldQuaternion(_hq); _hs.set(1, 0, 0).applyQuaternion(_hr).applyQuaternion(_hq.invert()); b.quaternion.multiply(_hq.setFromAxisAngle(_hs, K.hfix * w)); st.applied.copy(b.quaternion);
+    }
+  }
   function buildHeroRig(sv) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=21', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=22', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -620,7 +631,7 @@ export function createView(canvas, models) {
           const off = GEAR_OFF[gr.k]; if (off) { o.position.set(off[0], off[1], off[2]); if (off[3] !== undefined) o.rotation.set(off[3], off[4] || 0, off[5] || 0); }
         }
       }
-      rig.skin = { mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none', unarmed: sv.prop === 'none' };
+      rig.skin = { head: findNode(inner, 'Head'), neck: findNode(inner, 'Neck'), hfix: sv.headFix || 0, mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none', unarmed: sv.prop === 'none' };
       V.mixer = mixer;
     } else {
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 8), new THREE.MeshLambertMaterial({ color: sv.tint })); m.position.y = 0.8; hero.add(m);
@@ -668,6 +679,28 @@ export function createView(canvas, models) {
       }
       g.name = it.name;
     }
+  };
+  // portrett (brukes av verktøyet som lager ikonene i assets/portraits): null til modellen er lastet
+  V.portrait = (id, px) => {
+    px = px || 256; const sv = SURVIVORS[id]; if (!sv) return null;
+    if (_manifest.heroes && _manifest.heroes[sv.body] && !models[sv.body]) { buildHeroRig(sv); return null; }
+    const b = buildHeroRig(sv), h = b.hero, K = b.rig.skin; if (!K) return null;
+    const ps = new THREE.Scene(); ps.background = new THREE.Color(0x0d131b).lerp(new THREE.Color(sv.tint), 0.22);
+    ps.add(new THREE.HemisphereLight(0xdfe9ff, 0x303846, 1.5));
+    const key = new THREE.DirectionalLight(0xfff0dc, 2.6); key.position.set(2.2, 3, 3.5); ps.add(key);
+    const rim = new THREE.DirectionalLight(new THREE.Color(sv.tint).lerp(new THREE.Color(0xffffff), 0.4), 2.0); rim.position.set(-3, 2, -2); ps.add(rim);
+    ps.add(h); h.rotation.y = 0.35;
+    const idle = K.melee ? (K.unarmed && K.act.Idle_Neutral ? 'Idle_Neutral' : 'Idle_Sword') : 'Idle_Gun'; if (K.act[idle]) K.act[idle].play(); K.mixer.update(0.3); headFix(K, h);
+    h.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(h), hh = box.max.y - box.min.y;
+    const hb = findNode(h, 'Head'), hp = new THREE.Vector3(); if (hb) hb.getWorldPosition(hp); else hp.set((box.min.x + box.max.x) / 2, box.max.y - hh * 0.1, (box.min.z + box.max.z) / 2);
+    V.lastPortrait = { id, head: hp.toArray().map(v => +v.toFixed(2)), hh: +hh.toFixed(2) };
+    const hy = Math.max(0.6, hp.y), c = hp.clone(); c.y = hy;
+    const fov = 24, fh = hy * 0.5, dist = (fh / 2) / Math.tan(fov * Math.PI / 360), ty = hy - hy * 0.05;
+    const cam = new THREE.PerspectiveCamera(fov, 1, 0.1, 100); cam.position.set(c.x, ty + 0.03, c.z + dist); cam.lookAt(c.x, ty, c.z);
+    const pr = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2());
+    renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.render(ps, cam); const url = renderer.domElement.toDataURL('image/png');
+    renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); ps.remove(h);
+    return url;
   };
   V.ghostDrop = id => { const g = V.ghosts.get(id); if (g) { scene.remove(g.obj); V.ghosts.delete(id); } };
   V.ghostState = (id, st) => { const g = V.ghosts.get(id); if (!g) return; g.tx = st.x; g.ty = st.y; g.tz = st.z; g.fx = st.fx; g.fz = st.fz; g.hp = st.hp; g.show = !!st.same; g.spd = st.sp || 0; g.gr = st.gr !== false; if (!g.init) { g.obj.position.set(st.x, st.y, st.z); g.init = true; } };
@@ -802,7 +835,7 @@ export function createView(canvas, models) {
         if (want !== K.cur && K.act[want]) { const n = K.act[want], o = K.act[K.cur]; n.reset().setEffectiveWeight(1).play(); if (o) o.crossFadeTo(n, 0.14, false); K.cur = want; }
         const cur = K.act[K.cur]; if (cur) { if (K.cur === 'Run' || K.cur === 'Run_Shoot') cur.timeScale = clamp(sp / 6.2, 0.6, 2.1); else if (K.cur === 'Roll') cur.timeScale = 0.35; else cur.timeScale = 1; }
         if (K.fireT <= 0 && K.act[shootN] && K.act[shootN].isRunning() && !atk) K.act[shootN].fadeOut(0.12);
-        K.mixer.update(dt);
+        K.mixer.update(dt); headFix(K, hero);
         if (rig.aimProp && rig.prop && rig.prop.parent) { // skytevåpen og bue peker alltid dit helten ser, uansett håndleddets vridning i animasjonen
           hero.updateMatrixWorld(true); rig.prop.parent.getWorldQuaternion(_qa); hero.getWorldQuaternion(_qb);
           _qb.multiply(_qc.setFromEuler(_ea.set(-clamp(V.pitch, -0.6, 0.8) * 0.8, 0, 0))); rig.prop.quaternion.copy(_qa.invert().multiply(_qb));
@@ -828,7 +861,7 @@ export function createView(canvas, models) {
         const want = g.hp <= 0 ? 'Death' : g.spd > 1.2 && g.gr ? 'Run' : idleN;
         if (want !== K.cur && K.act[want]) { const n = K.act[want], old = K.act[K.cur]; n.reset().setEffectiveWeight(1).play(); if (old) old.crossFadeTo(n, 0.14, false); K.cur = want; }
         const cur = K.act[K.cur]; if (cur) cur.timeScale = K.cur === 'Run' ? clamp(g.spd / 6.2, 0.6, 2.1) : 1;
-        K.mixer.update(dt);
+        K.mixer.update(dt); headFix(K, o);
       }
       labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
     }

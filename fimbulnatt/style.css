@@ -266,3 +266,7 @@ select.sel option,select.sel optgroup{background:#0e141c;color:var(--ink)}
 #team .tn{display:flex;justify-content:space-between;gap:8px;font:600 13px var(--font);color:#eef1f4;text-shadow:0 1px 4px rgba(0,0,0,.9)}#team .tn span{font-weight:400;font-size:11px;color:#c4cdd6}
 #team .tb{height:6px;margin-top:3px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18)}#team .tb i{display:block;height:100%;background:#58a862}
 .mp .btn.big{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:0;color:var(--ink);font-size:15px;padding:13px}.mp .btn.big:hover{background:rgba(255,255,255,.18)}
+
+.por-img{display:block;width:100%;height:100%;object-fit:cover}
+.cs-tile{overflow:hidden}.lb-slot .por-img{width:48px;height:48px;flex:0 0 48px}
+.cs-tile.lock{opacity:.5}
