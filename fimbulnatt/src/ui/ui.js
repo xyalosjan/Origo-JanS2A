@@ -51,34 +51,123 @@ export function createUI(root, H) {
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 4200);
   };
 
-  // ---------- tittel ----------
-  const portrait = (sv, locked) => `<div class="por" style="--t:${sv.tint}"><b>${locked ? '?' : sv.name[0]}</b></div>`;
-  R.title = (meta, sel, ui) => {
-    ui = ui || {}; const s = meta.stats, sv = SURVIVORS[sel] || SURVIVORS.commando;
-    const has = id => meta.unlockedHeroes.includes(id);
-    const grid = SURV_ORDER.map(id => { const x = SURVIVORS[id], ok = has(id); return `<button class="sv ${id === sel ? 'sel' : ''} ${ok ? '' : 'lock'}" data-hero="${id}">${portrait(x, !ok)}<span>${ok ? x.name : 'Låst'}</span></button>`; }).join('');
-    const unlocked = has(sel);
-    const skills = sv.skills.map((k, i) => `<div class="skr"><div class="ski">${icon(skillIcon(k, i), '#e8edf2', 30)}</div><div><b>${k.n}</b> <small>${SLOT_NAMES[i]} (${SLOT_KEYS[i][1]})</small><div class="small">${k.d}</div></div></div>`).join('');
-    const diffs = Object.entries(DIFFS).map(([id, d]) => `<button class="chip ${meta.diff === id ? 'sel' : ''}" data-diff="${id}" title="${d.desc}">${d.name}</button>`).join('');
-    const mapBtn = st => `<button class="chip ${meta.pickStage === st.id ? 'sel' : ''}" data-map="${st.id}" title="${st.desc || ''}">${st.name}</button>`;
-    const maps = `<button class="chip ${!meta.pickStage ? 'sel' : ''}" data-map="">Vanlig løp (tilfeldig)</button>` + (ui.maps ? `<div class="mapgrp">${[1, 2, 3, 4, 5, 6].map(n => `<div class="mg"><i>Trinn ${n}</i>${MAIN_STAGES.filter(x => x.stage === n).map(mapBtn).join('')}</div>`).join('')}<div class="mg"><i>Skjulte riker</i>${HIDDEN_STAGES.map(mapBtn).join('')}</div></div>` : `<button class="chip" id="bMaps">Velg bane ...</button>`);
-    R.showScreen(`<div class="panel title">
-      <div class="logo">FIMBULNATT</div><div class="sub">Tredjepersons overlevelsesspill. Finn teleporteren, overlev, kom deg videre.</div>
-      <h3>Velg overlevende</h3><div class="svgrid">${grid}</div>
-      <div class="svinfo"><div class="hname">${unlocked ? sv.name : '???'} <small>${unlocked ? sv.sub : ''}</small></div>
-        ${unlocked ? `<div class="hdesc">${sv.lore}</div><div class="hstats"><span>Liv ${sv.hp}</span><span>Skade ${sv.dmg}</span><span>Fart ${sv.speed}</span><span>Hopp ${sv.jumps + 1}</span></div>${skills}`
-          : `<div class="hdesc">Låst overlevende.</div><div class="small">${unlockText(sv.unlock)}</div>`}</div>
-      <h3>Vanskelighetsgrad</h3><div class="chips">${diffs}</div><div class="small">${DIFFS[meta.diff].desc}</div>
-      <h3>Bane</h3><div class="chips">${maps}</div>
-      <div class="row"><button class="btn big" id="bStart" ${unlocked ? '' : 'disabled'}>Start</button></div>
-      <div class="row"><button class="btn" id="bPakt">Artefakter${heatOf(meta) ? ' (+' + heatOf(meta) * 10 + ' %)' : ''}</button><button class="btn" id="bSmia">Laboratoriet (${fmt(meta.dust)})</button><button class="btn" id="bSet">Innstillinger</button><button class="btn" id="bHelp">Kontroller</button></div>
-      <div class="small">Runder: ${s.runs} &middot; Seire: ${s.wins} &middot; Teleportere: ${s.tpDone || 0} &middot; Beste tid: ${fmtTime(s.bestTime)} &middot; <a href="index.html">Tilbake til spillhuben</a></div>
-    </div>`, 'titlescreen');
+  // ---------- hovedmeny, valg av overlevende, flerspiller ----------
+  const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<div class="por" style="--t:${sv.tint}">${sv.name[0]}</div>`;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
+  const PACT_ICON = { tykk: 'liv', rask: 'hurtighet', flokk: 'ulvetann', hard: 'sverd', fattig: 'kiste', eliter: 'krone', glass: 'skjoldbrudd', ondskap: 'surtsflaske', sjel: 'willowisp', slekt: 'fenrisband', kommando: 'kunnskapstavle' };
+  let csTab = 'sk';
+
+  // hovedmeny (i stil med Risk of Rain 2: logo øverst, stablet meny nede til venstre)
+  R.title = (meta, sel) => {
+    const s = meta.stats, nOpen = SURV_ORDER.filter(id => meta.unlockedHeroes.includes(id)).length;
+    const items = [
+      ['solo', 'Enspiller', 'Begynn en solorunde.'],
+      ['multi', 'Flerspiller', 'Opprett en lobby eller finn et spill å bli med i. Opptil fire spillere.'],
+      ['lab', 'Laboratoriet', `Bruk datakjerner på varige oppgraderinger. Du har ${fmt(meta.dust)}.`],
+      ['help', 'Kontroller', 'Se hvilke taster som gjør hva.'],
+      ['set', 'Innstillinger', 'Lyd, grafikk og kamera.'],
+      ['hub', 'Spillhuben', 'Tilbake til de andre spillene.'],
+    ];
+    R.showScreen(`<div class="mm">
+      <header class="mm-top"><div class="mm-logo">FIMBULNATT</div><div class="mm-tag">Tredjepersons overlevelsesspill</div></header>
+      <div class="mm-bot"><nav class="mm-menu" aria-label="Hovedmeny">${items.map(([k, n, d], i) => `<button class="mm-it ${i ? '' : 'on'}" data-k="${k}" data-d="${esc(d)}">${n}</button>`).join('')}</nav>
+        <div class="mm-desc" id="mmDesc">${items[0][2]}</div></div>
+      <aside class="mm-meta"><div><b>${fmt(meta.dust)}</b><span>datakjerner</span></div><div><b>${nOpen}/${SURV_ORDER.length}</b><span>overlevende</span></div><div><b>${s.runs}</b><span>runder</span></div><div><b>${s.wins}</b><span>seire</span></div><div><b>${fmtTime(s.bestTime)}</b><span>beste tid</span></div></aside>
+    </div>`, 'mainscreen');
+    const its = [...screen.querySelectorAll('.mm-it')], desc = $('#mmDesc');
+    const on = i => { its.forEach((b, j) => b.classList.toggle('on', i === j)); desc.textContent = its[i].dataset.d; };
+    its.forEach((b, i) => { b.onmouseenter = () => { on(i); b.focus({ preventScroll: true }); }; b.onfocus = () => on(i); b.onclick = () => H.menu(b.dataset.k); });
+    its[0].focus({ preventScroll: true });
+  };
+  document.addEventListener('keydown', e => {
+    const m = screen.querySelector('.mm-menu'); if (!m || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    const its = [...m.children]; let i = its.indexOf(document.activeElement); i = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length;
+    its[i].focus(); e.preventDefault();
+  });
+
+  // valg av overlevende (opts.lobby: bekreft til lobbyen i stedet for å starte)
+  R.select = (meta, sel, opts) => {
+    opts = opts || {}; const sv = SURVIVORS[sel] || SURVIVORS.commando, has = id => meta.unlockedHeroes.includes(id), unlocked = has(sel);
+    const tiles = SURV_ORDER.map(id => { const x = SURVIVORS[id], ok = has(id); return `<button class="cs-tile ${id === sel ? 'sel' : ''} ${ok ? '' : 'lock'}" data-hero="${id}" title="${ok ? x.name : 'Låst'}" aria-label="${ok ? x.name : 'Låst overlevende'}">${portrait(x, !ok)}</button>`; }).join('');
+    let card;
+    if (!unlocked) card = `<div class="cs-lock">${LOCK}<p>${unlockText(sv.unlock)}</p></div>`;
+    else if (csTab === 'ov') card = `<p class="cs-lore">${sv.lore}</p><div class="hstats"><span><b>${sv.hp}</b> liv</span><span><b>${sv.dmg}</b> skade</span><span><b>${sv.speed}</b> fart</span><span><b>${sv.jumps + 1}</b> hopp</span></div>`;
+    else card = sv.skills.map((k, i) => `<div class="cs-sk"><div class="cs-ski">${icon(skillIcon(k, i), '#e8edf2', 30)}</div><div><div class="cs-skn"><b>${k.n}</b><kbd>${SLOT_KEYS[i][1]}</kbd></div><div class="cs-skd">${k.d}</div></div></div>`).join('');
+    const diffs = Object.entries(DIFFS).map(([id, d]) => `<button class="cs-ic ${meta.diff === id ? 'sel' : ''}" data-diff="${id}" data-t="${esc(d.name + ': ' + d.desc)}" aria-label="${d.name}">${icon(DIFF_ICON[id], '#e8edf2', 34)}</button>`).join('');
+    const pacts = Object.entries(PACTS).map(([k, d]) => { const ok = pactOpen(meta, k); return `<button class="cs-ic ${ok && meta.pacts && meta.pacts[k] ? 'sel' : ''} ${ok ? '' : 'lock'}" data-pact="${k}" data-t="${esc(ok ? d.name + ': ' + d.desc + ' (+' + d.heat * 10 + ' % datakjerner)' : 'Låst: ' + PACT_REQ[k].desc)}" aria-label="${d.name}">${ok ? icon(PACT_ICON[k] || 'sverd', '#e8edf2', 30) : LOCK}</button>`; }).join('');
+    const opt = st => `<option value="${st.id}" ${meta.pickStage === st.id ? 'selected' : ''}>${st.name}</option>`;
+    const maps = `<select class="sel" id="selMap" aria-label="Bane"><option value="" ${!meta.pickStage ? 'selected' : ''}>Tilfeldig løp</option>${[1, 2, 3, 4, 5, 6].map(n => `<optgroup label="Trinn ${n}">${MAIN_STAGES.filter(x => x.stage === n).map(opt).join('')}</optgroup>`).join('')}<optgroup label="Skjulte riker">${HIDDEN_STAGES.map(opt).join('')}</optgroup></select>`;
+    const right = `${opts.lobby ? '' : `<div class="cs-h blue">Vanskelighetsgrad</div><div class="cs-grid">${diffs}</div><div class="cs-sub">Bane</div>${maps}`}
+      <div class="cs-h purple">Artefakter</div><div class="cs-grid">${pacts}</div>`;
+    R.showScreen(`<div class="cs">
+      <section class="cs-l"><h1>${opts.lobby ? 'Velg overlevende til lobbyen' : 'Velg overlevende'}</h1><div class="cs-tiles">${tiles}</div>
+        <div class="cs-name">${unlocked ? sv.name : 'Låst overlevende'}${unlocked ? `<small>${sv.sub}</small>` : ''}</div>
+        <div class="cs-tabs" role="tablist"><button class="${csTab === 'ov' ? 'on' : ''}" data-tab="ov">Oversikt</button><button class="${csTab === 'sk' ? 'on' : ''}" data-tab="sk">Ferdigheter</button></div>
+        <div class="cs-card">${card}</div></section>
+      <section class="cs-r">${right}<div class="cs-tip" id="csTip">Hold over et ikon for å se hva det gjør.</div></section>
+      <button class="cs-back btn" id="bBack">Tilbake</button>
+      <button class="cs-go" id="bGo" ${unlocked ? '' : 'disabled'}>${unlocked ? (opts.lobby ? 'Bekreft' : 'Start') : 'Låst'}</button>
+    </div>`, 'selscreen');
     screen.querySelectorAll('[data-hero]').forEach(b => b.onclick = () => H.selectHero(b.dataset.hero));
+    screen.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { csTab = b.dataset.tab; H.refresh(); });
     screen.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => H.setDiff(b.dataset.diff));
-    screen.querySelectorAll('[data-map]').forEach(b => b.onclick = () => H.setMap(b.dataset.map));
-    const bm = $('#bMaps'); if (bm) bm.onclick = () => H.showMaps();
-    $('#bStart').onclick = () => H.start(); $('#bPakt').onclick = () => H.pacts(); $('#bSmia').onclick = () => H.smia(); $('#bSet').onclick = () => H.settings(); $('#bHelp').onclick = () => H.help();
+    screen.querySelectorAll('[data-pact]').forEach(b => b.onclick = () => { if (!b.classList.contains('lock')) H.togglePact(b.dataset.pact); });
+    const tip = $('#csTip'); screen.querySelectorAll('[data-t]').forEach(b => { const f = () => { tip.textContent = b.dataset.t; }; b.onmouseenter = f; b.onfocus = f; });
+    const sm = $('#selMap'); if (sm) sm.onchange = e => H.setMap(e.target.value);
+    $('#bBack').onclick = () => H.back(); $('#bGo').onclick = () => H.go();
+  };
+
+  // flerspiller: opprett lobby eller finn spill
+  R.mp = st => {
+    R.showScreen(`<div class="mp"><h1>Flerspiller</h1>
+      <p class="mp-sub">Opptil fire spillere på samme bane og med samme frø. Du ser lagkameratene dine, men hver spiller har sine egne fiender.</p>
+      <div class="mp-grid">
+        <section class="mp-card"><div class="cs-h">Ditt navn</div><input id="mpName" maxlength="16" value="${esc(st.name)}" autocomplete="off" aria-label="Navn">
+          <button class="mp-go" id="mpHost">Opprett lobby</button>
+          <div class="cs-sub">Eller bli med med romkode</div><div class="mp-row"><input id="mpCode" placeholder="Romkode" autocomplete="off" aria-label="Romkode"><button class="btn" id="mpJoin">Bli med</button></div></section>
+        <section class="mp-card"><div class="mp-rh"><div class="cs-h">Åpne spill</div><button class="btn" id="mpRef">Finn spill</button></div><div id="mpRooms" class="mp-rooms"></div></section>
+      </div>
+      <div class="mp-msg" id="mpMsg" role="status">${esc(st.msg || '')}</div>
+      <button class="cs-back btn" id="bBack">Tilbake</button></div>`, 'selscreen');
+    R.mpRooms(st.rooms, st.searching);
+    $('#mpHost').onclick = () => H.mpHost($('#mpName').value);
+    $('#mpJoin').onclick = () => H.mpJoin($('#mpCode').value.trim(), $('#mpName').value);
+    $('#mpRef').onclick = () => H.mpSearch();
+    $('#bBack').onclick = () => H.back();
+  };
+  R.mpMsg = t => { const m = $('#mpMsg'); if (m) m.textContent = t || ''; };
+  R.mpRooms = (list, searching) => {
+    const el = $('#mpRooms'); if (!el) return;
+    if (!list || !list.length) { el.innerHTML = `<div class="mp-empty">${searching ? 'Søker etter åpne spill ...' : 'Ingen åpne spill akkurat nå. Opprett en lobby selv, eller trykk Finn spill.'}</div>`; return; }
+    el.innerHTML = list.map(r => `<div class="mp-room"><div><b>${esc(r.name)}</b><span>${r.n}/${r.max} spillere${r.diff ? ' · ' + esc(r.diff) : ''}</span></div><button class="btn" data-room="${esc(r.id)}" ${r.full ? 'disabled' : ''}>${r.full ? 'Full' : 'Bli med'}</button></div>`).join('');
+    el.querySelectorAll('[data-room]').forEach(b => b.onclick = () => H.mpJoin(b.dataset.room, ($('#mpName') || {}).value));
+  };
+
+  // lobby
+  R.lobby = (meta, L) => {
+    const slot = i => { const p = L.players[i]; if (!p) return `<div class="lb-slot empty"><span>Åpen plass</span></div>`; const sv = SURVIVORS[p.hero] || SURVIVORS.commando;
+      return `<div class="lb-slot ${p.ready ? 'rdy' : ''} ${p.me ? 'me' : ''}">${portrait(sv, false)}<div class="lb-i"><b>${esc(p.name)}${p.host ? ' <em>vert</em>' : ''}${p.me ? ' <em>deg</em>' : ''}</b><span>${sv.name}</span></div><div class="lb-r">${p.ready ? 'Klar' : (L.phase === 'play' && !p.host ? 'Spiller' : 'Venter')}</div></div>`; };
+    const diffs = Object.entries(DIFFS).map(([id, d]) => `<button class="seg ${L.diff === id ? 'sel' : ''}" data-diff="${id}" ${L.isHost ? '' : 'disabled'} title="${d.desc}">${d.name}</button>`).join('');
+    const opt = st => `<option value="${st.id}" ${L.map === st.id ? 'selected' : ''}>${st.name}</option>`;
+    const maps = `<select class="sel" id="selMap" aria-label="Bane" ${L.isHost ? '' : 'disabled'}><option value="" ${!L.map ? 'selected' : ''}>Tilfeldig løp</option>${[1, 2, 3, 4, 5, 6].map(n => `<optgroup label="Trinn ${n}">${MAIN_STAGES.filter(x => x.stage === n).map(opt).join('')}</optgroup>`).join('')}<optgroup label="Skjulte riker">${HIDDEN_STAGES.map(opt).join('')}</optgroup></select>`;
+    const allReady = L.players.length > 0 && L.players.every(p => p.ready || p.host);
+    R.showScreen(`<div class="mp lobby"><h1>Lobby</h1>
+      <p class="mp-sub">${L.isHost ? 'Du er vert. Del romkoden, eller la andre finne spillet under Finn spill.' : 'Venter på at verten starter spillet.'}</p>
+      <div class="lb-code"><span>Romkode</span><code id="lbCode">${esc(L.code)}</code><button class="btn" id="lbCopy">Kopier</button></div>
+      <div class="lb-slots">${[0, 1, 2, 3].map(slot).join('')}</div>
+      <div class="mp-grid"><section class="mp-card"><div class="cs-h blue">Vanskelighetsgrad</div><div class="segs">${diffs}</div><div class="cs-sub">Bane</div>${maps}</section>
+        <section class="mp-card"><div class="cs-h">Du</div><button class="btn big" id="lbPick">Velg overlevende</button>
+          <button class="mp-go ${L.me.ready ? 'on' : ''}" id="lbReady">${L.me.ready ? 'Klar. Trykk for å avbryte' : 'Klar'}</button>
+          ${L.isHost ? `<button class="mp-go start" id="lbStart" ${allReady && L.phase === 'lobby' ? '' : 'disabled'}>Start spill</button>` : ''}</section></div>
+      <div class="mp-msg" role="status">${esc(L.msg || '')}</div>
+      <button class="cs-back btn" id="bBack">Forlat lobby</button></div>`, 'selscreen');
+    screen.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => H.lbDiff(b.dataset.diff));
+    const sm = $('#selMap'); if (sm) sm.onchange = e => H.lbMap(e.target.value);
+    $('#lbPick').onclick = () => H.lbPick(); $('#lbReady').onclick = () => H.lbReady(); $('#bBack').onclick = () => H.mpLeave();
+    $('#lbCopy').onclick = () => { try { navigator.clipboard.writeText(L.code); R.mpMsg('Romkoden er kopiert.'); } catch (e) { R.mpMsg('Kunne ikke kopiere. Marker koden manuelt.'); } };
+    const sb = $('#lbStart'); if (sb) sb.onclick = () => H.lbStart();
   };
   const heatOf = meta => Object.keys(meta.pacts || {}).reduce((a, k) => a + ((meta.pacts[k] && PACTS[k] && pactOpen(meta, k)) ? PACTS[k].heat : 0), 0);
   R.pacts = meta => {

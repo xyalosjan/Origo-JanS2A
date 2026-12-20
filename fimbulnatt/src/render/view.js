@@ -30,7 +30,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=18', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=21', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -558,22 +558,26 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=18', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=21', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
   function setHero(id) {
     if (hero) scene.remove(hero);
     const sv = SURVIVORS[id] || SURVIVORS.commando; heroId = sv.id;
+    const b = buildHeroRig(sv); hero = b.hero; rig = b.rig; V.mixer = rig.skin ? rig.skin.mixer : null;
+    hero.userData.sv = sv;
+    hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(hero); V.hero = hero; V.rig = rig;
+  }
+  function buildHeroRig(sv) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=18', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=21', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
-    rig = {}; V.mixer = null;
-    hero = new THREE.Group(); hero.rotation.order = 'YXZ';
+    const rig = {}; const hero = new THREE.Group(); hero.rotation.order = 'YXZ';
     if (src && animSrc) {
       const inner = skClone(src); hero.add(inner);
       const tc = new THREE.Color(sv.tint);
@@ -621,8 +625,7 @@ export function createView(canvas, models) {
     } else {
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 8), new THREE.MeshLambertMaterial({ color: sv.tint })); m.position.y = 0.8; hero.add(m);
     }
-    hero.userData.sv = sv;
-    hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(hero); V.hero = hero; V.rig = rig;
+    return { hero, rig };
   }
   const mkInst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
   const bMat = o => new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, toneMapped: false }, o || {}));
@@ -647,6 +650,27 @@ export function createView(canvas, models) {
   V.look = (dx, dy, sens = 1, inv = false) => { V.yaw += dx * 0.0024 * sens; V.pitch = clamp(V.pitch - dy * 0.0024 * sens * (inv ? -1 : 1), -0.95, 0.55); };
   V.fwd = () => ({ x: -Math.sin(V.yaw), z: Math.cos(V.yaw) });
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
+  V.menuShift = -3.0;
+  // medspillere (flerspiller): egne heltemodeller som følger posisjonene som kommer over nettet
+  V.ghosts = new Map();
+  V.setGhosts = list => {
+    const want = new Set(list.map(g => g.id));
+    for (const [id, g] of V.ghosts) if (!want.has(id)) { scene.remove(g.obj); V.ghosts.delete(id); }
+    for (const it of list) {
+      let g = V.ghosts.get(it.id);
+      if (!g || g.hero !== it.hero) {
+        const sv = SURVIVORS[it.hero] || SURVIVORS.commando, b = buildHeroRig(sv);
+        b.hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); b.hero.userData.sv = sv; b.hero.visible = false; scene.add(b.hero);
+        const old = g; if (old) scene.remove(old.obj);
+        g = { id: it.id, name: it.name, hero: it.hero, obj: b.hero, rig: b.rig, tx: old ? old.tx : 0, ty: old ? old.ty : 0, tz: old ? old.tz : 0, fx: old ? old.fx : 0, fz: old ? old.fz : 1, hp: old ? old.hp : 1, show: old ? old.show : false, spd: 0, gr: true, init: false, fa: 0 };
+        if (old && old.init) { b.hero.position.copy(old.obj.position); g.init = true; }
+        V.ghosts.set(it.id, g);
+      }
+      g.name = it.name;
+    }
+  };
+  V.ghostDrop = id => { const g = V.ghosts.get(id); if (g) { scene.remove(g.obj); V.ghosts.delete(id); } };
+  V.ghostState = (id, st) => { const g = V.ghosts.get(id); if (!g) return; g.tx = st.x; g.ty = st.y; g.tz = st.z; g.fx = st.fx; g.fz = st.fz; g.hp = st.hp; g.show = !!st.same; g.spd = st.sp || 0; g.gr = st.gr !== false; if (!g.init) { g.obj.position.set(st.x, st.y, st.z); g.init = true; } };
   V.menuFace = 2.4; V.menuOrbit = on => { V.menu = !!on; if (on) { V.yaw = 0.35; V.pitch = -0.1; } };
   // kvalitetsnivåer: 0 høy, 1 middels, 2 lav (uten glød), 3 svært lav (uten skygger)
   const QDPR = [1.5, 1.1, 0.9, 0.7], QSH = [2048, 1024, 1024, 1024], QSR = [46, 46, 34, 30];
@@ -692,7 +716,7 @@ export function createView(canvas, models) {
     const p = G.p, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);
     const dx = -sy * cp, dz = cy * cp, dy = sp; // høyre = (-Fz, Fx)
     const Rx = -dz / (cp || 1), Rz = dx / (cp || 1);
-    const sh = V.menu ? -3.0 : SHOULDER, piv = V.menu ? 1.2 : PIV, want = V.menu ? 5.2 : 6.5;
+    const sh = V.menu ? V.menuShift : SHOULDER, piv = V.menu ? 1.2 : PIV, want = V.menu ? 5.2 : 6.5;
     const px = p.x + Rx * sh * 0, pz = p.z + Rz * sh * 0, py = p.y + piv;
     // ønsket posisjon: bak pivot langs -d, forskjøvet til høyre
     let t = want;
@@ -792,6 +816,21 @@ export function createView(canvas, models) {
       hero.visible = !hide && !(p.cloakT > 0 && Math.sin(time * 40) > 0.2);
       // sprint-/glidestøv
       if (p.grounded && sp > 8 && Math.random() < dt * 14) vfx.burst(p.x, p.y + 0.05, p.z, 1, 0xb9c6d6, 1.1, 0.08, 0.35, 0.7);
+    }
+    if (V.ghostDirty) { V.ghostDirty = false; const l = [...V.ghosts.values()].map(g => ({ id: g.id, name: g.name, hero: g.hero })); for (const g of V.ghosts.values()) g.hero = null; V.setGhosts(l); }
+    for (const g of V.ghosts.values()) {
+      const o = g.obj; o.visible = g.show; if (!g.show) continue;
+      const k = Math.min(1, dt * 10); o.position.x += (g.tx - o.position.x) * k; o.position.y += (g.ty - o.position.y) * k; o.position.z += (g.tz - o.position.z) * k;
+      const fa = Math.atan2(g.fx, g.fz); let dyy = fa - o.rotation.y; while (dyy > Math.PI) dyy -= TAU; while (dyy < -Math.PI) dyy += TAU; o.rotation.y += dyy * Math.min(1, dt * 12);
+      const sv = o.userData.sv, K = g.rig.skin, S = 1.15 * sv.scale, bk = sv.bulk || 1; o.scale.set(S * bk, S, S * bk);
+      if (K) {
+        const idleN = K.melee ? (K.unarmed && K.act.Idle_Neutral ? 'Idle_Neutral' : 'Idle_Sword') : 'Idle_Gun';
+        const want = g.hp <= 0 ? 'Death' : g.spd > 1.2 && g.gr ? 'Run' : idleN;
+        if (want !== K.cur && K.act[want]) { const n = K.act[want], old = K.act[K.cur]; n.reset().setEffectiveWeight(1).play(); if (old) old.crossFadeTo(n, 0.14, false); K.cur = want; }
+        const cur = K.act[K.cur]; if (cur) cur.timeScale = K.cur === 'Run' ? clamp(g.spd / 6.2, 0.6, 2.1) : 1;
+        K.mixer.update(dt);
+      }
+      labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
     }
     blob.visible = !hide; blob.position.set(p.x, Math.max(H(p.x, p.z), p.grounded ? p.y : H(p.x, p.z)) + 0.05, p.z); blob.scale.setScalar(clamp(1 - (p.y - H(p.x, p.z)) * 0.08, 0.3, 1));
     // ---------- fiender ----------

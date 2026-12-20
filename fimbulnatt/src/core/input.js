@@ -9,6 +9,7 @@ const map = {
 const inUI = t => t && t.closest && t.closest('#ui button,#ui .card,#ui .btn,#ui .panel,#ui .tbtn,#s2aBtn,a');
 export function initInput() {
   addEventListener('keydown', e => {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const k = map[e.code]; if (!k) return;
     if (e.code === 'Tab' || e.code === 'Space' || e.code === 'ControlLeft') e.preventDefault();
     if (e.repeat) return;
