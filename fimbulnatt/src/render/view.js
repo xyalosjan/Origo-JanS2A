@@ -29,7 +29,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id], g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=11', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -539,7 +539,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want], g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=11', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
