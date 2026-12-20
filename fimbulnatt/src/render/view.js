@@ -72,7 +72,7 @@ function fallbackGeo(hex, h) {
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); return g.toNonIndexed();
 }
 
-function findNode(root, name) { let f = null; const re = new RegExp('^' + name + '(\\.\\d+)?$'); root.traverse(o => { if (!f && re.test(o.name)) f = o; }); return f; }
+function findNode(root, name) { let f = null; const re = new RegExp('^' + name + '\\.?\\d*$'); root.traverse(o => { if (!f && re.test(o.name)) f = o; }); return f; }
 
 function sectorGeo(arc, seg = 24) {
   const pos = [0, 0, 0];

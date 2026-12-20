@@ -132,7 +132,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   // testkroker (brukes av automatiske tester og kan ignoreres av spillere)
   window.__FN = {
-    G: null, mode: () => mode, meta,
+    G: null, mode: () => mode, meta, view,
     step(n) { for (let i = 0; i < n; i++) { step(G, { mx: 0, mz: 0 }, DT); if (G.state === 'levelup') { pickCard(G, 0); } G.ev.length = 0; } },
     start: hero => { initAudio(0); startRun(hero || 'asa'); },
     bot(n) { // enkel bot for hurtigtesting av spillet
