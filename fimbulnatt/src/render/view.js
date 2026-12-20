@@ -8,6 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { makeWeapon, makeGear, paintTexture } from './gear.js';
 import { ENEMIES, RARITY, SHRINES, AFFIXES } from '../data/defs.js';
 import { SURVIVORS } from '../data/survivors.js';
 import { H, T as TERR, vnoise } from '../core/terrain.js';
@@ -522,6 +523,16 @@ export function createView(canvas, models) {
     g.traverse(m => { m.userData.fx = true; });
     return g;
   }
+  const GEAR_OFF = {};
+  const _paintCache = {};
+  function paintHero(sv, inner) {
+    const key = sv.id + ':' + sv.body;
+    inner.traverse(m => {
+      if (!m.isMesh || !m.material || !m.material.map || !m.material.map.image) return;
+      if (!_paintCache[key]) { try { _paintCache[key] = paintTexture(m.material.map.image, sv.paint); } catch (e) { _paintCache[key] = null; } }
+      if (_paintCache[key]) { m.material.map = _paintCache[key]; m.material.needsUpdate = true; }
+    });
+  }
   function setHero(id) {
     if (hero) scene.remove(hero);
     const sv = SURVIVORS[id] || SURVIVORS.commando; heroId = sv.id;
@@ -545,10 +556,33 @@ export function createView(canvas, models) {
       inner.updateMatrixWorld(true);
       const fixScale = (b, g, k = 1) => { const s = new THREE.Vector3(); b.getWorldScale(s); g.scale.setScalar((1 / (s.x || 1)) * k); };
       const tcol = tc.clone().lerp(new THREE.Color(0xffffff), 0.35);
-      if (ownBody && !sv.addProp) { /* våpenet er en del av modellen */ }
-      else if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
-      else if (sv.prop === 'bow' && wl) { const p = makeProp('bow', tcol); wl.add(p); fixScale(wl, p); p.rotation.set(0, Math.PI / 2, 0); rig.prop = p; }
-      else if (sv.prop === 'blade' && wr) { const p = makeProp('blade', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(Math.PI - 0.35, 0, 0); rig.prop = p; }
+      const wk = sv.wpn || sv.prop, WR = wr, WL = wl;
+      if (ownBody && sv.paint) paintHero(sv, inner);
+      if (ownBody && wk && wk !== 'none') {
+        const left = wk === 'bow';
+        const bone = left ? WL : WR;
+        if (bone) {
+          const p = makeWeapon(wk, tcol); bone.add(p); fixScale(bone, p);
+          if (wk === 'bow') p.rotation.set(0, Math.PI / 2, 0); else if (wk === 'blade') p.rotation.set(Math.PI - 0.35, 0, 0); else if (wk === 'staff') p.rotation.set(Math.PI - 0.12, 0, 0); else p.rotation.set(0.1, 0, 0);
+          rig.prop = p;
+        }
+      } else if (!ownBody) {
+        if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
+        else if (sv.prop === 'bow' && wl) { const p = makeProp('bow', tcol); wl.add(p); fixScale(wl, p); p.rotation.set(0, Math.PI / 2, 0); rig.prop = p; }
+        else if (sv.prop === 'blade' && wr) { const p = makeProp('blade', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(Math.PI - 0.35, 0, 0); rig.prop = p; }
+      }
+      if (ownBody && sv.gear) {
+        const BONE = { helmet: 'Head', visor: 'Head', brim: 'Head', hood: 'Head', horns: 'Head', halo: 'Head', antenna: 'Head', pauldrons: 'Chest', backpack: 'Chest', tanks: 'Chest' };
+        for (const gr of sv.gear) {
+          if (gr.k === 'fist' || gr.k === 'claws') {
+            for (const nm of ['WristR', 'WristL']) { const bn = findNode(inner, nm); if (!bn) continue; const o = makeGear(gr.k, gr.c, sv.tint); bn.add(o); fixScale(bn, o); }
+            continue;
+          }
+          const bn = findNode(inner, BONE[gr.k] || 'Chest'); if (!bn) continue;
+          const o = makeGear(gr.k, gr.c, sv.tint); bn.add(o); fixScale(bn, o, gr.s || 1);
+          const off = GEAR_OFF[gr.k]; if (off) { o.position.set(off[0], off[1], off[2]); if (off[3] !== undefined) o.rotation.set(off[3], off[4] || 0, off[5] || 0); }
+        }
+      }
       rig.skin = { mixer, act, cur: null, melee: sv.prop === 'blade' || sv.prop === 'none', unarmed: sv.prop === 'none' };
       V.mixer = mixer;
     } else {
@@ -689,7 +723,7 @@ export function createView(canvas, models) {
         K.mixer.update(dt);
         const flinch = p.hurtT > 0 ? Math.min(1, p.hurtT / 0.25) : 0;
         const st = air ? 1 + clamp(p.vy * 0.012, -0.06, 0.08) : 1 - V.land * 0.08, S = 1.15 * sv.scale;
-        hero.scale.set(S / Math.sqrt(st), S * st, S / Math.sqrt(st));
+        const bk = sv.bulk || 1; hero.scale.set(S * bk / Math.sqrt(st), S * st, S * bk / Math.sqrt(st));
         hero.rotation.x = sliding ? -0.35 : 0;
         hero.traverse(m => { if (m.isMesh && m.material && m.material.emissive && !m.userData.fx) { if (m.material.emissiveMap) { const k = 1 - flinch * 0.55; m.material.color.setRGB(1, k, k); } else m.material.emissive.setRGB(flinch * 0.35, 0, 0); } });
       }
