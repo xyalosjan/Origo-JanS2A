@@ -414,7 +414,11 @@ export function createView(canvas, models) {
         if (eir) { x = sh < 1 ? -1.2 + 0.2 * sh : -0.55 - 0.1 * Math.sin(time * 2) * idle; z = -0.3; }  // trekker strengen
         else if (sk < 1) { const e = 1 - Math.pow(1 - Math.min(1, sk / 0.7), 3); x = 1.0 - 2.9 * e; z = -0.1 - 0.5 * (1 - e); }
         else x += -0.35;
-        rig.armR.rotation.x = x; rig.armR.rotation.z = z; }
+        rig.armR.rotation.x = x; rig.armR.rotation.z = z;
+        if (!eir && rig.weapon) { // håndleddet holder bladet foran nevene: svinger opp og bakover, så fram og ned
+          let tb = 1.05 + 0.04 * Math.sin(time * 1.7) * idle - 0.25 * Math.abs(sn) * run;
+          if (sk < 1) { const e = 1 - Math.pow(1 - Math.min(1, sk / 0.7), 3); V.wb = -0.9 + 3.2 * e; } else V.wb = (V.wb === undefined ? tb : V.wb + (tb - V.wb) * Math.min(1, dt * 14));
+          rig.weapon.rotation.x = V.wb - x; } }
       if (rig.head) { rig.head.rotation.x = -lean * 0.55 + Math.sin(time * 1.5) * 0.02 * idle + Math.abs(sn) * 0.03 * run; rig.head.rotation.y = -twist * 0.7; }
       // strekk og klem
       const st = air ? 1 + clamp(p.jv * 0.015, -0.06, 0.08) : 1 - V.land * 0.12;

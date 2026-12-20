@@ -103,6 +103,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       else if (mode === 'play' && consume('sheet')) { mode = 'pause'; ui.sheet(G); }
       else if (mode === 'levelup') {
         for (let i = 0; i < 4; i++) if (consume('c' + (i + 1))) H.pick(i);
+        if (consume('jump') && G.cardMode === 'item') { if (!ui.caseReady()) ui.caseSkip(); else if (G.cards && G.cards.length === 1) H.pick(0); }
         if (consume('reroll')) H.reroll(); if (consume('skip')) H.skip(); if (consume('ban')) H.ban();
         clearPressed();
         if (G.state === 'play') { mode = 'play'; ui.hideScreen(); }

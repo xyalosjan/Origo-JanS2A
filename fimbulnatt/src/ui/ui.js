@@ -179,9 +179,9 @@ export function createUI(root, H) {
         const tiles = c.strip.map(id => { const q = ITEMS[id], rr = RARITY[q.rar]; return `<div class="tile r${q.rar}" style="--c:${rr.col};width:${w}px">${icon(id, rr.col, 38)}<span>${q.name}</span></div>`; }).join('');
         return `<div class="case r${d.rar}" style="--c:${r.col}"><div class="reel"><div class="strip">${tiles}</div><div class="cmark"></div></div>
           <div class="cres"><div class="cic">${icon(c.id, r.col, 46)}</div><div class="ctx"><div class="crar">${r.name} gave</div><div class="cnm">${d.name}${n ? ` <small>(du har ${n})</small>` : ''}</div><div class="cds">${d.desc}</div></div>
-          <button class="btn ${pick > 1 ? '' : 'big'}" data-i="${i}" disabled>${pick > 1 ? 'Velg (' + (i + 1) + ')' : 'Ta imot (1)'}</button></div></div>`;
+          <button class="btn ${pick > 1 ? '' : 'big'}" data-i="${i}" disabled>${pick > 1 ? 'Velg (' + (i + 1) + ')' : 'Ta imot (Mellomrom)'}</button></div></div>`;
       }).join('');
-      R.showScreen(`<div class="panel lv itemmode casepanel"><h2>${G.cardTitle}</h2><div class="small">Klikk på rullen for å hoppe over animasjonen</div><div class="cases ${pick > 1 ? 'm3' : ''}">${html}</div></div>`);
+      R.showScreen(`<div class="panel lv itemmode casepanel"><h2>${G.cardTitle}</h2><div class="small">Mellomrom eller klikk hopper over rullen, og Mellomrom tar imot gaven</div><div class="cases ${pick > 1 ? 'm3' : ''}">${html}</div></div>`);
       screen.querySelectorAll('.cres .btn').forEach(b => b.onclick = () => { if (cs) cs.picked = 1; H.pick(+b.dataset.i); });
       runCase(G);
       return;
