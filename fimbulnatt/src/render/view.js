@@ -545,7 +545,7 @@ export function createView(canvas, models) {
       inner.updateMatrixWorld(true);
       const fixScale = (b, g, k = 1) => { const s = new THREE.Vector3(); b.getWorldScale(s); g.scale.setScalar((1 / (s.x || 1)) * k); };
       const tcol = tc.clone().lerp(new THREE.Color(0xffffff), 0.35);
-      if (ownBody) { /* våpenet er en del av modellen */ }
+      if (ownBody && !sv.addProp) { /* våpenet er en del av modellen */ }
       else if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
       else if (sv.prop === 'bow' && wl) { const p = makeProp('bow', tcol); wl.add(p); fixScale(wl, p); p.rotation.set(0, Math.PI / 2, 0); rig.prop = p; }
       else if (sv.prop === 'blade' && wr) { const p = makeProp('blade', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(Math.PI - 0.35, 0, 0); rig.prop = p; }

@@ -182,8 +182,32 @@ export const SURVIVORS = {
     ],
     unlock: { id: 'redcoat', ror: 'Vinn to kjøringer', fn: 'Vinn to kjøringer', t: 'wins2' },
   },
+  corsair: {
+    id: 'corsair', name: 'Korsar', sub: 'Kaperskytter', body: 'corsair', prop: 'gun', addProp: true, tint: '#c07a4a', scale: 0.92,
+    hp: 100, hpL: 30, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    lore: 'Fregattkaptein uten fregatt. Flintelåspistolen sitter løst, og krutthornet har aldri vært tomt.',
+    skills: [
+      { n: 'Flintelåsskudd', d: 'Presist skudd for 200 % skade.', k: 'shot', cd: 0.42, cnt: 1, spread: 0.012, dmg: 2, spd: 100, life: 1, col: '#ffd890', hold: true },
+      { n: 'Haglsalve', d: 'Fem hagl for 90 % skade hver.', k: 'shot', cd: 3, cnt: 5, gap: 0, spread: 0.16, dmg: 0.9, spd: 80, life: 0.5, col: '#ffb060' },
+      { n: 'Tønnerull', d: 'Rull unna bak en tønne. Uskadelig under rullen.', k: 'dash', cd: 4, dist: 9, t: 0.28, inv: 0.4, roll: true },
+      { n: 'Kanonsalve', d: 'Kall en kanonsalve over et område. 300 % skade per sekund i 3 sekunder.', k: 'zone', cd: 12, dmg: 3, r: 8, dur: 3, tick: 0.25, aim: true, col: '#ff9a50' },
+    ],
+    unlock: { id: 'corsair', ror: 'Fullfør tretti teleporterhendelser', fn: 'Fullfør 30 teleporterhendelser totalt', t: 'tpTotal30' },
+  },
+  nun: {
+    id: 'nun', name: 'Søster', sub: 'Mørk nonne', body: 'nun', prop: 'none', tint: '#9a8ad8', scale: 0.92,
+    hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1.2, regenL: 0.25, speed: 7, armor: 0, jumps: 1,
+    lore: 'Hun ber ikke for dem hun møter. Lysene hun tenner brenner alt som ikke tro på mørket.',
+    skills: [
+      { n: 'Lyskule', d: 'Send en lysende kule for 220 % skade.', k: 'proj', cd: 0.5, dmg: 2.2, spd: 55, grav: 0, r: 1.6, col: '#d8c8ff', hold: true },
+      { n: 'Dom', d: 'Kall en søyle av lys over et område. 500 % skade.', k: 'strike', cd: 6, dmg: 5, r: 6, delay: 0.9, col: '#e8d8ff', stocks: 2 },
+      { n: 'Helligdom', d: 'Reis en kuppel som stopper alle fiendens prosjektiler.', k: 'dome', cd: 14, r: 8, dur: 10 },
+      { n: 'Bønnens nåde', d: 'Slå ut en sjokkbølge rundt deg. 400 % skade.', k: 'nova', cd: 9, dmg: 4, r: 8, kb: 8, vfx: 'whirl' },
+    ],
+    unlock: { id: 'nun', ror: 'Fullfør femti baner', fn: 'Fullfør 50 baner totalt', t: 'stages50' },
+  },
 };
-export const SURV_ORDER = ['commando', 'huntress', 'bandit', 'mult', 'engi', 'arti', 'merc', 'rex', 'loader', 'acrid', 'captain', 'adventurer', 'operative', 'chaos', 'redcoat'];
+export const SURV_ORDER = ['commando', 'huntress', 'bandit', 'mult', 'engi', 'arti', 'merc', 'rex', 'loader', 'acrid', 'captain', 'adventurer', 'operative', 'chaos', 'redcoat', 'corsair', 'nun'];
 export const START_UNLOCKED = ['commando', 'huntress', 'merc'];
 
 // sjekk om en betingelse er oppfylt gitt meta.stats og kjøreresultat
@@ -204,6 +228,8 @@ export function checkUnlock(meta, run) {
       case 'win': ok = (st.wins || 0) >= 1; break;
       case 'wins2': ok = (st.wins || 0) >= 2; break;
       case 'stages10': ok = (st.stages || 0) >= 10; break;
+      case 'tpTotal30': ok = (st.tpDone || 0) >= 30; break;
+      case 'stages50': ok = (st.stages || 0) >= 50; break;
       case 'tpTotal20': ok = (st.tpDone || 0) >= 20; break;
       case 'cleared4': ok = Object.keys(st.cleared || {}).length >= 4; break;
     }

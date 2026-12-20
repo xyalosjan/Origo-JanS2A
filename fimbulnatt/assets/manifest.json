@@ -41,6 +41,8 @@
     "adventurer": "models/adventurer.glb",
     "operative": "models/operative.glb",
     "chaos": "models/chaos.glb",
-    "redcoat": "models/redcoat.glb"
+    "redcoat": "models/redcoat.glb",
+    "corsair": "models/corsair.glb",
+    "nun": "models/nun.glb"
   }
 }
