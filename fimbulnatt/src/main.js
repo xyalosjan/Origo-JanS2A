@@ -24,7 +24,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
 
-  let mode = 'title', G = null, menuG = null, acc = 0, ended = false, endAt = 0, prevBest = 0, last = performance.now(), mapsOpen = false;
+  let mode = 'title', G = null, menuG = null, acc = 0, ended = false, endAt = 0, prevBest = 0, last = performance.now(), lastMenuDraw = 0, mapsOpen = false;
   let selHero = meta().lastHero && SURVIVORS[meta().lastHero] ? meta().lastHero : 'commando';
   const s2a = () => document.getElementById('s2aBtn');
   const showS2A = on => { const b = s2a(); if (b) b.style.display = on ? '' : 'none'; };
@@ -122,6 +122,9 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   function frame(now) {
     requestAnimationFrame(frame);
+    // skån maskinen: ingen tegning i skjult fane, og lavere bildefrekvens i menyer (fryser ikke strøm/video i andre faner)
+    if (document.hidden) { last = now; return; }
+    if (mode !== 'play' && mode !== 'levelup') { const gap = mode === 'pause' ? 66 : 33; if (now - lastMenuDraw < gap) return; lastMenuDraw = now; }
     const dt = Math.min(0.1, (now - last) / 1000); last = now; if (mode !== 'play') lockHint.style.display = 'none';
     if (mode === 'play' || mode === 'levelup') {
       if (mode === 'play') {

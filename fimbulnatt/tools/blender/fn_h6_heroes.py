@@ -44,6 +44,35 @@ def revolver(pc, b, col, wood, glow):
     PL("hammer", (0.016, 0.03, 0.05), at(pc, -0.04, 0.095), col, b, bevel=0.005, rot=(-0.5, 0, 0))
     PL("rglow", (0.014, 0.1, 0.012), at(pc, 0.30, 0.054), glow, b, bevel=0.003, seg=1, emit=5)
 
+def shotgun(pc, b, col, wood, glow):
+    """Avsaget dobbeltløpet hagle med trekolbe og messingsløyfer."""
+    PL("sg_grip", (0.046, 0.07, 0.14), at(pc, -0.03, -0.045), wood, b, bevel=0.018, rough=0.7, metal=0.0, rot=(0.3, 0, 0))
+    PL("sg_stock", (0.05, 0.16, 0.085), at(pc, -0.11, 0.0), wood, b, bevel=0.02, rough=0.7, metal=0.0, rot=(0.15, 0, 0))
+    PL("sg_recv", (0.07, 0.17, 0.08), at(pc, 0.05, 0.07), col, b, bevel=0.016, rough=0.35, metal=0.7)
+    for k, sx in enumerate((-0.021, 0.021)):
+        CY("sg_bar%d" % k, at(pc, 0.12, 0.085, sx), at(pc, 0.60, 0.085, sx), 0.022, 0.024, col, b, rough=0.3, metal=0.85, seg=12)
+        CY("sg_muz%d" % k, at(pc, 0.58, 0.085, sx), at(pc, 0.62, 0.085, sx), 0.030, 0.028, "#1a1c20", b, rough=0.4, metal=0.7, seg=12)
+    PL("sg_rib", (0.014, 0.44, 0.012), at(pc, 0.36, 0.116), col, b, bevel=0.004, rough=0.3, metal=0.8)
+    PL("sg_fore", (0.07, 0.15, 0.05), at(pc, 0.30, 0.05), wood, b, bevel=0.018, rough=0.7, metal=0.0)
+    RG("sg_band", 0.048, 0.008, at(pc, 0.44, 0.085), "#b88a3a", b, rot=(math.pi / 2, 0, 0), rough=0.3, metal=0.9)
+    PL("sg_glow", (0.012, 0.09, 0.01), at(pc, 0.20, 0.118), glow, b, bevel=0.003, seg=1, emit=4)
+    for i in range(3):
+        CY("sg_shell%d" % i, at(pc, -0.02 - 0.02 * i, 0.0 + 0.0 * i, 0.062), at(pc, -0.02 - 0.02 * i, 0.034, 0.062), 0.008, 0.008, "#c43a2a", b, rough=0.5, seg=6)
+
+def vulcan(pc, b, col, dark, glow):
+    """Kraftig taktisk hagle med ribbet løpsskjold, tromme og lysstriper."""
+    PL("vg_grip", (0.05, 0.075, 0.15), at(pc, -0.03, -0.05), dark, b, bevel=0.02, rough=0.7, metal=0.1, rot=(0.25, 0, 0))
+    PL("vg_body", (0.09, 0.30, 0.10), at(pc, 0.10, 0.07), col, b, bevel=0.025, rough=0.4, metal=0.55)
+    PL("vg_stock", (0.06, 0.2, 0.09), at(pc, -0.14, 0.04), dark, b, bevel=0.02, rough=0.6, metal=0.2, rot=(0.1, 0, 0))
+    CY("vg_barrel", at(pc, 0.22, 0.08), at(pc, 0.72, 0.08), 0.034, 0.030, dark, b, rough=0.3, metal=0.85, seg=14)
+    for i in range(5):
+        RG("vg_rib%d" % i, 0.046, 0.009, at(pc, 0.30 + i * 0.075, 0.08), col, b, rot=(math.pi / 2, 0, 0), rough=0.4, metal=0.6)
+    CY("vg_mag", at(pc, 0.20, -0.02), at(pc, 0.52, -0.02), 0.032, 0.032, col, b, rough=0.4, metal=0.6, seg=12)
+    PL("vg_fore", (0.08, 0.14, 0.06), at(pc, 0.40, 0.03), dark, b, bevel=0.02, rough=0.6, metal=0.2)
+    PL("vg_glow1", (0.012, 0.22, 0.012), at(pc, 0.15, 0.125, 0.04), glow, b, bevel=0.003, seg=1, emit=5)
+    PL("vg_glow2", (0.012, 0.22, 0.012), at(pc, 0.15, 0.125, -0.04), glow, b, bevel=0.003, seg=1, emit=5)
+    RG("vg_muz", 0.05, 0.012, at(pc, 0.70, 0.08), glow, b, rot=(math.pi / 2, 0, 0), emit=3, rough=0.3, metal=0.5)
+
 def nailgun(pc, b, col, dark, glow):
     PL("body", (0.12, 0.36, 0.13), at(pc, 0.16, 0.06), col, b, bevel=0.03, rough=0.4, metal=0.5)
     PL("handle", (0.06, 0.07, 0.14), at(pc, -0.02, -0.05), dark, b, bevel=0.02, rough=0.7, metal=0.1)
@@ -163,7 +192,10 @@ def bandit():
     CY("hat_brim", (0, -0.054, 1.752), (0, -0.054, 1.768), 0.27, 0.255, "#2b231d", "Head", rough=0.85, seg=24, bevel=0.006)
     RG("hat_band", 0.108, 0.014, (0, -0.054, 1.775), "#7a1f1f", "Head", rough=0.7, metal=0.0)
     SP("hat_feather", (0.09, -0.12, 1.8), (0.17, -0.16, 1.98), 0.02, "#d8d2c4", "Head", rough=0.8, metal=0.0, seg=5)
-    wpn("R", GUNPOSE[0], GUNPOSE[1], lambda pc, b: revolver(pc, b, "#9aa0aa", "#4a3020", "#ff7a2a"))
+    wpn("R", GUNPOSE[0], GUNPOSE[1], lambda pc, b: shotgun(pc, b, "#9aa0aa", "#4a3020", "#ff7a2a"))
+    # revolveren hviler i hylsteret på venstre lår
+    PL("rev_grip", (0.04, 0.06, 0.09), (0.215, -0.03, 0.935), "#4a3020", "UpperLeg.L", bevel=0.015, rough=0.7, metal=0.0, rot=(0.0, 0.0, 0.0))
+    PL("rev_hammer", (0.016, 0.03, 0.03), (0.215, 0.0, 0.99), "#9aa0aa", "UpperLeg.L", bevel=0.005, rough=0.3, metal=0.8)
     return finish_mesh("h6_bandit")
 
 def mult():
@@ -447,7 +479,7 @@ def captain():
     PL("shades", (0.19, 0.04, 0.045), (0, -0.157, 1.69), "#060810", "Head", bevel=0.015, rough=0.1, metal=0.7)
     PL("shades_gl", (0.15, 0.01, 0.014), (0, -0.178, 1.69), GL, "Head", bevel=0.003, seg=1, emit=6)
     PL("chin_strap", (0.12, 0.05, 0.03), (0, -0.14, 1.605), GD, "Head", bevel=0.01, metal=0.8)
-    wpn("R", GUNPOSE[0], GUNPOSE[1], lambda pc, b: cannon(pc, b, "#2b3f68", "#101828", "#5ab8ff"))
+    wpn("R", GUNPOSE[0], GUNPOSE[1], lambda pc, b: vulcan(pc, b, "#2b3f68", "#101828", "#5ab8ff"))
     return finish_mesh("h6_captain")
 
 HEROES = ["commando", "huntress", "bandit", "mult", "engi", "arti", "merc", "rex", "loader", "acrid", "captain"]

@@ -149,6 +149,9 @@ def adventurer():
     # liten ryggsekk
     backpack("#4a2f1c", "#2e1d12", w=0.2, h=0.26, d=0.1, z=1.30, glow=None)
     wpn("R", GUNPOSE[0], GUNPOSE[1], lambda pc, b: pistol(pc, b, "#c9ccd2", "#1a1c20", "#ffcf66", 1.0))
+    # andre pistol i lårhylster (tvillingpistoler)
+    PL("holster2", (0.06, 0.10, 0.15), (0.17, -0.03, 0.80), "#3a2a1f", "UpperLeg.L", bevel=0.02, rough=0.7, metal=0.0)
+    PL("pist2", (0.045, 0.07, 0.07), (0.17, -0.03, 0.89), "#c9ccd2", "UpperLeg.L", bevel=0.012, rough=0.35, metal=0.7)
     return finish_mesh("h6_adventurer")
 
 def operative():

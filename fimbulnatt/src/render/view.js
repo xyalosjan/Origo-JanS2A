@@ -142,7 +142,7 @@ const _pose = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1 };
 
 export function createView(canvas, models) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -537,10 +537,10 @@ export function createView(canvas, models) {
   V.look = (dx, dy, sens = 1, inv = false) => { V.yaw += dx * 0.0024 * sens; V.pitch = clamp(V.pitch - dy * 0.0024 * sens * (inv ? -1 : 1), -0.95, 0.55); };
   V.fwd = () => ({ x: -Math.sin(V.yaw), z: Math.cos(V.yaw) });
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
-  V.menuOrbit = on => { V.menu = !!on; };
+  V.menuFace = 2.4; V.menuOrbit = on => { V.menu = !!on; if (on) { V.yaw = 0.35; V.pitch = -0.1; } };
   V.resize = () => {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); composer.setSize(w, h); if (safePass) safePass.uniforms.uPx.value.set(1 / (w * Math.min(devicePixelRatio || 1, 2)), 1 / (h * Math.min(devicePixelRatio || 1, 2))); } camera.aspect = w / h; camera.updateProjectionMatrix();
-    const dpr = Math.min(devicePixelRatio || 1, 2); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); composer.setSize(w, h); if (safePass) safePass.uniforms.uPx.value.set(1 / (w * Math.min(devicePixelRatio || 1, 1.5)), 1 / (h * Math.min(devicePixelRatio || 1, 1.5))); } camera.aspect = w / h; camera.updateProjectionMatrix();
+    const dpr = Math.min(devicePixelRatio || 1, 1.5); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   V.resize();
   // tredjepersonskamera over høyre skulder; krymper når terreng eller vegger er i veien
@@ -607,7 +607,6 @@ export function createView(canvas, models) {
     }
     // ---------- kamera ----------
     const shk = settings.shake ? V.shake : 0; V.shake = Math.max(0, V.shake - dt * 1.6);
-    if (V.menu) V.yaw += dt * 0.25;
     camera.position.set(cam.ox + (Math.random() - 0.5) * shk, cam.oy + (Math.random() - 0.5) * shk, cam.oz + (Math.random() - 0.5) * shk);
     _v.set(cam.ox + cam.dx * 10, cam.oy + cam.dy * 10, cam.oz + cam.dz * 10); camera.lookAt(_v);
     const spr = p.sprint && p.moving ? 1 : 0; V.fovK += (spr * 7 + (p.slide > 0 ? 4 : 0) - V.fovK) * Math.min(1, dt * 5);
@@ -622,7 +621,7 @@ export function createView(canvas, models) {
     if (hero) {
       const sv = hero.userData.sv;
       hero.position.set(p.x, p.y, p.z);
-      const fa = V.menu ? Math.PI * 0.85 : Math.atan2(p.fx, p.fz); let dy = fa - hero.rotation.y; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU; hero.rotation.y += dy * Math.min(1, dt * 16);
+      const fa = V.menu ? V.menuFace : Math.atan2(p.fx, p.fz); let dy = fa - hero.rotation.y; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU; hero.rotation.y += dy * Math.min(1, dt * 16);
       const K = rig.skin, air = !p.grounded, sp = Math.hypot(p.vx, p.vz);
       V.swing = Math.max(0, V.swing - dt); V.shoot = Math.max(0, V.shoot - dt); V.land = Math.max(0, (V.land || 0) - dt * 5);
       if (K) {
@@ -641,7 +640,7 @@ export function createView(canvas, models) {
         const st = air ? 1 + clamp(p.vy * 0.012, -0.06, 0.08) : 1 - V.land * 0.08, S = 1.15 * sv.scale;
         hero.scale.set(S / Math.sqrt(st), S * st, S / Math.sqrt(st));
         hero.rotation.x = sliding ? -0.35 : 0;
-        hero.traverse(m => { if (m.isMesh && m.material && m.material.emissive && !m.userData.fx) m.material.emissive.setRGB(flinch * 0.35, 0, 0); });
+        hero.traverse(m => { if (m.isMesh && m.material && m.material.emissive && !m.userData.fx) { if (m.material.emissiveMap) { const k = 1 - flinch * 0.55; m.material.color.setRGB(1, k, k); } else m.material.emissive.setRGB(flinch * 0.35, 0, 0); } });
       }
       hero.visible = !hide && !(p.cloakT > 0 && Math.sin(time * 40) > 0.2);
       // sprint-/glidestøv
