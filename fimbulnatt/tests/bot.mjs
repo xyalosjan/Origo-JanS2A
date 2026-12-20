@@ -1,7 +1,8 @@
 // Felles bot for testene: går mot teleporteren, skyter nærmeste fiende, åpner kister og bruker ferdigheter.
 import { chestCost } from '../src/game/sim.js';
-const ST = { x: 0, z: 0, i0: 0, until: 0, sg: 1 };
+const STS = new WeakMap();
 export function botInput(G, i) {
+  let ST = STS.get(G); if (!ST) STS.set(G, ST = { x: 0, z: 0, i0: 0, until: 0, sg: 1 });
   if (i < 3) { ST.x = G.p.x; ST.z = G.p.z; ST.i0 = i; ST.until = 0; }
   const p = G.p, tp = G.tp, o = { mx: 0, mz: 0, ax: p.fx || 0, az: p.fz || 1, cam: null };
   let e = null, bd = 1e9; for (const x of G.enemies) { if (x.dead) continue; const d = Math.hypot(x.x - p.x, x.z - p.z); if (d < bd) { bd = d; e = x; } }

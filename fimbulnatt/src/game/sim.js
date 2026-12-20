@@ -34,7 +34,9 @@ export function newRun(seed, heroId, meta, opts = {}) {
     items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
     cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.noPacts ? {} : Object.assign({}, meta.pacts || {}),
     flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
+    net: opts.net || null, coop: null, tgt: null,
   };
+  if (G.net === 'guest') G.nextId = 5000000;
   G.heat = Object.keys(G.pacts).reduce((a, k) => a + (G.pacts[k] && PACTS[k] ? PACTS[k].heat : 0), 0);
   if (G.pacts.slekt) G.kin = pick(G.rng, ['beetle', 'lemurian', 'wisp', 'imp', 'bison', 'vulture']);
   recalc(G, true);
@@ -70,15 +72,16 @@ function startStage0(G, forced) {
   G.enemies.length = 0; G.projs.length = 0; G.eprojs.length = 0; G.tele.length = 0; G.zones.length = 0; G.mines.length = 0; G.domes.length = 0; G.chains.length = 0; G.pickups.length = 0; G.fights.length = 0;
   G.drones = G.drones.filter(d => d.type !== 'turret');
   G.credits = 40 + 10 * coeff(G); G.spawnT = 0;
-  genStageWorld(G);
+  { const nid = G.nextId; G.nextId = 1000000 + G.stageNo * 10000; genStageWorld(G); G.nextId = G.net === 'guest' ? Math.max(nid, 5000000) : nid; }
   const p = G.p;
+  if (p.dead) { p.dead = false; p.hp = Math.max(1, p.max * 0.5); }
   p.x = 0; p.z = 0; p.y = H(0, 0); p.vx = p.vz = p.vy = 0; p.grounded = true; p.safeX = 0; p.safeZ = 0; p.dash = null; p.hook = null; p.evis = null; p.slam = false; p.chan = null; p.rush = null; p.shotQ.length = 0; p.inv = 1.5;
   G.drones.forEach((d, i) => { d.x = 0; d.z = 0; });
-  if (st.final) { // Mithrix venter i arenaen
+  if (st.final && G.net !== 'guest') { // Mithrix venter i arenaen
     const m = spawnEnemy(G, BOSSES.mithrix, 0, -26, { boss: true, force: true });
     m.hp = m.max = BOSSES.mithrix.hp * (1 + 0.3 * (enemyLevel(G) - 1)); m.cd = 3; m.final = true; G.boss = m;
     ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
-  }
+  } else if (st.final) ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
   G.tp = G.tp0 = { x: 0, z: 0, y: 0, state: st.final ? 'none' : 'idle', charge: 0, inside: false, boss: null, bossDead: false, r: TP_R, t: 0 };
   if (!st.final) {
     const q = freeSpot(G, st.R * 0.5, st.R * 0.85, 0, 0, 40, true);
@@ -208,7 +211,7 @@ function freeSpot(G, d0, d1, cx, cz, sep, flat) {
   }
   return null;
 }
-function addChest(G, x, z, tier, free, y) {
+export function addChest(G, x, z, tier, free, y) {
   const c = { id: G.nextId++, x, z, y: y != null ? y : H(x, z), tier, free: !!free, open: false, t: 0 }; G.chests.push(c); return c;
 }
 
@@ -298,6 +301,26 @@ export function recalc(G, init) {
 // ---------- hjelpere ----------
 const ev = (G, o) => { if (G.ev.length < 3000) G.ev.push(o); };
 export const minutes = G => G.t / 60;
+// ---------- flerspiller: mål, skade og globale bannere ----------
+function targets(G) {
+  const a = []; if (!G.p.dead) a.push(G.p);
+  if (G.coop && G.coop.remotes) for (const r of G.coop.remotes.values()) if (r.alive) a.push(r);
+  return a;
+}
+function pickTarget(G, x, z) {
+  let b = null, bd = 1e18;
+  for (const t of targets(G)) { const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < bd) { bd = d; b = t; } }
+  return b || G.p;
+}
+function hurtAt(G, p, dmg, kind, nx, nz) {
+  if (p.remote) return G.coop.hurtRemote(G, p, dmg, kind, G.curSrc, (nx || 0) * 7, (nz || 0) * 7);
+  return hurtPlayer(G, dmg, kind);
+}
+function gban(G, text, sub, roar) {
+  ev(G, { k: 'banner', text, sub });
+  if (roar) { ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.7 }); }
+  if (G.net === 'host' && G.coop) G.coop.banner(text, sub, !!roar);
+}
 function nearestEnemy(G, x, z, maxR, skip) {
   let best = null, bd = maxR * maxR;
   for (const e of G.enemies) {
@@ -363,6 +386,7 @@ function pushOut(G, o, rad, y) {
 export function damageEnemy(G, e, dmg, o) {
   if (e.dead) return;
   o = o || {};
+  const pre = e.puppet ? [e.burn, e.bleed, e.frost, e.stun, e.mark, e.kx, e.kz] : null;
   let d = dmg;
   let crit = false;
   if (!o.noCrit && G.rng() < G.mods.crit + (o.crit || 0)) { d *= G.mods.critMul; crit = true; }
@@ -400,22 +424,47 @@ export function damageEnemy(G, e, dmg, o) {
     }
   }
   ev(G, { k: 'dmg', x: e.x, y: e.y + e.h, z: e.z, v: Math.round(d), crit });
+  if (pre && G.coop) G.coop.hit(G, e, d, pre);
   if (e.hp <= 0) killEnemy(G, e, o);
 }
 
-function killEnemy(G, e, o) {
+// skade fra en gjest (verten bruker den): gjesten har allerede regnet ut tallet med sine egne gjenstander
+const cl = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
+export function remoteHit(G, e, m, by) {
+  if (!e || e.dead || G.net !== 'host') return;
+  const d = cl(m.d, 0, 1e7);
+  e.hp -= d; e.flash = 0.1; e.hurtT = 4;
+  if (!e.boss) { e.kx += cl(m.kx, -40, 40); e.kz += cl(m.kz, -40, 40); }
+  if (m.b) { e.burn = Math.max(e.burn, cl(m.b[0], 0, 12)); e.burnD = Math.max(e.burnD, cl(m.b[1], 0, 1e6)); }
+  if (m.bl) { e.bleed = Math.max(e.bleed, cl(m.bl[0], 0, 12)); e.bleedD = Math.max(e.bleedD, cl(m.bl[1], 0, 1e6)); }
+  if (m.fr) e.frost = Math.max(e.frost, cl(m.fr, 0, 12));
+  if (m.st && !e.boss) e.stun = Math.max(e.stun, cl(m.st, 0, 6));
+  if (m.mk) e.mark = 6;
+  if (e.hp <= 0) killEnemy(G, e, { remote: true, by });
+}
+
+function fightDone(G, e) {
+  if (!e.affix || G.net === 'guest' || !e.fight) return;
+  const f = G.fights.find(f => f.id === e.fight);
+  if (f && --f.left <= 0) { const nc = addChest(G, f.x, f.z, 1, true); if (G.coop) G.coop.chest(nc); gban(G, 'Kampskrinet er stilnet. En kiste venter'); G.fights.splice(G.fights.indexOf(f), 1); }
+}
+export function killEnemy(G, e, o) {
   if (e.dead) return; e.dead = true;
-  G.kills++;
+  const rem = !!(o && o.remote), gst = G.net === 'guest';
   const def = e.def, co = coeff(G);
   const sm = G.mods.silver, IT = G.items, lk = 1 + G.mods.luck;
-  const gold = Math.max(1, Math.round(def.cost * 0.5 * co * (e.affix ? 4 : 1) * sm * (e.boss ? 0.5 : 1)));
-  G.silver += gold; ev(G, { k: 'gold', x: e.x, y: e.y + 1, z: e.z, v: gold });
-  addXp(G, def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1));
-  if (G.p.evis && G.p.evis.reset) G.p.evis.reset = false;
-  if (o && o.resetSkill) { G.p.cd.r = 0; }
-  if (e.affix) {
-    if (e.fight) { const f = G.fights.find(f => f.id === e.fight); if (f && --f.left <= 0) { addChest(G, f.x, f.z, 1, true); ev(G, { k: 'banner', text: 'Kampskrinet er stilnet. En kiste venter' }); G.fights.splice(G.fights.indexOf(f), 1); } }
-  }
+  const xpv = def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1);
+  if (!rem) {
+    G.kills++;
+    const gold = Math.max(1, Math.round(def.cost * 0.5 * co * (e.affix ? 4 : 1) * sm * (e.boss ? 0.5 : 1)));
+    G.silver += gold; ev(G, { k: 'gold', x: e.x, y: e.y + 1, z: e.z, v: gold });
+    addXp(G, xpv);
+    if (G.p.evis && G.p.evis.reset) G.p.evis.reset = false;
+    if (o && o.resetSkill) { G.p.cd.r = 0; }
+  } else addXp(G, xpv);
+  if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
+  if (rem) { fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain; gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
+  fightDone(G, e);
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
     const n = IT.surtsflaske, M = G.mods; ev(G, { k: 'ring', x: e.x, y: e.y, z: e.z, r: 3.5, col: '#ff7a2a', life: 0.35 });
@@ -436,15 +485,15 @@ function killEnemy(G, e, o) {
   }
   if (!e.boss && G.rng() < 0.012 * lk) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, y: e.y, v: 0.12, life: 40 });
   ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type });
-  if (e.tpBoss) {
-    G.tp.bossDead = true; G.bossCase += 1 + G.mountain; ev(G, { k: 'banner', text: e.name + ' er beseiret' });
+  if (e.tpBoss && !gst) {
+    G.tp.bossDead = true; G.bossCase += 1 + G.mountain; gban(G, e.name + ' er beseiret');
   }
-  if (e.final) { G.bossDead = true; winRun(G); }
+  if (e.final && !gst) { G.bossDead = true; winRun(G); }
 }
 
 export function hurtPlayer(G, dmg, kind) {
   const p = G.p;
-  if (G.state !== 'play') return false;
+  if (G.state !== 'play' || p.dead) return false;
   if (p.inv > 0) return false;
   if (p.dash && p.dash.inv > 0) return false;
   if (G.rng() < G.mods.dodge) { ev(G, { k: 'dodge', x: p.x, z: p.z }); p.inv = 0.2; return false; }
@@ -468,11 +517,17 @@ export function hurtPlayer(G, dmg, kind) {
       p.revived++; p.hp = p.max * 0.5; p.inv = 2.5;
       ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 8, col: '#ffe08a', life: 0.6 }); ev(G, { k: 'sfx', n: 'level' });
       query(G, p.x, p.z, 8, e => { e.kx += (e.x - p.x) * 2; e.kz += (e.z - p.z) * 2; e.stun = 1; });
-    } else loseRun(G);
+    } else if (G.net) downPlayer(G); else loseRun(G);
   }
   return true;
 }
 
+function downPlayer(G) {
+  const p = G.p; p.dead = true; p.hp = 0; p.vx = p.vz = 0; p.dash = null; p.hook = null; p.chan = null; p.rush = null;
+  ev(G, { k: 'down' }); ev(G, { k: 'banner', text: 'Du falt', sub: 'Lagkameratene kan fortsatt klare det. Du står opp igjen på neste bane' });
+  if (G.coop) G.coop.down(G);
+}
+export const netEnd = (G, res) => endRun(G, res === 'win' ? 'win' : 'lose');
 function endRun(G, res) {
   if (G.state === 'win' || G.state === 'lose') return;
   G.state = res;
@@ -512,16 +567,16 @@ export function spawnEnemy(G, def, x, z, opt) {
   return e;
 }
 
-function spawnPos(G, minD, maxD) {
-  const R = G.R - 8;
+function spawnPos(G, minD, maxD, tg) {
+  const R = G.R - 8, P = tg || G.p;
   for (let k = 0; k < 8; k++) {
     const a = G.rng() * TAU, d = minD + G.rng() * (maxD - minD);
-    let x = G.p.x + Math.cos(a) * d, z = G.p.z + Math.sin(a) * d;
+    let x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
     const l = Math.hypot(x, z); if (l > R) { x *= R / l; z *= R / l; }
     if (liquidAt(x, z) === 'lava' || nearSolid(G, x, z, 1.2)) continue;
     return [x, z];
   }
-  return [G.p.x + minD, G.p.z];
+  return [P.x + minD, P.z];
 }
 
 function availableEnemies(G) {
@@ -536,7 +591,9 @@ function director(G, dt) {
   if (st.peaceful || st.id === 'bazaar') return;
   if (tp.state === 'ready' || tp.state === 'leaving') return;
   const co = coeff(G), active = tp.state === 'charging';
-  const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse);
+  const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.6 * (npl - 1), ts = G.coop ? targets(G) : null;
+  if (ts && !ts.length) return;
+  const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf;
   G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * dt);
   const maxAlive = clamp(8 + 5 * co, 8, 70) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1);
   G.spawnT -= dt; if (G.spawnT > 0) return;
@@ -548,7 +605,7 @@ function director(G, dt) {
     const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.floor(G.credits / d.cost));
     if (grp < 1) return;
     G.credits -= grp * d.cost;
-    const [x, z] = spawnPos(G, 26, 46);
+    const [x, z] = spawnPos(G, 26, 46, ts ? ts[(G.rng() * ts.length) | 0] : null);
     const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45);
     for (let i = 0; i < grp; i++) {
       const o = { force: false };
@@ -561,43 +618,45 @@ function director(G, dt) {
 // ---------- teleporteren ----------
 function updateTp(G, dt) {
   const tp = G.tp, p = G.p; if (tp.state === 'none') return;
-  const d = Math.hypot(p.x - tp.x, p.z - tp.z); tp.inside = d < tp.r; tp.dist = d;
+  const d = Math.hypot(p.x - tp.x, p.z - tp.z); tp.inside = d < tp.r && !p.dead; tp.dist = d;
   if (tp.state === 'charging') {
-    if (tp.inside) tp.charge = Math.min(1, tp.charge + dt / 90);
+    if (tp.inside || (G.coop && targets(G).some(t => Math.hypot(t.x - tp.x, t.z - tp.z) < tp.r))) tp.charge = Math.min(1, tp.charge + dt / 90);
     tp.boss = tp.boss && !tp.boss.dead ? tp.boss : null;
     if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
-      tp.state = 'ready'; ev(G, { k: 'banner', text: 'Teleporteren er ladet', sub: 'Gå til teleporteren og trykk E for å dra videre' }); ev(G, { k: 'sfx', n: 'varde' });
+      tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E for å dra videre'); ev(G, { k: 'sfx', n: 'varde' });
       for (const e of G.enemies) { e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
       G.tpRun++; G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
       const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
+      if (G.coop) G.coop.tpReady(G, G.bossCase);
       if (G.bossCase > 0) { G.pendingCases += G.bossCase; G.bossCase = 0; }
     }
   } else if (tp.state === 'ready') {
     if (G.bossCase > 0) { G.pendingCases += G.bossCase; G.bossCase = 0; }
   }
 }
-function activateTp(G) {
+export function activateTp(G) {
   const tp = G.tp; tp.state = 'charging'; tp.charge = 0; G.credits += 80;
   const def = G.stageNo >= 2 && G.rng() < 0.5 ? BOSSES.titan : BOSSES.queen;
   const a = G.rng() * TAU;
   const b = spawnEnemy(G, def, tp.x + Math.cos(a) * 12, tp.z + Math.sin(a) * 12, { boss: true, tpBoss: true, force: true });
   b.cd = 2; b.cd2 = 0; tp.boss = b; tp.bossDead = false; G.boss = b;
   if (G.mountain) b.hp = b.max *= 1 + 0.15 * G.mountain;
-  ev(G, { k: 'banner', text: 'Teleporteren er aktivert', sub: def.name + ' kommer. Hold deg innenfor kuppelen' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.8 });
+  if (G.coop && G.coop.nPlayers > 1) b.hp = b.max *= 1 + 0.5 * (G.coop.nPlayers - 1);
+  gban(G, 'Teleporteren er aktivert', def.name + ' kommer. Hold deg innenfor kuppelen', true);
 }
 
 // ---------- fiender ----------
 function pushTele(G, t) { t.t = 0; t.id = G.nextId++; G.tele.push(t); ev(G, { k: 'sfx', n: 'tele' }); return t; }
 function fireE(G, e, spd, dmg, kind, spread) {
   if (G.eprojs.length > 160) return;
-  const p = G.p, ox = e.x, oy = e.y + e.h * 0.6, oz = e.z;
+  const p = G.tgt || G.p, ox = e.x, oy = e.y + e.h * 0.6, oz = e.z;
   let dx = p.x + p.vx * 0.25 - ox, dy = p.y + 1.0 - oy, dz = p.z + p.vz * 0.25 - oz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
   if (spread) { dx += (G.rng() - 0.5) * spread; dz += (G.rng() - 0.5) * spread; }
   G.eprojs.push({ x: ox, y: oy, z: oz, vx: dx * spd, vy: dy * spd, vz: dz * spd, r: 0.4, dmg, life: 5, kind });
 }
 
 function updateEnemies(G, dt) {
-  const p = G.p, es = G.enemies;
+  let p = G.p; const es = G.enemies;
   buildHash(G);
   for (let i = 0; i < es.length; i++) {
     const e = es[i]; if (e.dead) continue;
@@ -609,6 +668,7 @@ function updateEnemies(G, dt) {
     if (e.burn > 0) { e.burn -= dt; e.hp -= e.burnD * dt; if (e.hp <= 0) { killEnemy(G, e); continue; } }
     if (e.bleed > 0) { e.bleed -= dt; e.hp -= e.bleedD * dt; if (e.hp <= 0) { killEnemy(G, e); continue; } }
     if (e.frost > 0) e.frost -= dt;
+    if (G.coop) p = G.tgt = pickTarget(G, e.x, e.z);
     const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.001, nx = dx / dist, nz = dz / dist;
     const cloak = p.cloakT > 0;
     if (e.affix && e.stun <= 0 && !cloak) {
@@ -691,16 +751,17 @@ function updateEnemies(G, dt) {
     }
     e.y = e.gy + (e.def.fly ? 3.2 + Math.sin(e.age * 2 + e.phase) * 0.3 : 0);
     // fastlåste eller fjerne fiender flyttes nær spilleren (som i RoR2)
-    if (!e.boss && (e.blk > 3.5 || dist > 90)) { const [x, z] = spawnPos(G, 30, 44); e.x = x; e.z = z; e.blk = 0; e.gy = H(x, z); e.y = e.gy + (e.def.fly ? 3.2 : 0); }
+    if (!e.boss && (e.blk > 3.5 || dist > 90)) { const [x, z] = spawnPos(G, 30, 44, p); e.x = x; e.z = z; e.blk = 0; e.gy = H(x, z); e.y = e.gy + (e.def.fly ? 3.2 : 0); }
     // nærkamp
     const reach = e.r + 0.55 + (e.def.melee ? Math.max(0, e.def.melee - 2) * 0.4 : 0);
     if (!cloak || e.boss) {
       const vOK = p.y < e.y + e.h + 0.2 && p.y + 1.8 > e.gy;
       if (dist < reach && vOK && e.cd <= 0 && e.stun <= 0 && e.st !== 'fuse' && e.ai !== 'boss' && e.ai !== 'queen' && e.ai !== 'shooter' && e.ai !== 'bomber') {
-        G.curSrc = e.type; if (hurtPlayer(G, e.dmg * (e.st === 'dash' ? 1.4 : 1), 'contact')) { e.cd = 1.1; const k = 7; p.vx += nx * k; p.vz += nz * k; if (p.grounded) { p.vy = Math.max(p.vy, 4); p.grounded = false; } } else e.cd = 0.3;
+        G.curSrc = e.type; if (hurtAt(G, p, e.dmg * (e.st === 'dash' ? 1.4 : 1), 'contact', nx, nz)) { e.cd = 1.1; const k = 7; p.vx += nx * k; p.vz += nz * k; if (p.grounded) { p.vy = Math.max(p.vy, 4); p.grounded = false; } } else e.cd = 0.3;
       }
     }
   }
+  G.tgt = null;
   let w = 0; for (let i = 0; i < es.length; i++) if (!es[i].dead) es[w++] = es[i]; es.length = w;
 }
 
@@ -716,12 +777,12 @@ function queenAI(G, e, dt, nx, nz, dist) {
   const pat = ((e.pi = (e.pi || 0) + 1) % 3);
   e.st = 'cast'; e.dirx = nx; e.dirz = nz;
   if (pat === 0 && dist < 14) { e.stT = 1.1; pushTele(G, { shape: 'cone', x: e.x, z: e.z, ang: a, r: 9, arc: 1.5, dur: 1.0, dmg: e.dmg * 1.8 }); }
-  else { e.stT = 1.0; const n = p2 ? 5 : 3; for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [G.p.x, G.p.z] : [G.p.x + (G.rng() - 0.5) * 10, G.p.z + (G.rng() - 0.5) * 10]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.8, dur: 1.2 + i * 0.15, dmg: e.dmg * 1.2, col: '#8ae04a' }); } }
+  else { e.stT = 1.0; const n = p2 ? 5 : 3; for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [(G.tgt || G.p).x, (G.tgt || G.p).z] : [(G.tgt || G.p).x + (G.rng() - 0.5) * 10, (G.tgt || G.p).z + (G.rng() - 0.5) * 10]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.8, dur: 1.2 + i * 0.15, dmg: e.dmg * 1.2, col: '#8ae04a' }); } }
 }
 
 function bossAI(G, e, dt, nx, nz, dist) {
   const p2 = e.hp < e.max * 0.5;
-  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; ev(G, { k: 'banner', text: e.name + ' brøler' }); ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.6 }); for (let k = 0; k < 6; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.05) * 6, e.z + Math.sin(k * 1.05) * 6, { force: true }); }
+  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; gban(G, e.name + ' brøler', undefined, true); for (let k = 0; k < 6; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.05) * 6, e.z + Math.sin(k * 1.05) * 6, { force: true }); }
   e.cd2 = (e.cd2 || 0) - dt;
   e.bvx = 0; e.bvz = 0;
   if (e.stun > 0 && !e.boss) return;
@@ -742,7 +803,7 @@ function bossAI(G, e, dt, nx, nz, dist) {
     case 'slam': e.stT = 1.2; pushTele(G, { shape: 'cone', x: e.x, z: e.z, ang: a, r: 12, arc: 1.5, dur: 1.1, dmg: e.dmg * 1.6 }); break;
     case 'rain': {
       e.stT = 1.0; const n = p2 ? 8 : 5;
-      for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [G.p.x, G.p.z] : [G.p.x + (G.rng() - 0.5) * 14, G.p.z + (G.rng() - 0.5) * 14]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.8, dur: 1.2 + i * 0.12, dmg: e.dmg * 1.1 }); }
+      for (let i = 0; i < n; i++) { const [rx, rz] = i === 0 ? [(G.tgt || G.p).x, (G.tgt || G.p).z] : [(G.tgt || G.p).x + (G.rng() - 0.5) * 14, (G.tgt || G.p).z + (G.rng() - 0.5) * 14]; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.8, dur: 1.2 + i * 0.12, dmg: e.dmg * 1.1 }); }
       break;
     }
     case 'ring': { e.stT = 0.7; const n = p2 ? 20 : 12; for (let i = 0; i < n; i++) { const aa = i / n * TAU + e.phase; G.eprojs.push({ x: e.x, y: e.y + 1.2, z: e.z, vx: Math.cos(aa) * 12, vy: 0, vz: Math.sin(aa) * 12, r: 0.45, dmg: e.dmg * 0.5, life: 4, kind: 'bolt' }); } ev(G, { k: 'sfx', n: 'boom' }); break; }
@@ -750,25 +811,27 @@ function bossAI(G, e, dt, nx, nz, dist) {
     case 'summon': e.stT = 1.0; for (let k = 0; k < 5; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.26) * 4, e.z + Math.sin(k * 1.26) * 4, { force: true }); ev(G, { k: 'sfx', n: 'bossroar' }); break;
   }
   e.phase += 0.37;
-  if (dist < e.r + 1 && e.cd2 <= 0) { G.curSrc = e.type; if (hurtPlayer(G, e.dmg, 'contact')) { e.cd2 = 1; } }
+  if (dist < e.r + 1 && e.cd2 <= 0) { G.curSrc = e.type; if (hurtAt(G, G.tgt || G.p, e.dmg, 'contact', nx, nz)) { e.cd2 = 1; } }
 }
 
 // ---------- telegrafer og fiende-prosjektiler ----------
 function updateTele(G, dt) {
-  const p = G.p;
+  const ts = targets(G); if (!ts.length) ts.push(G.p);
   for (let i = G.tele.length - 1; i >= 0; i--) {
     const t = G.tele[i]; t.t += dt;
     if (t.owner) { const o = G.enemies.find(e => e.id === t.owner); if (!o || o.dead) { G.tele.splice(i, 1); continue; } if (t.shape !== 'circle') { t.x = o.x; t.z = o.z; } else if (t.killOwner) { t.x = o.x; t.z = o.z; } }
     if (t.t < t.dur) continue;
-    let hit = false;
     if (t.dmg > 0) {
-      const dx = p.x - t.x, dz = p.z - t.z, low = p.y - H(t.x, t.z) < 1.5 || t.shape === 'circle' && p.y - H(t.x, t.z) < 1.9;
-      if (low) {
-        if (t.shape === 'circle') hit = dx * dx + dz * dz < (t.r + 0.35) ** 2;
-        else if (t.shape === 'cone') { const d = Math.hypot(dx, dz); if (d < t.r + 0.35) { let da = Math.atan2(dz, dx) - t.ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; hit = Math.abs(da) < t.arc / 2 || d < 1; } }
-        else if (t.shape === 'line') { const c = Math.cos(t.ang), s = Math.sin(t.ang), lx = dx * c + dz * s, lz = -dx * s + dz * c; hit = lx > -0.3 && lx < t.len && Math.abs(lz) < t.w / 2 + 0.35; }
+      for (const p of ts) {
+        let hit = false;
+        const dx = p.x - t.x, dz = p.z - t.z, low = p.y - H(t.x, t.z) < 1.5 || t.shape === 'circle' && p.y - H(t.x, t.z) < 1.9;
+        if (low) {
+          if (t.shape === 'circle') hit = dx * dx + dz * dz < (t.r + 0.35) ** 2;
+          else if (t.shape === 'cone') { const d = Math.hypot(dx, dz); if (d < t.r + 0.35) { let da = Math.atan2(dz, dx) - t.ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; hit = Math.abs(da) < t.arc / 2 || d < 1; } }
+          else if (t.shape === 'line') { const c = Math.cos(t.ang), s = Math.sin(t.ang), lx = dx * c + dz * s, lz = -dx * s + dz * c; hit = lx > -0.3 && lx < t.len && Math.abs(lz) < t.w / 2 + 0.35; }
+        }
+        if (hit) hurtAt(G, p, t.dmg, 'tele', 0, 0);
       }
-      if (hit) hurtPlayer(G, t.dmg, 'tele');
     }
     if (t.shape === 'circle' && t.dmg > 0) { ev(G, { k: 'boom', x: t.x, y: H(t.x, t.z), z: t.z, r: t.r }); }
     if (t.killOwner) { const o = G.enemies.find(e => e.id === t.owner); if (o) { o.hp = 0; killEnemy(G, o); } }
@@ -779,7 +842,7 @@ function updateTele(G, dt) {
     let gone = false;
     for (const d of G.domes) if ((d.x - b.x) ** 2 + (d.z - b.z) ** 2 + (d.y + 1 - b.y) ** 2 < d.r * d.r) { gone = true; ev(G, { k: 'ring', x: b.x, y: b.y, z: b.z, r: 0.8, col: '#9ad8ff', life: 0.2 }); }
     if (!gone && b.y < H(b.x, b.z)) gone = true;
-    if (!gone && (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.r + 0.45) ** 2 && b.y > p.y - 0.2 && b.y < p.y + 2.1) { hurtPlayer(G, b.dmg, 'proj'); gone = true; }
+    if (!gone) for (const p of ts) if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.r + 0.45) ** 2 && b.y > p.y - 0.2 && b.y < p.y + 2.1) { hurtAt(G, p, b.dmg, 'proj', 0, 0); gone = true; break; }
     if (gone || b.life <= 0 || Math.hypot(b.x, b.z) > G.R + 6) G.eprojs.splice(i, 1);
   }
 }
@@ -1362,6 +1425,7 @@ function updateWorld(G, inp, dt) {
   if (G.denyT > 0) G.denyT -= dt;
   for (const c of G.chests) { if (c.open) c.t += dt; }
   G.chests = G.chests.filter(c => !c.open || c.t < 4);
+  if (p.dead) { G.prompt = null; return; }
   // finn nærmeste interaktive objekt
   let best = null, bd = 1e9;
   const cand = (kind, o, rr, label, cost, extra) => { const d = Math.hypot(p.x - o.x, p.z - o.z), dy = Math.abs((o.y || 0) - p.y); if (d < rr && dy < 3 && d < bd) { bd = d; best = Object.assign({ kind, o, x: o.x, y: o.y || 0, z: o.z, label, cost }, extra); } };
@@ -1375,8 +1439,8 @@ function updateWorld(G, inp, dt) {
   const o = best.o;
   if (best.kind === 'chest') {
     if (G.silver >= best.cost) { G.silver -= best.cost; openChest(G, o); } else { ev(G, { k: 'deny', x: o.x, z: o.z, cost: best.cost }); }
-  } else if (best.kind === 'tp') activateTp(G);
-  else if (best.kind === 'exit') { if (G.stage.hidden) winRun(G); else G.goNext = true; }
+  } else if (best.kind === 'tp') { if (G.net === 'guest') G.coop.req({ k: 'act' }); else activateTp(G); }
+  else if (best.kind === 'exit') { if (G.stage.hidden) { if (G.net === 'guest') G.coop.req({ k: 'exit' }); else winRun(G); } else if (G.net === 'guest') G.coop.req({ k: 'exit' }); else G.goNext = true; }
   else if (best.kind === 'shrine') {
     const s = o;
     if (SHRINES[s.kind].drone) {
@@ -1393,15 +1457,12 @@ function updateWorld(G, inp, dt) {
       G.silver -= cost; s.uses++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
       if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.6, 0.3, 0.1, 0], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
       if (s.uses >= 3) s.used = true;
-    } else if (s.kind === 'kamp') {
-      s.used = true; const f = { id: s.id, left: 4, x: s.x, z: s.z }; G.fights.push(f); ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
-      ev(G, { k: 'banner', text: 'Kampskrinet kaller på fire eliter' }); ev(G, { k: 'sfx', n: 'bossroar' });
-      const kinds = Object.keys(AFFIXES);
-      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? ENEMIES.lemurian : ENEMIES.beetle, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
-    } else if (s.kind === 'berg') {
-      s.used = true; G.mountain++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Fjellet har hørt deg: ekstra gave fra bossen, og spillet blir 10 % vanskeligere (' + G.mountain * 10 + ' % totalt)' });
+    } else if (s.kind === 'kamp' || s.kind === 'berg') {
+      s.used = true; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
+      if (G.net === 'guest') G.coop.req({ k: 'shr', id: s.id }); else shrineGlobal(G, s);
     }
   }
+
   // Royal Capacitor
   if (G.items.mjolnirskar) {
     G.mjT += dt;
@@ -1415,33 +1476,49 @@ function updateWorld(G, inp, dt) {
   }
 }
 
+// skrin som påvirker hele laget (utføres av verten): kampskrinet kaller på eliter, fjellet gjør spillet vanskeligere
+export function shrineGlobal(G, s) {
+  s.used = true;
+  if (s.kind === 'kamp') {
+    const f = { id: s.id, left: 4, x: s.x, z: s.z }; G.fights.push(f);
+    gban(G, 'Kampskrinet kaller på fire eliter', undefined, true);
+    const kinds = Object.keys(AFFIXES);
+    for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? ENEMIES.lemurian : ENEMIES.beetle, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
+  } else if (s.kind === 'berg') {
+    G.mountain++; gban(G, 'Fjellet har hørt deg: ekstra gave fra bossen, og spillet blir 10 % vanskeligere (' + G.mountain * 10 + ' % totalt)');
+  }
+}
+
 // ---------- hovedsteg ----------
+export function advanceStage(G) {
+  G.stagesDone++; G.meta.stats.stages = (G.meta.stats.stages || 0) + 1; G.stageNo++;
+  if (G.stageNo === 5) G.meta.stats.reachedSky = true;
+  const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
+  startStage(G);
+}
 export function step(G, inp, dt = DT) {
   if (G.state === 'win' || G.state === 'lose') return;
-  if (G.state === 'levelup') return;
-  if (G.pendingCases > 0 && !G.cards) { G.pendingCases--; startCase(G, 'Skattekiste: velg din belønning', [0, 0.25, 0.55, 0.2], 1); return; }
+  const lv = G.state === 'levelup';
+  if (lv && !G.net) return;
+  if (G.pendingCases > 0 && !G.cards && !lv) { G.pendingCases--; startCase(G, 'Skattekiste: velg din belønning', [0, 0.25, 0.55, 0.2], 1); return; }
+  if (lv) { inp = { mx: 0, mz: 0, ax: G.aim.x, az: G.aim.z, cam: null }; G.p.inv = Math.max(G.p.inv, 0.4); }
   G.tick++; G.t += dt; G.stageT += dt;
   buildHash(G);
   computeAim(G, inp);
-  updatePlayer(G, inp, dt);
-  if (G.state !== 'play') return;
-  updateSkills(G, inp, dt);
-  updateTp(G, dt);
-  director(G, dt);
-  updateEnemies(G, dt);
+  const dead = G.p.dead;
+  if (!dead) updatePlayer(G, inp, dt);
+  if (G.state !== 'play' && !(G.net && G.state === 'levelup')) return;
+  if (!lv && !dead) updateSkills(G, inp, dt);
+  if (G.net === 'guest') G.coop.guestTick(G, dt);
+  else { updateTp(G, dt); director(G, dt); updateEnemies(G, dt); if (G.coop) G.coop.hostTick(G, dt); }
   updateProjs(G, dt);
   updateZones(G, dt);
   updateDrones(G, dt);
-  updateTele(G, dt);
+  if (G.net !== 'guest') updateTele(G, dt);
   updatePickups(G, dt);
   updateWorld(G, inp, dt);
-  if (G.state !== 'play') return;
-  if (G.goNext) {
-    G.goNext = false; G.stagesDone++; G.meta.stats.stages = (G.meta.stats.stages || 0) + 1; G.stageNo++;
-    if (G.stageNo === 5) G.meta.stats.reachedSky = true;
-    const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
-    startStage(G);
-  }
+  if (G.state !== 'play' && !(G.net && G.state === 'levelup')) return;
+  if (G.goNext) { G.goNext = false; advanceStage(G); if (G.coop) G.coop.stage(G); }
   if (inp.unstick) { G.unstick += dt; if (G.unstick > 2) { G.unstick = 0; G.p.x = 0; G.p.z = 0; G.p.y = H(0, 0); G.p.inv = 1.5; } } else G.unstick = 0;
 }
 
