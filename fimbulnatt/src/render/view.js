@@ -29,7 +29,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=12', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=13', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -87,7 +87,9 @@ function sectorGeo(arc, seg = 24) {
 }
 
 // kroppsbevegelse per fiendetype (hele figuren beveger seg som én kropp)
+const POSE_ALIAS = { n_beetle: 'draug', n_queen: 'draug', n_lemurian: 'jernvarg', n_wisp: 'myling', n_jellyfish: 'rotesopp', n_imp: 'svartalv', n_vulture: 'vulture', n_bison: 'bison', n_golem: 'skogtroll', n_titan: 'angerboda', n_mithrix: 'angerboda' };
 function enemyPose(type, e, t, out) {
+  type = POSE_ALIAS[type] || type;
   const ph = e.phase || 0; let y = 0, rx = 0, rz = 0, sy = 1, sxz = 1;
   switch (type) {
     case 'myling': y = 0.18 + Math.sin(t * 3 + ph) * 0.1; rz = Math.sin(t * 5 + ph) * 0.14; rx = 0.18; break;
@@ -234,8 +236,10 @@ export function createView(canvas, models) {
   const etypes = {};
   for (const id in ENEMIES) {
     const d = ENEMIES[id]; const src = models[d.model];
-    let geo = src ? mergedGeo(src) : null; if (!geo) geo = fallbackGeo(d.col, 1.3);
-    const mesh = new THREE.InstancedMesh(geo, rimMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 })), 520);
+    const tp = src && d.tex ? texturedPart(src) : null; // nye Hyper3D-monstre: teksturert, ett materiale per type
+    let geo = tp ? tp.geo : (src ? mergedGeo(src) : null); if (!geo) geo = fallbackGeo(d.col, 1.3);
+    const emat = tp ? rimMat(tp.mat.clone(), 0xaed0ff, 0.35) : rimMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }));
+    const mesh = new THREE.InstancedMesh(geo, emat, 520);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(520 * 3).fill(1), 3);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; scene.add(mesh); etypes[id] = { mesh, n: 0 };
   }
@@ -243,7 +247,7 @@ export function createView(canvas, models) {
   function makeSpecial(e) {
     const key = e.model, src = models[key];
     let o;
-    if (src) { o = src.clone(true); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); { const dd = e.def; if (dd && dd.col) m.material.color.lerp(new THREE.Color(dd.col), 0.45); } } }); }
+    if (src) { o = src.clone(true); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); { const dd = e.def; if (dd && dd.col && !dd.tex) m.material.color.lerp(new THREE.Color(dd.col), 0.45); } } }); }
     else { o = new THREE.Mesh(fallbackGeo(e.boss ? '#5a2a50' : '#7a3a2a', 2.2), new THREE.MeshLambertMaterial({ vertexColors: true })); }
     o.traverse(m => { if (m.isMesh) m.castShadow = true; }); const g = new THREE.Group(); g.add(o); g.userData.inner = o;
     if (e.affix) {
@@ -541,7 +545,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=12', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=13', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -551,7 +555,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=12', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=13', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;

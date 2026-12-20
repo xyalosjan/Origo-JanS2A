@@ -3,20 +3,20 @@
 // Fiender (RoR2-tall: liv og skade ved nivå 1, kostnad i direktørens poeng). model peker til GLB i assets.
 // grp: typisk gruppestørrelse, minStage: tidligste bane, w: vekt, cap: maks samtidig.
 export const ENEMIES = {
-  beetle: { id: 'beetle', name: 'Beetle', model: 'draug', r: 0.7, spd: 4.0, hp: 80, dmg: 20, cost: 8, grp: 3, minStage: 1, w: 10, ai: 'chase', scale: 1.05, h: 1.4, col: '#4a5a52', melee: 2.0 },
-  lemurian: { id: 'lemurian', name: 'Lemurian', model: 'jernvarg', r: 0.7, spd: 4.2, hp: 140, dmg: 12, cost: 10, grp: 2, minStage: 1, w: 8, ai: 'charger', scale: 1, h: 1.9, col: '#4a4f58', melee: 2.0 },
-  wisp: { id: 'wisp', name: 'Lesser Wisp', model: 'myling', r: 0.5, spd: 3.8, hp: 70, dmg: 8, cost: 9, grp: 3, minStage: 1, w: 8, ai: 'shooter', fly: true, scale: 1, h: 1.2, col: '#b8c8c4' },
-  jellyfish: { id: 'jellyfish', name: 'Jellyfish', model: 'rotesopp', r: 0.55, spd: 3.4, hp: 85, dmg: 8, cost: 10, grp: 2, minStage: 2, w: 5, ai: 'bomber', scale: 1, h: 1.2, col: '#b5472f' },
-  imp: { id: 'imp', name: 'Imp', model: 'svartalv', r: 0.5, spd: 4.6, hp: 110, dmg: 20, cost: 14, grp: 2, minStage: 2, w: 6, ai: 'chase', scale: 1, h: 1.8, col: '#2a2145', melee: 2.0 },
-  vulture: { id: 'vulture', name: 'Alloy Vulture', model: 'vulture', r: 0.7, spd: 4.0, hp: 140, dmg: 12, cost: 22, grp: 1, minStage: 2, w: 4, ai: 'shooter', fly: true, cap: 4, scale: 1, h: 1.4, col: '#6d7a8c' },
-  bison: { id: 'bison', name: 'Bighorn Bison', model: 'bison', r: 1.0, spd: 4.0, hp: 480, dmg: 20, cost: 26, grp: 1, minStage: 2, w: 4, ai: 'charger', cap: 6, scale: 1, h: 2.0, col: '#8a5a35', melee: 2.4 },
-  golem: { id: 'golem', name: 'Stone Golem', model: 'skogtroll', r: 1.2, spd: 2.8, hp: 480, dmg: 20, cost: 40, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 5, scale: 1, h: 3.0, col: '#5b6b45', melee: 2.6 },
+  beetle: { id: 'beetle', name: 'Beetle', model: 'n_beetle', tex: 1, r: 0.7, spd: 4.0, hp: 80, dmg: 20, cost: 8, grp: 3, minStage: 1, w: 10, ai: 'chase', scale: 1.05, h: 1.4, col: '#4a5a52', melee: 2.0 },
+  lemurian: { id: 'lemurian', name: 'Lemurian', model: 'n_lemurian', tex: 1, r: 0.7, spd: 4.2, hp: 140, dmg: 12, cost: 10, grp: 2, minStage: 1, w: 8, ai: 'charger', scale: 1, h: 1.9, col: '#4a4f58', melee: 2.0 },
+  wisp: { id: 'wisp', name: 'Lesser Wisp', model: 'n_wisp', tex: 1, r: 0.5, spd: 3.8, hp: 70, dmg: 8, cost: 9, grp: 3, minStage: 1, w: 8, ai: 'shooter', fly: true, scale: 1, h: 1.2, col: '#b8c8c4' },
+  jellyfish: { id: 'jellyfish', name: 'Jellyfish', model: 'n_jellyfish', tex: 1, r: 0.55, spd: 3.4, hp: 85, dmg: 8, cost: 10, grp: 2, minStage: 2, w: 5, ai: 'bomber', scale: 1, h: 1.2, col: '#b5472f' },
+  imp: { id: 'imp', name: 'Imp', model: 'n_imp', tex: 1, r: 0.5, spd: 4.6, hp: 110, dmg: 20, cost: 14, grp: 2, minStage: 2, w: 6, ai: 'chase', scale: 1, h: 1.8, col: '#2a2145', melee: 2.0 },
+  vulture: { id: 'vulture', name: 'Alloy Vulture', model: 'n_vulture', tex: 1, r: 0.7, spd: 4.0, hp: 140, dmg: 12, cost: 22, grp: 1, minStage: 2, w: 4, ai: 'shooter', fly: true, cap: 4, scale: 1, h: 1.4, col: '#6d7a8c' },
+  bison: { id: 'bison', name: 'Bighorn Bison', model: 'n_bison', tex: 1, r: 1.0, spd: 4.0, hp: 480, dmg: 20, cost: 26, grp: 1, minStage: 2, w: 4, ai: 'charger', cap: 6, scale: 1, h: 2.0, col: '#8a5a35', melee: 2.4 },
+  golem: { id: 'golem', name: 'Stone Golem', model: 'n_golem', tex: 1, r: 1.2, spd: 2.8, hp: 480, dmg: 20, cost: 40, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 5, scale: 1, h: 3.0, col: '#5b6b45', melee: 2.6 },
 };
 // teleporter-bosser og sluttbosser
 export const BOSSES = {
-  queen: { id: 'queen', name: 'Beetle Queen', model: 'draug', ai: 'queen', r: 1.6, spd: 3.4, hp: 2200, dmg: 20, cost: 300, scale: 2.6, h: 4, minStage: 1, col: '#6a7a40', melee: 3.5 },
-  titan: { id: 'titan', name: 'Stone Titan', model: 'angerboda', ai: 'boss', r: 1.9, spd: 2.6, hp: 2100, dmg: 40, cost: 300, scale: 1.1, h: 6, minStage: 2, col: '#6a6e78', melee: 4 },
-  mithrix: { id: 'mithrix', name: 'Mithrix', model: 'angerboda', ai: 'boss', r: 1.5, spd: 3.6, hp: 1000, dmg: 16, cost: 600, scale: 0.9, h: 4, minStage: 6, col: '#aab4d8', final: true, melee: 3.5 },
+  queen: { id: 'queen', name: 'Beetle Queen', model: 'n_queen', tex: 1, ai: 'queen', r: 1.6, spd: 3.4, hp: 2200, dmg: 20, cost: 300, scale: 1, h: 4, minStage: 1, col: '#6a7a40', melee: 3.5 },
+  titan: { id: 'titan', name: 'Stone Titan', model: 'n_titan', tex: 1, ai: 'boss', r: 1.9, spd: 2.6, hp: 2100, dmg: 40, cost: 300, scale: 1, h: 6, minStage: 2, col: '#6a6e78', melee: 4 },
+  mithrix: { id: 'mithrix', name: 'Mithrix', model: 'n_mithrix', tex: 1, ai: 'boss', r: 1.5, spd: 3.6, hp: 1000, dmg: 16, cost: 600, scale: 1, h: 4, minStage: 6, col: '#aab4d8', final: true, melee: 3.5 },
 };
 
 export const SMIA = {

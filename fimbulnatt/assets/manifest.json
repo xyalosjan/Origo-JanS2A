@@ -24,7 +24,18 @@
     "dgun": "models/dgun.glb",
     "dheal": "models/dheal.glb",
     "dmis": "models/dmis.glb",
-    "dinc": "models/dinc.glb"
+    "dinc": "models/dinc.glb",
+    "n_beetle": "models/n_beetle.glb",
+    "n_lemurian": "models/n_lemurian.glb",
+    "n_wisp": "models/n_wisp.glb",
+    "n_jellyfish": "models/n_jellyfish.glb",
+    "n_imp": "models/n_imp.glb",
+    "n_vulture": "models/n_vulture.glb",
+    "n_bison": "models/n_bison.glb",
+    "n_golem": "models/n_golem.glb",
+    "n_queen": "models/n_queen.glb",
+    "n_titan": "models/n_titan.glb",
+    "n_mithrix": "models/n_mithrix.glb"
   },
   "heroes": {
     "commando": "models/commando.glb",
