@@ -58,7 +58,19 @@
     "pr_bones": "models/pr_bones.glb",
     "pr_crates": "models/pr_crates.glb",
     "pr_icespire": "models/pr_icespire.glb",
-    "pr_column": "models/pr_column.glb"
+    "pr_column": "models/pr_column.glb",
+    "ph_boulder_lo": "models/ph_boulder_lo.glb",
+    "pr_rock_sand_lo": "models/pr_rock_sand_lo.glb",
+    "pr_rock_ice_lo": "models/pr_rock_ice_lo.glb",
+    "pr_rock_lava_lo": "models/pr_rock_lava_lo.glb",
+    "pr_crystal_lo": "models/pr_crystal_lo.glb",
+    "pr_cactus_lo": "models/pr_cactus_lo.glb",
+    "pr_deadtree_lo": "models/pr_deadtree_lo.glb",
+    "pr_mushroom_lo": "models/pr_mushroom_lo.glb",
+    "pr_bones_lo": "models/pr_bones_lo.glb",
+    "pr_crates_lo": "models/pr_crates_lo.glb",
+    "pr_icespire_lo": "models/pr_icespire_lo.glb",
+    "pr_column_lo": "models/pr_column_lo.glb"
   },
   "heroes": {
     "commando": "models/commando.glb",

@@ -31,7 +31,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=26', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=27', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -374,10 +374,10 @@ export function createView(canvas, models) {
   }
   const matMesa = stoneMat(true), matPillar = stoneMat(false);
   const boxG = new THREE.BoxGeometry(1, 1, 1), cylG = new THREE.CylinderGeometry(0.82, 1, 1, 10, 1);
-  let worldMeshes = [], tpGroup = null;
+  let worldMeshes = [], tpGroup = null, lodMeshes = [];
   const tpParts = {};
   function buildWorld(G) {
-    for (const m of worldMeshes) { scene.remove(m); if (m.dispose) m.dispose(); } worldMeshes = [];
+    for (const m of worldMeshes) { scene.remove(m); if (m.dispose) m.dispose(); } worldMeshes = []; lodMeshes = [];
     for (const [, g] of chestObjs) scene.remove(g); chestObjs.clear();
     for (const [, g] of shrineObjs) scene.remove(g); shrineObjs.clear();
     for (const [, g] of droneObjs) scene.remove(g); droneObjs.clear();
@@ -397,12 +397,13 @@ export function createView(canvas, models) {
     const stoneC = new THREE.Color(st.ground[2]).lerp(new THREE.Color(0x8a8a86), 0.55);
     const CELL = 48;
     // del store instansgrupper i ruter, slik at kamera- og skyggebeskjæring kan hoppe over det som ikke er i nærheten
-    const add = m => {
+    const add = (m, lo) => {
       if (m.isInstancedMesh && m.count > 6) {
         const a = m.instanceMatrix.array, ca = m.instanceColor ? m.instanceColor.array : null, cells = new Map();
         for (let i = 0; i < m.count; i++) { const k = Math.floor(a[i * 16 + 12] / CELL) + ',' + Math.floor(a[i * 16 + 14] / CELL); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i); }
-        for (const l of cells.values()) {
+        for (const [ck, l] of cells) {
           const c = new THREE.InstancedMesh(m.geometry, m.material, l.length);
+          if (lo) { const [ci, cj] = ck.split(',').map(Number); c.userData.lod = { hi: m.geometry, lo, x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL }; lodMeshes.push(c); }
           l.forEach((src, j) => { c.instanceMatrix.array.set(a.subarray(src * 16, src * 16 + 16), j * 16); if (ca) { if (!c.instanceColor) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(l.length * 3), 3); c.instanceColor.array.set(ca.subarray(src * 3, src * 3 + 3), j * 3); } });
           c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true;
           c.castShadow = true; c.receiveShadow = true; c.computeBoundingSphere(); scene.add(c); worldMeshes.push(c);
@@ -428,8 +429,9 @@ export function createView(canvas, models) {
       const themedRock = G.rockSet ? phPart('pr_rock_' + G.rockSet) : null, rk = themedRock || phRock;
       if (rk) {
         const im = new THREE.InstancedMesh(rk.geo, rk.mat, G.rocks.length);
+        const rkLo = phPart((G.rockSet && themedRock ? 'pr_rock_' + G.rockSet : 'ph_boulder') + '_lo');
         G.rocks.forEach((t, i) => { const sxz = t.r * (themedRock ? 1.9 : 2.1) / rk.size, sy = (t.hgt * (themedRock ? 1.05 : 1.15)) / rk.h; dummy.position.set(t.x, t.y0 + 0.1, t.z); dummy.rotation.set(0, t.rot || 0, 0); dummy.scale.set(sxz, sy, sxz); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); if (themedRock) col.setScalar(0.85 + rr() * 0.3); else col.copy(rockTint).multiplyScalar(0.8 + rr() * 0.4); im.setColorAt(i, col); });
-        add(im);
+        add(im, rkLo && rkLo.geo);
       } else {
         const rg = new THREE.DodecahedronGeometry(1, 0);
         const im = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ roughness: 1 }), G.rocks.length);
@@ -444,7 +446,7 @@ export function createView(canvas, models) {
         const pp = phPart('pr_' + k); if (!pp) continue;
         const im = new THREE.InstancedMesh(pp.geo, pp.mat, arr.length);
         arr.forEach((o, i) => { const sc = o.s * PROP_KINDS[k].h / pp.h; dummy.position.set(o.x, o.y0, o.z); dummy.rotation.set(0, o.rot, 0); dummy.scale.setScalar(sc); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar(0.88 + rr() * 0.24); im.setColorAt(i, col); });
-        add(im);
+        const lp = phPart('pr_' + k + '_lo'); add(im, lp && lp.geo);
       }
     }
     // mesaer, murer, søyler, buer (stein med prosedyrelt mønster)
@@ -579,7 +581,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=26', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=27', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -605,7 +607,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=26', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=27', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -1039,6 +1041,8 @@ export function createView(canvas, models) {
       else vfx.sprite(tp.x, tp.y + 2.8, tp.z, 4, cc.r * 0.3, cc.g * 0.3, cc.b * 0.3);
     }
     // hoppeputer pulserer
+    // avstandsdetalj: fjerne rute-grupper med steiner og rekvisitter bruker enklere geometri
+    for (const m of lodMeshes) { const L = m.userData.lod, dx = L.x - camera.position.x, dz = L.z - camera.position.z, far = dx * dx + dz * dz > 60 * 60; const g = far ? L.lo : L.hi; if (m.geometry !== g) { m.geometry = g; m.computeBoundingSphere(); } }
     for (const m of worldMeshes) if (m.userData.pad) { const pd = m.userData.pad; vfx.sprite(pd.x, pd.y + 0.6, pd.z, pd.r * 1.6 + Math.sin(time * 4) * 0.3, 0.2, 0.7, 0.9); }
     // sprites, partikler og vær
     vfx.update(dt, G, time); vfx.end();
