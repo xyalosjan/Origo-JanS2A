@@ -11,6 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { makeWeapon, makeGear, paintTexture } from './gear.js';
 import { ENEMIES, RARITY, SHRINES, AFFIXES } from '../data/defs.js';
+import { PROP_KINDS } from '../data/props.js';
 import { SURVIVORS } from '../data/survivors.js';
 import { H, T as TERR, vnoise } from '../core/terrain.js';
 import { createVfx } from './vfx.js';
@@ -30,7 +31,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=25', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=26', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -88,7 +89,7 @@ function sectorGeo(arc, seg = 24) {
 }
 
 // kroppsbevegelse per fiendetype (hele figuren beveger seg som én kropp)
-const POSE_ALIAS = { n_beetle: 'draug', n_queen: 'draug', n_lemurian: 'jernvarg', n_wisp: 'myling', n_jellyfish: 'rotesopp', n_imp: 'svartalv', n_vulture: 'vulture', n_bison: 'bison', n_golem: 'skogtroll', n_titan: 'angerboda', n_mithrix: 'angerboda' };
+const POSE_ALIAS = { n_beetle: 'draug', n_queen: 'draug', n_lemurian: 'jernvarg', n_wisp: 'myling', n_jellyfish: 'rotesopp', n_imp: 'svartalv', n_vulture: 'vulture', n_bison: 'bison', n_golem: 'skogtroll', n_titan: 'angerboda', n_mithrix: 'angerboda', n_hermit: 'bison', n_templar: 'skogtroll', n_sniper: 'svartalv', n_healer: 'myling', n_diver: 'myling', n_summoner: 'draug', n_burrower: 'draug', n_spitter: 'rotesopp', n_vagrant: 'svartalv', n_grove: 'angerboda', n_scav: 'angerboda', n_wyrm: 'draug' };
 function enemyPose(type, e, t, out) {
   type = POSE_ALIAS[type] || type;
   const ph = e.phase || 0; let y = 0, rx = 0, rz = 0, sy = 1, sxz = 1;
@@ -322,6 +323,15 @@ export function createView(canvas, models) {
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.name.startsWith('gem') || m.name.startsWith('rune')) { m.material = m.material.clone(); m.material.color.copy(cc); m.material.emissive = cc.clone(); m.material.emissiveIntensity = 2.4; if (m.name.startsWith('gem')) g.userData.gem = m; } } });
       g.add(o);
     } else g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x6b7078 })));
+    const shp = SHRINES[s.kind].shape;
+    if (shp) {
+      const em = new THREE.MeshStandardMaterial({ color: cc.clone().multiplyScalar(0.5), emissive: cc, emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.3 }), dk2 = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.6, metalness: 0.6 });
+      const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+      if (shp === 'cube') { add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 0.9), dk2), 0, 2.1, 0); add(new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.12, 0.94), em), 0, 2.45, 0); add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.4, 10), em), 0, 2.1, 0).rotation.z = Math.PI / 2; }
+      else if (shp === 'orb') { const o = add(new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), em), 0, 2.3, 0); o.scale.set(1, 1.25, 1); g.userData.spin = o; add(new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 28), em), 0, 2.3, 0).rotation.x = 1.2; }
+      else if (shp === 'printer') { add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.35, 1.5), dk2), 0, 1.75, 0); add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 0.2), dk2), -0.6, 2.4, -0.6); add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 0.2), dk2), 0.6, 2.4, -0.6); add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.18, 0.3), em), 0, 2.9, -0.6); const hd = add(new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 8), em), 0, 2.4, 0.1); hd.rotation.x = Math.PI; g.userData.spin = hd; }
+      else if (shp === 'cauldron') { add(new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 12, 0, TAU, Math.PI / 2, Math.PI / 2), dk2), 0, 2.1, 0).scale.set(1, 0.9, 1); add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 8, 26), dk2), 0, 2.1, 0).rotation.x = Math.PI / 2; add(new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), em), 0, 2.05, 0).rotation.x = -Math.PI / 2; }
+    }
     const prog = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: vfx.tex.disc, color: cc, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 }));
     prog.position.y = 0.12; prog.renderOrder = 8; g.add(prog); g.userData.prog = prog; g.userData.col = cc;
     scene.add(g); return g;
@@ -338,7 +348,7 @@ export function createView(canvas, models) {
     return mergeGeometries(parts);
   })();
   const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-  const phPart = id => { const q = texturedPart(models[id]); if (!q) return null; const m = q.mat.clone(); const b = q.geo.boundingBox, sz = new THREE.Vector3(); b.getSize(sz); return { geo: q.geo, mat: m, size: Math.max(sz.x, sz.z), h: sz.y }; };
+  const phMemo = {}; const phPart = id => phMemo[id] || (phMemo[id] = phPart0(id)); const phPart0 = id => { const q = texturedPart(models[id]); if (!q) return null; const m = q.mat.clone(); const b = q.geo.boundingBox, sz = new THREE.Vector3(); b.getSize(sz); return { geo: q.geo, mat: m, size: Math.max(sz.x, sz.z), h: sz.y }; };
   const phRock = phPart('ph_boulder'), phStump = phPart('ph_stump'), phLog = phPart('ph_log');
   // prosedyrelt stein-materiale (banens farge ganger inn via instansfarge)
   const stoneU = { uTop: { value: new THREE.Color('#6f7f3c') } };
@@ -376,7 +386,7 @@ export function createView(canvas, models) {
     const st = G.stage;
     buildTerrain(G);
     // himmel, tåke og lys fra banens tema
-    const fogC = new THREE.Color(st.fog); scene.background.copy(fogC); scene.fog.color.copy(fogC); scene.fog.density = st.fogD;
+    const fogC = new THREE.Color(st.fog); scene.background.copy(fogC); scene.fog.color.copy(fogC); scene.fog.density = st.fogD * ((G.mv && G.mv.fog) || 1); if (G.mv && G.mv.fogCol) { const mc = new THREE.Color(G.mv.fogCol); fogC.lerp(mc, 0.55); scene.background.copy(fogC); scene.fog.color.copy(fogC); }
     skyU.uTop.value.set(st.sky); skyU.uHor.value.copy(fogC);
     hemi.color.set(st.hemi[0]); hemi.groundColor.set(st.hemi[1]); hemi.intensity = st.hemi[2];
     sun.color.set(st.sun[0]); sun.intensity = st.sun[1]; sunOff.set(...st.sun[2]).multiplyScalar(1.1);
@@ -415,14 +425,25 @@ export function createView(canvas, models) {
     // steiner
     if (G.rocks.length) {
       const rockTint = new THREE.Color().lerpColors(new THREE.Color(0x9a9890), new THREE.Color(st.ground[1]), 0.3);
-      if (phRock) {
-        const im = new THREE.InstancedMesh(phRock.geo, phRock.mat, G.rocks.length);
-        G.rocks.forEach((t, i) => { const sxz = t.r * 2.1 / phRock.size, sy = (t.hgt * 1.15) / phRock.h; dummy.position.set(t.x, t.y0 + 0.1, t.z); dummy.rotation.set(0, t.rot || 0, 0); dummy.scale.set(sxz, sy, sxz); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(rockTint).multiplyScalar(0.8 + rr() * 0.4); im.setColorAt(i, col); });
+      const themedRock = G.rockSet ? phPart('pr_rock_' + G.rockSet) : null, rk = themedRock || phRock;
+      if (rk) {
+        const im = new THREE.InstancedMesh(rk.geo, rk.mat, G.rocks.length);
+        G.rocks.forEach((t, i) => { const sxz = t.r * (themedRock ? 1.9 : 2.1) / rk.size, sy = (t.hgt * (themedRock ? 1.05 : 1.15)) / rk.h; dummy.position.set(t.x, t.y0 + 0.1, t.z); dummy.rotation.set(0, t.rot || 0, 0); dummy.scale.set(sxz, sy, sxz); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); if (themedRock) col.setScalar(0.85 + rr() * 0.3); else col.copy(rockTint).multiplyScalar(0.8 + rr() * 0.4); im.setColorAt(i, col); });
         add(im);
       } else {
         const rg = new THREE.DodecahedronGeometry(1, 0);
         const im = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ roughness: 1 }), G.rocks.length);
         G.rocks.forEach((t, i) => { dummy.position.set(t.x, t.y0 + t.hgt * 0.4, t.z); dummy.rotation.set(rr() * 3, rr() * 3, rr() * 3); dummy.scale.set(t.r, t.hgt * 0.6, t.r); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, rockTint); });
+        add(im);
+      }
+    }
+    // miljørekvisitter (Hyper3D-modeller)
+    if (G.props && G.props.length) {
+      const by = {}; for (const o of G.props) (by[o.k] || (by[o.k] = [])).push(o);
+      for (const [k, arr] of Object.entries(by)) {
+        const pp = phPart('pr_' + k); if (!pp) continue;
+        const im = new THREE.InstancedMesh(pp.geo, pp.mat, arr.length);
+        arr.forEach((o, i) => { const sc = o.s * PROP_KINDS[k].h / pp.h; dummy.position.set(o.x, o.y0, o.z); dummy.rotation.set(0, o.rot, 0); dummy.scale.setScalar(sc); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar(0.88 + rr() * 0.24); im.setColorAt(i, col); });
         add(im);
       }
     }
@@ -558,7 +579,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=25', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=26', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -584,7 +605,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=25', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=26', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -893,14 +914,14 @@ export function createView(canvas, models) {
       }
       const T = etypes[e.type]; if (!T || T.n >= 520) continue;
       const i = T.n++;
-      const ps = enemyPose(e.model || e.type, e, time, _pose), spawn = e.age != null && e.age < 0.35 ? 0.4 + 0.6 * (e.age / 0.35) : 1;
+      const ps = enemyPose(e.model || e.type, e, time, _pose), spawn = e.st === 'hide' ? 0.001 : e.age != null && e.age < 0.35 ? 0.4 + 0.6 * (e.age / 0.35) : 1;
       dummy.position.set(e.x, yy + (fly ? Math.sin(time * 2 + e.id) * 0.2 : ps.y), e.z); dummy.rotation.set(ps.rx, e.face, ps.rz);
-      const sq = e.flash > 0 ? 1.12 : 1, wd = e.st === 'wind' || e.st === 'fuse' ? 0.9 + Math.sin(time * 40) * 0.08 : sq;
+      const sq = e.flash > 0 ? 1.12 : 1, wd = e.st === 'wind' || e.st === 'fuse' || e.st === 'burst' ? 0.9 + Math.sin(time * 40) * 0.08 : sq;
       dummy.scale.set(e.scale * sq * ps.sxz * spawn, e.scale * wd * ps.sy * spawn, e.scale * sq * ps.sxz * spawn); dummy.updateMatrix();
       T.mesh.setMatrixAt(i, dummy.matrix);
       if (e.flash > 0) col.setRGB(3, 3, 3); else if (e.burn > 0) col.setRGB(1.8, 0.9, 0.4); else if (e.frost > 0) col.setRGB(0.6, 0.95, 1.6); else if (e.mark > 0) col.setRGB(1.5, 0.6, 0.6); else col.copy(tintFor(e));
       T.mesh.setColorAt(i, col);
-      if (e.hurtT > 0 && e.hp < e.max) labels.push({ x: e.x, y: yy + e.h * e.scale + 0.4, z: e.z, bar: Math.max(0, e.hp / e.max), col: '#ff6a5a', small: true });
+      if (e.hurtT > 0 && e.hp < e.max && e.st !== 'hide') labels.push({ x: e.x, y: yy + e.h * e.scale + 0.4, z: e.z, bar: Math.max(0, e.hp / e.max), col: '#ff6a5a', small: true });
     }
     for (const k in etypes) { const T = etypes[k]; T.mesh.count = T.n; T.mesh.instanceMatrix.needsUpdate = true; if (T.mesh.instanceColor) T.mesh.instanceColor.needsUpdate = true; }
     for (const [id, g] of specials) if (!seen.has(id)) { scene.remove(g); specials.delete(id); }
@@ -947,7 +968,7 @@ export function createView(canvas, models) {
     const seenC = new Set();
     for (const c of G.chests) {
       const dd = Math.hypot(c.x - p.x, c.z - p.z), cy = c.y; let g = chestObjs.get(c.id);
-      if (dd > 90) { if (g) g.visible = false; seenC.add(c.id); continue; }
+      if (dd > (c.secret ? 48 : 90)) { if (g) g.visible = false; seenC.add(c.id); continue; }
       if (!g) { g = makeChest(c); chestObjs.set(c.id, g); } g.visible = true; seenC.add(c.id);
       const T = TIERC[Math.min(2, c.tier)], gl = T.glow;
       g.position.set(c.x, cy, c.z); g.rotation.y = Math.atan2(-c.x, -c.z) + Math.sin(c.id * 3.1) * 0.4;
@@ -956,10 +977,10 @@ export function createView(canvas, models) {
       g.scale.setScalar(open && c.t > 5.4 ? Math.max(0.01, (6 - c.t) / 0.6) : 1);
       if (!open) {
         const pulse = 0.75 + Math.sin(time * 2.5 + c.id) * 0.25;
-        vfx.sprite(c.x, cy + 0.6, c.z, c.free ? 4.2 : 2.6 + c.tier, gl[0] * 0.45 * pulse, gl[1] * 0.45 * pulse, gl[2] * 0.45 * pulse);
-        if (c.tier >= 1 || c.free) { const hgt = c.free ? 9 : c.tier >= 2 ? 7 : 4; for (let i = 0; i < hgt; i++) vfx.sprite(c.x, cy + 1 + i * 0.9, c.z, 1.5 - i * 0.07, gl[0] * 0.2, gl[1] * 0.2, gl[2] * 0.2); }
+        vfx.sprite(c.x, cy + 0.6, c.z, c.secret ? 2.4 : c.free ? 4.2 : 2.6 + c.tier, gl[0] * 0.45 * pulse, gl[1] * 0.45 * pulse, gl[2] * 0.45 * pulse);
+        if ((c.tier >= 1 || c.free) && !c.secret) { const hgt = c.free ? 9 : c.tier >= 2 ? 7 : 4; for (let i = 0; i < hgt; i++) vfx.sprite(c.x, cy + 1 + i * 0.9, c.z, 1.5 - i * 0.07, gl[0] * 0.2, gl[1] * 0.2, gl[2] * 0.2); }
         if (c.tier >= 1 && Math.random() < dt * 3) vfx.emit(c.x + (Math.random() - 0.5) * 1.2, cy + 0.6, c.z + (Math.random() - 0.5) * 0.8, 0, 1.2, 0, c.tier >= 2 ? '#ffe9a0' : '#cfe8ff', 0.4, 1.1, -0.4, 0.3);
-        if (dd < 18) { const cost = chestCost(G, c); labels.push({ x: c.x, y: cy + 1.9, z: c.z, t: ['Trekiste', 'Jernkiste', 'Gullkiste'][Math.min(2, c.tier)], s: cost ? cost + ' gull' : 'Gratis', col: G.silver >= cost ? '#ffe9a0' : '#ff7a6a' }); }
+        if (dd < 18) { const cost = chestCost(G, c); labels.push({ x: c.x, y: cy + 1.9, z: c.z, t: c.secret ? 'Skjult skatt' : ['Trekiste', 'Jernkiste', 'Gullkiste'][Math.min(2, c.tier)], s: cost ? cost + ' gull' : 'Gratis', col: G.silver >= cost ? '#ffe9a0' : '#ff7a6a' }); }
       } else if (c.t < 1.1) { const f = 1 - c.t / 1.1; vfx.sprite(c.x, cy + 0.8, c.z, 5 * f, gl[0] * f, gl[1] * f, gl[2] * f); for (let i = 0; i < 8; i++) vfx.sprite(c.x, cy + 1 + i * 1.1 * (1 + c.t), c.z, 1.5 * f, gl[0] * 0.35 * f, gl[1] * 0.35 * f, gl[2] * 0.35 * f); }
     }
     for (const [id, g] of chestObjs) if (!seenC.has(id)) { scene.remove(g); chestObjs.delete(id); }
@@ -973,6 +994,7 @@ export function createView(canvas, models) {
       const cc = g.userData.col, gem = g.userData.gem;
       if (gem) { if (gem.userData.y0 == null) gem.userData.y0 = gem.position.y; gem.position.y = gem.userData.y0 + Math.sin(time * 1.6 + s.id) * 0.12 - (s.used ? 0.3 : 0); gem.rotation.y = time * 1.4; gem.material.emissiveIntensity = s.used ? 0.15 : 2.4 + Math.sin(time * 3) * 0.5; if (s.used) gem.scale.setScalar(0.7); }
       g.userData.prog.material.opacity = 0;
+      if (g.userData.spin) g.userData.spin.rotation.y = time * 1.5;
       if (!s.used) {
         vfx.sprite(s.x, sy + 2.9, s.z, 3.4 + Math.sin(time * 3 + s.id) * 0.4, cc.r * 0.7, cc.g * 0.7, cc.b * 0.7); vfx.sprite(s.x, sy + 0.4, s.z, 4.5, cc.r * 0.18, cc.g * 0.18, cc.b * 0.18);
         if (Math.random() < dt * 8) vfx.emit(s.x + (Math.random() - 0.5) * 1.2, sy + 1.2, s.z + (Math.random() - 0.5) * 1.2, 0, 1.4, 0, '#' + cc.getHexString(), 0.45, 1.2, -0.3, 0.3);

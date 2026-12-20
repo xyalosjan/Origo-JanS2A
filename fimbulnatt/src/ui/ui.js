@@ -1,5 +1,5 @@
 // DOM-grensesnitt: meny, HUD (Risk of Rain 2-oppsett), kasseåpning, pause, slutt. Norsk bokmål.
-import { SMIA, SAGAS, ITEMS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
+import { SMIA, SAGAS, ITEMS, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
 import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
 import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF } from '../data/stages.js';
 import { icon, skillIcon } from './icons.js';
@@ -29,14 +29,14 @@ export function createUI(root, H) {
     <div id="touch" class="hide">
       <div id="stickbase"><div id="stickknob"></div></div>
       <div class="tpad"><button class="tbtn big" data-k="m1">Skyt</button><button class="tbtn" data-k="m2">Sek</button><button class="tbtn" data-k="sh">Util</button><button class="tbtn" data-k="r">Spes</button></div>
-      <div class="tpad2"><button class="tbtn" data-k="jump">Hopp</button><button class="tbtn" data-k="e">E</button><button class="tbtn" data-k="slide">Gli</button></div>
+      <div class="tpad2"><button class="tbtn" data-k="jump">Hopp</button><button class="tbtn" data-k="e">E</button><button class="tbtn" data-k="slide">Gli</button><button class="tbtn" data-k="q">Utstyr</button></div>
       <button class="tbtn" id="tpause" data-k="pause">II</button><button class="tbtn" id="tsheet" data-k="sheet">i</button></div>
     <button id="bsheet" title="Karakterark (Tab)">Karakterark <u>Tab</u></button>
   </div>
   <div id="screen" class="hide"></div>`;
   const hud = $('#hud'), screen = $('#screen');
   const R = {};
-  let skillEls = null, lastI = '', maxCd = {};
+  let skillEls = null, lastI = '', maxCd = {}, eqId = null;
 
   R.showScreen = (html, cls) => { screen.innerHTML = html; screen.className = cls || ''; };
   R.hideScreen = () => { screen.classList.add('hide'); screen.innerHTML = ''; };
@@ -53,7 +53,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=25" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=26" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
   const PACT_ICON = { tykk: 'liv', rask: 'hurtighet', flokk: 'ulvetann', hard: 'sverd', fattig: 'kiste', eliter: 'krone', glass: 'skjoldbrudd', ondskap: 'surtsflaske', sjel: 'willowisp', slekt: 'fenrisband', kommando: 'kunnskapstavle' };
@@ -190,6 +190,7 @@ export function createUI(root, H) {
       <table class="keys">
       <tr><td>Mus</td><td>Sikt og se deg rundt (klikk i spillet for å låse musen)</td></tr>
       <tr><td>W A S D</td><td>Gå. Du løper automatisk (Ctrl bytter av/på)</td></tr>
+      <tr><td>Q</td><td>Bruk utstyret ditt (finnes i utstyrstønner)</td></tr>
       <tr><td>Mellomrom</td><td>Hopp. Trykk igjen i lufta for ekstra hopp. Hopp mot vegger for veggsprang. Hopp mot kanter for å klatre opp</td></tr>
       <tr><td>Kantbunnhopp</td><td>Hopp igjen like etter landing for å beholde farten (bunny hop)</td></tr>
       <tr><td>C</td><td>Gli (behold fart i bakker, kom deg under lave hinder)</td></tr>
@@ -336,7 +337,8 @@ export function createUI(root, H) {
   // ---------- HUD ----------
   R.hudInit = G => {
     const sk = G.hero.skills; maxCd = {};
-    $('#skills').innerHTML = sk.map((k, i) => `<div class="sk" data-k="${SLOT_KEYS[i][0]}"><u>${SLOT_KEYS[i][1]}</u><b>${icon(skillIcon(k, i), '#e8edf2', 30)}</b><em></em><i></i></div>`).join('');
+    $('#skills').innerHTML = sk.map((k, i) => `<div class="sk" data-k="${SLOT_KEYS[i][0]}"><u>${SLOT_KEYS[i][1]}</u><b>${icon(skillIcon(k, i), '#e8edf2', 30)}</b><em></em><i></i></div>`).join('')
+    $('#skills').insertAdjacentHTML('beforeend', '<div class="sk eq" id="eqslot" data-k="q" style="display:none"><u>Q</u><b></b><em></em><i></i></div>'); eqId = null;
     skillEls = {}; document.querySelectorAll('#skills .sk').forEach(el => skillEls[el.dataset.k] = el); lastI = '';
     $('#ilist').innerHTML = '';
   };
@@ -359,7 +361,7 @@ export function createUI(root, H) {
     const c = coeff(G) * (G.diffVal || 2) * 0.75, ds = c * 1; let nm = SUBDIFF[0][1], lo = 0, hi = SUBDIFF[1][0];
     for (let i = 0; i < SUBDIFF.length; i++) if (ds >= SUBDIFF[i][0]) { nm = SUBDIFF[i][1]; lo = SUBDIFF[i][0]; hi = SUBDIFF[i + 1] ? SUBDIFF[i + 1][0] : lo + 2; }
     $('#dname').textContent = nm; $('#dfill').style.width = Math.min(100, (ds - lo) / (hi - lo) * 100) + '%';
-    $('#timer').textContent = fmtTime(G.t); $('#stg').textContent = `Trinn ${G.stageNo} \u00B7 ${G.stage.name}`;
+    $('#timer').textContent = fmtTime(G.t); $('#stg').textContent = `Trinn ${G.stageNo} \u00B7 ${G.stage.name}` + (G.modId ? ` \u00B7 ${MODIFIERS[G.modId].name}` : '');
     // mål
     let obj = '';
     if (tp.state === 'idle') obj = 'Finn teleporteren';
@@ -382,6 +384,10 @@ export function createUI(root, H) {
       el.classList.toggle('rdy', cur <= 0);
       el.querySelector('i').style.height = Math.max(0, Math.min(1, cur / max)) * 100 + '%';
     });
+    { const es = $('#eqslot'); if (es) {
+      if (G.equip !== eqId) { eqId = G.equip; es.style.display = eqId ? '' : 'none'; if (eqId) { const q = EQUIP[eqId]; es.querySelector('b').innerHTML = icon('eq_' + eqId, q.col, 30); es.title = q.name + ': ' + q.desc; es.style.borderColor = q.col; } }
+      if (eqId) { const cur = G.eqCd || 0; es.classList.toggle('rdy', cur <= 0); es.querySelector('i').style.height = Math.max(0, Math.min(1, cur / (G.eqMax || 1))) * 100 + '%'; es.querySelector('em').textContent = cur > 0 ? Math.ceil(cur) : ''; }
+    } }
     document.querySelectorAll('.tbtn[data-k]').forEach(b => { const el = skillEls[b.dataset.k]; if (el) b.classList.toggle('cd', !el.classList.contains('rdy')); });
     // vokter
     const bb = $('#bossbox'), bs = G.boss && !G.boss.dead ? G.boss : null;

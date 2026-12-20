@@ -4,7 +4,7 @@ import { ENEMIES, BOSSES } from '../data/defs.js';
 import { checkUnlock } from '../data/survivors.js';
 import { remoteHit, advanceStage, shrineGlobal, activateTp, hurtPlayer, addXp, netEnd, forfeit, killEnemy, revivePlayer } from './sim.js';
 
-const STS = ['move', 'wind', 'dash', 'fuse', 'cast', 'charge'];
+const STS = ['move', 'wind', 'dash', 'fuse', 'cast', 'charge', 'hide', 'burst'];
 const TPS = ['idle', 'charging', 'ready', 'leaving', 'none'];
 const r1 = v => Math.round(v * 10) / 10;
 const SNAP = 1 / 15;

@@ -1,9 +1,11 @@
 // Ren simulering: ingen DOM og ingen three.js. Kjører i nettleser og i Node (tests/sim.mjs).
 // Tredjepersons-skytter etter Risk of Rain 2: baner med teleporter, direktør, overlevende med fire ferdigheter, parkour.
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
-import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS, claimSagas } from '../data/defs.js';
+import { tickExtras, onHit, onKill, onHurt, onOpen, stageReset, pickModifier, useExtraShrine, useEquip, pickLunar } from './extras.js';
+import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS, MODIFIERS, claimSagas } from '../data/defs.js';
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
+import { PROPSETS, PROP_KINDS } from '../data/props.js';
 import { H, T, setTerrain, liquidAt } from '../core/terrain.js';
 
 export const DT = 1 / 60;
@@ -35,6 +37,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
     cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
     flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
     net: opts.net || null, coop: null, tgt: null,
+    equip: null, eqCd: 0, eqMax: 1, later: [], mv: {}, modId: null,
   };
   if (G.net === 'guest') G.nextId = 5000000;
   G.heat = Object.keys(G.pacts).reduce((a, k) => a + (G.pacts[k] && PACTS[k] ? PACTS[k].heat : 0), 0);
@@ -67,8 +70,9 @@ export function startStage(G, forced) {
 function startStage0(G, forced) {
   const st = forced ? STAGES[forced] : (G.stageNo === 6 ? STAGES.commencement : pickStage(G, G.stageNo));
   G.stage = st; G.stageT = 0; G.R = st.R;
+  pickModifier(G, st); stageReset(G);
   setTerrain(st, (G.seed + G.stageNo * 7919) >>> 0);
-  G.trees = []; G.rocks = []; G.objs = []; G.pads = []; G.chests = []; G.shrines = []; G.solid = new Map();
+  G.trees = []; G.rocks = []; G.props = []; G.objs = []; G.pads = []; G.chests = []; G.shrines = []; G.solid = new Map();
   G.enemies.length = 0; G.projs.length = 0; G.eprojs.length = 0; G.tele.length = 0; G.zones.length = 0; G.mines.length = 0; G.domes.length = 0; G.chains.length = 0; G.pickups.length = 0; G.fights.length = 0;
   G.drones = G.drones.filter(d => d.type !== 'turret');
   G.credits = 40 + 10 * coeff(G); G.spawnT = 0;
@@ -89,7 +93,7 @@ function startStage0(G, forced) {
     G.tp.y = H(G.tp.x, G.tp.z); flattenCheck(G);
   }
   ev(G, { k: 'stage', id: st.id, no: G.stageNo });
-  ev(G, { k: 'banner', text: st.name, sub: st.quote });
+  ev(G, { k: 'banner', text: st.name, sub: G.modId ? st.quote + '  |  Baneendring: ' + MODIFIERS[G.modId].name + '. ' + MODIFIERS[G.modId].desc : st.quote });
 }
 function flattenCheck() { /* teleporteren settes på flatt sted via freeSpot */ }
 
@@ -109,7 +113,8 @@ function genStageWorld(G) {
   const rnd = (a, b) => a + r() * (b - a);
   const place = (d0, d1) => { const a = r() * TAU, d = d0 + Math.sqrt(r()) * (d1 - d0); return [Math.cos(a) * d, Math.sin(a) * d]; };
   // trær
-  for (let i = 0; i < st.trees.n; i++) {
+  const pset = PROPSETS[st.id] || null; G.rockSet = pset && pset.rock || null;
+  for (let i = 0, tn = Math.round(st.trees.n * (pset && pset.tm || 1)); i < tn; i++) {
     const [x, z] = place(9, R - 10); if (liquidHere(x, z) || grad(x, z) > 0.9) continue;
     const s = (0.8 + r() * 0.9) * st.trees.s, y0 = H(x, z);
     const t = { x, z, r: 0.35 + 0.18 * s, s, k: (r() * 3) | 0, y0, top: y0 + 90, land: false, kind: 'tree' };
@@ -121,6 +126,16 @@ function genStageWorld(G) {
     const s = 0.9 + r() * r() * 3.2, rr = 0.9 * s, y0 = H(x, z) - 0.25;
     const o = { x, z, r: rr, s, y0, hgt: 1.0 * s + 0.2, top: y0 + 1.0 * s + 0.2, land: true, kind: 'rock', rot: r() * TAU, lr: rr * 0.78 };
     G.rocks.push(o); addSolid(G, o);
+  }
+  // miljørekvisitter (Hyper3D-modeller) etter banens tema
+  if (pset) for (const [kind, n0] of pset.p) {
+    const pk = PROP_KINDS[kind], cnt = Math.round(n0 * clamp(R * R / (190 * 190), 0.35, 1.4));
+    for (let i = 0; i < cnt; i++) {
+      const [x, z] = place(7, R - 8); if (liquidHere(x, z) || grad(x, z) > 0.8 || nearSolid(G, x, z, pk.r + 1.2)) continue;
+      const s = pk.s[0] + r() * (pk.s[1] - pk.s[0]), y0 = H(x, z) - 0.05, rot = r() * TAU, rr = pk.r * s;
+      const o = { x, z, r: rr, s, y0, k: kind, rot, kind: 'prop', land: pk.m === 'lav', hgt: pk.h * s, top: pk.m === 'lav' ? y0 + pk.h * s * 0.8 : y0 + 90, lr: rr * 0.75 };
+      G.props.push(o); if (pk.m !== 'pynt') addSolid(G, o);
+    }
   }
   // mesaer med hoppeputer, trapper og kister på toppen
   for (let i = 0; i < st.mesas; i++) {
@@ -182,6 +197,13 @@ function genStageWorld(G) {
     for (let i = 0; i < 3; i++) { const q = freeSpot(G, 12, R - 8, 0, 0, 8); if (q) G.shrines.push({ id: G.nextId++, kind: pick(r, dr), x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); }
     const sh = ['blod', 'lykke', 'kamp', 'berg', 'lykke', 'blod'];
     for (let i = 0; i < 4; i++) { const q = freeSpot(G, 16, R - 8, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind: sh[i + ((r() * 2) | 0)] || 'lykke', x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); }
+    // utstyrstønner, printere, kjeler, månekapsler og skjulte skatter
+    const addSh = (kind, d0, d1) => { const q = freeSpot(G, d0, d1, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); };
+    for (let i = 0; i < 1 + (r() < 0.4 ? 1 : 0); i++) addSh('utstyr', 14, R - 8);
+    if (r() < 0.7) addSh(r() < 0.6 ? 'skriver1' : 'skriver2', 14, R - 8);
+    if (r() < 0.6) addSh(r() < 0.65 ? 'kjel1' : 'kjel2', 14, R - 8);
+    if (G.stageNo >= 2 && r() < 0.55) addSh('maane', 20, R - 8);
+    if (r() < 0.7 && !G.pacts.fattig) { const q = freeSpot(G, Math.max(20, R - 20), R - 6, 0, 0, 8); if (q) { const c = addChest(G, q[0], q[1], 1, true); c.secret = true; } }
   }
 }
 function nearSolid(G, x, z, rad) {
@@ -224,12 +246,13 @@ export function chestCost(G, c) {
 export function shrineCost(G, s) {
   const d = SHRINES[s.kind];
   if (d.drone) return Math.round(d.cost * (1 - G.mods.chestDisc));
+  if (d.scale) return Math.max(1, Math.round(d.cost * costMul(G) * (1 - G.mods.chestDisc)));
   if (s.kind === 'lykke') return Math.max(1, Math.round(17 * costMul(G) * (1 + 0.5 * s.uses) * (1 - G.mods.chestDisc)));
   return 0;
 }
 
 // ---------- gjenstander ----------
-function rollItem(G, w, noLuck) {
+export function rollItem(G, w, noLuck) {
   const L = noLuck ? 0 : G.mods.luck; let ww = w;
   if (L > 0) { ww = w.map((x, i) => x * (1 + L * i * 1.2)); const sum = ww.reduce((a, b) => a + b, 0) || 1; ww = ww.map(x => x / sum); }
   const rr = G.rng(); let acc = 0, rar = 0;
@@ -247,13 +270,13 @@ export function grantItem(G, id) {
   ev(G, { k: 'item', id, rar: ITEMS[id].rar }); ev(G, { k: 'sfx', n: ITEMS[id].rar >= 2 ? 'level' : 'chest' });
 }
 // kasse-åpning: trekk gaver og lag rullebånd (visuelt) som ender på hver gave
-export function startCase(G, title, w, pk) {
+export function startCase(G, title, w, pk, lunar) {
   const cards = [];
-  for (let k = 0; k < 14 && cards.length < pk; k++) { const id = rollItem(G, w); if (!cards.some(c => c.id === id)) cards.push({ kind: 'item', id }); }
+  for (let k = 0; k < 14 && cards.length < pk; k++) { const id = lunar ? pickLunar(G) : rollItem(G, w); if (!cards.some(c => c.id === id)) cards.push({ kind: 'item', id }); }
   const ids = Object.keys(ITEMS), vw = [0.52, 0.30, 0.14, 0.04];
   for (const c of cards) {
     const at = 38; c.at = at; c.strip = [];
-    for (let i = 0; i < 46; i++) { if (i === at) { c.strip.push(c.id); continue; } let r = G.rng(), rar = 0, acc = 0; for (let j = 0; j < 4; j++) { acc += vw[j]; if (r < acc) { rar = j; break; } rar = j; } const pool = ids.filter(x => ITEMS[x].rar === rar); c.strip.push(pool[Math.floor(G.rng() * pool.length)]); }
+    for (let i = 0; i < 46; i++) { if (i === at) { c.strip.push(c.id); continue; } let r = G.rng(), rar = 0, acc = 0; for (let j = 0; j < 4; j++) { acc += vw[j]; if (r < acc) { rar = j; break; } rar = j; } const pool = ids.filter(x => ITEMS[x].rar === (lunar ? 4 : rar)); c.strip.push(pool[Math.floor(G.rng() * pool.length)]); }
     c.off = 0.18 + G.rng() * 0.64;
   }
   G.cards = cards; G.cardMode = 'item'; G.cardTitle = title; G.state = 'levelup';
@@ -261,12 +284,15 @@ export function startCase(G, title, w, pk) {
 function openChest(G, c) {
   const Tt = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++;
   ev(G, { k: 'chest', x: c.x, y: c.y, z: c.z, tier: c.tier });
+  if (c.secret) { G.meta.stats.secrets = (G.meta.stats.secrets || 0) + 1; ev(G, { k: 'banner', text: 'Skjult skatt funnet', sub: 'Totalt ' + G.meta.stats.secrets }); }
+  onOpen(G);
   const pk = G.pacts.kommando ? 3 : Tt.pick;
   startCase(G, Tt.name + (pk > 1 ? ': velg en gave' : ''), Tt.w, pk);
 }
 export function pickCard(G, idx) {
   if (G.state !== 'levelup' || !G.cards) return false;
   const c = G.cards[idx]; if (!c) return false;
+  if (ITEMS[c.id].rar === 4) G.meta.stats.lunars = (G.meta.stats.lunars || 0) + 1;
   grantItem(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6);
   return true;
 }
@@ -290,16 +316,23 @@ export function recalc(G, init) {
     pierce: m.pierce, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
     dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc), jumps: m.jumps, quail: m.quail, psize: 1 + m.psize,
   };
+  if (G.items.transcend) G.mods.hp = Math.max(0.2, G.mods.hp - 0.5 * G.items.transcend);
+  if (G.jadeT > 0) G.mods.armor += 300;
+  if (G.critT > 0) G.mods.crit += 1;
+  if (G.opusT > 0) { G.mods.as += 0.6; G.mods.speed *= 1.25; }
+  if (G.bsT > 0) { G.mods.as += 1.0; G.mods.skillCd = 0.6; }
+  if (G.items.delicate && !G.wBroke) G.mods.dmg += 0.2 * G.items.delicate;
+  G.mods.speed = Math.max(0.25, G.mods.speed);
   if (G.pacts.glass) { G.mods.dmg += 1.5; G.mods.hp = Math.max(0.15, G.mods.hp - 0.6); }
   if (G.items.scythe) G.mods.crit += 0.05 * G.items.scythe;
   const nm = Math.round((hero.hp + hero.hpL * L) * G.mods.hp + (G.infuse || 0));
   if (nm !== G.p.max) { const d = nm - G.p.max; G.p.max = nm; if (!init && d > 0) G.p.hp += d; G.p.hp = Math.min(G.p.hp, G.p.max); }
-  G.shMax = G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0;
+  G.shMax = (G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0) + (G.items.topaz ? Math.round(G.p.max * 0.08 * G.items.topaz) : 0) + (G.items.transcend ? Math.round(G.p.max * 1.5 * Math.min(2, G.items.transcend)) : 0);
   if (G.shield > G.shMax) G.shield = G.shMax;
 }
 
 // ---------- hjelpere ----------
-const ev = (G, o) => { if (G.ev.length < 3000) G.ev.push(o); };
+export const ev = (G, o) => { if (G.ev.length < 3000) G.ev.push(o); };
 export const minutes = G => G.t / 60;
 // ---------- flerspiller: mål, skade og globale bannere ----------
 function targets(G) {
@@ -316,12 +349,12 @@ function hurtAt(G, p, dmg, kind, nx, nz) {
   if (p.remote) return G.coop.hurtRemote(G, p, dmg, kind, G.curSrc, (nx || 0) * 7, (nz || 0) * 7);
   return hurtPlayer(G, dmg, kind);
 }
-function gban(G, text, sub, roar) {
+export function gban(G, text, sub, roar) {
   ev(G, { k: 'banner', text, sub });
   if (roar) { ev(G, { k: 'sfx', n: 'bossroar' }); ev(G, { k: 'shake', v: 0.7 }); }
   if (G.net === 'host' && G.coop) G.coop.banner(text, sub, !!roar);
 }
-function nearestEnemy(G, x, z, maxR, skip) {
+export function nearestEnemy(G, x, z, maxR, skip) {
   let best = null, bd = maxR * maxR;
   for (const e of G.enemies) {
     if (e.dead) continue; if (skip && skip.has && skip.has(e.id)) continue;
@@ -345,7 +378,7 @@ function query(G, x, z, r, fn) {
     for (let n = 0; n < l.length; n++) fn(l[n]);
   }
 }
-function qr(G, x, z, r, fn) { const r2 = r * r; query(G, x, z, r, e => { if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r2) fn(e); }); }
+export function qr(G, x, z, r, fn) { const r2 = r * r; query(G, x, z, r, e => { if (!e.dead && (e.x - x) ** 2 + (e.z - z) ** 2 <= r2) fn(e); }); }
 
 // ---------- terreng og kollisjon ----------
 // høyeste flate under føttene: terreng eller toppen av noe man kan stå på (maks STEP over føttene)
@@ -384,7 +417,7 @@ function pushOut(G, o, rad, y) {
 
 // ---------- skade ----------
 export function damageEnemy(G, e, dmg, o) {
-  if (e.dead) return;
+  if (e.dead || e.st === 'hide') return;
   o = o || {};
   const pre = e.puppet ? [e.burn, e.bleed, e.frost, e.stun, e.mark, e.kx, e.kz] : null;
   let d = dmg;
@@ -398,6 +431,7 @@ export function damageEnemy(G, e, dmg, o) {
   if (M.close && (e.x - P.x) ** 2 + (e.z - P.z) ** 2 < 25) d *= 1 + M.close;
   if (M.low && P.hp < P.max * 0.5) d *= 1 + M.low;
   if (IT.helskyss && !e.elite && !e.boss && e.hp - d < e.max * (0.10 + 0.04 * (IT.helskyss - 1))) { d = e.hp + 1; }
+  if (e.def.ai === 'guard') { const sx = o.sx ?? P.x, sz = o.sz ?? P.z, fx = Math.sin(e.face), fz = Math.cos(e.face), l = Math.hypot(sx - e.x, sz - e.z) || 1; if (((sx - e.x) * fx + (sz - e.z) * fz) / l > 0.3) { d *= 0.35; ev(G, { k: 'ring', x: e.x + fx * 1.2, y: e.y + 1.6, z: e.z + fz * 1.2, r: 0.9, col: '#c8d4e8', life: 0.12 }); } }
   e.hp -= d; e.flash = 0.1; e.hurtT = 4;
   if (M.ls && G.lsAcc < P.max * 0.06) { const h = Math.min(d * M.ls, 3); P.hp = Math.min(P.max, P.hp + h); G.lsAcc += h; }
   if (o.heal) P.hp = Math.min(P.max, P.hp + d * o.heal);
@@ -423,6 +457,7 @@ export function damageEnemy(G, e, dmg, o) {
       qr(G, e.x, e.z, 7, t => { if (n < 2 && t !== e && !t.dead) { n++; ev(G, { k: 'bolt', x: t.x, y: t.y, z: t.z, r: 1.6, col: '#ffe86a' }); damageEnemy(G, t, d * 0.4 * IT.torsgnist, { chain: true, noCrit: true }); } });
     }
   }
+  if (!o.chain) onHit(G, e, d);
   ev(G, { k: 'dmg', x: e.x, y: e.y + e.h, z: e.z, v: Math.round(d), crit });
   if (pre && G.coop) G.coop.hit(G, e, d, pre);
   if (e.hp <= 0) killEnemy(G, e, o);
@@ -453,10 +488,10 @@ export function killEnemy(G, e, o) {
   const rem = !!(o && o.remote), gst = G.net === 'guest';
   const def = e.def, co = coeff(G);
   const sm = G.mods.silver, IT = G.items, lk = 1 + G.mods.luck;
-  const xpv = def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1);
+  const mv = G.mv || {}, xpv = def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1) * (mv.xp || 1);
   if (!rem) {
     G.kills++;
-    const gold = Math.max(1, Math.round(def.cost * 0.5 * co * (e.affix ? 4 : 1) * sm * (e.boss ? 0.5 : 1)));
+    const gold = Math.max(1, Math.round(def.cost * 0.5 * co * (e.affix ? 4 : 1) * sm * (e.boss ? 0.5 : 1) * (mv.gold || 1)));
     G.silver += gold; ev(G, { k: 'gold', x: e.x, y: e.y + 1, z: e.z, v: gold });
     addXp(G, xpv);
     if (G.p.evis && G.p.evis.reset) G.p.evis.reset = false;
@@ -469,7 +504,7 @@ export function killEnemy(G, e, o) {
     if (G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   };
   if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
-  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain; gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
+  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0); gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
   fightDone(G, e);
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
@@ -481,6 +516,7 @@ export function killEnemy(G, e, o) {
     qr(G, e.x, e.z, 5, t => { if (!t.dead && t !== e) damageEnemy(G, t, dm, { noCrit: true, chain: true, kb: 3 }); });
   }
   if (!gst) pactDrops();
+  onKill(G, e);
   if (IT.blodhorn && G.rng() < 0.06 * IT.blodhorn) { G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.04); ev(G, { k: 'heal', x: e.x, z: e.z }); }
   if (IT.ragnarokhorn && ++G.rk % 25 === 0) {
     const dm = G.bd * 6 * G.mods.dmg;
@@ -490,7 +526,7 @@ export function killEnemy(G, e, o) {
   if (!e.boss && G.rng() < 0.012 * lk) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, y: e.y, v: 0.12, life: 40 });
   ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type });
   if (e.tpBoss && !gst) {
-    G.tp.bossDead = true; G.bossCase += 1 + G.mountain; gban(G, e.name + ' er beseiret');
+    G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0); gban(G, e.name + ' er beseiret');
   }
   if (e.final && !gst) { G.bossDead = true; winRun(G); }
 }
@@ -515,6 +551,7 @@ export function hurtPlayer(G, dmg, kind) {
   }
   if (G.mods.thorns) { const n = G.mods.thorns; ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: 3, col: '#c8d6e8', life: 0.25 }); qr(G, p.x, p.z, 3, e => { if (!e.dead) damageEnemy(G, e, G.bd * 1.2 * G.mods.dmg * n, { noCrit: true, chain: true, kb: 5 }); }); }
   p.hp -= d; p.inv = kind === 'lava' ? 0 : 0.25; p.hurtT = 0.25;
+  onHurt(G);
   ev(G, { k: 'hurt', v: Math.round(d), x: p.x, z: p.z, kind, src: G.curSrc });
   if (p.hp <= 0) {
     if (G.mods.revive > p.revived) {
@@ -561,11 +598,12 @@ export function spawnEnemy(G, def, x, z, opt) {
   opt = opt || {};
   if (G.enemies.length >= CAP_E && !opt.force) return null;
   const lvl = enemyLevel(G), hs = 1 + 0.3 * (lvl - 1), ds = 1 + 0.2 * (lvl - 1);
-  const hp = def.hp * hs * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1) * (opt.boss || !G.coop ? 1 : 1 + 0.2 * (Math.max(1, G.coop.nPlayers) - 1));
+  const mv = G.mv || {};
+  const hp = def.hp * hs * (mv.hp || 1) * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1) * (opt.boss || !G.coop ? 1 : 1 + 0.2 * (Math.max(1, G.coop.nPlayers) - 1));
   const gy = H(x, z);
   const e = {
     id: G.nextId++, type: def.id, name: def.name, def, model: def.model || def.id, x, z, y: gy + (def.fly ? 3.2 : 0), gy, vx: 0, vz: 0, kx: 0, kz: 0,
-    hp, max: hp, r: def.r, spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6), dmg: def.dmg * ds * (G.diffId === 'monsoon' ? 1.0 : 1),
+    hp, max: hp, r: def.r, spd: def.spd * (0.94 + G.rng() * 0.12) * (G.pacts.rask ? 1.15 : 1) * (1 + G.mods.curse * 0.6) * (mv.spd || 1), dmg: def.dmg * ds * (mv.dmg || 1) * (G.diffId === 'monsoon' ? 1.0 : 1),
     h: def.h || 1.8, cd: 0.8 + G.rng() * 1.5, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0,
     scale: def.scale || 1, elite: !!opt.elite, boss: !!opt.boss, tpBoss: !!opt.tpBoss, big: def.r > 1, ai: def.ai || 'chase', dead: false, phase: G.rng() * 6, age: 0, lvl,
   };
@@ -604,7 +642,7 @@ function director(G, dt) {
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
   if (ts && !ts.length) return;
   const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf;
-  G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * dt);
+  G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * ((G.mv && G.mv.cr) || 1) * dt);
   const maxAlive = clamp(8 + 5 * co, 8, 70) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1);
   G.spawnT -= dt; if (G.spawnT > 0) return;
   G.spawnT = 0.35;
@@ -616,7 +654,7 @@ function director(G, dt) {
     if (grp < 1) return;
     G.credits -= grp * d.cost;
     const [x, z] = spawnPos(G, 26, 46, ts ? ts[(G.rng() * ts.length) | 0] : null);
-    const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45);
+    const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45) * ((G.mv && G.mv.el) || 1);
     for (let i = 0; i < grp; i++) {
       const o = { force: false };
       if (G.rng() < elChance && d.cost >= 8) { o.affix = pick(G.rng, Object.keys(AFFIXES)); G.credits -= d.cost * 3; }
@@ -646,7 +684,7 @@ function updateTp(G, dt) {
 }
 export function activateTp(G) {
   const tp = G.tp; tp.state = 'charging'; tp.charge = 0; G.credits += 80;
-  const def = G.stageNo >= 2 && G.rng() < 0.5 ? BOSSES.titan : BOSSES.queen;
+  const bp = Object.values(BOSSES).filter(b => !b.final && G.stageNo >= b.minStage), def = bp[(G.rng() * bp.length) | 0];
   const a = G.rng() * TAU;
   const b = spawnEnemy(G, def, tp.x + Math.cos(a) * 12, tp.z + Math.sin(a) * 12, { boss: true, tpBoss: true, force: true });
   b.cd = 2; b.cd2 = 0; tp.boss = b; tp.bossDead = false; G.boss = b;
@@ -656,7 +694,7 @@ export function activateTp(G) {
 }
 
 // ---------- fiender ----------
-function pushTele(G, t) { t.t = 0; t.id = G.nextId++; G.tele.push(t); ev(G, { k: 'sfx', n: 'tele' }); return t; }
+export function pushTele(G, t) { t.t = 0; t.id = G.nextId++; G.tele.push(t); ev(G, { k: 'sfx', n: 'tele' }); return t; }
 function fireE(G, e, spd, dmg, kind, spread) {
   if (G.eprojs.length > 160) return;
   const p = G.tgt || G.p, ox = e.x, oy = e.y + e.h * 0.6, oz = e.z;
@@ -665,6 +703,7 @@ function fireE(G, e, spd, dmg, kind, spread) {
   G.eprojs.push({ x: ox, y: oy, z: oz, vx: dx * spd, vy: dy * spd, vz: dz * spd, r: 0.4, dmg, life: 5, kind });
 }
 
+const NOMELEE = { boss: 1, queen: 1, shooter: 1, bomber: 1, mortar: 1, spitter: 1, sniper: 1, healer: 1, diver: 1, summoner: 1, burrow: 1 };
 function updateEnemies(G, dt) {
   let p = G.p; const es = G.enemies;
   buildHash(G);
@@ -720,6 +759,82 @@ function updateEnemies(G, dt) {
         if (!cloak && dist > 6 && dist < 24 && e.cd <= 0) { e.cd = 5 + G.rng() * 1.5; pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.4, z: p.z + p.vz * 0.4, r: 2.6, dur: 1.3, dmg: e.dmg * 2, fx: 'rock', from: [e.x, e.z] }); }
         if (dist < 7) speed *= 0.6;
         break;
+      case 'mortar': {
+        if (dist > 26) { mx = nx; mz = nz; } else if (dist < 15) { mx = -nx; mz = -nz; speed *= 0.8; } else speed *= 0.25;
+        if (e.st === 'wind') { speed = 0; e.stT -= dt; if (e.stT <= 0) e.st = 'move'; }
+        else if (!cloak && dist < 44 && e.cd <= 0) {
+          e.cd = 5.2 + G.rng() * 1.4; e.st = 'wind'; e.stT = 0.6;
+          for (let k = 0; k < 3; k++) { const sp = k ? 5.5 : 0; pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.55 + (G.rng() - 0.5) * sp, z: p.z + p.vz * 0.55 + (G.rng() - 0.5) * sp, r: 3.0, dur: 1.6 + k * 0.25, dmg: e.dmg * 1.9, fx: 'rock', from: [e.x, e.z], col: '#ff9a3a' }); }
+        }
+        break;
+      }
+      case 'spitter': {
+        if (dist > 17) { mx = nx; mz = nz; } else if (dist < 9) { mx = -nx; mz = -nz; speed *= 0.8; } else { mx = -nz * 0.6; mz = nx * 0.6; speed *= 0.6; }
+        if (e.st === 'wind') { speed *= 0.2; e.stT -= dt; if (e.stT <= 0) e.st = 'move'; }
+        else if (!cloak && dist < 30 && e.cd <= 0) {
+          e.cd = 4.2 + G.rng() * 1.2; e.st = 'wind'; e.stT = 0.45;
+          for (let k = 0; k < 2; k++) pushTele(G, { shape: 'circle', x: p.x + p.vx * 0.5 + (k ? (G.rng() - 0.5) * 5 : 0), z: p.z + p.vz * 0.5 + (k ? (G.rng() - 0.5) * 5 : 0), r: 2.4, dur: 1.1 + k * 0.2, dmg: e.dmg * 1.7, fx: 'rock', from: [e.x, e.z], col: '#7aff3a' });
+        }
+        break;
+      }
+      case 'guard': {
+        if (e.st === 'burst') {
+          speed *= 0.35; mx = nx; mz = nz; e.stT -= dt;
+          if (e.stT <= 0 && e.bn > 0) { e.bn--; e.stT = 0.13; fireE(G, e, 24, e.dmg * 0.75, 'bolt', 0.07); }
+          if (e.bn <= 0) { e.st = 'move'; e.cd = 3.4 + G.rng() * 1.2; }
+        } else {
+          if (dist > 7) { mx = nx; mz = nz; } else speed *= 0.4;
+          if (!cloak && dist < 24 && dist > 6 && e.cd <= 0) { e.st = 'burst'; e.bn = 14; e.stT = 0.5; }
+        }
+        break;
+      }
+      case 'sniper': {
+        if (dist < 26) { mx = -nx; mz = -nz; speed *= 0.9; } else if (dist > 40) { mx = nx; mz = nz; } else { mx = -nz * 0.5; mz = nx * 0.5; speed *= 0.5; }
+        if (e.st === 'wind') { speed = 0; e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = 4.8 + G.rng() * 1.5; } }
+        else if (!cloak && dist < 52 && e.cd <= 0) {
+          e.st = 'wind'; e.stT = 1.4;
+          pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: Math.atan2(nz, nx), len: 60, w: 0.8, dur: 1.4, dmg: e.dmg * 4.2, owner: e.id, col: '#46e0ff', far: true });
+        }
+        break;
+      }
+      case 'healer': {
+        if (dist < 18) { mx = -nx; mz = -nz; speed *= 0.9; } else if (dist > 30) { mx = nx; mz = nz; } else { mx = -nz * 0.6; mz = nx * 0.6; speed *= 0.5; }
+        if (e.cd <= 0 && e.stun <= 0) {
+          let any = false; const R = 16;
+          for (const o of es) if (!o.dead && o !== e && !o.boss && o.hp < o.max && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 < R * R) { any = true; o.hp = Math.min(o.max, o.hp + o.max * 0.12); }
+          if (any) { e.cd = 3.2; ev(G, { k: 'ring', x: e.x, y: e.y, z: e.z, r: R, col: '#7aff9a', life: 0.7 }); ev(G, { k: 'heal', x: e.x, z: e.z }); } else e.cd = 0.7;
+        }
+        break;
+      }
+      case 'diver': {
+        if (e.st === 'move') {
+          mx = nx; mz = nz;
+          if (!cloak && dist < 10 && e.cd <= 0) { e.st = 'wind'; e.stT = 0.85; e.tx = p.x; e.tz = p.z; pushTele(G, { shape: 'circle', x: e.tx, z: e.tz, r: 3.4, dur: 0.85, dmg: 0, vis: true, col: '#ff8a2a' }); }
+        } else if (e.st === 'wind') { speed = 0; e.stT -= dt; e.face = Math.atan2(e.tx - e.x, e.tz - e.z); if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.8; } }
+        else if (e.st === 'dash') {
+          const ddx = e.tx - e.x, ddz = e.tz - e.z, dd = Math.hypot(ddx, ddz) || 1; mx = ddx / dd; mz = ddz / dd; speed = 24; e.stT -= dt;
+          if (dd < 1.6 || e.stT <= 0) { e.st = 'fuse'; speed = 0; pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 3.6, dur: 0.1, dmg: e.dmg * 3, owner: e.id, killOwner: true }); }
+        } else speed = 0;
+        break;
+      }
+      case 'summoner': {
+        if (dist < 14) { mx = -nx; mz = -nz; speed *= 0.8; } else if (dist > 24) { mx = nx; mz = nz; } else speed *= 0.2;
+        e.cd2 -= dt;
+        if (e.st === 'wind') { speed = 0; e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; for (let k = 0; k < 3 && es.length < 60; k++) spawnEnemy(G, ENEMIES.beetle, e.x + Math.cos(k * 2.1) * 2.5, e.z + Math.sin(k * 2.1) * 2.5, { force: true }); ev(G, { k: 'ring', x: e.x, y: e.y, z: e.z, r: 4, col: '#c9b25a', life: 0.5 }); } }
+        else if (!cloak && dist < 45 && e.cd2 <= 0 && es.length < 55) { e.cd2 = 9; e.st = 'wind'; e.stT = 0.9; ev(G, { k: 'sfx', n: 'bossroar' }); }
+        break;
+      }
+      case 'burrow': {
+        if (e.st === 'hide') {
+          e.stT -= dt; mx = nx; mz = nz; speed *= 2.6;
+          if (e.stT <= 0 || dist < 2.2) { e.st = 'wind'; e.stT = 0.75; pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 3.8, dur: 0.75, dmg: e.dmg * 2.2, col: '#d8b070' }); }
+        } else if (e.st === 'wind') { speed = 0; e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = 4.5 + G.rng() * 1.5; e.stun = 1.6; } }
+        else {
+          mx = nx; mz = nz;
+          if (!cloak && dist < 26 && dist > 9 && e.cd <= 0) { e.st = 'hide'; e.stT = 2.2; ev(G, { k: 'ring', x: e.x, y: e.gy, z: e.z, r: 3, col: '#d8b070', life: 0.4 }); }
+        }
+        break;
+      }
       case 'queen': queenAI(G, e, dt, nx, nz, dist); speed = 0; break;
       case 'boss': bossAI(G, e, dt, nx, nz, dist); speed = 0; break;
       default: mx = nx; mz = nz;
@@ -766,7 +881,7 @@ function updateEnemies(G, dt) {
     const reach = e.r + 0.55 + (e.def.melee ? Math.max(0, e.def.melee - 2) * 0.4 : 0);
     if (!cloak || e.boss) {
       const vOK = p.y < e.y + e.h + 0.2 && p.y + 1.8 > e.gy;
-      if (dist < reach && vOK && e.cd <= 0 && e.stun <= 0 && e.st !== 'fuse' && e.ai !== 'boss' && e.ai !== 'queen' && e.ai !== 'shooter' && e.ai !== 'bomber') {
+      if (dist < reach && vOK && e.cd <= 0 && e.stun <= 0 && e.st !== 'fuse' && !NOMELEE[e.ai] && e.st !== 'hide') {
         G.curSrc = e.type; if (hurtAt(G, p, e.dmg * (e.st === 'dash' ? 1.4 : 1), 'contact', nx, nz)) { e.cd = 1.1; const k = 7; p.vx += nx * k; p.vz += nz * k; if (p.grounded) { p.vy = Math.max(p.vy, 4); p.grounded = false; } } else e.cd = 0.3;
       }
     }
@@ -796,6 +911,9 @@ function bossAI(G, e, dt, nx, nz, dist) {
   e.cd2 = (e.cd2 || 0) - dt;
   e.bvx = 0; e.bvz = 0;
   if (e.stun > 0 && !e.boss) return;
+  if (e.sm > 0) { e.smT -= dt; e.face = Math.atan2(nx, nz); if (e.smT <= 0) { e.smT = 0.1; e.sm--; fireE(G, e, 24, e.dmg * 0.5, 'bolt', 0.14); } }
+  if (e.blink > 0) { e.blink -= dt; if (e.blink <= 0) { const T = G.tgt || G.p, aa = G.rng() * TAU; ev(G, { k: 'ring', x: e.x, y: e.y, z: e.z, r: 4, col: '#9ad0ff', life: 0.4 }); e.x = T.x + Math.cos(aa) * 11; e.z = T.z + Math.sin(aa) * 11; ev(G, { k: 'ring', x: e.x, y: e.y, z: e.z, r: 4, col: '#9ad0ff', life: 0.4 }); } }
+  if (e.hook) { e.hook.t -= dt; if (e.hook.t <= 0) { const T = G.p, c = Math.cos(e.hook.ang), sn = Math.sin(e.hook.ang), lx = (T.x - e.x) * c + (T.z - e.z) * sn, lz = -(T.x - e.x) * sn + (T.z - e.z) * c; if (lx > 0 && lx < 30 && Math.abs(lz) < 1.6 && !T.dead) { const d = Math.hypot(T.x - e.x, T.z - e.z) || 1; T.vx = (e.x - T.x) / d * 26; T.vz = (e.z - T.z) / d * 26; } e.hook = null; } }
   if (e.st === 'charge') {
     e.stT -= dt; e.bvx = e.dirx * 16; e.bvz = e.dirz * 16;
     if (e.stT <= 0) { e.st = 'move'; e.cd = 1.4; }
@@ -804,7 +922,7 @@ function bossAI(G, e, dt, nx, nz, dist) {
   if (e.st === 'cast') { e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = p2 ? 1.0 : 1.8; if (e.next === 'charge') { e.st = 'charge'; e.stT = 0.55; } } return; }
   if (dist > 7) { e.bvx = nx * e.spd * (p2 ? 1.3 : 1); e.bvz = nz * e.spd * (p2 ? 1.3 : 1); }
   if (e.cd > 0) return;
-  const pats = p2 ? ['slam', 'rain', 'ring', 'charge', 'summon', 'rain'] : ['slam', 'rain', 'ring', 'charge', 'summon'];
+  const pats = e.def.pats ? (p2 ? e.def.pats.concat(e.def.pats[1]) : e.def.pats) : p2 ? ['slam', 'rain', 'ring', 'charge', 'summon', 'rain'] : ['slam', 'rain', 'ring', 'charge', 'summon'];
   let pat = pats[e.pi = ((e.pi || 0) + 1) % pats.length];
   if (pat === 'summon' && G.enemies.length > 30) pat = 'ring';
   const a = Math.atan2(nz, nx);
@@ -819,6 +937,15 @@ function bossAI(G, e, dt, nx, nz, dist) {
     case 'ring': { e.stT = 0.7; const n = p2 ? 20 : 12; for (let i = 0; i < n; i++) { const aa = i / n * TAU + e.phase; G.eprojs.push({ x: e.x, y: e.y + 1.2, z: e.z, vx: Math.cos(aa) * 12, vy: 0, vz: Math.sin(aa) * 12, r: 0.45, dmg: e.dmg * 0.5, life: 4, kind: 'bolt' }); } ev(G, { k: 'sfx', n: 'boom' }); break; }
     case 'charge': e.stT = 1.0; e.next = 'charge'; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: a, len: 18, w: 3.6, dur: 1.0, dmg: e.dmg * 1.5 }); break;
     case 'summon': e.stT = 1.0; for (let k = 0; k < 5; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.26) * 4, e.z + Math.sin(k * 1.26) * 4, { force: true }); ev(G, { k: 'sfx', n: 'bossroar' }); break;
+    case 'orbs': { e.stT = 0.9; const n = p2 ? 7 : 4; for (let i = 0; i < n; i++) { const sp = (i - (n - 1) / 2) * 0.22, c = Math.cos(sp), sn = Math.sin(sp); G.eprojs.push({ x: e.x, y: e.y + e.h * 0.5, z: e.z, vx: (nx * c - nz * sn) * 11, vy: 0, vz: (nx * sn + nz * c) * 11, r: 0.7, dmg: e.dmg * 0.9, life: 5, kind: 'bolt' }); } ev(G, { k: 'sfx', n: 'boom' }); break; }
+    case 'nova': { e.stT = 1.1; const n = p2 ? 26 : 18; for (let w = 0; w < 2; w++) for (let i = 0; i < n; i++) { const aa = (i + w * 0.5) / n * TAU + e.phase, v = w ? 7 : 11; G.eprojs.push({ x: e.x, y: e.y + e.h * 0.4, z: e.z, vx: Math.cos(aa) * v, vy: 0, vz: Math.sin(aa) * v, r: 0.5, dmg: e.dmg * 0.5, life: 5, kind: 'bolt' }); } ev(G, { k: 'sfx', n: 'boom' }); break; }
+    case 'bolts': { e.stT = 1.0; const n = p2 ? 12 : 8, T = G.tgt || G.p; for (let i = 0; i < n; i++) { const rx = i === 0 ? T.x : T.x + (G.rng() - 0.5) * 18, rz = i === 0 ? T.z : T.z + (G.rng() - 0.5) * 18; pushTele(G, { shape: 'circle', x: rx, z: rz, r: 2.2, dur: 0.9 + i * 0.08, dmg: e.dmg * 1.1, col: '#f2e65a', bolt: true }); } break; }
+    case 'blink': { e.stT = 0.9; e.blink = 0.8; pushTele(G, { shape: 'circle', x: (G.tgt || G.p).x, z: (G.tgt || G.p).z, r: 4, dur: 0.8, dmg: 0, vis: true, col: '#9ad0ff' }); break; }
+    case 'roots': { e.stT = 1.2; const n = p2 ? 8 : 6; for (let i = 0; i < n; i++) pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: i / n * TAU + e.phase, len: 24, w: 2.4, dur: 1.1 + (i % 2) * 0.25, dmg: e.dmg * 1.2, col: '#7a9a3a' }); break; }
+    case 'hook': { e.stT = 1.0; pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: a, len: 30, w: 2.4, dur: 0.9, dmg: e.dmg * 0.8, col: '#c8a04a', far: true }); e.hook = { t: 0.9, ang: a }; break; }
+    case 'lava': { e.stT = 1.2; for (let k = -1; k <= 1; k++) pushTele(G, { shape: 'line', x: e.x, z: e.z, ang: a + k * (p2 ? 0.5 : 0.7), len: 26, w: 3.2, dur: 1.1, dmg: e.dmg * 1.3, col: '#ff5a1a' }); break; }
+    case 'bombs': { e.stT = 1.0; const n = p2 ? 8 : 5, T = G.tgt || G.p; for (let i = 0; i < n; i++) pushTele(G, { shape: 'circle', x: T.x + (i ? (G.rng() - 0.5) * 12 : T.vx * 0.5), z: T.z + (i ? (G.rng() - 0.5) * 12 : T.vz * 0.5), r: 3.2, dur: 1.4 + i * 0.12, dmg: e.dmg * 1.5, fx: 'rock', from: [e.x, e.z], col: '#ffb040' }); break; }
+    case 'stream': e.stT = 2.1; e.sm = p2 ? 26 : 18; e.smT = 0.3; break;
   }
   e.phase += 0.37;
   if (dist < e.r + 1 && e.cd2 <= 0) { G.curSrc = e.type; if (hurtAt(G, G.tgt || G.p, e.dmg, 'contact', nx, nz)) { e.cd2 = 1; } }
@@ -834,7 +961,7 @@ function updateTele(G, dt) {
     if (t.dmg > 0) {
       for (const p of ts) {
         let hit = false;
-        const dx = p.x - t.x, dz = p.z - t.z, low = p.y - H(t.x, t.z) < 1.5 || t.shape === 'circle' && p.y - H(t.x, t.z) < 1.9;
+        const dx = p.x - t.x, dz = p.z - t.z, low = p.y - H(t.far ? p.x : t.x, t.far ? p.z : t.z) < 1.5 || t.shape === 'circle' && p.y - H(t.x, t.z) < 1.9;
         if (low) {
           if (t.shape === 'circle') hit = dx * dx + dz * dz < (t.r + 0.35) ** 2;
           else if (t.shape === 'cone') { const d = Math.hypot(dx, dz); if (d < t.r + 0.35) { let da = Math.atan2(dz, dx) - t.ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU; hit = Math.abs(da) < t.arc / 2 || d < 1; } }
@@ -1474,6 +1601,7 @@ function updateWorld(G, inp, dt) {
       G.silver -= cost; s.uses++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
       if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.6, 0.3, 0.1, 0], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
       if (s.uses >= 3) s.used = true;
+    } else if (useExtraShrine(G, s, best.cost)) { /* håndtert i extras.js */
     } else if (s.kind === 'kamp' || s.kind === 'berg') {
       s.used = true; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
       if (G.net === 'guest') G.coop.req({ k: 'shr', id: s.id }); else shrineGlobal(G, s);
@@ -1526,6 +1654,8 @@ export function step(G, inp, dt = DT) {
   if (!dead) updatePlayer(G, inp, dt);
   if (G.state !== 'play' && !(G.net && G.state === 'levelup')) return;
   if (!lv && !dead) updateSkills(G, inp, dt);
+  if (inp.qP && !dead && !lv) useEquip(G);
+  tickExtras(G, dt);
   if (G.net === 'guest') G.coop.guestTick(G, dt);
   else { updateTp(G, dt); director(G, dt); updateEnemies(G, dt); if (G.coop) G.coop.hostTick(G, dt); }
   updateProjs(G, dt);
@@ -1546,7 +1676,7 @@ export const wstats = () => ({});
 export function solidAt(G, x, y, z) {
   if (y < H(x, z) + 0.25) return true;
   const l = G.solid.get(cellKey(x, z));
-  if (l) for (const s of l) if (s.kind !== 'tree' && y < s.top + 0.2 && y > s.y0 - 0.2 && inFoot(s, x, z, 0.3)) return true;
+  if (l) for (const s of l) if (s.kind !== 'tree' && !(s.kind === 'prop' && !s.land) && y < s.top + 0.2 && y > s.y0 - 0.2 && inFoot(s, x, z, 0.3)) return true;
   return false;
 }
 export const forfeit = G => loseRun(G);

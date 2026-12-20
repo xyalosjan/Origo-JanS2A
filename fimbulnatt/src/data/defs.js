@@ -11,11 +11,24 @@ export const ENEMIES = {
   vulture: { id: 'vulture', name: 'Alloy Vulture', model: 'n_vulture', tex: 1, r: 0.7, spd: 4.0, hp: 140, dmg: 12, cost: 22, grp: 1, minStage: 2, w: 4, ai: 'shooter', fly: true, cap: 4, scale: 1, h: 1.4, col: '#6d7a8c' },
   bison: { id: 'bison', name: 'Bighorn Bison', model: 'n_bison', tex: 1, r: 1.0, spd: 4.0, hp: 480, dmg: 20, cost: 26, grp: 1, minStage: 2, w: 4, ai: 'charger', cap: 6, scale: 1, h: 2.0, col: '#8a5a35', melee: 2.4 },
   golem: { id: 'golem', name: 'Stone Golem', model: 'n_golem', tex: 1, r: 1.2, spd: 2.8, hp: 480, dmg: 20, cost: 40, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 5, scale: 1, h: 3.0, col: '#5b6b45', melee: 2.6 },
+  // ---- nye fiender: hver har egen atferd (se updateEnemies i sim.js) ----
+  hermit: { id: 'hermit', name: 'Mortar Hermit', model: 'n_hermit', tex: 1, r: 1.0, spd: 2.8, hp: 300, dmg: 12, cost: 24, grp: 1, minStage: 2, w: 5, ai: 'mortar', cap: 4, scale: 1, h: 2.2, col: '#b5693a', tip: 'Lober granater i bue. Se etter sirklene på bakken og beveg deg.' },
+  diver: { id: 'diver', name: 'Blast Wasp', model: 'n_diver', tex: 1, r: 0.5, spd: 6.2, hp: 60, dmg: 14, cost: 14, grp: 3, minStage: 2, w: 6, ai: 'diver', fly: true, scale: 1, h: 1.2, col: '#e08a2a', tip: 'Stuper mot deg og sprenger seg. Hopp unna når sirkelen dukker opp.' },
+  spitter: { id: 'spitter', name: 'Acid Spitter', model: 'n_spitter', tex: 1, r: 0.8, spd: 3.6, hp: 200, dmg: 10, cost: 22, grp: 2, minStage: 2, w: 5, ai: 'spitter', cap: 6, scale: 1, h: 1.5, col: '#6fb83a', tip: 'Spytter syre i to sirkler om gangen.' },
+  templar: { id: 'templar', name: 'Clay Templar', model: 'n_templar', tex: 1, r: 1.2, spd: 3.0, hp: 650, dmg: 9, cost: 46, grp: 1, minStage: 3, w: 4, ai: 'guard', cap: 3, scale: 1, h: 3.0, col: '#a84a2a', melee: 2.6, tip: 'Skjoldet tar 65 % av skaden forfra. Gå rundt og skyt ham i ryggen.' },
+  sniper: { id: 'sniper', name: 'Stalker Mantis', model: 'n_sniper', tex: 1, r: 0.6, spd: 3.4, hp: 110, dmg: 14, cost: 30, grp: 1, minStage: 3, w: 4, ai: 'sniper', cap: 3, scale: 1, h: 2.4, col: '#2a3a4a', tip: 'Laserlinjen viser skuddet. Gå ut av linjen før den smeller.' },
+  healer: { id: 'healer', name: 'Spore Mender', model: 'n_healer', tex: 1, r: 0.6, spd: 3.6, hp: 140, dmg: 0, cost: 24, grp: 1, minStage: 3, w: 4, ai: 'healer', fly: true, cap: 3, scale: 1, h: 1.6, col: '#8fe08a', tip: 'Leger fiender rundt seg. Drep den først.' },
+  burrower: { id: 'burrower', name: 'Dune Burrower', model: 'n_burrower', tex: 1, r: 1.0, spd: 4.4, hp: 280, dmg: 16, cost: 30, grp: 1, minStage: 3, w: 4, ai: 'burrow', cap: 3, scale: 1, h: 2.2, col: '#b89a6a', tip: 'Graver seg ned og kommer opp under deg. Den er sårbar rett etter angrepet.' },
+  summoner: { id: 'summoner', name: 'Hive Mother', model: 'n_summoner', tex: 1, r: 1.3, spd: 2.4, hp: 720, dmg: 12, cost: 56, grp: 1, minStage: 4, w: 3, ai: 'summoner', cap: 2, scale: 1, h: 2.8, col: '#c9b25a', tip: 'Kaller på biller hvert niende sekund.' },
 };
 // teleporter-bosser og sluttbosser
 export const BOSSES = {
   queen: { id: 'queen', name: 'Beetle Queen', model: 'n_queen', tex: 1, ai: 'queen', r: 1.6, spd: 3.4, hp: 2200, dmg: 20, cost: 300, scale: 1, h: 4, minStage: 1, col: '#6a7a40', melee: 3.5 },
   titan: { id: 'titan', name: 'Stone Titan', model: 'n_titan', tex: 1, ai: 'boss', r: 1.9, spd: 2.6, hp: 2100, dmg: 40, cost: 300, scale: 1, h: 6, minStage: 2, col: '#6a6e78', melee: 4 },
+  vagrant: { id: 'vagrant', name: 'Storm Vagrant', model: 'n_vagrant', tex: 1, ai: 'boss', pats: ['orbs', 'nova', 'bolts', 'blink', 'bolts', 'nova'], fly: true, r: 1.8, spd: 3.0, hp: 2400, dmg: 20, cost: 300, scale: 1, h: 5, minStage: 2, col: '#9ad0ff', melee: 4 },
+  grove: { id: 'grove', name: 'Grovetender', model: 'n_grove', tex: 1, ai: 'boss', pats: ['roots', 'hook', 'slam', 'summon', 'roots', 'ring'], r: 2.0, spd: 2.4, hp: 2800, dmg: 22, cost: 300, scale: 1, h: 6.5, minStage: 3, col: '#6a8a3a', melee: 4 },
+  scav: { id: 'scav', name: 'Scrap Scavenger', model: 'n_scav', tex: 1, ai: 'boss', pats: ['stream', 'bombs', 'charge', 'bombs', 'ring', 'stream'], r: 1.9, spd: 3.2, hp: 3000, dmg: 18, cost: 300, scale: 1, h: 5.5, minStage: 3, col: '#a0803a', melee: 4, loot: 1 },
+  wyrm: { id: 'wyrm', name: 'Magma Wyrm', model: 'n_wyrm', tex: 1, ai: 'boss', pats: ['lava', 'bombs', 'slam', 'charge', 'lava', 'ring'], r: 2.0, spd: 3.0, hp: 3200, dmg: 24, cost: 300, scale: 1, h: 6, minStage: 4, col: '#e0602a', melee: 4 },
   mithrix: { id: 'mithrix', name: 'Mithrix', model: 'n_mithrix', tex: 1, ai: 'boss', r: 1.5, spd: 3.6, hp: 1000, dmg: 16, cost: 600, scale: 1, h: 4, minStage: 6, col: '#aab4d8', final: true, melee: 3.5 },
 };
 
@@ -61,6 +74,9 @@ export const SAGAS = [
   { id: 'wins5', name: 'Veteran', desc: 'Vinn fem kjøringer.', reward: 400, test: s => (s.wins || 0) >= 5 },
   { id: 'k10000', name: 'Utrydder', desc: 'Drep 10 000 fiender totalt.', reward: 500, test: s => (s.kills || 0) >= 10000 },
   { id: 'st100', name: 'Verdensreisende', desc: 'Fullfør 100 baner totalt.', reward: 600, test: s => (s.stages || 0) >= 100 },
+  { id: 'sec5', name: 'Skattejeger', desc: 'Finn 5 skjulte skatter.', reward: 120, test: s => (s.secrets || 0) >= 5 },
+  { id: 'sec30', name: 'Gravhaugens venn', desc: 'Finn 30 skjulte skatter.', reward: 500, test: s => (s.secrets || 0) >= 30 },
+  { id: 'lunar', name: 'Månens barn', desc: 'Hent 5 månegjenstander.', reward: 150, test: s => (s.lunars || 0) >= 5 },
   { id: 'wins15', name: 'Legende', desc: 'Vinn femten kjøringer.', reward: 1200, test: s => (s.wins || 0) >= 15 },
 ];
 export function claimSagas(meta) {
@@ -75,7 +91,7 @@ export const armorRed = r => r >= 0 ? r / (r + 100) : 1 - 100 / (100 - r);
 // ---------- gjenstander (gaver fra kister, altere og elitefiender) ----------
 // rar: 0 vanlig (hvit), 1 uvanlig (grønn), 2 legendarisk (rød), 3 boss (gul). Stables uten grense (unntatt legendariske: unike).
 export const RARITY = [
-  { name: 'Vanlig', col: '#e6e9ee' }, { name: 'Uvanlig', col: '#7bd96a' }, { name: 'Legendarisk', col: '#e5483d' }, { name: 'Boss', col: '#f4d442' },
+  { name: 'Vanlig', col: '#e6e9ee' }, { name: 'Uvanlig', col: '#7bd96a' }, { name: 'Legendarisk', col: '#e5483d' }, { name: 'Boss', col: '#f4d442' }, { name: 'Måne', col: '#6fd2ff' },
 ];
 export const ITEMS = {
   ulvetann: { name: 'Lens-Maker\'s Glasses', rar: 0, desc: '+4 % krittsjanse', mod: (n, m) => { m.crit += 0.04 * n; } },
@@ -143,6 +159,47 @@ export const ITEMS = {
   skjoldgen: { name: 'Personal Shield Generator', rar: 0, desc: 'Skjold lik 8 % av maks liv. Lader seg opp 5 sek etter siste treff' },
   willowisp: { name: "Will-o'-the-wisp", rar: 1, desc: 'Drap har 33 % sjanse til å sprenge en ildkule (200 % skade, 5 m)' },
   scythe: { name: "Harvester's Scythe", rar: 1, desc: '+5 % krittsjanse. Kritiske treff leger 4 liv' },
+  // ---- nye gjenstander: på-treff, på-drap, utstyrssynergier og månegjenstander ----
+  fireworks: { name: 'Bundle of Fireworks', rar: 0, desc: 'Når du åpner en kiste eller et skrin skytes 4 missiler mot fiender (300 % skade, +2 per ekstra)' },
+  stungren: { name: 'Stun Grenade', rar: 0, desc: '5 % sjanse for å lamme fienden i 2 sekunder ved treff' },
+  elixir: { name: 'Power Elixir', rar: 0, desc: 'Faller du under 25 % liv, drikker du en eliksir som leger 75 % (én gang per bane og stabel)' },
+  bandolier: { name: 'Bandolier', rar: 1, desc: 'Drap har 14 % sjanse til å korte alle nedkjølinger med 1,5 sekunder' },
+  sticky: { name: 'Sticky Bomb', rar: 1, desc: '5 % sjanse ved treff for en klistrebombe som sprenger etter 1 sekund (180 % skade, 5 m)' },
+  atg: { name: 'AtG Missile Mk. 1', rar: 1, desc: '10 % sjanse ved treff for en missil (300 % skade)' },
+  lepton: { name: 'Lepton Daisy', rar: 1, desc: 'Hvert 8. sekund sendes en helbredende puls som leger 12 % av maks liv' },
+  delicate: { name: 'Delicate Watch', rar: 1, desc: '+20 % skade. Klokka knuses første gang du blir truffet og repareres på neste bane', mod: (n, m) => { } },
+  topaz: { name: 'Topaz Brooch', rar: 1, desc: 'Skjoldgrense +8 % av maks liv. Drap gir 3 % av livet som skjold' },
+  shatter: { name: 'Shattering Justice', rar: 1, desc: 'Femte treff på samme fiende merker den: +25 % skade i 8 sekunder' },
+  microbots: { name: 'Defensive Microbots', rar: 1, desc: 'Skyter ned fiendeprosjektiler nær deg (ett hvert 0,9 sekund)' },
+  deskplant: { name: 'Interstellar Desk Plant', rar: 1, desc: 'Drap har 6 % sjanse til å plante en helbredende blomst (8 % liv)' },
+  mocha: { name: 'Mocha', rar: 1, desc: '+6 % angrepsfart og +6 % fart', mod: (n, m) => { m.as += 0.06 * n; m.speed += 0.06 * n; } },
+  dagger: { name: 'Ceremonial Dagger', rar: 2, desc: 'Drap sender 3 søkende dolker mot fiender i nærheten (150 % skade hver)' },
+  brainstalks: { name: 'Brainstalks', rar: 2, desc: 'Drap på eliter og bosser gir 4 sekunder med dobbel angrepsfart og lynrask nedkjøling' },
+  bottled: { name: 'Bottled Chaos', rar: 2, desc: 'Utstyret ditt utløser også et tilfeldig annet utstyr' },
+  meathook: { name: 'Sentient Meat Hook', rar: 2, desc: '20 % sjanse ved treff for å slå ned kroker i opptil 3 fiender (100 % skade)' },
+  pearl: { name: 'Pearl', rar: 3, desc: '+10 % maks liv', mod: (n, m) => { m.hp += 0.10 * n; } },
+  irperle: { name: 'Irradiant Pearl', rar: 3, desc: '+10 % til skade, angrepsfart, fart og liv', mod: (n, m) => { m.dmg += 0.10 * n; m.as += 0.10 * n; m.speed += 0.10 * n; m.hp += 0.10 * n; } },
+  urn: { name: 'Mired Urn', rar: 3, desc: 'Fiender innenfor 12 meter lekker liv til deg (2 liv per sekund per stabel)' },
+  transcend: { name: 'Transcendence', rar: 4, desc: 'Halverer maks liv, men gir skjold større enn det du mistet' },
+  brittle: { name: 'Brittle Crown', rar: 4, desc: 'Hvert treff gir gull, men du mister 10 % av gullet når du blir truffet', mod: (n, m) => { } },
+  stoneflux: { name: 'Stone Flux Pauldron', rar: 4, desc: '+100 % maks liv, men -50 % fart', mod: (n, m) => { m.hp += 1.0 * n; m.speed -= 0.5 * n; } },
+  lightflux: { name: 'Light Flux Pauldron', rar: 4, desc: '+35 % angrepsfart og -40 % nedkjøling, men du tar 30 % mer skade', mod: (n, m) => { m.as += 0.35 * n; m.skillCd += 0.40 * n; m.dr -= 0.30 * n; } },
+  gesture: { name: 'Gesture of the Drowned', rar: 4, desc: 'Utstyret lader 50 % raskere og utløses av seg selv når fiender er i nærheten' },
+};
+// ---------- utstyr (aktiv gjenstand, tast Q) ----------
+export const EQUIP = {
+  blast: { name: 'Blast Shower', cd: 20, col: '#7fd8ff', desc: 'Fjerner alle fiendeprosjektiler og farer rundt deg og renser bremsing' },
+  jade: { name: 'Jade Elephant', cd: 45, col: '#6fe0a0', desc: '+300 rustning i 5 sekunder' },
+  preon: { name: 'Preon Accumulator', cd: 140, col: '#c58bff', desc: 'Lader opp en enorm eksplosjon foran deg (3000 % skade, 12 m)' },
+  sprite: { name: 'Gnarled Woodsprite', cd: 15, col: '#b8ff7a', desc: 'En ånd leger deg 5 % av maks liv per sekund i 6 sekunder' },
+  backup: { name: 'The Back-up', cd: 100, col: '#ffd24a', desc: 'Kaller på fire skytterdroner som hjelper deg i 25 sekunder' },
+  molotov: { name: 'Molotov (6-Pack)', cd: 45, col: '#ff7a3a', desc: 'Kaster seks brannbomber rundt sikteflekken din' },
+  leech: { name: 'Super Massive Leech', cd: 60, col: '#e0507a', desc: 'Suger liv fra fiender i nærheten og leger deg 25 %' },
+  missiles: { name: 'Disposable Missile Launcher', cd: 45, col: '#ff9a5a', desc: 'Skyter 12 missiler mot nærmeste fiender (300 % skade hver)' },
+  vase: { name: 'Eccentric Vase', cd: 30, col: '#d9a8ff', desc: 'Teleporterer deg opptil 28 meter fremover' },
+  ocular: { name: 'Ocular HUD', cd: 60, col: '#ffe86a', desc: '+100 % krittsjanse i 8 sekunder' },
+  meteorite: { name: 'Glowing Meteorite', cd: 140, col: '#ff6a3a', desc: 'Meteorregn faller over fiender i 20 sekunder' },
+  opus: { name: 'Gorag\'s Opus', cd: 90, col: '#ff5a5a', desc: '+60 % angrepsfart og +25 % fart i 12 sekunder' },
 };
 // kistetyper: sannsynlighet for [vanlig, sjelden, episk, legendarisk]
 export const CHEST_TIERS = [
@@ -160,6 +217,12 @@ export const SHRINES = {
   dgun: { name: 'Gunner Drone', col: '#ffd24a', drone: 'gun', cost: 40, desc: 'Reparer en drone som skyter nærmeste fiende. Maks 6 droner.' },
   dheal: { name: 'Healing Drone', col: '#46e07a', drone: 'heal', cost: 40, desc: 'Reparer en drone som leger deg jevnlig. Maks 6 droner.' },
   dmis: { name: 'Missile Drone', col: '#ff7a5a', drone: 'mis', cost: 60, desc: 'Reparer en drone som skyter missiler. Maks 6 droner.' },
+  utstyr: { name: 'Equipment Barrel', col: '#ff9a3c', cost: 18, scale: true, shape: 'cube', desc: 'Gir et tilfeldig utstyr. Bruk det med Q.' },
+  maane: { name: 'Lunar Pod', col: '#6fd2ff', cost: 40, scale: true, shape: 'orb', desc: 'Gir en månegjenstand: sterk, men med en pris.' },
+  skriver1: { name: '3D Printer (Common)', col: '#e6e9ee', tier: 0, shape: 'printer', desc: 'Bytter en tilfeldig vanlig gjenstand du eier mot en annen vanlig.' },
+  skriver2: { name: '3D Printer (Uncommon)', col: '#7bd96a', tier: 1, shape: 'printer', desc: 'Bytter en tilfeldig uvanlig gjenstand du eier mot en annen uvanlig.' },
+  kjel1: { name: 'Cauldron (Common)', col: '#b8e8a8', tier: 0, shape: 'cauldron', desc: 'Tre vanlige gjenstander blir til én uvanlig.' },
+  kjel2: { name: 'Cauldron (Uncommon)', col: '#ff8a7a', tier: 1, shape: 'cauldron', desc: 'Tre uvanlige gjenstander blir til én legendarisk.' },
   dinc: { name: 'Incinerator Drone', col: '#ffb040', drone: 'inc', cost: 100, desc: 'Reparer en drone som brenner alt nær seg. Maks 6 droner.' },
 };
 
@@ -199,4 +262,18 @@ export const PACTS = {
   sjel: { name: 'Sjel', heat: 1, desc: 'Døde fiender slipper ut irrlys som jager deg' },
   slekt: { name: 'Slekt', heat: 0, desc: 'Bare én fiendetype per runde (pluss irrlys i starten)' },
   kommando: { name: 'Kommando', heat: 0, desc: 'Alle kister lar deg velge mellom tre gjenstander' },
+};
+
+// ---------- baneendringer: én tilfeldig hendelse per bane (fra trinn 2), samme for alle i flerspiller ----------
+// hp/dmg/spd/gold/xp/cr/el er multiplikatorer; storm = lynnedslag eller meteorer; fog = tåketetthet
+export const MODIFIERS = {
+  blodmane: { name: 'Blodmåne', desc: 'Fiender slår 30 % hardere. Gull og erfaring +40 %.', col: '#ff4a4a', dmg: 1.3, gold: 1.4, xp: 1.4, fogCol: '#4a1418', fog: 1.2 },
+  horde: { name: 'Rasende horde', desc: 'Fiender er 18 % raskere og kommer 15 % oftere.', col: '#ffb040', spd: 1.18, cr: 1.15 },
+  rikdom: { name: 'Gullrush', desc: 'Gull +70 %, men fiender har 20 % mer liv.', col: '#ffd86a', gold: 1.7, hp: 1.2 },
+  elite: { name: 'Elitenatt', desc: 'Eliter kommer over dobbelt så ofte. Erfaring +40 %.', col: '#c07bff', el: 2.3, xp: 1.4 },
+  lyn: { name: 'Lynstorm', desc: 'Lyn slår ned tilfeldig. Se etter de gule ringene.', col: '#f2e65a', storm: 'lyn', fog: 1.4 },
+  meteor: { name: 'Meteorregn', desc: 'Ildkuler faller fra himmelen. Hold deg i bevegelse.', col: '#ff6a2a', storm: 'meteor' },
+  tåke: { name: 'Tung tåke', desc: 'Du ser kort. Erfaring +25 %.', col: '#aab8c4', fog: 2.6, xp: 1.25 },
+  stille: { name: 'Stille bane', desc: 'Færre fiender (-40 %), men også 25 % mindre gull.', col: '#8fd4a8', cr: 0.6, gold: 0.75 },
+  pansret: { name: 'Pansrede fiender', desc: 'Fiender tåler 35 % mer, men gir 35 % mer erfaring.', col: '#b8bcc8', hp: 1.35, xp: 1.35 },
 };

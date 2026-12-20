@@ -286,3 +286,5 @@ select.sel option,select.sel optgroup{background:#0e141c;color:var(--ink)}
 #hint .prog{display:block;height:5px;margin-top:6px;background:rgba(255,255,255,.18)}#hint .prog i{display:block;height:100%;background:#7ee0a0}
 .lb-pacts{margin-top:10px}.lb-pacts .pacts{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:8px 0}.lb-pacts .pact{padding:7px 10px}.lb-pacts .pact b{font-size:15px}.lb-pacts .pact span{font-size:11px}.lb-pacts .pact i{top:8px;font-size:11px}
 .lb-pacts .pact:disabled{cursor:default;opacity:.85}
+.wi.it.r4{box-shadow:0 0 12px var(--c),inset 0 0 6px var(--c)}.toast.r4{box-shadow:0 0 30px var(--c)}.card.r4{box-shadow:0 0 34px rgba(111,210,255,.7);animation:glow 1.6s ease-in-out infinite alternate}
+.sk.eq{border-style:dashed}

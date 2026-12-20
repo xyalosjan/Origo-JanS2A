@@ -21,7 +21,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=25')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=26')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -378,7 +378,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const l = Math.hypot(kx, ky); if (l > 1) { kx /= l; ky /= l; }
     o.mx = f.x * ky + rx * kx; o.mz = f.z * ky + rz * kx; o.ax = f.x; o.az = f.z; o.cam = view.camRay(G);
     o.m1 = !!k.m1; o.m2 = !!k.m2; o.sh = !!k.sh; o.r = !!k.r; o.jump = !!k.jump; o.slide = !!k.slide; o.unstick = !!k.u;
-    o.m1P = first && !!In.pressed.m1; o.shP = first && !!In.pressed.sh; o.rP = first && !!In.pressed.r; o.jumpP = first && !!In.pressed.jump; o.eP = first && !!In.pressed.e; o.sprintT = first && !!In.pressed.sprint;
+    o.m1P = first && !!In.pressed.m1; o.shP = first && !!In.pressed.sh; o.rP = first && !!In.pressed.r; o.jumpP = first && !!In.pressed.jump; o.eP = first && !!In.pressed.e; o.qP = first && !!In.pressed.q; o.sprintT = first && !!In.pressed.sprint;
     return o;
   }
 
