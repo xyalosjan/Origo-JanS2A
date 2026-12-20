@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "note": "Modeller bygget i Blender med tools/blender/fn_lib.py + fn_models.py. Mangler en fil, brukes reservemodell i koden.",
+  "models": {
+    "asa": "models/asa.glb",
+    "eirik": "models/eirik.glb",
+    "myling": "models/myling.glb",
+    "draug": "models/draug.glb",
+    "jernvarg": "models/jernvarg.glb",
+    "svartalv": "models/svartalv.glb",
+    "rotesopp": "models/rotesopp.glb",
+    "skogtroll": "models/skogtroll.glb",
+    "angerboda": "models/angerboda.glb"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "fimbulnatt",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --external:three --external:three/addons/* --minify --sourcemap=external --outfile=dist/game.js",
+    "dev": "esbuild src/main.js --bundle --format=esm --external:three --external:three/addons/* --outfile=dist/game.js --watch",
+    "test": "node tests/run.mjs",
+    "sim": "node tests/sim.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.160.0"
+  }
+}
