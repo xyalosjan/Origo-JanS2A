@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { ENEMIES, WORLD_R, RARITY, SHRINES, AFFIXES } from '../data/defs.js';
 import { createVfx } from './vfx.js';
 import { chestCost, shrineCost } from '../game/sim.js';
@@ -96,6 +101,26 @@ function enemyPose(type, e, t, out) {
   out.y = y; out.rx = rx; out.rz = rz; out.sy = sy; out.sxz = sxz; return out;
 }
 const BOW_X = 0;
+// kantlys (fresnel) gir figurene avstand fra bakgrunnen
+function rimMat(m, col = 0x9cc4ff, k = 0.55, pw = 2.6) {
+  const c = new THREE.Color(col);
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uRim = { value: c };
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ float rf = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), ${pw.toFixed(1)}); outgoingLight += uRim * rf * ${k.toFixed(2)}; }\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'rim' + col + k + pw;
+  return m;
+}
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.22 }, uCon: { value: 1.08 }, uVig: { value: 0.42 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uCon, uVig; varying vec2 vUv;
+    void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
+      c += vec3(-0.012, 0.004, 0.02) * (1.0 - l) + vec3(0.025, 0.012, -0.01) * l * l;
+      vec2 d = vUv - 0.5; float v = smoothstep(0.85, 0.2, length(d * vec2(1.0, 0.9))); c *= mix(1.0 - uVig, 1.0, v);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }`
+};
 const _pose = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1 };
 
 export function createView(canvas, models) {
@@ -103,15 +128,33 @@ export function createView(canvas, models) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a1018);
-  scene.fog = new THREE.FogExp2(0x0a1018, 0.016);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 220);
-  const hemi = new THREE.HemisphereLight(0x9fb4d8, 0x22301f, 0.95); scene.add(hemi);
-  const moon = new THREE.DirectionalLight(0xb8c8ff, 1.9); const moonOff = new THREE.Vector3(-18, 30, 14); moon.position.copy(moonOff); scene.add(moon); scene.add(moon.target);
-  { const small = Math.min(innerWidth, innerHeight) < 600; moon.castShadow = true; moon.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); const sc = moon.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 90; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.05; }
-  const torch = new THREE.PointLight(0xffa860, 4, 12, 2); scene.add(torch);
+  const FOG_DAY = 0x22364f, FOG_STORM = 0x2a3340;
+  scene.background = new THREE.Color(FOG_DAY);
+  scene.fog = new THREE.FogExp2(FOG_DAY, 0.012);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 260);
+  // lys: kald måne som nøkkel, varm kontralys fra motsatt side (RoR2-aktig farge-kontrast)
+  const hemi = new THREE.HemisphereLight(0x7f9fd8, 0x35432f, 0.85); scene.add(hemi);
+  const moon = new THREE.DirectionalLight(0xdbe6ff, 3.1); const moonOff = new THREE.Vector3(-20, 26, 12); moon.position.copy(moonOff); scene.add(moon); scene.add(moon.target);
+  { const small = Math.min(innerWidth, innerHeight) < 600; moon.castShadow = true; moon.shadow.mapSize.set(small ? 1024 : 3072, small ? 1024 : 3072); const sc = moon.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 90; moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.05; moon.shadow.radius = 3; }
+  const rimL = new THREE.DirectionalLight(0xff9a58, 1.25); rimL.position.set(22, 9, -18); scene.add(rimL); scene.add(rimL.target);
+  const torch = new THREE.PointLight(0xffa860, 5, 13, 2); scene.add(torch);
+
+  // etterbehandling: bloom, tonemapping, fargegradering + vignett
+  let composer = null, bloom = null;
+  function initComposer() {
+    try {
+      const w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
+      const rt = new THREE.WebGLRenderTarget(w * dpr, h * dpr, { type: THREE.HalfFloatType, samples: 4 });
+      composer = new EffectComposer(renderer, rt); composer.setPixelRatio(dpr); composer.setSize(w, h);
+      composer.addPass(new RenderPass(scene, camera));
+      bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.55, 0.92); composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      composer.addPass(new ShaderPass(GRADE));
+    } catch (err) { console.warn('post av', err); composer = null; }
+  }
+  initComposer();
 
   // terreng (Poly Haven forrest_ground_01, CC0)
   const SEG = 150, SIZE = (WORLD_R + 40) * 2;
@@ -120,10 +163,11 @@ export function createView(canvas, models) {
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), z = p.getZ(i), h = H(x, z); p.setY(i, h); uv.setXY(i, x / REP, z / REP);
       const n1 = vnoise(x * 0.09 + 50, z * 0.09), n2 = vnoise(x * 0.4, z * 0.4), r = Math.hypot(x, z);
-      c.setRGB(0.6 + n2 * 0.16, 0.66 + n1 * 0.12, 0.86 + n2 * 0.1); // kald tone over teksturen
-      if (n1 > 0.6) c.lerp(new THREE.Color(1.5, 1.6, 1.8), clamp((n1 - 0.6) * 3.2, 0, 0.75)); // snøflekker
+      c.setRGB(0.74 + n2 * 0.18, 0.86 + n1 * 0.2, 0.78 + n2 * 0.12); c.multiplyScalar(0.75 + vnoise(x * 0.018 + 9, z * 0.018) * 0.5); // frisk mose-grønn base
+      if (vnoise(x * 0.05 + 200, z * 0.05 + 90) > 0.58) c.lerp(new THREE.Color(1.15, 0.92, 0.74), 0.55); // tørr jord/lyng
+      if (n1 > 0.6) c.lerp(new THREE.Color(1.55, 1.7, 1.95), clamp((n1 - 0.62) * 3.2, 0, 0.8)); // snøflekker
       if (h > 0.8) c.lerp(new THREE.Color(0.9, 0.9, 1), 0.3);
-      if (r > WORLD_R) c.multiplyScalar(0.55);
+      if (r > WORLD_R) c.multiplyScalar(0.5);
       cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b;
     }
     tg.setAttribute('color', new THREE.BufferAttribute(cs, 3)); tg.computeVertexNormals(); }
@@ -137,7 +181,7 @@ export function createView(canvas, models) {
   for (const id in ENEMIES) {
     const d = ENEMIES[id]; const src = models[id];
     let geo = src ? mergedGeo(src) : null; if (!geo) geo = fallbackGeo(d.col, 1.3);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }), 520);
+    const mesh = new THREE.InstancedMesh(geo, rimMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 })), 520);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(520 * 3).fill(1), 3);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; scene.add(mesh); etypes[id] = { mesh, n: 0 };
   }
@@ -324,13 +368,13 @@ export function createView(canvas, models) {
   V.screenToGround = (mx, my) => { ndc.set(mx / innerWidth * 2 - 1, -(my / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null; };
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
   V.resize = () => {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 62 : 50; camera.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); composer.setSize(w, h); } camera.aspect = w / h; camera.fov = w / h < 0.8 ? 62 : 50; camera.updateProjectionMatrix();
     const dpr = Math.min(devicePixelRatio || 1, 2); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   V.resize();
 
   const gemCol = v => v >= 10 ? [1, 0.82, 0.3] : v >= 3 ? [0.3, 0.95, 0.85] : [0.35, 0.65, 1];
-  let time = 0;
+  let time = 0; const _fogT = new THREE.Color();
 
   V.render = function (G, dt, settings) {
     time += dt; const p = G.p; const hh = H(p.x, p.z); const labels = [];
@@ -368,7 +412,7 @@ export function createView(canvas, models) {
     const sh = settings.shake ? V.shake : 0; V.shake = Math.max(0, V.shake - dt * 1.6);
     const tx = p.x, tz = p.z, ty = hh;
     V.camPos.lerp(new THREE.Vector3(tx, ty, tz), 1 - Math.pow(0.0005, dt));
-    const pitch = 56 * Math.PI / 180, dist = camera.fov > 55 ? 19 : 15.5;
+    const pitch = 50 * Math.PI / 180, dist = camera.fov > 55 ? 19 : 15.5;
     camera.position.set(V.camPos.x + (Math.random() - 0.5) * sh, V.camPos.y + Math.sin(pitch) * dist + (Math.random() - 0.5) * sh, V.camPos.z + Math.cos(pitch) * dist);
     camera.lookAt(V.camPos.x, V.camPos.y + 0.6, V.camPos.z);
     fadeU.uHero.value.set(V.camPos.x, V.camPos.y + 1.0, V.camPos.z); fadeU.uCam.value.copy(camera.position);
@@ -570,9 +614,9 @@ export function createView(canvas, models) {
     // sprites, partikler, snø, lyn
     vfx.update(dt, G, time); vfx.end();
     // vær: fimbulstorm
-    const tgtFog = G.stormOn ? 0.034 : 0.016; scene.fog.density += (tgtFog - scene.fog.density) * Math.min(1, dt * 0.8);
-    scene.fog.color.lerp(new THREE.Color(G.stormOn ? 0x1a2230 : 0x0a1018), Math.min(1, dt)); scene.background.copy(scene.fog.color);
-    renderer.render(scene, camera);
+    const tgtFog = G.stormOn ? 0.03 : 0.012; scene.fog.density += (tgtFog - scene.fog.density) * Math.min(1, dt * 0.8);
+    scene.fog.color.lerp(_fogT.set(G.stormOn ? FOG_STORM : FOG_DAY), Math.min(1, dt)); scene.background.copy(scene.fog.color);
+    if (composer && settings.post !== false) composer.render(dt); else renderer.render(scene, camera);
     // 2D-lag: skadetall
     octx.clearRect(0, 0, innerWidth, innerHeight);
     octx.textAlign = 'center'; octx.lineJoin = 'round';
