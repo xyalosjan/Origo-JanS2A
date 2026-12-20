@@ -1,5 +1,5 @@
 export const In={keys:{},pressed:{},mx:0,my:0,mdown:false,stick:{x:0,y:0},touch:false,clicked:false};
-const map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'q',KeyE:'e',KeyR:'r',KeyF:'f',KeyU:'u',Escape:'pause',Tab:'pause',Digit1:'c1',Digit2:'c2',Digit3:'c3',Digit4:'c4',KeyX:'reroll',KeyC:'skip',KeyB:'ban'};
+const map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'q',KeyE:'e',KeyR:'r',KeyF:'f',KeyU:'u',Escape:'pause',Tab:'sheet',KeyI:'sheet',Digit1:'c1',Digit2:'c2',Digit3:'c3',Digit4:'c4',KeyX:'reroll',KeyC:'skip',KeyB:'ban'};
 export function initInput(){
   addEventListener('keydown',e=>{const k=map[e.code];if(!k)return;if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(!In.keys[k])In.pressed[k]=true;In.keys[k]=true;});
   addEventListener('keyup',e=>{const k=map[e.code];if(k)In.keys[k]=false;});

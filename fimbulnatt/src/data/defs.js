@@ -127,6 +127,40 @@ export const ITEMS = {
   odinsoye: { name: 'Odins øye', rar: 3, desc: '+15 % krittsjanse. Kritiske treff gjør 3x skade i stedet for 2x', uniq: true, mod: (n, m) => { m.crit += 0.15; m.critMul += 1; } },
   yggdrasilsfro: { name: 'Yggdrasils frø', rar: 3, desc: '+25 % maks liv, +1 liv per sekund og gjenreis deg én gang', uniq: true, mod: (n, m) => { m.hp += 0.25; m.regen += 1; m.revive += 1; } },
   ragnarokhorn: { name: 'Ragnarok-horn', rar: 3, desc: 'Hvert 25. drap lager en eksplosjon rundt deg som svir fiender', uniq: true },
+  // ---- vanlige: statiske tillegg (inspirert av Brotato, Vampire Survivors og Megabonk) ----
+  slipestein: { name: 'Slipestein', rar: 0, desc: '+10 % angrepsfart', mod: (n, m) => { m.as += 0.10 * n; } },
+  jotunblod: { name: 'Jotunblod', rar: 0, desc: '+12 % størrelse på våpen og ferdigheter', mod: (n, m) => { m.area += 0.12 * n; } },
+  nornetrad: { name: 'Nornetråd', rar: 0, desc: '+15 % varighet på brann, blødning, frost og bonuser', mod: (n, m) => { m.dur += 0.15 * n; } },
+  skuddrune: { name: 'Skuddrune', rar: 0, desc: '+15 % prosjektilfart', mod: (n, m) => { m.pspd += 0.15 * n; } },
+  kunnskapstavle: { name: 'Kunnskapstavle', rar: 0, desc: '-10 % nedkjøling på ferdigheter', mod: (n, m) => { m.skillCd += 0.10 * n; } },
+  kloversten: { name: 'Kløversten', rar: 0, desc: '+10 % flaks (bedre kistegaver, flere drops)', mod: (n, m) => { m.luck += 0.10 * n; } },
+  trollneve: { name: 'Trollneve', rar: 0, desc: '+30 % tilbakeslag', mod: (n, m) => { m.kb += 0.30 * n; } },
+  reinskinn: { name: 'Reinskinn', rar: 0, desc: '-6 % skade du tar', mod: (n, m) => { m.dr += 0.06 * n; } },
+  jaktkrok: { name: 'Jaktkrok', rar: 0, desc: '+20 % skade mot fiender med over 90 % liv', mod: (n, m) => { m.hiHp += 0.20 * n; } },
+  bjorneklo: { name: 'Bjørneklo', rar: 0, desc: '+15 % skade mot fiender nærmere enn 5 meter', mod: (n, m) => { m.close += 0.15 * n; } },
+  rustetnokkel: { name: 'Rustet nøkkel', rar: 0, desc: '-12 % pris på kister og altere', mod: (n, m) => { m.chestDisc += 0.12 * n; } },
+  torneskjold: { name: 'Torneskjold', rar: 0, desc: 'Når du blir truffet, tar fiender rundt deg skade', mod: (n, m) => { m.thorns += n; } },
+  // ---- sjeldne ----
+  blodsug: { name: 'Blodsug', rar: 1, desc: 'Du leger 3 % av skaden du gjør (maks 6 % av livet per sekund)', mod: (n, m) => { m.ls += 0.03 * n; } },
+  surtsflaske: { name: 'Surts flaske', rar: 1, desc: '30 % sjanse for at drepte fiender sprer brann til de rundt' },
+  flakniv: { name: 'Flåkniv', rar: 1, desc: 'Treff har 12 % sjanse til å gi blødning' },
+  lynskaft: { name: 'Lynskaft', rar: 1, desc: 'Treff har 12 % sjanse til å kaste lyn til 3 nærliggende fiender' },
+  valhallkalk: { name: 'Valhallkalk', rar: 1, desc: '+1 maks liv for hvert 4. drap (opptil +100)' },
+  soppring: { name: 'Soppring', rar: 1, desc: 'Leger 2 % av livet per sekund når du står stille' },
+  ulveinstinkt: { name: 'Ulveinstinkt', rar: 1, desc: 'Kritiske treff gir +7 % angrepsfart i 3 sekunder (opptil 5 lag)' },
+  berserkerpels: { name: 'Berserkerpels', rar: 1, desc: '+30 % skade når du har under halvparten av livet', mod: (n, m) => { m.low += 0.30 * n; } },
+  runekast: { name: 'Runekast', rar: 1, desc: '+2 bytter og +1 forbud ved nivåvalg', on: G => { G.rerolls += 2; G.banish += 1; } },
+  skarpspiss: { name: 'Skarpspiss', rar: 1, desc: 'Prosjektiler går gjennom +1 fiende og flyr 10 % raskere', mod: (n, m) => { m.pierce += n; m.pspd += 0.10 * n; } },
+  // ---- episke ----
+  megingjord: { name: 'Megingjord', rar: 2, desc: 'Tors belte: +30 % skade og +15 % størrelse', mod: (n, m) => { m.dmg += 0.30 * n; m.area += 0.15 * n; } },
+  huginmunin: { name: 'Hugin og Munin', rar: 2, desc: 'Odins ravner: prosjektiler går gjennom +2 fiender og flyr 25 % raskere', mod: (n, m) => { m.pierce += 2 * n; m.pspd += 0.25 * n; } },
+  sleipnirshov: { name: 'Sleipnirs hov', rar: 2, desc: '+25 % fart og dash lader 30 % raskere', mod: (n, m) => { m.speed += 0.25 * n; m.dashCd += 0.30 * n; } },
+  bragisharpe: { name: 'Bragis harpe', rar: 2, desc: '+50 % skade på ferdigheter og -20 % nedkjøling', mod: (n, m) => { m.skillDmg += 0.50 * n; m.skillCd += 0.20 * n; } },
+  spinnerokk: { name: 'Nornenes spinnerokk', rar: 2, desc: '+25 % flaks og +1 bytte', mod: (n, m) => { m.luck += 0.25 * n; }, on: G => { G.rerolls += 1; } },
+  helskalle: { name: 'Hels skalle', rar: 2, desc: 'Forbannet: fiender får +20 % liv, +12 % fart og kommer 20 % oftere, men gir +20 % sølv og +16 % erfaring', mod: (n, m) => { m.curse += 0.20 * n; } },
+  // ---- legendariske ----
+  mimirsbronn: { name: 'Mimirs brønn', rar: 3, desc: 'Visdom: +30 % erfaring, +20 % flaks og et nivå med en gang', uniq: true, mod: (n, m) => { m.xp += 0.30; m.luck += 0.20; }, on: G => { G.pendingLevels++; } },
+  gjallarhorn: { name: 'Gjallarhorn', rar: 3, desc: 'Heimdalls horn: +35 % angrepsfart og +35 % størrelse', uniq: true, mod: (n, m) => { m.as += 0.35; m.area += 0.35; } },
 };
 // kistetyper: sannsynlighet for [vanlig, sjelden, episk, legendarisk]
 export const CHEST_TIERS = [

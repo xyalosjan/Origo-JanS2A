@@ -3,6 +3,8 @@ import { HEROES, WEAPONS, PASSIVES, SMIA, SAGAS, ENEMIES, BOSS, CHIEF, ITEMS, RA
 import { icon, SKILL_ICON } from './icons.js';
 import { fmtTime, fmt } from '../core/util.js';
 import { wstats, shrineCost, chestCost } from '../game/sim.js';
+import { breakdown, itemEffect, weaponInfo } from '../game/stats.js';
+import { sfx } from '../core/audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,7 +26,8 @@ export function createUI(root, H) {
     <div id="touch" class="hide"><div id="stickbase"><div id="stickknob"></div></div>
       <div class="tcol"><button class="tbtn" data-k="dash">Dash</button><button class="tbtn" data-k="jump">Hopp</button></div>
       <div class="tcol2"><button class="tbtn" data-k="q">Q</button><button class="tbtn" data-k="e">E</button><button class="tbtn" data-k="r">R</button></div>
-      <button class="tbtn" id="tpause" data-k="pause">II</button></div>
+      <button class="tbtn" id="tpause" data-k="pause">II</button><button class="tbtn" id="tsheet" data-k="sheet">i</button></div>
+    <button id="bsheet" title="Karakterark (Tab eller I)">Karakterark <u>Tab</u></button>
   </div>
   <div id="screen" class="hide"></div>`;
   const hud = $('#hud'), screen = $('#screen');
@@ -123,13 +126,88 @@ export function createUI(root, H) {
     const d = PASSIVES[c.id], l = G.passives[c.id] || 0;
     return { t: d.name, s: d.desc, tag: l ? `Nivå ${l} &rarr; ${l + 1}` : 'Ny egenskap', col: '#9ec1ff', icon: icon(c.id, '#9ec1ff', 34) };
   };
+  // ---------- kasseåpning (rulett) ----------
+  let cs = null; // aktiv kasseåpning
+  R.caseReady = () => !cs || cs.ready;
+  R.caseSkip = () => { if (cs && !cs.ready) cs.reels.forEach(r => finishReel(r, true)); };
+  const TW = () => (window.innerWidth <= 700 ? 78 : 100);
+  function finishReel(r, instant) {
+    if (r.done) return; r.done = true;
+    if (instant) { r.strip.style.transition = 'none'; r.strip.style.transform = `translateX(${-r.target}px)`; }
+    r.el.classList.add('landed'); r.tiles[r.at].classList.add('win');
+    const rar = ITEMS[r.id].rar; sfx(rar >= 2 ? 'level' : 'chest');
+    if (rar >= 3) { screen.classList.add('flash'); setTimeout(() => screen.classList.remove('flash'), 900); }
+    if (cs && cs.reels.every(x => x.done)) {
+      cs.ready = true;
+      screen.querySelectorAll('.cres .btn').forEach(b => b.disabled = false);
+      if (cs.reels.length === 1) { const id = cs.id; setTimeout(() => { if (cs && cs.id === id && screen.isConnected && !cs.picked) { cs.picked = 1; H.pick(0); } }, 3200); }
+    }
+  }
+  function runCase(G) {
+    const id = Math.random(); cs = { id, ready: false, reels: [], picked: 0 };
+    const w = TW();
+    screen.querySelectorAll('.case').forEach((el, i) => {
+      const c = G.cards[i], strip = el.querySelector('.strip'), reel = el.querySelector('.reel');
+      const tiles = [...strip.children], rw = reel.clientWidth;
+      const target = (c.at + c.off) * w - rw / 2, dur = 5200 + i * 700;
+      const r = { el, strip, tiles, at: c.at, id: c.id, target, done: false, dur, t0: 0, lastTick: -1 };
+      cs.reels.push(r);
+      reel.onclick = () => R.caseSkip();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        r.t0 = performance.now();
+        strip.style.transition = `transform ${dur}ms cubic-bezier(.16,.52,.12,1)`; strip.style.transform = `translateX(${-target}px)`;
+      }));
+    });
+    const tick = () => {
+      if (!cs || cs.id !== id || !screen.isConnected) return;
+      const now = performance.now(); let any = false;
+      for (const r of cs.reels) {
+        if (r.done || !r.t0) { if (!r.done) any = true; continue; }
+        const m = new DOMMatrix(getComputedStyle(r.strip).transform), x = -m.m41, tileIdx = Math.floor((x + r.strip.parentNode.clientWidth / 2) / w);
+        if (tileIdx !== r.lastTick) { r.lastTick = tileIdx; if (r === cs.reels[0] || true) sfx('tick'); }
+        if (now - r.t0 >= r.dur + 80) finishReel(r, false); else any = true;
+      }
+      if (any) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
   R.cards = G => {
+    if (G.cardMode === 'item') {
+      const pick = G.cards.length, w = TW();
+      const html = G.cards.map((c, i) => {
+        const d = ITEMS[c.id], r = RARITY[d.rar], n = G.items[c.id] || 0;
+        const tiles = c.strip.map(id => { const q = ITEMS[id], rr = RARITY[q.rar]; return `<div class="tile r${q.rar}" style="--c:${rr.col};width:${w}px">${icon(id, rr.col, 38)}<span>${q.name}</span></div>`; }).join('');
+        return `<div class="case r${d.rar}" style="--c:${r.col}"><div class="reel"><div class="strip">${tiles}</div><div class="cmark"></div></div>
+          <div class="cres"><div class="cic">${icon(c.id, r.col, 46)}</div><div class="ctx"><div class="crar">${r.name} gave</div><div class="cnm">${d.name}${n ? ` <small>(du har ${n})</small>` : ''}</div><div class="cds">${d.desc}</div></div>
+          <button class="btn ${pick > 1 ? '' : 'big'}" data-i="${i}" disabled>${pick > 1 ? 'Velg (' + (i + 1) + ')' : 'Ta imot (1)'}</button></div></div>`;
+      }).join('');
+      R.showScreen(`<div class="panel lv itemmode casepanel"><h2>${G.cardTitle}</h2><div class="small">Klikk på rullen for å hoppe over animasjonen</div><div class="cases ${pick > 1 ? 'm3' : ''}">${html}</div></div>`);
+      screen.querySelectorAll('.cres .btn').forEach(b => b.onclick = () => { if (cs) cs.picked = 1; H.pick(+b.dataset.i); });
+      runCase(G);
+      return;
+    }
+    cs = null;
     const html = G.cards.map((c, i) => { const x = cardInfo(c, G); return `<button class="card r${x.rar ?? ''} ${x.evo ? 'evo' : ''} ${G.banMode ? 'banmode' : ''}" data-i="${i}" style="--c:${x.col}">
       <div class="ctag">${x.tag}</div><div class="cicon">${x.icon || ''}</div><div class="ctitle">${x.t}</div><div class="cdesc">${x.s}</div><div class="ckey">${i + 1}</div></button>`; }).join('');
-    R.showScreen(`<div class="panel lv ${G.cardMode ? 'itemmode' : ''}"><h2>${G.cardMode ? G.cardTitle : 'Nivå ' + G.level}</h2><div class="small">${G.banMode ? 'Velg et kort å forby' : 'Velg ett kort'}</div><div class="cards">${html}</div>
-      ${G.cardMode ? '' : `<div class="row"><button class="btn" id="bRe" ${G.rerolls ? '' : 'disabled'}>Bytt (X) &times;${G.rerolls}</button><button class="btn" id="bBan" ${G.banish ? '' : 'disabled'}>Forby (B) &times;${G.banish}</button><button class="btn" id="bSkip">Hopp over (C)</button></div>`}</div>`);
+    R.showScreen(`<div class="panel lv"><h2>Nivå ${G.level}</h2><div class="small">${G.banMode ? 'Velg et kort å forby' : 'Velg ett kort'}</div><div class="cards">${html}</div>
+      <div class="row"><button class="btn" id="bRe" ${G.rerolls ? '' : 'disabled'}>Bytt (X) &times;${G.rerolls}</button><button class="btn" id="bBan" ${G.banish ? '' : 'disabled'}>Forby (B) &times;${G.banish}</button><button class="btn" id="bSkip">Hopp over (C)</button></div></div>`);
     screen.querySelectorAll('.card').forEach(b => b.onclick = () => H.pick(+b.dataset.i));
-    if (!G.cardMode) { $('#bRe').onclick = () => H.reroll(); $('#bBan').onclick = () => H.ban(); $('#bSkip').onclick = () => H.skip(); }
+    $('#bRe').onclick = () => H.reroll(); $('#bBan').onclick = () => H.ban(); $('#bSkip').onclick = () => H.skip();
+  };
+
+  // ---------- karakterark ----------
+  R.sheet = G => {
+    const B = breakdown(G), act = B.filter(b => b.active), off = B.filter(b => !b.active);
+    const row = b => `<details class="st"><summary><span>${b.name}</span><b>${b.value}</b></summary><div class="sd">${b.desc}</div>${b.parts.map(p => `<div class="sp"><span>${p.src}</span><i>${p.text}</i></div>`).join('') || '<div class="sp"><span>Ingen kilder ennå</span></div>'}</details>`;
+    const ws = G.weapons.map(w => { const d = WEAPONS[w.id], i = weaponInfo(G, w); return `<div class="sw"><span class="swi">${icon(w.id, d.col, 26)}</span><div><b>${w.evo ? d.evo.name : d.name}</b> <small>nivå ${w.lvl}${w.evo ? ' (utviklet)' : ''}</small><div class="small">${w.evo ? d.evo.desc : d.desc}</div><div class="sv">Skade ${i.dmg} &middot; ${i.count} treff &middot; ${(1 / i.cd).toFixed(2).replace('.', ',')} angrep/s &middot; rekkevidde ${i.range.toFixed ? i.range.toFixed(1).replace('.', ',') : i.range}${i.pierce ? ' &middot; gjennomb. ' + i.pierce : ''}</div></div></div>`; }).join('');
+    const ps = Object.entries(G.passives).map(([k, l]) => `<div class="sw"><span class="swi">${icon(k, '#9ec1ff', 26)}</span><div><b>${PASSIVES[k].name}</b> <small>nivå ${l}</small><div class="small">${PASSIVES[k].desc}</div></div></div>`).join('') || '<div class="small">Ingen ennå</div>';
+    const its = Object.entries(G.items).sort((a, b) => ITEMS[b[0]].rar - ITEMS[a[0]].rar).map(([k, n]) => { const d = ITEMS[k], r = RARITY[d.rar], ef = itemEffect(G, k); return `<div class="sw it r${d.rar}" style="--c:${r.col}"><span class="swi">${icon(k, r.col, 28)}</span><div><b style="color:${r.col}">${d.name}${n > 1 ? ' x' + n : ''}</b> <small>${r.name}</small><div class="small">${d.desc}</div>${ef.length ? `<div class="sv">${ef.join(' &middot; ')}</div>` : ''}</div></div>`; }).join('') || '<div class="small">Ingen gjenstander ennå. Åpne kister og bruk altere.</div>';
+    const h = G.hero;
+    R.showScreen(`<div class="panel sheet"><h2>Karakterark</h2><div class="small">${h.name} &middot; nivå ${G.level} &middot; ${G.kills} drepte &middot; ${G.silver} sølv. Trykk på en egenskap for å se hvor den kommer fra.</div>
+      <div class="sgrid"><div class="scol"><h3>Egenskaper</h3>${act.map(row).join('')}${off.length ? `<details class="st off"><summary><span>Uten bonus (${off.length})</span></summary>${off.map(b => `<div class="sp"><span>${b.name}</span><i>${b.value}</i></div><div class="small">${b.desc}</div>`).join('')}</details>` : ''}</div>
+      <div class="scol"><h3>Våpen</h3>${ws}<h3>Egenskaper (kort)</h3>${ps}<h3>Gjenstander (${Object.values(G.items).reduce((a, b) => a + b, 0)})</h3>${its}</div></div>
+      <div class="row"><button class="btn big" id="bRes">Fortsett (Tab)</button><button class="btn" id="bBack">Pause</button></div></div>`);
+    $('#bRes').onclick = () => H.resume(); $('#bBack').onclick = () => H.pauseMenu();
   };
 
   R.pause = G => {
@@ -137,8 +215,8 @@ export function createUI(root, H) {
     const ps = Object.entries(G.passives).map(([k, l]) => `<div>${PASSIVES[k].name} ${l}</div>`).join('') || '<div class="small">Ingen ennå</div>';
     const its = Object.entries(G.items).map(([k, n]) => `<div class="pit" style="color:${RARITY[ITEMS[k].rar].col}">${icon(k, RARITY[ITEMS[k].rar].col, 20)}<b>${ITEMS[k].name}${n > 1 ? ' x' + n : ''}</b><span>${ITEMS[k].desc}</span></div>`).join('') || '<div class="small">Ingen gjenstander ennå. Åpne kister og bruk altere.</div>';
     R.showScreen(`<div class="panel"><h2>Pause</h2><div class="two"><div><h3>Våpen</h3>${ws}</div><div><h3>Egenskaper</h3>${ps}</div></div><h3>Gjenstander</h3><div class="pitems">${its}</div>
-      <div class="row"><button class="btn big" id="bRes">Fortsett</button><button class="btn" id="bSet">Innstillinger</button><button class="btn warn" id="bQuit">Gi opp runden</button></div></div>`);
-    $('#bRes').onclick = () => H.resume(); $('#bQuit').onclick = () => H.quit(); $('#bSet').onclick = () => H.settings(true);
+      <div class="row"><button class="btn big" id="bRes">Fortsett</button><button class="btn" id="bSheet">Karakterark</button><button class="btn" id="bSet">Innstillinger</button><button class="btn warn" id="bQuit">Gi opp runden</button></div></div>`);
+    $('#bRes').onclick = () => H.resume(); $('#bSheet').onclick = () => H.sheet(); $('#bQuit').onclick = () => H.quit(); $('#bSet').onclick = () => H.settings(true);
   };
 
   R.end = (G, gained, newBest) => {

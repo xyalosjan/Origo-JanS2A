@@ -1372,3 +1372,11 @@ Det som ikke kan krysses av, skal stå i sluttrapporten med årsak.
 - Effekter: `src/render/vfx.js` (additive sprites, partikler, sveipende sverdbuer, lynnedslag, snø). Ikoner: `src/ui/icons.js`.
 - Modeller: `tools/blender/fn_props.py` bygger `chest.glb` og `altar.glb`; de må stå i `assets/manifest.json`.
 - Kamera: nærmere (avstand 15,5 på desktop) og trær mellom kamera og helt toner ut med dithering.
+
+## 27. Egenskapsgjenstander, kasseåpning og karakterark
+
+Gjenstandspoolen har 55 gjenstander. 30 av dem er nye og dekker de samme statistikktypene som Vampire Survivors, Brotato, Megabonk og Risk of Rain 2 bruker: angrepsfart, størrelse (areal på våpen og ferdigheter), prosjektilfart, varighet, gjennomboring, ferdighetsfart og ferdighetsskade, flaks, tilbakeslag, skadereduksjon, torner, livsstjeling, nærskade, skade mot friske fiender, skade ved lavt liv, kistrabatt, forbannelse og erfaring. I tillegg kommer effektgjenstander: Surtsflaske (brann sprer seg), Flakniv (blødning), Lynskaft (kjedelyn), Valhallkalk (permanent liv fra drap), Soppring (regenerering når du står stille), Ulveinstinkt (angrepsfart per kritisk treff), Runekast (bytt og forby), Mimirs brønn (ekstra nivå) og Hels skalle (forbannelse).
+
+Kasseåpning: hver kiste og lykkealter åpner en rulett med 46 gjenstander der vinneren er trukket på forhånd av simuleringen (deterministisk fra frø). Trekiste og jernkiste gir én gave, gullkiste tre ruller der spilleren velger én. Rullen går i 5,2 sekunder (+0,7 sekunder per ekstra rull), tikker for hver flis den passerer, og klikk på rullen hopper over animasjonen. Sjeldenhet vises med farge: vanlig, sjelden, episk, legendarisk. Valg er låst til alle ruller har landet.
+
+Karakterark (Tab eller I, knapp i HUD, knapp i pausemenyen): viser alle egenskaper med verdi, og ved klikk hvor hver bit kommer fra (grunnverdi, smie, egenskaper, gjenstander, aktiv ferdighet). Ved siden av ligger våpen med faktisk skade og rekkevidde, egenskaper og alle gjenstander med beskrivelse og regnet effekt. Logikken ligger i `src/game/stats.js`.

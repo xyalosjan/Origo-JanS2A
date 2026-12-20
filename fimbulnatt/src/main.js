@@ -1,7 +1,7 @@
 import { initInput, In, consume, clearPressed } from './core/input.js';
 import { initAudio, setVol, sfx } from './core/audio.js';
 import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.js';
-import { newRun, step, pickCard, rerollCards, skipCards, toggleBan, DT, newRunSeed } from './game/sim.js';
+import { newRun, step, pickCard, rerollCards, skipCards, toggleBan, DT, newRunSeed, recalc, grantItem, startCase } from './game/sim.js';
 import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
 import { SMIA } from './data/defs.js';
@@ -36,10 +36,12 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     setSetting(k, v) { meta.settings[k] = v; if (k === 'vol') setVol(v); saveMeta(); },
     reset() { Object.assign(meta, defaultMeta()); saveMeta(); H._from = null; H.toTitle(); },
     buy(id) { const d = SMIA[id], l = meta.smia[id] || 0, c = d.cost(l); if (l < d.max && meta.dust >= c) { meta.dust -= c; meta.smia[id] = l + 1; saveMeta(); sfx('chest'); ui.smia(meta); } },
-    pick(i) { if (pickCard(G, i)) { sfx('ui'); afterCards(); } },
+    pick(i) { if (!ui.caseReady()) { ui.caseSkip(); return; } if (pickCard(G, i)) { sfx('ui'); afterCards(); } },
     reroll() { if (rerollCards(G)) { sfx('ui'); ui.cards(G); } },
     skip() { if (skipCards(G)) afterCards(); },
     ban() { if (toggleBan(G)) ui.cards(G); },
+    sheet() { mode = 'pause'; ui.sheet(G); },
+    pauseMenu() { ui.pause(G); },
     resume() { mode = 'play'; ui.hideScreen(); last = performance.now(); },
     quit() { G.state = 'lose'; G.result = { win: false, time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: Math.floor(G.kills / 8 + G.t / 60 * 6 + G.silver / 4) }; finish(); },
     again() { startRun(selHero); },
@@ -98,6 +100,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     let dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (mode === 'play' || mode === 'levelup') {
       if (consume('pause') && mode === 'play') { mode = 'pause'; ui.pause(G); }
+      else if (mode === 'play' && consume('sheet')) { mode = 'pause'; ui.sheet(G); }
       else if (mode === 'levelup') {
         for (let i = 0; i < 4; i++) if (consume('c' + (i + 1))) H.pick(i);
         if (consume('reroll')) H.reroll(); if (consume('skip')) H.skip(); if (consume('ban')) H.ban();
@@ -121,7 +124,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (ended === 'wait' && now > endAt) { ended = false; finish(); }
       if (In.touch) { const sx = In.stick.x * 30, sy = In.stick.y * 30; knob.style.transform = `translate(${sx}px,${sy}px)`; }
     } else if (mode === 'pause') {
-      if (consume('pause')) H.resume(); view.render(G, 0, meta.settings); G.ev.length = 0;
+      if (consume('pause') || consume('sheet')) H.resume(); view.render(G, 0, meta.settings); G.ev.length = 0;
     } else if (mode === 'end') {
       view.render(G, dt * 0.3, meta.settings); G.ev.length = 0;
     } else { // tittel: rolig bakgrunn
@@ -132,7 +135,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   // testkroker (brukes av automatiske tester og kan ignoreres av spillere)
   window.__FN = {
-    G: null, mode: () => mode, meta, view,
+    G: null, mode: () => mode, meta, view, recalc, grantItem, startCase,
     step(n) { for (let i = 0; i < n; i++) { step(G, { mx: 0, mz: 0 }, DT); if (G.state === 'levelup') { pickCard(G, 0); } G.ev.length = 0; } },
     start: hero => { initAudio(0); startRun(hero || 'asa'); },
     bot(n) { // enkel bot for hurtigtesting av spillet
