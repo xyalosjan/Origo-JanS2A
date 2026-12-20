@@ -24,9 +24,9 @@ export function H(x, z) {
   const f0 = sstep(5, 20, r); // flatt startområde
   let h = 0;
   switch (T.style) {
-    case 'hills': h = (n(x, z, 0.028 * F) - 0.5) * 2 * A + (n(x, z, 0.1 * F, 7) - 0.5) * A * 0.3; break;
+    case 'hills': h = (n(x, z, 0.028 * F) - 0.5) * 2 * A + (n(x, z, 0.1 * F, 7) - 0.5) * A * 0.3 + (sstep(0.47, 0.55, n(x, z, 0.013 * F, 23)) - 0.5) * 2.8; break; // + sprukne avsatser (Titanic-lavland)
     case 'plateaus': { // mesas med bratte kanter, rampe-pass innimellom
-      const v = n(x, z, 0.02 * F), w = n(x, z, 0.05 * F, 3);
+      const v = 0.5 + (n(x, z, 0.02 * F) * 0.55 + n(x, z, 0.041 * F, 11) * 0.3 + n(x, z, 0.09 * F, 17) * 0.15 - 0.5) * 2.1, w = n(x, z, 0.05 * F, 3);
       h = (sstep(0.46, 0.52, v) * 0.55 + sstep(0.58, 0.64, v) * 0.45) * A + (w - 0.5) * 0.5;
       break;
     }

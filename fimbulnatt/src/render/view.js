@@ -142,7 +142,8 @@ const _pose = { y: 0, rx: 0, rz: 0, sy: 1, sxz: 1 };
 
 export function createView(canvas, models) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  let dprCap = 1.5; const dprNow = () => Math.min(devicePixelRatio || 1, dprCap);
+  renderer.setPixelRatio(dprNow());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -153,7 +154,7 @@ export function createView(canvas, models) {
   // lys: sol som nøkkel, himmelfarge som fyll og kjølig kantlys (settes per bane)
   const hemi = new THREE.HemisphereLight(0xbcd8f4, 0x6d7a45, 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d0, 3.4); const sunOff = new THREE.Vector3(-24, 28, 14); sun.position.copy(sunOff); scene.add(sun); scene.add(sun.target);
-  { const small = Math.min(innerWidth, innerHeight) < 600; sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 3072, small ? 1024 : 3072); const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 130; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 3; }
+  { const small = Math.min(innerWidth, innerHeight) < 600; sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 130; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 3; }
   const rimL = new THREE.DirectionalLight(0x9cc8ff, 0.7); rimL.position.set(22, 9, -18); scene.add(rimL); scene.add(rimL.target);
 
   // etterbehandling: bloom, tonemapping, fargegradering + vignett
@@ -161,10 +162,10 @@ export function createView(canvas, models) {
   function initComposer() {
     try {
       const w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
-      const rt = new THREE.WebGLRenderTarget(w * dpr, h * dpr, { type: THREE.HalfFloatType, samples: 4 });
+      const rt = new THREE.WebGLRenderTarget(w * dpr, h * dpr, { type: THREE.HalfFloatType, samples: 2 });
       composer = new EffectComposer(renderer, rt); composer.setPixelRatio(dpr); composer.setSize(w, h);
       composer.addPass(new RenderPass(scene, camera)); safePass = new ShaderPass(SAFE); safePass.uniforms.uPx.value.set(1 / (w * dpr), 1 / (h * dpr)); composer.addPass(safePass);
-      bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.55, 0.92); composer.addPass(bloom);
+      bloom = new UnrealBloomPass(new THREE.Vector2(w >> 1, h >> 1), 0.32, 0.55, 0.92); composer.addPass(bloom);
       composer.addPass(new OutputPass());
       composer.addPass(new ShaderPass(GRADE));
     } catch (err) { console.warn('post av', err); composer = null; }
@@ -195,7 +196,7 @@ export function createView(canvas, models) {
   function buildTerrain(G) {
     if (terrain) { scene.remove(terrain); terrain.geometry.dispose(); terrain = null; }
     if (liquid) { scene.remove(liquid); liquid.geometry.dispose(); liquid = null; }
-    const st = G.stage, R = G.R, SIZE = (R + 70) * 2, SEG = R > 100 ? 200 : 150;
+    const st = G.stage, R = G.R, SIZE = (R + 70) * 2, SEG = R > 100 ? 170 : 130;
     const tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); tg.rotateX(-Math.PI / 2);
     const p = tg.attributes.position, n = p.count, cs = new Float32Array(n * 3), uv = tg.attributes.uv, REP = 6;
     const hs = new Float32Array(n); let lo = 1e9, hi = -1e9;
@@ -365,7 +366,22 @@ export function createView(canvas, models) {
     stars.visible = !!st.stars; vfx.setWeather(st.particles || 'none');
     stoneU.uTop.value.set(st.ground[1]);
     const stoneC = new THREE.Color(st.ground[2]).lerp(new THREE.Color(0x8a8a86), 0.55);
-    const add = m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); worldMeshes.push(m); return m; };
+    const CELL = 48;
+    // del store instansgrupper i ruter, slik at kamera- og skyggebeskjæring kan hoppe over det som ikke er i nærheten
+    const add = m => {
+      if (m.isInstancedMesh && m.count > 6) {
+        const a = m.instanceMatrix.array, ca = m.instanceColor ? m.instanceColor.array : null, cells = new Map();
+        for (let i = 0; i < m.count; i++) { const k = Math.floor(a[i * 16 + 12] / CELL) + ',' + Math.floor(a[i * 16 + 14] / CELL); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i); }
+        for (const l of cells.values()) {
+          const c = new THREE.InstancedMesh(m.geometry, m.material, l.length);
+          l.forEach((src, j) => { c.instanceMatrix.array.set(a.subarray(src * 16, src * 16 + 16), j * 16); if (ca) { if (!c.instanceColor) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(l.length * 3), 3); c.instanceColor.array.set(ca.subarray(src * 3, src * 3 + 3), j * 3); } });
+          c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true;
+          c.castShadow = true; c.receiveShadow = true; c.computeBoundingSphere(); scene.add(c); worldMeshes.push(c);
+        }
+        m.dispose(); return m;
+      }
+      m.castShadow = true; m.receiveShadow = true; scene.add(m); worldMeshes.push(m); return m;
+    };
     const rr = rngMake(G.seed + 7 + G.stageNo * 31);
     const tint = new THREE.Color(st.trees.tint);
     // trær
@@ -427,7 +443,34 @@ export function createView(canvas, models) {
       const rg = new THREE.Mesh(new THREE.RingGeometry(pd.r * 0.55, pd.r * 0.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9aeaff, toneMapped: false })); rg.position.y = 0.25;
       g.add(disc, rg); g.userData.pad = pd; scene.add(g); worldMeshes.push(g);
     }
+    // fjern horisont: store silhuetter i tåken rundt kartet (buer, spir, mesaer, krystaller) slik RoR2-banene har
+    {
+      const sty = (st.terrain && st.terrain.style) || 'hills', rs = rngMake(G.seed + 991 + G.stageNo * 13);
+      const kind = { hills: 'arch', plateaus: 'spire', terraces: 'mesa', dunes: 'arch', swamp: 'dome', canyon: 'mesa', crater: 'crystal', island: 'spire', arena: 'mesa' }[sty] || 'mesa';
+      const geo = skylineGeo(kind), N = kind === 'arch' ? 9 : 16, items = [];
+      for (let i = 0; i < N; i++) {
+        const a = (i + rs() * 0.7) / N * TAU, d = G.R + 12 + rs() * 14, x = Math.cos(a) * d, z = Math.sin(a) * d;
+        const big = 0.7 + rs() * 0.7, y = H(x, z) - 6;
+        const w = kind === 'arch' ? 70 * big : kind === 'spire' ? 20 * big : kind === 'crystal' ? 11 * big : kind === 'dome' ? 38 * big : 34 * big;
+        const hh = kind === 'arch' ? 48 * big : kind === 'spire' ? 150 * big : kind === 'crystal' ? 50 * big : kind === 'dome' ? 20 * big : 30 * big;
+        items.push({ x, y, z, a, w, hh });
+      }
+      const im = new THREE.InstancedMesh(geo, matMesa, items.length);
+      items.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, kind === 'arch' ? Math.PI / 2 - q.a : rs() * TAU, 0); dummy.scale.set(q.w, q.hh, kind === 'arch' ? q.w * 0.18 : q.w); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(0.8 + rs() * 0.3); im.setColorAt(i, col); });
+      add(im);
+    }
     buildTeleporter(G);
+  }
+  const _sk = {};
+  function skylineGeo(kind) {
+    if (_sk[kind]) return _sk[kind];
+    let g;
+    if (kind === 'arch') { const b = (x, y, w, h) => new THREE.BoxGeometry(w, h, 1).translate(x, y, 0); g = mergeGeometries([b(-0.42, 0.5, 0.2, 1.0), b(0.42, 0.5, 0.2, 1.0), b(0, 0.96, 1.04, 0.2), b(0, 1.02, 0.7, 0.12)].map(x => x.toNonIndexed())); g.translate(0, 0, 0); }
+    else if (kind === 'spire') g = new THREE.CylinderGeometry(0.32, 1, 1, 7, 1).translate(0, 0.5, 0);
+    else if (kind === 'crystal') g = new THREE.ConeGeometry(1, 1, 5, 1).translate(0, 0.5, 0);
+    else if (kind === 'dome') g = new THREE.SphereGeometry(1, 10, 5, 0, TAU, 0, Math.PI / 2);
+    else g = new THREE.CylinderGeometry(0.78, 1, 1, 8, 1).translate(0, 0.5, 0);
+    return (_sk[kind] = g);
   }
   function buildTeleporter(G) {
     if (tpGroup) { scene.remove(tpGroup); tpGroup = null; }
@@ -538,9 +581,17 @@ export function createView(canvas, models) {
   V.fwd = () => ({ x: -Math.sin(V.yaw), z: Math.cos(V.yaw) });
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
   V.menuFace = 2.4; V.menuOrbit = on => { V.menu = !!on; if (on) { V.yaw = 0.35; V.pitch = -0.1; } };
+  V.quality = 0; let pfN = 0, pfSum = 0;
+  // automatisk kvalitetsregulering: hvis snittet av bildetidene er for høyt, senkes oppløsning og så skygger
+  V.perf = ms => {
+    if (V.quality >= 2 || ms > 250) return; pfSum += ms; pfN++;
+    if (pfN < 100) return;
+    const avg = pfSum / pfN; pfN = 0; pfSum = 0;
+    if (avg > 27) { V.quality++; if (V.quality === 1) dprCap = 1; else { dprCap = 0.75; sun.castShadow = false; } renderer.setPixelRatio(dprNow()); V.resize(); }
+  };
   V.resize = () => {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); composer.setSize(w, h); if (safePass) safePass.uniforms.uPx.value.set(1 / (w * Math.min(devicePixelRatio || 1, 1.5)), 1 / (h * Math.min(devicePixelRatio || 1, 1.5))); } camera.aspect = w / h; camera.updateProjectionMatrix();
-    const dpr = Math.min(devicePixelRatio || 1, 1.5); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(dprNow()); composer.setSize(w, h); if (safePass) safePass.uniforms.uPx.value.set(1 / (w * dprNow()), 1 / (h * dprNow())); } camera.aspect = w / h; camera.updateProjectionMatrix();
+    const dpr = dprNow(); ov.width = w * dpr; ov.height = h * dpr; ov.style.width = w + 'px'; ov.style.height = h + 'px'; octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   V.resize();
   // tredjepersonskamera over høyre skulder; krymper når terreng eller vegger er i veien

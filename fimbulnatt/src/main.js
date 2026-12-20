@@ -125,7 +125,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     // skån maskinen: ingen tegning i skjult fane, og lavere bildefrekvens i menyer (fryser ikke strøm/video i andre faner)
     if (document.hidden) { last = now; return; }
     if (mode !== 'play' && mode !== 'levelup') { const gap = mode === 'pause' ? 66 : 33; if (now - lastMenuDraw < gap) return; lastMenuDraw = now; }
-    const dt = Math.min(0.1, (now - last) / 1000); last = now; if (mode !== 'play') lockHint.style.display = 'none';
+    const dt = Math.min(0.1, (now - last) / 1000); if (mode === 'play') view.perf((now - last)); last = now; if (mode !== 'play') lockHint.style.display = 'none';
     if (mode === 'play' || mode === 'levelup') {
       if (mode === 'play') {
         const m = meta(); lockHint.style.display = (!In.locked && !In.touch) ? 'block' : 'none';

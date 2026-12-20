@@ -29,7 +29,7 @@ export const STAGES = {
   // ---------- trinn 2 ----------
   aqueduct: S('aqueduct', 'Abandoned Aqueduct', 2, 'Du drømmer om sand under føttene.', 'Enorme skjeletter og tjærehull. Et akvedukt av tjære dominerer.', {
     sky: '#d79f62', fog: '#d8a36c', fogD: 0.0072, hemi: ['#ffe2b0', '#8a5a30', 1.15], sun: ['#ffc880', 3.5, [-22, 20, 16]],
-    ground: ['#b88a50', '#d6a666', '#ebc88c'], terrain: { style: 'dunes', amp: 4.5, water: -1.2, liq: 'tar', liqCol: '#1b1512' }, trees: { n: 14, tint: '#7a6a40', s: 1 }, rocks: 90, ruins: 16, arches: 7, mesas: 4, particles: 'dust' }),
+    ground: ['#b88a50', '#d6a666', '#ebc88c'], terrain: { style: 'dunes', amp: 7, water: -1.6, liq: 'tar', liqCol: '#1b1512' }, trees: { n: 14, tint: '#7a6a40', s: 1 }, rocks: 90, ruins: 16, arches: 7, mesas: 4, particles: 'dust' }),
   wetland: S('wetland', 'Wetland Aspect', 2, 'Du drømmer om vridde røtter.', 'Ruiner av stein og sumpete vannhull.', {
     sky: '#7a9a8a', fog: '#8aa890', fogD: 0.0085, hemi: ['#cfe8d8', '#4a5a3a', 1.05], sun: ['#e8f0c8', 2.8, [-18, 22, 16]],
     ground: ['#46603a', '#6f8248', '#a8a468'], terrain: { style: 'swamp', amp: 3, water: -0.5, liq: 'water', liqCol: '#4f7a5a' }, trees: { n: 140, tint: '#7a9a60', s: 1.3 }, rocks: 60, ruins: 28, arches: 2, mesas: 3, particles: 'spores' }),
