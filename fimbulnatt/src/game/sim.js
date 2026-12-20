@@ -1,5 +1,6 @@
 // Ren simulering: ingen DOM og ingen three.js. Kjører i nettleser og i Node (tests/sim.mjs).
 // Tredjepersons-skytter etter Risk of Rain 2: baner med teleporter, direktør, overlevende med fire ferdigheter, parkour.
+import { buildSkills } from '../data/alts.js';
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
 import { tickExtras, onHit, onKill, onHurt, onOpen, stageReset, pickModifier, useExtraShrine, useEquip, pickLunar } from './extras.js';
 import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS, MODIFIERS, claimSagas } from '../data/defs.js';
@@ -304,6 +305,9 @@ export const skipCards = () => false; export const rerollCards = () => false; ex
 export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0,
   pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0 });
 export function recalc(G, init) {
+  { const ns = buildSkills(G.hero, G.meta, G.items); if (!G.skills || G.skills.sig !== ns.sig) {
+    if (G.skills && !init) for (let i = 0; i < 4; i++) if (ns[i].evo && !(G.skills[i] && G.skills[i].evo)) ev(G, { k: 'banner', text: 'Evolusjon: ' + ns[i].n, sub: ns[i].evo + ' forsterker ferdigheten din' });
+    G.skills = ns; } }
   const m = modDefaults();
   const sm = G.meta.smia || {};
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
@@ -1149,7 +1153,7 @@ function movePlayer(G, inp, dt) {
 function landFx(G, fallV) {
   const p = G.p;
   if (p.slam) {
-    const sk = G.hero.skills[3]; p.slam = false; const extra = 1 + Math.min(1, Math.max(0, -fallV - 20) / 40);
+    const sk = (G.skills || G.hero.skills)[3]; p.slam = false; const extra = 1 + Math.min(1, Math.max(0, -fallV - 20) / 40);
     const R = (sk.r || 10) * G.mods.area, dm = G.bd * (sk.dmg || 20) * G.mods.dmg * (1 + G.mods.skillDmg) * extra * 0.5;
     qr(G, p.x, p.z, R, e => { if (!e.dead) damageEnemy(G, e, dm, { kb: 10, stun: 1.2, sx: p.x, sz: p.z }); });
     ev(G, { k: 'ring', x: p.x, y: p.y, z: p.z, r: R, col: '#ffd86a', life: 0.5 }); ev(G, { k: 'boom', x: p.x, y: p.y, z: p.z, r: R }); ev(G, { k: 'shake', v: 0.6 });
@@ -1205,7 +1209,7 @@ function payCooldown(G, slot, sk) {
   if (sk.stocks) { p.stk[slot]--; if (!(p.rch[slot] > 0)) p.rch[slot] = cdv; } else p.cd[slot] = cdv;
 }
 function updateSkills(G, inp, dt) {
-  const p = G.p, sks = G.hero.skills, M = G.mods;
+  const p = G.p, sks = G.skills || G.hero.skills, M = G.mods;
   for (let i = 0; i < 4; i++) {
     const slot = SLOTS[i], sk = sks[i];
     if (sk.stocks) {

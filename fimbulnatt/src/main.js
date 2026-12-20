@@ -300,6 +300,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       MP.players.forEach(p => { p.ready = false; });
       initAudio(meta().settings.vol); startRun(MP.players[0].hero, { seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
     },
+    setAlt(hero, slot, v) { const m = meta(); m.alts = m.alts || {}; (m.alts[hero] = m.alts[hero] || {})[slot] = v; saveMeta(); sfx('ui'); render(); },
     setMode(k) { const m = meta(); m.mode = k; saveMeta(); sfx('ui'); view.setHero(k === 'daily' ? dailyHero() : selHero); render(); },
     start() {
       const m = meta(), md = m.mode || 'std'; initAudio(m.settings.vol); sfx('ui');

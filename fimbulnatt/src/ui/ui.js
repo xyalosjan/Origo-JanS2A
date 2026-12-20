@@ -4,6 +4,7 @@ import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
 import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF, STAGES } from '../data/stages.js';
 import { dateKey, dailyHero, dailyLabel } from '../game/meta2.js';
 import '../data/quests.js';
+import { ALTS, ALT_UNLOCK, altOpen } from '../data/alts.js';
 import { icon, skillIcon } from './icons.js';
 import { fmtTime, fmt } from '../core/util.js';
 import { coeff } from '../game/sim.js';
@@ -101,7 +102,9 @@ export function createUI(root, H) {
     let card;
     if (!unlocked) card = `<div class="cs-lock">${LOCK}<p>${unlockText(sv.unlock)}</p></div>`;
     else if (csTab === 'ov') card = `<p class="cs-lore">${sv.lore}</p><div class="hstats"><span><b>${sv.hp}</b> liv</span><span><b>${sv.dmg}</b> skade</span><span><b>${sv.speed}</b> fart</span><span><b>${sv.jumps + 1}</b> hopp</span></div>`;
-    else card = sv.skills.map((k, i) => `<div class="cs-sk"><div class="cs-ski">${icon(skillIcon(k, i), '#e8edf2', 30)}</div><div><div class="cs-skn"><b>${k.n}</b><kbd>${SLOT_KEYS[i][1]}</kbd></div><div class="cs-skd">${k.d}</div></div></div>`).join('');
+    else card = sv.skills.map((b, i) => { const al = ALTS[sv.id] && ALTS[sv.id][i], on = al && altOpen(meta, sv.id, i), use = on && meta.alts && meta.alts[sv.id] && meta.alts[sv.id][i] === 1, k = use ? { ...b, n: al.n, d: al.d } : b, u = ALT_UNLOCK[i], have = ((meta.stats && meta.stats[u && u.stat] && meta.stats[u.stat][sv.id]) || 0);
+      const alt = !al ? '' : on ? `<button class="cs-alt" data-alt="${i}" data-v="${use ? 0 : 1}">${use ? 'Bytt tilbake til ' + b.n : 'Bytt til ' + al.n}</button>` : `<div class="cs-altl">Alternativ ferdighet (${al.n}): ${u.text} (${Math.min(have, u.n)}/${u.n})</div>`;
+      return `<div class="cs-sk"><div class="cs-ski">${icon(skillIcon(k, i), '#e8edf2', 30)}</div><div><div class="cs-skn"><b>${k.n}</b><kbd>${SLOT_KEYS[i][1]}</kbd></div><div class="cs-skd">${k.d}</div>${alt}</div></div>`; }).join('');
     const diffs = Object.entries(DIFFS).map(([id, d]) => `<button class="cs-ic ${meta.diff === id ? 'sel' : ''}" data-diff="${id}" data-t="${esc(d.name + ': ' + d.desc)}" aria-label="${d.name}">${icon(DIFF_ICON[id], '#e8edf2', 34)}</button>`).join('');
     const pacts = Object.entries(PACTS).map(([k, d]) => { const ok = pactOpen(meta, k); return `<button class="cs-ic ${ok && meta.pacts && meta.pacts[k] ? 'sel' : ''} ${ok ? '' : 'lock'}" data-pact="${k}" data-t="${esc(ok ? d.name + ': ' + d.desc + ' (+' + d.heat * 10 + ' % datakjerner)' : 'Låst: ' + PACT_REQ[k].desc)}" aria-label="${d.name}">${ok ? icon(PACT_ICON[k] || 'sverd', '#e8edf2', 30) : LOCK}</button>`; }).join('');
     const opt = st => `<option value="${st.id}" ${meta.pickStage === st.id ? 'selected' : ''}>${st.name}</option>`;
@@ -123,6 +126,7 @@ export function createUI(root, H) {
     screen.querySelectorAll('[data-hero]').forEach(b => b.onclick = () => H.selectHero(b.dataset.hero));
     screen.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { csTab = b.dataset.tab; H.refresh(); });
     screen.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => H.setDiff(b.dataset.diff));
+    screen.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => H.setAlt(sel, +b.dataset.alt, +b.dataset.v));
     screen.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => H.setMode(b.dataset.mode));
     screen.querySelectorAll('[data-pact]').forEach(b => b.onclick = () => { if (!b.classList.contains('lock')) H.togglePact(b.dataset.pact); });
     const tip = $('#csTip'); screen.querySelectorAll('[data-t]').forEach(b => { const f = () => { tip.textContent = b.dataset.t; }; b.onmouseenter = f; b.onfocus = f; });
@@ -364,7 +368,7 @@ export function createUI(root, H) {
   R.sheet = G => {
     const B = breakdown(G), act = B.filter(b => b.active), off = B.filter(b => !b.active);
     const row = b => `<details class="st"><summary><span>${b.name}</span><b>${b.value}</b></summary><div class="sd">${b.desc}</div>${b.parts.map(p => `<div class="sp"><span>${p.src}</span><i>${p.text}</i></div>`).join('') || '<div class="sp"><span>Ingen kilder ennå</span></div>'}</details>`;
-    const sks = G.hero.skills.map((k, i) => `<div class="sw"><span class="swi">${icon(skillIcon(k, i), '#e8edf2', 26)}</span><div><b>${k.n}</b> <small>${SLOT_NAMES[i]} (${SLOT_KEYS[i][1]})</small><div class="small">${k.d}</div></div></div>`).join('');
+    const sks = (G.skills || G.hero.skills).map((k, i) => `<div class="sw"><span class="swi">${icon(skillIcon(k, i), '#e8edf2', 26)}</span><div><b>${k.n}</b>${k.evo ? " <small style=\"color:#ffd86a\">evolusjon: " + k.evo + "</small>" : ""} <small>${SLOT_NAMES[i]} (${SLOT_KEYS[i][1]})</small><div class="small">${k.d}</div></div></div>`).join('');
     const its = Object.entries(G.items).sort((a, b) => ITEMS[b[0]].rar - ITEMS[a[0]].rar).map(([k, n]) => { const d = ITEMS[k], r = RARITY[d.rar], ef = itemEffect(G, k); return `<div class="sw it r${d.rar}" style="--c:${r.col}"><span class="swi">${icon(k, r.col, 28)}</span><div><b style="color:${r.col}">${d.name}</b> <small>x${n}</small><div class="small">${d.desc}</div>${ef ? `<div class="sv">${ef}</div>` : ''}</div></div>`; }).join('') || '<div class="small">Ingen gjenstander ennå. Åpne kister med E.</div>';
     const h = G.hero;
     R.showScreen(`<div class="panel sheet"><h2>Karakterark</h2><div class="small">${h.name} &middot; nivå ${G.level} &middot; ${G.kills} drepte &middot; ${G.silver} gull. Trykk på en egenskap for å se hvor den kommer fra.</div>
@@ -396,7 +400,7 @@ export function createUI(root, H) {
 
   // ---------- HUD ----------
   R.hudInit = G => {
-    const sk = G.hero.skills; maxCd = {};
+    const sk = G.skills || G.hero.skills; maxCd = {};
     $('#skills').innerHTML = sk.map((k, i) => `<div class="sk" data-k="${SLOT_KEYS[i][0]}"><u>${SLOT_KEYS[i][1]}</u><b>${icon(skillIcon(k, i), '#e8edf2', 30)}</b><em></em><i></i></div>`).join('')
     $('#skills').insertAdjacentHTML('beforeend', '<div class="sk eq" id="eqslot" data-k="q" style="display:none"><u>Q</u><b></b><em></em><i></i></div>'); eqId = null;
     skillEls = {}; document.querySelectorAll('#skills .sk').forEach(el => skillEls[el.dataset.k] = el); lastI = '';
@@ -459,7 +463,7 @@ export function createUI(root, H) {
     const pr = G.prompt, hb = $('#hint'); hb.classList.toggle('hide', !pr);
     if (pr) { const cost = pr.cost ? ` <span class="${pr.afford ? 'ok' : 'no'}">$${pr.cost}</span>` : ''; hb.innerHTML = pr.kind === 'revive' ? `<kbd>E</kbd> ${pr.label}<span class="prog"><i style="width:${Math.round((pr.prog || 0) * 100)}%"></i></span>` : `<kbd>E</kbd> ${pr.kind === 'tp' ? 'Aktiver teleporteren' : pr.label}${cost}`; }
     // ferdigheter
-    const sk = G.hero.skills;
+    const sk = G.skills || G.hero.skills;
     SLOT_KEYS.forEach(([k], i) => {
       const el = skillEls[k], s = sk[i]; let cur, max;
       if (s.stocks) { cur = p.stk[k] > 0 ? 0 : (p.rch[k] || 0); max = Math.max(maxCd[k] || 1, p.rch[k] || 0); maxCd[k] = max; el.querySelector('em').textContent = p.stk[k] > 0 ? p.stk[k] : ''; }
