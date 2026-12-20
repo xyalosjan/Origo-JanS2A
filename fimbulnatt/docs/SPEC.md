@@ -1380,3 +1380,10 @@ Gjenstandspoolen har 55 gjenstander. 30 av dem er nye og dekker de samme statist
 Kasseåpning: hver kiste og lykkealter åpner en rulett med 46 gjenstander der vinneren er trukket på forhånd av simuleringen (deterministisk fra frø). Trekiste og jernkiste gir én gave, gullkiste tre ruller der spilleren velger én. Rullen går i 5,2 sekunder (+0,7 sekunder per ekstra rull), tikker for hver flis den passerer, og klikk på rullen hopper over animasjonen. Sjeldenhet vises med farge: vanlig, sjelden, episk, legendarisk. Valg er låst til alle ruller har landet.
 
 Karakterark (Tab eller I, knapp i HUD, knapp i pausemenyen): viser alle egenskaper med verdi, og ved klikk hvor hver bit kommer fra (grunnverdi, smie, egenskaper, gjenstander, aktiv ferdighet). Ved siden av ligger våpen med faktisk skade og rekkevidde, egenskaper og alle gjenstander med beskrivelse og regnet effekt. Logikken ligger i `src/game/stats.js`.
+
+## 28. Grafikk v4: Risk of Rain 2-stil
+
+- Dagslys-palett (lys himmel, varm sol, mettet gress) i stedet for mørk natt.
+- Heltene er nå ferdig riggede Quaternius-figurer (CC0 / CC-BY, via Poly Pizza) med skjelettanimasjon: Idle, Run, Sword_Slash, Gun_Shoot, Roll, Death. Energisverd, sekskantskjold og energibue er bygget i kode og festet til håndleddsbeinene (WristR / WristL). Hjelperingen under helten vises gjennom fiender.
+- Fiendene er egne Blender-modeller (Bille, Irrlys, Lemurianer, Imp, Soppdyr, Steingolem, Steintitan) med malt AO i vertexfarger.
+- Kreditering: Quaternius, Sci Fi Character (CC-BY 3.0) og SWAT (CC0).

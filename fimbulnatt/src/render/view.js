@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -25,12 +26,13 @@ export function H(x, z) {
 }
 
 // ---------- modeller ----------
+const ANIMS = {};
 export async function loadModels(base, manifest) {
   const loader = new GLTFLoader(), out = {};
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id], g => { clearTimeout(to); out[id] = g.scene; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id], g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -258,10 +260,45 @@ export function createView(canvas, models) {
   // hjelte
   let hero = null, rig = {}, heroId = null;
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false })); blob.rotation.x = -Math.PI / 2; scene.add(blob);
+  const heroRing = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7ff3ff, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending })); heroRing.renderOrder = 20; scene.add(heroRing);
   function setHero(id) {
     if (hero) scene.remove(hero);
     heroId = id; const src = models[id];
-    if (src) {
+    rig = {}; V.mixer = null;
+    if (src && ANIMS[id]) {
+      hero = new THREE.Group(); const inner = skClone(src); hero.add(inner);
+      inner.traverse(m => { if (m.isMesh) { m.material = rimMat(m.material.clone(), 0xaed0ff, 0.3); m.frustumCulled = false; } });
+      const mixer = new THREE.AnimationMixer(inner), act = {};
+      for (const c of ANIMS[id]) act[c.name] = mixer.clipAction(c);
+      for (const n of ['Sword_Slash', 'Gun_Shoot', 'Roll', 'Death']) if (act[n]) { act[n].setLoop(THREE.LoopOnce, 1); act[n].clampWhenFinished = true; }
+      const wr = findNode(inner, 'WristR'), wl = findNode(inner, 'WristL');
+      const glow = (c, i) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3, metalness: 0.2 });
+      const wp = new THREE.Group();
+      if (id === 'asa') {
+        const cy = glow(0x7ff3ff, 2.2), dk = new THREE.MeshStandardMaterial({ color: 0x1c2a44, roughness: 0.4, metalness: 0.8 });
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.15, 0.02), cy); blade.position.y = 0.72;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 4), cy); tip.position.y = 1.39; tip.rotation.y = Math.PI / 4; tip.scale.z = 0.3;
+        const grd = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.07), dk); grd.position.y = 0.14;
+        const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 8), dk); hilt.position.y = 0;
+        wp.add(blade, tip, grd, hilt); wp.add(new THREE.PointLight(0x7ff3ff, 0.6, 3));
+        if (wr) wr.add(wp);
+        if (wl) { const sh = new THREE.Group(); const hexm = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 6), new THREE.MeshStandardMaterial({ color: 0x14284a, roughness: 0.35, metalness: 0.8 })); const core = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 6), glow(0x59e6ff, 1.8)); sh.add(hexm, core); sh.rotation.z = Math.PI / 2; sh.position.set(0.12, 0.22, 0); const g2 = new THREE.Group(); g2.add(sh); wl.add(g2); rig.shield = g2; }
+      } else {
+        const cy = glow(0x7ff3ff, 2.2), dk = new THREE.MeshStandardMaterial({ color: 0x1c2a44, roughness: 0.4, metalness: 0.8 });
+        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.62, 0.06), new THREE.Vector3(0, -0.3, 0.17), new THREE.Vector3(0, 0, 0.2), new THREE.Vector3(0, 0.3, 0.17), new THREE.Vector3(0, 0.62, 0.06)]);
+        wp.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.028, 6), cy));
+        const str = new THREE.Mesh(new THREE.BoxGeometry(0.008, 1.24, 0.008), new THREE.MeshBasicMaterial({ color: 0xcffaff })); str.position.z = 0.06; wp.add(str);
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), dk); grip.position.z = 0.2; wp.add(grip);
+        wp.add(new THREE.PointLight(0x7ff3ff, 0.5, 3));
+        if (wl) wl.add(wp);
+      }
+      { inner.updateMatrixWorld(true); const sv = new THREE.Vector3(); for (const [b, g] of [[wr, wp], [wl, rig.shield]]) if (b && g) { b.getWorldScale(sv); g.scale.setScalar((1 / sv.x) * (g === rig.shield ? 0.62 : 1)); }
+      if (id === 'asa') wp.rotation.set(Math.PI - 0.35, 0, 0); else wp.rotation.set(0, Math.PI / 2, 0); }
+      wp.userData.weapon = true; rig.weaponG = wp; wp.traverse(m => { m.userData.fx = true; }); if (rig.shield) rig.shield.traverse(m => { m.userData.fx = true; });
+      rig.skin = { mixer, act, cur: null, wr, wl };
+      V.mixer = mixer; V.ph = 0; V.mv = 0; V.shoot = 0; V.land = 0; V.lastJy = 0; V.step = 0;
+    }
+    else if (src) {
       hero = new THREE.Group(); const inner = src.clone(true); hero.add(inner);
       inner.traverse(m => { if (m.isMesh) m.material = rimMat(m.material.clone(), 0xaed0ff, 0.38); });
       rig = { legL: findNode(inner, 'leg_L'), legR: findNode(inner, 'leg_R'), armL: findNode(inner, 'arm_L'), armR: findNode(inner, 'arm_R'), body: findNode(inner, 'body'), head: findNode(inner, 'head'), weapon: findNode(inner, 'weapon') };
@@ -272,7 +309,7 @@ export function createView(canvas, models) {
       V.ph = 0; V.mv = 0; V.shoot = 0; V.land = 0; V.lastJy = 0; V.step = 0;
     }
     else { hero = new THREE.Group(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 4, 8), new THREE.MeshLambertMaterial({ color: id === 'eirik' ? 0x3f6a47 : 0x3b5f8f })); m.position.y = 0.8; hero.add(m); rig = {}; }
-    hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(hero);
+    hero.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(hero); V.hero = hero; V.rig = rig;
   }
 
   // dekaler
@@ -427,6 +464,25 @@ export function createView(canvas, models) {
       hero.position.set(p.x, hh + p.jy, p.z);
       const fa = Math.atan2(G.aim.x, G.aim.z); let dy = fa - hero.rotation.y; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU; hero.rotation.y += dy * Math.min(1, dt * 14);
       const eir = heroId === 'eirik', up = rig.up;
+      if (rig.skin) {
+        const K = rig.skin; V.mv += ((p.moving ? 1 : 0) - V.mv) * Math.min(1, dt * 9);
+        V.swing = Math.max(0, V.swing - dt); V.shoot = Math.max(0, V.shoot - dt);
+        const idleN = eir ? 'Idle_Gun' : 'Idle_Sword', air = p.jy > 0.04;
+        const want = p.hp <= 0 ? 'Death' : p.dashT > 0 ? 'Roll' : V.mv > 0.35 ? (eir && V.shoot > 0 ? 'Run_Shoot' : 'Run') : idleN;
+        const fire = eir ? 'Gun_Shoot' : 'Sword_Slash', atk = eir ? V.shoot > 0.14 : V.swing > 0.18;
+        if (atk && !K.fireOn && K.act[fire] && want !== 'Death') { K.fireOn = true; const a = K.act[fire]; a.reset().setEffectiveWeight(1).fadeIn(0.04).play(); a.timeScale = eir ? 1.6 : 1.25; K.fireT = 0.45; }
+        if (!atk) K.fireOn = false;
+        K.fireT = Math.max(0, (K.fireT || 0) - dt);
+        if (want !== K.cur && K.act[want]) { const n = K.act[want], o = K.act[K.cur]; n.reset().setEffectiveWeight(1).play(); if (o) o.crossFadeTo(n, 0.14, false); K.cur = want; n.timeScale = want === 'Run' || want === 'Run_Shoot' ? 1.05 + 0.2 * (G.mods ? G.mods.speed : 1) : want === 'Roll' ? 1.6 : 1; }
+        if (K.fireT <= 0 && K.act[fire] && K.act[fire].isRunning() && !atk) K.act[fire].fadeOut(0.12);
+        K.mixer.update(dt);
+        const flinch = p.hurtT > 0 ? p.hurtT / 0.25 : 0;
+        hero.position.y += 0;
+        const st = air ? 1 + clamp(p.jv * 0.015, -0.06, 0.08) : 1;
+        hero.scale.set(1.15 / Math.sqrt(st), 1.15 * st, 1.15 / Math.sqrt(st));
+        hero.traverse(m => { if (m.isMesh && m.material && m.material.emissive && !m.userData.fx) m.material.emissive.setRGB(flinch * 0.3, 0, 0); });
+        hero.visible = true;
+      } else {
       V.mv += ((p.moving ? 1 : 0) - V.mv) * Math.min(1, dt * 9);
       const run = V.mv; if (dt > 0) V.ph += dt * (10 + (G.mods ? G.mods.speed : 1) * 2) * run;
       const sn = Math.sin(V.ph), idle = 1 - run, air = p.jy > 0.04;
@@ -475,7 +531,9 @@ export function createView(canvas, models) {
       else if (V.wasFl) hero.traverse(m => { if (m.isMesh && m.material && m.material.emissive) m.material.emissive.setRGB(0, 0, 0); });
       V.wasFl = flinch > 0;
       hero.visible = true;
+      }
     }
+    heroRing.position.set(p.x, hh + p.jy * 0.2 + 0.08, p.z);
     blob.position.set(p.x, hh + 0.05, p.z); blob.scale.setScalar(1 - Math.min(0.5, p.jy * 0.25));
     // fiender
     for (const k in etypes) etypes[k].n = 0;
