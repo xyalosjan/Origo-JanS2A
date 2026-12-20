@@ -29,7 +29,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=11', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=12', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -103,6 +103,7 @@ function enemyPose(type, e, t, out) {
   out.y = y; out.rx = rx; out.rz = rz; out.sy = sy; out.sxz = sxz; return out;
 }
 const BOW_X = 0;
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _ea = new THREE.Euler();
 // kantlys (fresnel) gir figurene avstand fra bakgrunnen
 function rimMat(m, col = 0x9cc4ff, k = 0.55, pw = 2.6) {
   const c = new THREE.Color(col);
@@ -534,13 +535,13 @@ export function createView(canvas, models) {
     });
   }
   // egne våpenmodeller (Hyper3D): lastes ved behov, klones per helt. Per-helt-justering av grep (x,y,z, rotasjon) i WOFF.
-  const WPNS = {}, WLOAD = new Set(), WOFF = {};
+  const WPNS = {}, WLOAD = new Set(), WOFF = {}, WSC = { bandit: 1.4, adventurer: 1.4, operative: 1.45, redcoat: 1.4, engi: 1.1, captain: 1.1, commando: 1.1, arti: 1.2 };
   function wpnModel(id) {
     const f = _manifest.weapons && _manifest.weapons[id]; if (!f) return null;
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=11', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=12', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -550,7 +551,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=11', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=12', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -577,8 +578,9 @@ export function createView(canvas, models) {
         if (bone) {
           const wm = wpnModel(sv.id); const p = wm || makeWeapon(wk, tcol); const hd = mount(bone, p); fixScale(bone, hd);
           if (wk === 'bow') p.rotation.set(0, Math.PI / 2, 0); else if (wk === 'blade') p.rotation.set(Math.PI - 0.35, 0, 0); else if (wk === 'staff') p.rotation.set(Math.PI - 0.12, 0, 0); else p.rotation.set(0.1, 0, 0);
+          if (wm && WSC[sv.id]) p.scale.multiplyScalar(WSC[sv.id]);
           const wo = wm && WOFF[sv.id]; if (wo) { p.position.set(wo[0] || 0, wo[1] || 0, wo[2] || 0); if (wo[3] !== undefined) p.rotation.set(wo[3], wo[4] || 0, wo[5] || 0); }
-          rig.prop = p;
+          rig.aimProp = !!wm && wk !== 'blade' && wk !== 'staff'; rig.prop = p;
         }
       } else if (!ownBody) {
         if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
@@ -735,6 +737,10 @@ export function createView(canvas, models) {
         const cur = K.act[K.cur]; if (cur) { if (K.cur === 'Run' || K.cur === 'Run_Shoot') cur.timeScale = clamp(sp / 6.2, 0.6, 2.1); else if (K.cur === 'Roll') cur.timeScale = 0.35; else cur.timeScale = 1; }
         if (K.fireT <= 0 && K.act[shootN] && K.act[shootN].isRunning() && !atk) K.act[shootN].fadeOut(0.12);
         K.mixer.update(dt);
+        if (rig.aimProp && rig.prop && rig.prop.parent) { // skytevåpen og bue peker alltid dit helten ser, uansett håndleddets vridning i animasjonen
+          hero.updateMatrixWorld(true); rig.prop.parent.getWorldQuaternion(_qa); hero.getWorldQuaternion(_qb);
+          _qb.multiply(_qc.setFromEuler(_ea.set(-clamp(V.pitch, -0.6, 0.8) * 0.8, 0, 0))); rig.prop.quaternion.copy(_qa.invert().multiply(_qb));
+        }
         const flinch = p.hurtT > 0 ? Math.min(1, p.hurtT / 0.25) : 0;
         const st = air ? 1 + clamp(p.vy * 0.012, -0.06, 0.08) : 1 - V.land * 0.08, S = 1.15 * sv.scale;
         const bk = sv.bulk || 1; hero.scale.set(S * bk / Math.sqrt(st), S * st, S * bk / Math.sqrt(st));
