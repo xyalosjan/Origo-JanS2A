@@ -79,6 +79,42 @@ export const STAGES = {
   commencement: S('commencement', 'Commencement', 6, 'Du drømmer om slutten.', 'Månens overflate. Her venter han som kaller seg konge.', {
     R: 80, sky: '#0a0e1c', fog: '#1a2236', fogD: 0.0045, hemi: ['#a8b8e0', '#303a52', 0.95], sun: ['#cfdcff', 2.8, [-18, 22, 12]],
     ground: ['#6a7488', '#8d98ac', '#c0c8d8'], terrain: { style: 'arena', amp: 6 }, trees: { n: 0, tint: '#888', s: 1 }, rocks: 40, ruins: 10, arches: 6, mesas: 0, particles: 'dust', stars: true, final: true }),
+
+  // ---------- nordiske baner (nye) ----------
+  heath: S('heath', 'Lyngheia', 1, 'Du drømmer om lyng og lav himmel.', 'Rødbrun lyngmark under tung himmel. Steinrøyser og kjempestein fra istida.', {
+    sky: '#8a8fa8', fog: '#a7a6b4', fogD: 0.0072, hemi: ['#d8d4e8', '#6a4a52', 1.1], sun: ['#ffe8d0', 2.8, [-22, 22, 16]],
+    ground: ['#6a4a52', '#8f6a60', '#c4a08a'], terrain: { style: 'hills', amp: 5.2 }, trees: { n: 70, tint: '#8a8a60', s: 1.1 }, rocks: 130, ruins: 6, arches: 2, mesas: 4, particles: 'pollen', fx: 'grass' }),
+  fjord: S('fjord', 'Fjordstrand', 1, 'Du drømmer om en fjord uten ende.', 'Bratte bergvegger og kaldt, blått fjordvann. Gamle naust står igjen på stranda.', {
+    sky: '#7ea6c8', fog: '#a9c4d6', fogD: 0.0082, hemi: ['#d8ecff', '#5a6a70', 1.15], sun: ['#fff4dc', 3.0, [-20, 24, 16]],
+    ground: ['#5c6a58', '#8a9478', '#bfc4a4'], terrain: { style: 'plateaus', amp: 9, f: 0.9, water: -2.4, liq: 'water', liqCol: '#3f7fa8' }, trees: { n: 90, tint: '#6f9a74', s: 1.3 }, rocks: 110, ruins: 6, arches: 0, mesas: 6, particles: 'mist' }),
+  birch: S('birch', 'Bjørkeskogen', 1, 'Du drømmer om hvite stammer i dis.', 'Tett bjørkeskog med mose, tåke og gamle offersteiner.', {
+    sky: '#9fb8a8', fog: '#c0d0be', fogD: 0.0092, hemi: ['#f0ffe8', '#5a6a40', 1.15], sun: ['#fff8d8', 2.9, [-18, 26, 16]],
+    ground: ['#566a3c', '#7e9650', '#c0cc90'], terrain: { style: 'hills', amp: 3.4 }, trees: { n: 220, tint: '#c4dca0', s: 1.35 }, rocks: 70, ruins: 10, arches: 0, mesas: 2, particles: 'pollen', fx: 'grass' }),
+  // trinn 2
+  stave: S('stave', 'Stavkirkeruinene', 2, 'Du drømmer om en klokke som ikke lenger ringer.', 'Forfalne tretårn og steinfundamenter på en vindfull høyde.', {
+    sky: '#6a7288', fog: '#8c92a4', fogD: 0.0088, hemi: ['#d0d6ea', '#4a4a50', 1.05], sun: ['#e8e4f4', 2.6, [-18, 22, 14]],
+    ground: ['#4e5648', '#78806a', '#a8aa92'], terrain: { style: 'terraces', amp: 2.4, steps: 3, stepH: 2.2 }, trees: { n: 60, tint: '#6a8068', s: 1.2 }, rocks: 70, ruins: 44, arches: 4, mesas: 3, particles: 'ash' }),
+  myr: S('myr', 'Myrmark', 2, 'Du drømmer om svart vann og glemte ofre.', 'Svart myr med råtne stokker og irrlys over gjørma.', {
+    sky: '#4a5a52', fog: '#5e7066', fogD: 0.0125, hemi: ['#b8d0c0', '#2e3a2a', 0.95], sun: ['#d8e8c8', 2.3, [-16, 22, 14]],
+    ground: ['#2e3a2a', '#4e5e3a', '#8a9060'], terrain: { style: 'swamp', amp: 2.6, water: -0.4, liq: 'water', liqCol: '#1f2f2a' }, trees: { n: 110, tint: '#6a7a50', s: 1.3 }, rocks: 40, ruins: 12, arches: 0, mesas: 2, particles: 'spores' }),
+  // trinn 3
+  jotun: S('jotun', 'Jotunheimen', 3, 'Du drømmer om jettenes hjem.', 'Iskald kløft mellom steintårn som er større enn noe annet du har sett.', {
+    sky: '#8aa0c0', fog: '#b4c4dc', fogD: 0.0078, hemi: ['#e0ecff', '#7a8aa8', 1.2], sun: ['#f4f8ff', 2.8, [-20, 24, 14]],
+    ground: ['#8a96a8', '#b4bece', '#e2e8f2'], terrain: { style: 'canyon', amp: 11 }, trees: { n: 30, tint: '#d0e0ec', s: 1.5 }, rocks: 140, ruins: 6, arches: 3, mesas: 7, particles: 'snow' }),
+  glacier: S('glacier', 'Isbreen', 3, 'Du drømmer om blått lys under isen.', 'En bre med dype sprekker og flater av blank is.', {
+    sky: '#9cc4e8', fog: '#c8e0f2', fogD: 0.0068, hemi: ['#eaf6ff', '#8ab0d0', 1.25], sun: ['#ffffff', 3.2, [-18, 28, 12]],
+    ground: ['#c4dcec', '#e4f0f8', '#ffffff'], terrain: { style: 'plateaus', amp: 7, f: 1.3 }, trees: { n: 0, tint: '#ddd', s: 1 }, rocks: 90, ruins: 2, arches: 4, mesas: 6, particles: 'snow' }),
+  // trinn 4
+  muspel: S('muspel', 'Muspelheim', 4, 'Du drømmer om ild som aldri slukner.', 'Ildrikets svarte stein og elver av glødende lava.', {
+    sky: '#4a0a06', fog: '#701406', fogD: 0.0098, hemi: ['#ff8a4a', '#2a0804', 1.0], sun: ['#ff6a24', 3.0, [-14, 18, 14]],
+    ground: ['#1c0e0a', '#3a1a12', '#8a3a1c'], terrain: { style: 'canyon', amp: 8, water: -1.8, liq: 'lava', liqCol: '#ff4a10' }, trees: { n: 0, tint: '#222', s: 1 }, rocks: 150, ruins: 8, arches: 3, mesas: 8, particles: 'embers' }),
+  helheim: S('helheim', 'Helheim', 4, 'Du drømmer om de som ikke døde i kamp.', 'Den kalde dødsverdenen: grå aske, blekt lys og et rike som aldri sover.', {
+    sky: '#2c3844', fog: '#46586a', fogD: 0.0112, hemi: ['#a8c8d8', '#202a34', 0.95], sun: ['#b8d8e8', 2.2, [-16, 22, 14]],
+    ground: ['#2a323a', '#4a5864', '#8a9aa6'], terrain: { style: 'swamp', amp: 3.6, water: -0.8, liq: 'water', liqCol: '#2a6a74' }, trees: { n: 70, tint: '#7a8a96', s: 1.5 }, rocks: 90, ruins: 30, arches: 5, mesas: 3, particles: 'ash' }),
+  // trinn 5
+  bifrost: S('bifrost', 'Bifrost', 5, 'Du drømmer om en bro av regnbue.', 'Den brennende broen mellom verdener, under nordlys og stjerner.', {
+    sky: '#0a1a30', fog: '#183a54', fogD: 0.0052, hemi: ['#98d8ff', '#20304a', 0.95], sun: ['#b8f0ff', 2.5, [-16, 26, 12]],
+    ground: ['#3a5a7a', '#6a98c0', '#c0e8ff'], terrain: { style: 'island', amp: 3.4 }, trees: { n: 12, tint: '#9ae0ff', s: 1.1 }, rocks: 50, ruins: 24, arches: 8, mesas: 3, particles: 'mist', stars: true }),
   // ---------- skjulte riker ----------
   bazaar: S('bazaar', 'Bazaar Between Time', 0, 'Du drømmer om en kjøpmann mellom tidene.', 'Skjult rike: en rolig øy i det lilla tomrommet.', {
     R: 70, sky: '#14082a', fog: '#2a1850', fogD: 0.0055, hemi: ['#b89aff', '#2a1850', 1.0], sun: ['#d8c4ff', 2.4, [-14, 24, 12]],
@@ -101,15 +137,25 @@ export const STAGES = {
   bulwark: S('bulwark', "Bulwark's Ambry", 0, 'Du drømmer om et hvelv.', 'Skjult rike: et mørkt hvelv under verden.', {
     R: 70, sky: '#0a0a12', fog: '#16161f', fogD: 0.012, hemi: ['#8890a8', '#14141c', 0.9], sun: ['#a0a8c8', 2.0, [-14, 22, 12]],
     ground: ['#22222c', '#3a3a4a', '#6a6a80'], terrain: { style: 'arena', amp: 3 }, trees: { n: 0, tint: '#555', s: 1 }, rocks: 20, ruins: 34, arches: 8, mesas: 2, particles: 'dust', hidden: true }),
+
+  yggdrasil: S('yggdrasil', 'Yggdrasils røtter', 0, 'Du drømmer om røttene under alle verdener.', 'Skjult rike: kjempestore røtter i en hule, med lys fra en kilde langt nede.', {
+    R: 80, sky: '#0c1a14', fog: '#1c3a2c', fogD: 0.0115, hemi: ['#a0ffc8', '#142a1e', 1.0], sun: ['#c8ffd8', 2.2, [-14, 24, 12]],
+    ground: ['#2a3a24', '#4a6a38', '#9ac070'], terrain: { style: 'swamp', amp: 3, water: -0.8, liq: 'water', liqCol: '#3ad0a0' }, trees: { n: 60, tint: '#7ae0a0', s: 2.1 }, rocks: 50, ruins: 12, arches: 4, mesas: 3, particles: 'spores', hidden: true }),
+  niflheim: S('niflheim', 'Niflheim', 0, 'Du drømmer om tåke fra urtiden.', 'Skjult rike: den første tåkeverdenen, tom og kald.', {
+    sky: '#aab8c8', fog: '#c4d0dc', fogD: 0.016, hemi: ['#f0f6ff', '#8090a0', 1.1], sun: ['#ffffff', 2.0, [-16, 20, 14]],
+    ground: ['#a8b4c0', '#c8d2dc', '#eef2f6'], terrain: { style: 'dunes', amp: 4 }, trees: { n: 14, tint: '#e0e8f0', s: 1.2 }, rocks: 70, ruins: 10, arches: 3, mesas: 3, particles: 'snow', hidden: true }),
+  valhall: S('valhall', 'Valhall', 0, 'Du drømmer om en hall som aldri blir full.', 'Skjult rike: en gylden hall under sol, der de falne fester.', {
+    R: 75, sky: '#f0c880', fog: '#f4d89c', fogD: 0.0058, hemi: ['#fff4d0', '#9a7a3a', 1.2], sun: ['#ffe4a0', 3.6, [-20, 22, 16]],
+    ground: ['#a88a50', '#d0b270', '#f2e0a8'], terrain: { style: 'arena', amp: 3 }, trees: { n: 0, tint: '#888', s: 1 }, rocks: 20, ruins: 30, arches: 10, mesas: 2, particles: 'dust', hidden: true }),
 };
 
 // banepuljer per trinn (rekkefølgen i løkka). Trinn 6 er Commencement.
 export const STAGE_POOL = {
-  1: ['titanic', 'roost', 'siphoned', 'verdant', 'viscous', 'shattered', 'disturbed'],
-  2: ['aqueduct', 'wetland', 'aphelian', 'reformed'],
-  3: ['rallypoint', 'scorched', 'sulfur', 'treeborn'],
-  4: ['abyssal', 'siren', 'sundered', 'helminth'],
-  5: ['sky'],
+  1: ['titanic', 'roost', 'siphoned', 'verdant', 'viscous', 'shattered', 'disturbed', 'heath', 'fjord', 'birch'],
+  2: ['aqueduct', 'wetland', 'aphelian', 'reformed', 'stave', 'myr'],
+  3: ['rallypoint', 'scorched', 'sulfur', 'treeborn', 'jotun', 'glacier'],
+  4: ['abyssal', 'siren', 'sundered', 'helminth', 'muspel', 'helheim'],
+  5: ['sky', 'bifrost'],
   6: ['commencement'],
 };
 export const MAIN_STAGES = Object.values(STAGES).filter(s => s.stage > 0).sort((a, b) => a.stage - b.stage);

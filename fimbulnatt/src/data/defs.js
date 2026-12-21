@@ -21,6 +21,8 @@ export const ENEMIES = {
   healer: { id: 'healer', name: 'Spore Mender', model: 'n_healer', tex: 1, r: 0.6, spd: 3.6, hp: 140, dmg: 0, cost: 24, grp: 1, minStage: 3, w: 4, ai: 'healer', fly: true, cap: 3, scale: 1, h: 1.6, col: '#8fe08a', tip: 'Leger fiender rundt seg. Drep den først.' },
   burrower: { id: 'burrower', name: 'Dune Burrower', model: 'n_burrower', tex: 1, r: 1.0, spd: 4.4, hp: 280, dmg: 16, cost: 30, grp: 1, minStage: 3, w: 4, ai: 'burrow', cap: 3, scale: 1, h: 2.2, col: '#b89a6a', tip: 'Graver seg ned og kommer opp under deg. Den er sårbar rett etter angrepet.' },
   summoner: { id: 'summoner', name: 'Hive Mother', model: 'n_summoner', tex: 1, r: 1.3, spd: 2.4, hp: 720, dmg: 12, cost: 56, grp: 1, minStage: 4, w: 3, ai: 'summoner', cap: 2, scale: 1, h: 2.8, col: '#c9b25a', tip: 'Kaller på biller hvert niende sekund.' },
+  draugr: { id: 'draugr', name: 'Draugr Raider', model: 'n_draugr', tex: 1, r: 0.6, spd: 3.9, hp: 170, dmg: 20, cost: 12, grp: 3, minStage: 2, w: 7, ai: 'chase', scale: 1, h: 2.0, col: '#6a7a6a', melee: 2.2, tip: 'Døde vikinger som kommer i flokk. De er seige, men trege til å snu.' },
+  troll: { id: 'troll', name: 'Frost Troll', model: 'n_troll', tex: 1, r: 1.1, spd: 2.8, hp: 560, dmg: 22, cost: 42, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 4, scale: 1, h: 3.4, col: '#8a9aa6', melee: 2.6, tip: 'Kaster steiner i bue. Gå sidelengs og kom innenfor rekkevidde av slagene bare når den lader.' },
 };
 // teleporter-bosser og sluttbosser
 export const BOSSES = {
@@ -30,6 +32,10 @@ export const BOSSES = {
   grove: { id: 'grove', name: 'Grovetender', model: 'n_grove', tex: 1, ai: 'boss', pats: ['roots', 'hook', 'slam', 'summon', 'roots', 'ring'], r: 2.0, spd: 2.4, hp: 2800, dmg: 22, cost: 300, scale: 1, h: 6.5, minStage: 3, col: '#6a8a3a', melee: 4 },
   scav: { id: 'scav', name: 'Scrap Scavenger', model: 'n_scav', tex: 1, ai: 'boss', pats: ['stream', 'bombs', 'charge', 'bombs', 'ring', 'stream'], r: 1.9, spd: 3.2, hp: 3000, dmg: 18, cost: 300, scale: 1, h: 5.5, minStage: 3, col: '#a0803a', melee: 4, loot: 1 },
   wyrm: { id: 'wyrm', name: 'Magma Wyrm', model: 'n_wyrm', tex: 1, ai: 'boss', pats: ['lava', 'bombs', 'slam', 'charge', 'lava', 'ring'], r: 2.0, spd: 3.0, hp: 3200, dmg: 24, cost: 300, scale: 1, h: 6, minStage: 4, col: '#e0602a', melee: 4 },
+  fenrir: { id: 'fenrir', name: 'Fenrir', model: 'n_fenrir', tex: 1, ai: 'boss', pats: ['charge', 'slam', 'ring', 'charge', 'hook', 'slam'], r: 1.7, spd: 4.2, hp: 3000, dmg: 26, cost: 300, scale: 1, h: 3.6, minStage: 3, col: '#6a7488', melee: 4 },
+  surtr: { id: 'surtr', name: 'Surtr', model: 'n_surtr', tex: 1, ai: 'boss', pats: ['lava', 'bombs', 'slam', 'ring', 'lava', 'charge'], r: 2.4, spd: 2.8, hp: 3600, dmg: 26, cost: 300, scale: 1, h: 6.5, minStage: 4, col: '#ff7a2a', melee: 4.5 },
+  nidhogg: { id: 'nidhogg', name: 'Nidhogg', model: 'n_nidhogg', tex: 1, ai: 'boss', pats: ['bolts', 'nova', 'orbs', 'blink', 'bolts', 'nova'], fly: true, r: 1.9, spd: 3.4, hp: 3000, dmg: 20, cost: 300, scale: 1, h: 3.4, minStage: 4, col: '#7ae08a', melee: 4 },
+  hel: { id: 'hel', name: 'Hel', model: 'n_hel', tex: 1, ai: 'boss', pats: ['summon', 'orbs', 'roots', 'ring', 'summon', 'nova'], r: 1.5, spd: 3.0, hp: 2800, dmg: 22, cost: 300, scale: 1, h: 4.6, minStage: 3, col: '#5ac8c0', melee: 4 },
   mithrix: { id: 'mithrix', name: 'Mithrix', model: 'n_mithrix', tex: 1, ai: 'boss', r: 1.5, spd: 3.6, hp: 1000, dmg: 16, cost: 600, scale: 1, h: 4, minStage: 6, col: '#aab4d8', final: true, melee: 3.5 },
 };
 

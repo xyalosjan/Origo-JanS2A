@@ -1,4 +1,5 @@
 // DOM-grensesnitt: meny, HUD (Risk of Rain 2-oppsett), kasseåpning, pause, slutt. Norsk bokmål.
+import { CHAPTERS, HERO_BIO, HERO_END, LORE, unlockedChapters } from '../data/story.js';
 import { SMIA, SAGAS, ITEMS, ENEMIES, BOSSES, SHRINES, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
 import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
 import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF, STAGES } from '../data/stages.js';
@@ -57,7 +58,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=31" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=32" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
@@ -271,34 +272,38 @@ export function createUI(root, H) {
   let logTab = 'items';
   R.log = (meta, tab) => {
     logTab = tab || logTab; const lg = meta.log || {}, seen = (lg.items || {}), kl = lg.kills || {}, bl = lg.bosses || {}, sl = lg.stages || {};
-    const tabs = [['items', 'Gjenstander', Object.keys(seen).length, Object.keys(ITEMS).length], ['mobs', 'Monstre', Object.keys(kl).filter(k => ENEMIES[k]).length, Object.keys(ENEMIES).length], ['bosses', 'Bosser', Object.keys(bl).length, Object.keys(BOSSES).length], ['stages', 'Baner', Object.keys(sl).length, Object.keys(STAGES).length]];
+    const tabs = [['items', 'Gjenstander', Object.keys(seen).length, Object.keys(ITEMS).length], ['mobs', 'Monstre', Object.keys(kl).filter(k => ENEMIES[k]).length, Object.keys(ENEMIES).length], ['bosses', 'Bosser', Object.keys(bl).length, Object.keys(BOSSES).length], ['stages', 'Baner', Object.keys(sl).length, Object.keys(STAGES).length], ['story', 'Historie', unlockedChapters(meta).length, CHAPTERS.length]];
     let tiles = '', det = 'Hold over en rute for å se detaljer.';
     const tile = (id, ok, inner, d) => `<button class="lg-t ${ok ? '' : 'un'}" data-d="${esc(d)}">${ok ? inner : '?'}</button>`;
     if (logTab === 'items') {
       tiles = Object.entries(ITEMS).sort((a, b) => a[1].rar - b[1].rar).map(([id, d]) => { const ok = !!seen[id]; return tile(id, ok, icon(id, RARITY[d.rar].col, 34), ok ? `${d.name} (${RARITY[d.rar].name}): ${d.desc} Funnet ${seen[id]} ganger.` : 'Ukjent gjenstand. Finn den for å låse opp oppføringen.'); }).join('');
     } else if (logTab === 'mobs') {
-      tiles = Object.values(ENEMIES).map(d => { const ok = !!kl[d.id]; return tile(d.id, ok, `<span class="lg-nm" style="color:${d.col || '#ccc'}">${d.name}</span>`, ok ? `${d.name}: ${d.hp} liv, ${d.dmg} skade. ${d.tip || ''} Drept ${kl[d.id]} ganger.` : 'Ikke møtt ennå.'); }).join('');
+      tiles = Object.values(ENEMIES).map(d => { const ok = !!kl[d.id]; return tile(d.id, ok, `<span class="lg-nm" style="color:${d.col || '#ccc'}">${d.name}</span>`, ok ? `${d.name}: ${d.hp} liv, ${d.dmg} skade. ${d.tip || ''} Drept ${kl[d.id]} ganger.${LORE[d.id] ? ' ' + LORE[d.id] : ''}` : 'Ikke møtt ennå.'); }).join('');
     } else if (logTab === 'bosses') {
-      tiles = Object.values(BOSSES).map(d => { const ok = !!bl[d.id]; return tile(d.id, ok, `<span class="lg-nm" style="color:${d.col || '#ccc'}">${d.name}</span>`, ok ? `${d.name}: ${d.hp} liv. Beseiret ${bl[d.id]} ganger.` : 'Ikke beseiret ennå.'); }).join('');
+      tiles = Object.values(BOSSES).map(d => { const ok = !!bl[d.id]; return tile(d.id, ok, `<span class="lg-nm" style="color:${d.col || '#ccc'}">${d.name}</span>`, ok ? `${d.name}: ${d.hp} liv. Beseiret ${bl[d.id]} ganger. ${LORE[d.id] || ''}` : 'Ikke beseiret ennå.'); }).join('');
+    } else if (logTab === 'story') {
+      const un = new Set(unlockedChapters(meta).map(c => c.id)), hr = (meta.stats || {}).heroRuns || {};
+      tiles = `<div class="story">${CHAPTERS.map(c => un.has(c.id) ? `<article><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p></article>` : `<article class="lock"><h3>?</h3><p>Låses opp: ${esc(c.hint)}</p></article>`).join('')}<h3 class="sh">De overlevende</h3>${Object.keys(HERO_BIO).filter(id => SURVIVORS[id]).map(id => (hr[id] || 0) > 0 ? `<article><h3>${esc(SURVIVORS[id].name)} <small>${esc(SURVIVORS[id].sub)}</small></h3><p>${esc(HERO_BIO[id])}</p></article>` : `<article class="lock"><h3>?</h3><p>Spill en runde som ${esc(SURVIVORS[id].name)} for å lese historien.</p></article>`).join('')}</div>`;
     } else {
       tiles = Object.values(STAGES).map(d => { const ok = !!sl[d.id]; return tile(d.id, ok, `<span class="lg-nm">${d.name}</span>`, ok ? `${d.name}: ${d.quote || d.desc || ''} Besøkt ${sl[d.id]} ganger.` : 'Ikke besøkt ennå.'); }).join('');
     }
     R.showScreen(`<div class="panel wide"><h2>Loggbok</h2><div class="lg-tabs">${tabs.map(([k, n, a, b]) => `<button class="${k === logTab ? 'on' : ''}" data-lt="${k}">${n} <small>${a}/${b}</small></button>`).join('')}</div>
-      <div class="lg-grid ${logTab}">${tiles}</div><div class="lg-det" id="lgDet">${det}</div><div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
+      ${logTab === 'story' ? tiles : `<div class="lg-grid ${logTab}">${tiles}</div><div class="lg-det" id="lgDet">${det}</div>`}<div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
     screen.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => R.log(meta, b.dataset.lt));
     const dt = $('#lgDet'); screen.querySelectorAll('.lg-t').forEach(b => { const f = () => { dt.textContent = b.dataset.d; }; b.onmouseenter = f; b.onfocus = f; b.onclick = f; });
     $('#bBack').onclick = () => H.toTitle();
   };
 
   // ---------- topplister ----------
+  const verBadge = r => { const t = { ok: ['bekreftet', 'ok'], run: ['sjekker ...', 'run'], wait: ['i kø', 'run'], no: ['ikke bekreftet', 'no'], skip: ['ikke sjekket', 'no'] }[r.ver]; return t ? `<small class="vb ${t[1]}"${r.why ? ' title="' + esc(r.why) + '"' : ''}>${t[0]}</small>` : ''; };
   R.lb = (meta, st) => {
     const tab = st.tab, rows = st.rows, mine = st.me, key = dateKey();
     const tabs = [['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier']];
-    const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong></div>`;
+    const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong>${r.ver ? verBadge(r) : ''}</div>`;
     const body = st.loading ? '<p class="small">Henter topplisten ...</p>' : st.err ? `<p class="small">${esc(st.err)}</p>` : rows.length ? rows.map(fmtRow).join('') : '<p class="small">Ingen resultater ennå. Spill en runde og bli den første.</p>';
     R.showScreen(`<div class="panel"><h2>Topplister</h2><div class="lg-tabs">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-lb="${k}">${n}</button>`).join('')}</div>
       <div class="lb-list">${body}</div>
-      <p class="small">${st.user ? 'Du er logget inn som ' + esc(st.user) + '. Resultatene dine deles automatisk.' : 'Logg inn med knappen øverst til høyre for å dele resultatene dine. Du kan se listen uten innlogging.'} Poengene er selvrapporterte og ikke bekreftet av en server.</p>
+      <p class="small">${st.user ? 'Du er logget inn som ' + esc(st.user) + '. Resultatene dine deles automatisk.' : 'Logg inn med knappen øverst til høyre for å dele resultatene dine. Du kan se listen uten innlogging.'} ${tab === 'daily' ? 'Daglige resultater bekreftes ved at opptaket spilles av i nettleseren din. Ikke bekreftet betyr ikke nødvendigvis juks: avspilling kan avvike mellom nettlesere, og noen har ikke opptak.' : 'Poengene på denne listen er selvrapporterte og ikke bekreftet.'}</p>
       <div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
     screen.querySelectorAll('[data-lb]').forEach(b => b.onclick = () => H.lb(b.dataset.lb));
     $('#bBack').onclick = () => H.toTitle();
@@ -391,6 +396,8 @@ export function createUI(root, H) {
       <div class="sub">${r.daily ? 'Daglig utfordring ' + dailyLabel(r.daily) + '. ' : r.endless ? 'Endeløs modus. ' : ''}${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
       ${r.score != null && (r.endless || r.daily) ? `<div class="gain">Poeng: ${fmt(r.score)}</div>` : ''}
       <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.stages}</b><span>Baner fullført</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div><div><b>${r.level}</b><span>Nivå</span></div></div>
+      ${win && HERO_END[G.heroId] ? `<p class="epi">${esc(HERO_END[G.heroId])}</p>` : ''}
+      ${(r.newCh || []).length ? `<div class="gain">Nytt kapittel i loggboken: ${r.newCh.map(esc).join(', ')}</div>` : ''}
       ${un.length ? `<div class="gain">Ny overlevende låst opp: ${un.join(', ')}</div>` : ''}
       ${(r.sagas || []).length ? `<div class="gain">Oppdrag fullført: ${r.sagas.join(', ')} (+${r.sagaDust} datakjerner)</div>` : ''}
       <div class="gain">+${gained} datakjerner${newBest ? ' &middot; ny rekordtid' : ''}</div>

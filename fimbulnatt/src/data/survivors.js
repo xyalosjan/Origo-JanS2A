@@ -17,7 +17,7 @@ export const SURVIVORS = {
   },
   huntress: {
     id: 'huntress', name: 'Huntress', sub: 'Jeger i skyene', body: 'bounty', prop: 'bow', tint: '#ff9ac8', scale: 1.0, wpn: 'bow', gear: [],
-    hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    hp: 102, hpL: 31, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Rask og presis. Løper mens hun skyter, og svever kort gjennom lufta.',
     skills: [
       { n: 'Strafe', d: 'Auto-sikter på nærmeste fiende. Løper mens hun skyter. 160 % skade.', k: 'shot', cd: 0.4, cnt: 1, dmg: 1.6, spd: 60, life: 1.0, col: '#ffc0e0', hold: true, auto: true, strafe: true },
@@ -93,8 +93,8 @@ export const SURVIVORS = {
     hp: 130, hpL: 39, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 20, jumps: 1,
     lore: 'Blomstrende robot som ofrer litt av seg selv for å drepe og helbrede.',
     skills: [
-      { n: 'Bramble Volley', d: 'Skyter torner for 3 x 100 % skade. Koster litt av livet ditt.', k: 'shot', cd: 0.5, cnt: 3, spread: 0.04, gap: 0.05, dmg: 1, spd: 55, life: 0.8, col: '#a0e060', selfCost: 0.015, hold: true },
-      { n: 'DIRECTIVE: Inject', d: 'Plantefrø som suger liv fra fiender og helbreder deg. 350 % skade.', k: 'proj', cd: 3, dmg: 3.5, spd: 40, grav: 0, r: 4, col: '#80ff80', heal: 0.5, selfCost: 0.1 },
+      { n: 'Bramble Volley', d: 'Skyter torner for 3 x 100 % skade. Koster litt av livet ditt.', k: 'shot', cd: 0.5, cnt: 3, spread: 0.04, gap: 0.05, dmg: 1, spd: 55, life: 0.8, col: '#a0e060', selfCost: 0.008, hold: true },
+      { n: 'DIRECTIVE: Inject', d: 'Plantefrø som suger liv fra fiender og helbreder deg. 350 % skade.', k: 'proj', cd: 3, dmg: 3.5, spd: 40, grav: 0, r: 4, col: '#80ff80', heal: 0.65, selfCost: 0.06 },
       { n: 'Tangling Growth', d: 'Plant en rankefelle som fester og skader fiender.', k: 'zone', cd: 8, dmg: 1.5, r: 7, dur: 4, tick: 0.5, root: 1, aim: true, col: '#60c040' },
       { n: 'Drill Blast', d: 'Bor en skarp stråle gjennom alle fiender foran deg. 1000 % skade.', k: 'snipe', cd: 8, dmg: 10, col: '#c0ff80', width: 3, pierce: true },
     ],
@@ -151,7 +151,7 @@ export const SURVIVORS = {
   },
   operative: {
     id: 'operative', name: 'Skygge', sub: 'Hettekledd agent', body: 'r_operative', prop: 'gun', tint: '#c03040', scale: 1.0, wpn: 'pistol', gear: [],
-    hp: 95, hpL: 28, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.6, armor: 0, jumps: 1,
+    hp: 108, hpL: 32, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.6, armor: 0, jumps: 1,
     lore: 'Svart drakt, rød hette og en lyddempet maskinpistol. Hun er borte før du rekker å se henne.',
     skills: [
       { n: 'Lyddempet salve', d: 'Rask maskinpistol for 70 % skade per skudd.', k: 'shot', cd: 0.11, cnt: 1, spread: 0.035, dmg: 0.7, spd: 95, life: 0.7, col: '#ff8090', hold: true },
@@ -163,7 +163,7 @@ export const SURVIVORS = {
   },
   chaos: {
     id: 'chaos', shFix: 0.4, name: 'Knall', sub: 'Kaosskytter', body: 'r_chaos', prop: 'gun', tint: '#5ab8f0', scale: 1.0, wpn: 'cannon', gear: [],
-    hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.2, armor: 0, jumps: 1,
+    hp: 104, hpL: 31, dmg: 12, dmgL: 2.4, regen: 1, regenL: 0.2, speed: 7.2, armor: 0, jumps: 1,
     lore: 'Sprengstoffekspert med en tung trommelkanon og et lager av raketter. Planen er alltid å lage mest mulig bråk.',
     skills: [
       { n: 'Smellkule', d: 'Spyr ut kuler fra trommelkanonen for 60 % skade hver. Fyrer raskt.', k: 'shot', cd: 0.09, cnt: 1, spread: 0.06, dmg: 0.6, spd: 80, life: 0.7, col: '#ff9ad8', hold: true },
@@ -175,7 +175,7 @@ export const SURVIVORS = {
   },
   redcoat: {
     id: 'redcoat', shFix: 0.4, name: 'Rødfrakk', sub: 'Revolverkvinne', body: 'r_redcoat', prop: 'gun', tint: '#7a2a30', scale: 1.0, wpn: 'revolver', gear: [],
-    hp: 105, hpL: 31, dmg: 13, dmgL: 2.6, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    hp: 118, hpL: 35, dmg: 13, dmgL: 2.6, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Rødt hår, mørk frakk og en revolver som ikke bommer. Hun skyter sjelden, men aldri forgjeves.',
     skills: [
       { n: 'Revolverskudd', d: 'Presist skudd for 180 % skade.', k: 'shot', cd: 0.38, cnt: 1, spread: 0.01, dmg: 1.8, spd: 100, life: 1, col: '#ffd890', hold: true },
@@ -187,7 +187,7 @@ export const SURVIVORS = {
   },
   corsair: {
     id: 'corsair', name: 'Korsar', sub: 'Kaperskytter', body: 'corsair', prop: 'gun', tint: '#c07a4a', scale: 0.92, wpn: 'flint',
-    hp: 100, hpL: 30, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
+    hp: 118, hpL: 35, dmg: 14, dmgL: 2.8, regen: 1, regenL: 0.2, speed: 7, armor: 0, jumps: 1,
     lore: 'Fregattkaptein uten fregatt. Flintelåspistolen sitter løst, og krutthornet har aldri vært tomt.',
     skills: [
       { n: 'Flintelåsskudd', d: 'Presist skudd for 200 % skade.', k: 'shot', cd: 0.42, cnt: 1, spread: 0.012, dmg: 2, spd: 100, life: 1, col: '#ffd890', hold: true },
@@ -199,7 +199,7 @@ export const SURVIVORS = {
   },
   nun: {
     id: 'nun', name: 'Søster', sub: 'Mørk nonne', body: 'nun', prop: 'none', tint: '#9a8ad8', scale: 0.92, wpn: 'staff',
-    hp: 90, hpL: 27, dmg: 12, dmgL: 2.4, regen: 1.2, regenL: 0.25, speed: 7, armor: 0, jumps: 1,
+    hp: 105, hpL: 32, dmg: 12, dmgL: 2.4, regen: 1.2, regenL: 0.25, speed: 7, armor: 0, jumps: 1,
     lore: 'Hun ber ikke for dem hun møter. Lysene hun tenner brenner alt som ikke tro på mørket.',
     skills: [
       { n: 'Lyskule', d: 'Send en lysende kule for 220 % skade.', k: 'proj', cd: 0.5, dmg: 2.2, spd: 55, grav: 0, r: 1.6, col: '#d8c8ff', hold: true },

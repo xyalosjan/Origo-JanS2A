@@ -94,7 +94,13 @@
     "sh_combat": "models/sh_combat.glb",
     "sh_lunar": "models/sh_lunar.glb",
     "sh_mountain": "models/sh_mountain.glb",
-    "sh_printer": "models/sh_printer.glb"
+    "sh_printer": "models/sh_printer.glb",
+    "n_draugr": "models/n_draugr.glb",
+    "n_troll": "models/n_troll.glb",
+    "n_fenrir": "models/n_fenrir.glb",
+    "n_surtr": "models/n_surtr.glb",
+    "n_nidhogg": "models/n_nidhogg.glb",
+    "n_hel": "models/n_hel.glb"
   },
   "heroes": {
     "commando": "models/commando.glb",

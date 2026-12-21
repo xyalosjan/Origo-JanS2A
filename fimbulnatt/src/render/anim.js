@@ -6,10 +6,10 @@ export const animTime = { value: 0 };
 
 // type -> kind. 1 firbent, 2 tobent, 3 flyvende (vingeslag), 4 svevende (puls og slepende deler), 5 slange/orm
 export const ANIM_KIND = {
-  n_beetle: 1, n_bison: 1, n_hermit: 1, n_summoner: 1, n_queen: 1,
+  n_beetle: 1, n_bison: 1, n_hermit: 1, n_summoner: 1, n_queen: 1, n_fenrir: 1,
   n_spitter: 2, n_burrower: 2,
-  n_lemurian: 2, n_imp: 2, n_golem: 2, n_templar: 2, n_sniper: 2, n_titan: 2, n_grove: 2, n_scav: 2, n_mithrix: 2,
-  n_vulture: 3, n_diver: 3,
+  n_lemurian: 2, n_imp: 2, n_golem: 2, n_templar: 2, n_sniper: 2, n_titan: 2, n_grove: 2, n_scav: 2, n_mithrix: 2, n_draugr: 2, n_troll: 2, n_surtr: 2, n_hel: 2,
+  n_vulture: 3, n_diver: 3, n_nidhogg: 3,
   n_wisp: 4, n_jellyfish: 4, n_healer: 4, n_vagrant: 4,
   n_wyrm: 5,
 };

@@ -221,7 +221,10 @@ export const TREE_STYLES = {
   wetland: ['willow', 'oak', 'birch'], aphelian: ['acacia', 'pine', 'birch'], reformed: ['crystal', 'birch', 'shroom'], rallypoint: ['pine', 'pine', 'birch'],
   scorched: ['dead', 'dead', 'acacia'], sulfur: ['dead', 'acacia', 'dead'], treeborn: ['oak', 'shroom', 'willow'], abyssal: ['dead', 'crystal', 'dead'],
   siren: ['acacia', 'dead', 'acacia'], sundered: ['crystal', 'shroom', 'birch'], helminth: ['shroom', 'dead', 'shroom'], sky: ['oak', 'birch', 'pine'],
-  gilded: ['acacia', 'birch', 'acacia'], voidfields: ['crystal', 'dead', 'crystal'], moment: ['crystal', 'pine', 'birch'], fractured: ['crystal', 'birch', 'pine'],
+  gilded: ['acacia', 'birch', 'acacia'],
+  heath: ['pine', 'dead', 'birch'], fjord: ['pine', 'pine', 'birch'], birch: ['birch', 'birch', 'oak'], stave: ['pine', 'dead', 'pine'], myr: ['willow', 'dead', 'willow'],
+  jotun: ['pine', 'dead', 'pine'], glacier: ['pine', 'dead', 'pine'], muspel: ['dead', 'dead', 'crystal'], helheim: ['dead', 'willow', 'dead'], bifrost: ['crystal', 'birch', 'crystal'],
+  yggdrasil: ['oak', 'willow', 'shroom'], niflheim: ['dead', 'pine', 'dead'], valhall: ['oak', 'birch', 'oak'], voidfields: ['crystal', 'dead', 'crystal'], moment: ['crystal', 'pine', 'birch'], fractured: ['crystal', 'birch', 'pine'],
 };
 // bakkedekke: [busker, gresstuster] og stil
 export const GROUND_COVER = {
@@ -230,5 +233,8 @@ export const GROUND_COVER = {
   wetland: { b: 110, t: 800, s: 'lush' }, aphelian: { b: 30, t: 260, s: 'dry' }, reformed: { b: 40, t: 400, s: 'lush' }, rallypoint: { b: 70, t: 320, s: 'snow' },
   scorched: { b: 30, t: 160, s: 'dry' }, sulfur: { b: 30, t: 180, s: 'dry' }, treeborn: { b: 120, t: 900, s: 'lush' }, abyssal: { b: 20, t: 120, s: 'dry' },
   siren: { b: 30, t: 200, s: 'dry' }, sundered: { b: 70, t: 650, s: 'lush' }, helminth: { b: 40, t: 300, s: 'lush' }, sky: { b: 80, t: 700, s: 'lush' },
-  gilded: { b: 30, t: 260, s: 'dry' }, voidfields: { b: 30, t: 350, s: 'lush' }, moment: { b: 30, t: 250, s: 'snow' }, fractured: { b: 30, t: 250, s: 'lush' },
+  gilded: { b: 30, t: 260, s: 'dry' },
+  heath: { b: 120, t: 700, s: 'lush' }, fjord: { b: 70, t: 500, s: 'lush' }, birch: { b: 130, t: 900, s: 'lush' }, stave: { b: 50, t: 400, s: 'dry' }, myr: { b: 100, t: 800, s: 'lush' },
+  jotun: { b: 30, t: 200, s: 'snow' }, glacier: { b: 10, t: 100, s: 'snow' }, muspel: { b: 10, t: 60, s: 'dry' }, helheim: { b: 40, t: 300, s: 'dry' }, bifrost: { b: 30, t: 300, s: 'lush' },
+  yggdrasil: { b: 90, t: 700, s: 'lush' }, niflheim: { b: 20, t: 150, s: 'snow' }, valhall: { b: 20, t: 200, s: 'dry' }, voidfields: { b: 30, t: 350, s: 'lush' }, moment: { b: 30, t: 250, s: 'snow' }, fractured: { b: 30, t: 250, s: 'lush' },
 };

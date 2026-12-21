@@ -1,6 +1,7 @@
 // Flere oppdrag (sagaer). Hver har valgfri prog(stats, meta) -> [nå, mål] for fremdriftsvisning. Legges til i SAGAS ved import.
 import { SAGAS } from './defs.js';
 import { SURVIVORS, SURV_ORDER } from './survivors.js';
+import { STAGES } from './stages.js';
 
 const add = (id, name, desc, reward, cur, goal) => SAGAS.push({ id, name, desc, reward, test: (s, m) => cur(s, m) >= goal, prog: (s, m) => [Math.min(goal, cur(s, m)), goal] });
 const n = (s, k) => s[k] || 0;
@@ -31,7 +32,7 @@ if (!SAGAS.some(x => x.id === 'q_k500')) {
   add('q_mo2', 'Monsterboka', 'Møt 18 ulike monstre.', 500, (s, m) => cnt((m.log || {}).kills), 18);
   add('q_bs', 'Bossbok', 'Beseir 4 ulike bosser.', 300, (s, m) => cnt((m.log || {}).bosses), 4);
   add('q_st', 'Kartbok', 'Besøk 15 ulike baner.', 300, (s, m) => cnt((m.log || {}).stages), 15);
-  add('q_st2', 'Verdenskart', 'Besøk 28 ulike baner.', 1000, (s, m) => cnt((m.log || {}).stages), 28);
+  add('q_st2', 'Verdenskart', 'Besøk ' + Object.keys(STAGES).length + ' ulike baner.', 1000, (s, m) => cnt((m.log || {}).stages), Object.keys(STAGES).length);
   for (const id of SURV_ORDER) { const sv = SURVIVORS[id]; add('q_w_' + id, 'Seier: ' + sv.name, 'Vinn en kjøring som ' + sv.name + '.', 150, s => (s.heroWins || {})[id] || 0, 1); }
   for (const id of SURV_ORDER) { const sv = SURVIVORS[id]; add('q_r_' + id, 'Erfaren ' + sv.name, 'Spill 10 runder som ' + sv.name + '.', 100, s => (s.heroRuns || {})[id] || 0, 10); }
   add('q_wall', 'Alle veier', 'Vinn med 8 ulike overlevende.', 1500, s => cnt(s.heroWins), 8);

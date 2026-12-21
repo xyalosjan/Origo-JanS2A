@@ -26,7 +26,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
   meta.stats = meta.stats || {};
   const diffId = opts.diff || meta.diff || 'rainstorm';
   const G = {
-    seed, rng, hero, heroId: hero.id, endless: !!opts.endless, daily: opts.daily || 0, diffId, diffVal: (DIFFS[diffId] || DIFFS.rainstorm).val, t: 0, stageT: 0, tick: 0, state: 'play', result: null,
+    seed, rng, hero, heroId: hero.id, endless: !!opts.endless, daily: opts.daily || 0, fair: !!opts.daily, diffId, diffVal: (DIFFS[diffId] || DIFFS.rainstorm).val, t: 0, stageT: 0, tick: 0, state: 'play', result: null,
     p: {
       x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, hp: 1, max: 1, inv: 0, hurtT: 0, fx: 0, fz: 1, grounded: true, coyote: 0, jumps: 0, wj: 0, sprint: false, sprintOff: false, slide: 0, slideCd: 0,
       cd: { m1: 0, m2: 0, sh: 0, r: 0 }, stk: {}, rch: {}, shotQ: [], combo: 0, comboT: 0, chg: null, chan: null, dash: null, rush: null, hook: null, evis: null, slam: false, leap: null,
@@ -305,11 +305,11 @@ export const skipCards = () => false; export const rerollCards = () => false; ex
 export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0,
   pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0 });
 export function recalc(G, init) {
-  { const ns = buildSkills(G.hero, G.meta, G.items); if (!G.skills || G.skills.sig !== ns.sig) {
+  { const ns = buildSkills(G.hero, G.fair ? null : G.meta, G.items); if (!G.skills || G.skills.sig !== ns.sig) {
     if (G.skills && !init) for (let i = 0; i < 4; i++) if (ns[i].evo && !(G.skills[i] && G.skills[i].evo)) ev(G, { k: 'banner', text: 'Evolusjon: ' + ns[i].n, sub: ns[i].evo + ' forsterker ferdigheten din' });
     G.skills = ns; } }
   const m = modDefaults();
-  const sm = G.meta.smia || {};
+  const sm = G.fair ? {} : (G.meta.smia || {});
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
   for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) ITEMS[k].mod(G.items[k], m);
   const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null, hero = G.hero, L = G.level - 1;
