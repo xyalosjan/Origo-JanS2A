@@ -820,7 +820,7 @@ function endRun(G, res) {
   const m = G.t / 60;
   G.result.cheat = !!G.cheat;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
-  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + G.silver / 90 + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat));
+  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + 90 * Math.log(1 + G.silver / 9000) + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat));
   { const sg = claimSagas(G.meta); G.result.sagas = sg.got; G.result.dust += sg.dust; G.result.sagaDust = sg.dust; }
   if (G.cheat) { G.result.dust = 0; G.result.sagas = []; G.result.sagaDust = 0; G.result.unlocked = []; G.result.score = 0; }
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
