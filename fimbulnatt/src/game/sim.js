@@ -271,9 +271,11 @@ function genCaves(G) {
     if (wet > (T.water > -50 ? 3 : 0)) continue;
     const sp = span(x, z, Rc + 4); if (sp.hi - sp.lo > (st.cavern ? 4.6 : 3.0)) continue;
     if (G.caves.some(o => Math.hypot(o.x - x, o.z - z) < o.r + Rc + 22 + (st.cavern ? 8 : 30))) continue;
-    let fy = sp.lo - 6.2;
+    const ly = sp.lo + (sp.hi - sp.lo) * 0.5 + 0.2; // jevn flate over hulen: taket ligger i flukt med bakken
+    let fy = ly - 6.4;
     if (T.water > -50) fy = Math.max(fy, T.water + 0.7); // gulvet må ligge tørt
-    if (sp.lo - fy < (T.water > -50 ? 0.9 : 2.0)) continue; // og skal være nedgravd (i vannbaner holder det med en grunn nedsenking)
+    if (ly - fy < 4.7) continue; // taket trenger plass over hodet
+    const tk = clamp(ly - fy - 3.8, 0.9, 1.5); // takets tykkelse
     const segs = 10 + ((cr() * 3) | 0), arc = TAU / segs, a0 = cr() * TAU;
     const gaps = new Set(), ng = 2 + (cr() < 0.4 ? 1 : 0);
     for (let g = 0; g < 40 && gaps.size < ng; g++) { const gi = (cr() * segs) | 0; if (!gaps.has(gi) && !gaps.has((gi + 1) % segs) && !gaps.has((gi + segs - 1) % segs)) gaps.add(gi); }
@@ -281,29 +283,29 @@ function genCaves(G) {
     for (const ga of gAng) {
       for (let dd = Rc + 8; dd <= Rc + 2 + RL; dd += 6) { const px = x + Math.cos(ga) * dd, pz = z + Math.sin(ga) * dd; ramp.push([px, pz]); if (liquidHere(px, pz) || Math.hypot(px, pz) > R - 6 || Math.hypot(px, pz) < 24) bad = true; }
       const ex = x + Math.cos(ga) * (Rc + 2 + RL), ez = z + Math.sin(ga) * (Rc + 2 + RL), eh = H(ex, ez);
-      if (eh < sp.hi - 2.2 || eh > sp.hi + 3.6) bad = true;
+      if (eh < ly - 3 || eh > ly + 3.6) bad = true;
     }
     if (bad || ramp.some(q => G.caves.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < o.r + 8))) continue;
     // terrenget senkes: flatt gulv rundt i hulen og lange ramper ned fra åpningene
-    T.dips.push({ x, z, rc: Rc, wall: 1.7, L: RL, ea: gAng, fy, ro2: (Rc + 1.7 + RL) ** 2 });
-    const roofY = Math.max(sp.hi - 1.3, fy + 4.8), wallTop = roofY + 3.9;
-    const cave = { x, z, r: Rc + 3.6, rc: Rc, y: fy, top: roofY, col: pick(cr, cols), roof: [], gaps: gAng, ramp, idx: G.caves.length };
+    T.dips.push({ x, z, rc: Rc, wall: 1.7, L: RL, ea: gAng, fy, ly, rp: Rc + 5, ro2: Math.max(Rc + 1.7 + RL, Rc + 15.5) ** 2 });
+    const wallTop = ly - 0.3;
+    const cave = { x, z, r: Rc + 5.5, rc: Rc, y: fy, top: ly, ly, col: pick(cr, cols), roof: [], gaps: gAng, ramp, idx: G.caves.length };
     for (let i = 0; i < segs; i++) {
       const ang = a0 + (i + 0.5) * arc;
       if (gaps.has(i)) continue;
       const wr = Rc + 0.9, wx = x + Math.cos(ang) * wr, wz = z + Math.sin(ang) * wr;
       const hx = Rc * Math.sin(arc / 2) * 1.08 + 0.6, hz = rd(2.2, 2.8);
-      addObj(G, { x: wx, z: wz, hx, hz, y0: fy - 1.5, top: wallTop + rd(-0.5, 1.2), land: true, kind: 'wall', cave: true, rot: ang + Math.PI / 2 });
+      addObj(G, { x: wx, z: wz, hx, hz, y0: fy - 1.5, top: wallTop, land: true, kind: 'wall', cave: true, rot: ang + Math.PI / 2 });
     }
     // tak: parallelle heller av stein man kan gå på, med åpninger i noen av dem
     const rot0 = cr() * Math.PI, nStr = Rc < 12.8 ? 3 : 4, step = 8.4, hz = 3.9;
     for (let i = 0; i < nStr; i++) {
       const off = (i - (nStr - 1) / 2) * step; if (Math.abs(off) > Rc - 1) continue;
-      const L = Math.sqrt(Rc * Rc - off * off) + 2.6, cx0 = x + Math.cos(rot0 + Math.PI / 2) * off, cz0 = z + Math.sin(rot0 + Math.PI / 2) * off, ty = roofY + rd(-0.2, 0.3);
+      const L = Math.sqrt(Rc * Rc - off * off) + 2.6, cx0 = x + Math.cos(rot0 + Math.PI / 2) * off, cz0 = z + Math.sin(rot0 + Math.PI / 2) * off, ty = ly - tk;
       const pieces = cr() < 0.55 ? [[-L * 0.55, L * 0.45], [L * 0.62, L * 0.38]] : [[0, L]];
       for (const [mid, hl] of pieces) {
         const px = cx0 + Math.cos(rot0) * mid, pz = cz0 + Math.sin(rot0) * mid;
-        addObj(G, { x: px, z: pz, hx: hl, hz, y0: ty, top: ty + 2.9 + rd(0, 0.5), land: true, kind: 'lintel', cave: true, rot: rot0 });
+        addObj(G, { x: px, z: pz, hx: hl, hz, y0: ty, top: ly + 0.03, rtop: ly - 0.25, land: true, kind: 'lintel', cave: true, rot: rot0 });
         cave.roof.push({ x: px, z: pz, hx: hl, hz, rot: rot0, y: ty });
       }
     }

@@ -214,7 +214,7 @@ export function createView(canvas, models) {
   const tmat = new THREE.MeshStandardMaterial({ vertexColors: true, map: ltex('fg_diff.jpg', true), normalMap: ltex('fg_nor_gl.jpg'), roughnessMap: ltex('fg_rough.jpg'), roughness: 1, metalness: 0 });
   // teksturen gir bare detalj (lysstyrke); fargen kommer fra banens palett i vertexfargene
   tmat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n vec4 sdc = texture2D( map, vMapUv ); float lum = dot(sdc.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb *= vec3(clamp(lum * 2.4, 0.45, 1.6));\n#endif`); };
-  let terrain = null, liquid = null, liqMat = null;
+  let terrain = null, liquid = null, liqMat = null, terrain_colAt = null;
   function buildTerrain(G) {
     if (terrain) { scene.remove(terrain); terrain.children.forEach(c => c.geometry.dispose()); terrain.userData.tg && terrain.userData.tg.dispose(); terrain = null; }
     if (liquid) { scene.remove(liquid); liquid.geometry.dispose(); liquid = null; }
@@ -225,15 +225,13 @@ export function createView(canvas, models) {
     for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i), h = H(x, z); hs[i] = h; p.setY(i, h); uv.setXY(i, x / REP, z / REP); if (Math.hypot(x, z) < R - 6) { lo = Math.min(lo, h); hi = Math.max(hi, h); } }
     const cL = new THREE.Color(st.ground[0]), cM = new THREE.Color(st.ground[1]), cH = new THREE.Color(st.ground[2]), c = new THREE.Color(), rock = new THREE.Color().lerpColors(cH, new THREE.Color(0x777777), 0.55);
     const caveFl = rock.clone().multiplyScalar(0.5).lerp(new THREE.Color(st.ground[0]), 0.25), span = Math.max(2, hi - lo), step = SIZE / SEG, charC = new THREE.Color(0x0b0504), wetC = new THREE.Color(st.ground[0]).lerp(new THREE.Color(0x222a22), 0.35);
-    for (let i = 0; i < n; i++) {
-      const x = p.getX(i), z = p.getZ(i), h = hs[i], r = Math.hypot(x, z);
-      const gx = H(x + step, z) - H(x - step, z), gz = H(x, z + step) - H(x, z - step), slope = Math.hypot(gx, gz) / (2 * step);
+    const colAt = (x, z, h, slope, noDip) => { const r = Math.hypot(x, z);
       let t = clamp((h - lo) / span, 0, 1);
       const n1 = vnoise(x * 0.07 + 50, z * 0.07), n2 = vnoise(x * 0.5, z * 0.5);
       t = clamp(t + (n1 - 0.5) * 0.5, 0, 1);
       if (t < 0.5) c.lerpColors(cL, cM, t * 2); else c.lerpColors(cM, cH, (t - 0.5) * 2);
       c.lerp(rock, clamp((slope - 0.55) * 1.6, 0, 0.8));
-      if (TERR.dips.length) { const dw = dipWeight(x, z); if (dw > 0.02) { c.lerp(caveFl, clamp(dw * 1.25, 0, 0.9)); } }
+      if (!noDip && TERR.dips.length) { const dw = dipWeight(x, z); if (dw > 0.02) { c.lerp(caveFl, clamp(dw * 1.25, 0, 0.9)); } }
       c.multiplyScalar(0.84 + n2 * 0.3);
       { // store flekker i en litt annen nyanse, så flatene ikke blir ensfargede
         const n3 = vnoise(x * 0.021 + 200, z * 0.021 - 90), n4 = vnoise(x * 0.045 - 30, z * 0.045 + 140);
@@ -245,6 +243,13 @@ export function createView(canvas, models) {
         else if (dw < 1.1) { const k = clamp(1 - (dw + 0.3) / 1.4, 0, 1); c.lerp(wetC, k * 0.45); c.multiplyScalar(1 - k * 0.22); }
       }
       if (r > R - 5) c.multiplyScalar(clamp(1 - (r - (R - 5)) / 30, 0.35, 1));
+
+      return c; };
+    terrain_colAt = colAt;
+    for (let i = 0; i < n; i++) {
+      const x = p.getX(i), z = p.getZ(i), h = hs[i];
+      const gx = H(x + step, z) - H(x - step, z), gz = H(x, z + step) - H(x, z - step), slope = Math.hypot(gx, gz) / (2 * step);
+      colAt(x, z, h, slope);
       cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b;
     }
     tg.setAttribute('color', new THREE.BufferAttribute(cs, 3)); tg.computeVertexNormals();
@@ -613,8 +618,7 @@ export function createView(canvas, models) {
         const kk = key + cap; let e = byCell.get(kk); if (!e) byCell.set(kk, e = { cap: o.kind === 'mesa', geos: [] }); e.geos.push(geo);
       };
       boxes.forEach((o, n) => {
-        if (o.cave) { const cnt = o.kind === 'lintel' ? Math.round(o.hx * o.hz / 9) : 2; for (let j = 0; j < cnt; j++) { const lx = (rr() * 2 - 1) * (o.hx - 0.8), lz = (rr() * 2 - 1) * (o.hz - 0.8), c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0); rubble.push({ x: o.x + lx * c - lz * sn, z: o.z + lx * sn + lz * c, w: 1.7 + rr() * 2.6, rot: rr() * TAU, y: o.top - 0.25, dark: true }); } }
-        const h = o.top - o.y0, rot = o.rot || 0, k = o.cave ? 0.5 + rr() * 0.14 : o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
+        const h = (o.rtop != null ? o.rtop : o.top) - o.y0, rot = o.rot || 0, k = o.cave ? 0.5 + rr() * 0.14 : o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
         const g = rockBlock(o.hx * 2, h, o.hz * 2, n + 1 + G.stageNo * 3, o.cave ? 'mesa' : o.kind === 'lintel' ? 'lintel' : o.kind); g.rotateY(-rot); g.translate(o.x, o.y0 + h / 2, o.z); put(o, g, k);
         if (o.kind === 'mesa' || (o.kind === 'step' && h > 1.2)) {
           const cnt = Math.round(3 + (o.hx + o.hz) * 0.55);
@@ -637,6 +641,18 @@ export function createView(canvas, models) {
       const im = new THREE.InstancedMesh(crystalCluster(), caveGlowMat, G.glowX.length);
       G.glowX.forEach((o, i) => { dummy.position.set(o.x, o.y, o.z); dummy.rotation.set((rr() - 0.5) * 0.2, o.rot, (rr() - 0.5) * 0.2); dummy.scale.setScalar(o.s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.set(o.col).multiplyScalar(1.0 + rr() * 0.5); im.setColorAt(i, col); });
       add(im);
+    }
+    if (G.caves && G.caves.length && terrain_colAt) {
+      // taket ligger i flukt med bakken og har bakkens egen tekstur og farge, så hulen ser ut som en vanlig bakke fra oversiden
+      const geos = [];
+      for (const cv of G.caves) for (const q of cv.roof) {
+        const nx = Math.max(1, Math.round(q.hx / 1.1)), nz = Math.max(1, Math.round(q.hz / 1.1));
+        const g = new THREE.PlaneGeometry(q.hx * 2, q.hz * 2, nx, nz); g.rotateX(-Math.PI / 2); g.rotateY(-q.rot); g.translate(q.x, cv.ly + 0.045, q.z);
+        const pp = g.attributes.position, uv = g.attributes.uv, cs2 = new Float32Array(pp.count * 3);
+        for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), c2 = terrain_colAt(x, z, cv.ly, 0, true); uv.setXY(i, x / 6, z / 6); cs2[i * 3] = c2.r; cs2[i * 3 + 1] = c2.g; cs2[i * 3 + 2] = c2.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(cs2, 3)); geos.push(g);
+      }
+      if (geos.length) { const lm = new THREE.Mesh(mergeGeometries(geos), tmat); lm.receiveShadow = true; add(lm); }
     }
     if (G.caves && G.caves.length) {
       const pts = [];

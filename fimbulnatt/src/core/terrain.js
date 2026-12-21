@@ -98,6 +98,7 @@ function dipped(x, z, h) {
     const r = Math.sqrt(d2);
     let ramp = 0;
     if (r > d.rc * 0.6) { const a = Math.atan2(dz, dx); for (let k = 0; k < d.ea.length; k++) { const c = Math.cos(a - d.ea[k]); if (c > 0.8) { const q = sstep(0.8, 0.96, c); if (q > ramp) ramp = q; } } }
+    if (d.ly != null && r < d.rp + 10) { const pw = 1 - sstep(d.rp, d.rp + 10, r); h = h + (d.ly - h) * pw; } // jevn flate over hulen, så taket ligger i flukt med bakken
     const L = d.wall + ramp * d.L, t = clamp((r - d.rc) / L, 0, 1), w = 1 - t * t * (3 - 2 * t);
     if (w <= 0) continue;
     const fy = d.fy + (n(x, z, 0.22, 5) - 0.5) * 0.5 * w;
