@@ -339,7 +339,10 @@ export function createSkillFx({ scene, camera, vfx, H }) {
       puff(z.x, z.y + 0.5, z.z, z.r * 0.6, z.r * 1.8, 1.3, 0.85, 0.95, 1, 0.3);
     } else if (z.strike) {
       const gy = (z.y != null ? z.y : H(z.x, z.z));
-      if (st.fx === 'orbital') { colFx.push({ x: z.x, y: gy, z: z.z, rad: z.r * 0.55, life: 0.55, t: 0, hex: '#ff6a40', core: '#ffffff' }); flash(z.x, gy + 1, z.z, z.r * 3.2, 0.3, 2, 0.9, 0.4); }
+      if (st.fx === 'orbital') { colFx.push({ x: z.x, y: gy, z: z.z, rad: z.r * 0.55, life: 0.55, t: 0, hex: '#ff6a40', core: '#ffffff' }); flash(z.x, gy + 1, z.z, z.r * 3.2, 0.3, 2, 0.9, 0.4);
+        colFx.push({ x: z.x, y: gy, z: z.z, rad: z.r * 1.1, life: 0.3, t: 0, hex: '#ffb070', core: '#ffffff', h: 24 }); vfx.ring(z.x, z.z, z.r * 1.4, '#ff8a50', 0.5, { y: gy });
+        for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + rnd() * 0.3; puff(z.x + Math.cos(a) * z.r * 0.4, gy + 0.3, z.z + Math.sin(a) * z.r * 0.4, 0.9, 3.2, 1.2, 0.4, 0.36, 0.32, 0.5, Math.cos(a) * z.r * 1.5, 0.7, Math.sin(a) * z.r * 1.5, 2.2); }
+        for (let i = 0; i < 26; i++) { const a = rnd() * TAU, sp = 3 + rnd() * z.r * 1.4; vfx.emit(z.x, gy + 0.4, z.z, Math.cos(a) * sp, 5 + rnd() * 9, Math.sin(a) * sp, i % 3 ? '#ffb070' : '#6a5a48', 0.45, 0.8, 16, 0.8); } }
       else { colFx.push({ x: z.x, y: gy, z: z.z, rad: z.r * 0.7, life: 0.65, t: 0, hex: '#ffe9a0', core: '#ffffff' }); flash(z.x, gy + 1, z.z, z.r * 3.2, 0.3, 1.6, 1.4, 0.8); }
       for (let i = 0; i < 3; i++) puff(z.x + (rnd() - 0.5) * z.r * 0.5, gy + 0.5, z.z + (rnd() - 0.5) * z.r * 0.5, z.r * 0.4, z.r * 1.2, 1.6, st.fx === 'orbital' ? 0.3 : 0.9, st.fx === 'orbital' ? 0.26 : 0.86, st.fx === 'orbital' ? 0.24 : 0.7, 0.4, 0, 1.2, 0);
     }
