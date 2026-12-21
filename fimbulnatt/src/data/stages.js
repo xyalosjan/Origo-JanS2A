@@ -89,7 +89,7 @@ export const STAGES = {
     ground: ['#6a4a52', '#8f6a60', '#c4a08a'], terrain: { style: 'hills', amp: 5.2 }, trees: { n: 70, tint: '#8a8a60', s: 1.1 }, rocks: 130, ruins: 6, arches: 2, mesas: 4, particles: 'pollen', fx: 'grass' }),
   fjord: S('fjord', 'Fjordstrand', 1, 'Du drømmer om en fjord uten ende.', 'Bratte bergvegger og kaldt, blått fjordvann. Gamle naust står igjen på stranda.', {
     sky: '#7ea6c8', fog: '#a9c4d6', fogD: 0.0082, hemi: ['#d8ecff', '#5a6a70', 1.15], sun: ['#fff4dc', 3.0, [-20, 24, 16]],
-    ground: ['#5c6a58', '#8a9478', '#bfc4a4'], terrain: { style: 'plateaus', amp: 9, f: 0.9, water: -2.4, liq: 'water', liqCol: '#3f7fa8' }, trees: { n: 90, tint: '#6f9a74', s: 1.3 }, rocks: 110, ruins: 6, arches: 0, mesas: 6, particles: 'mist' }),
+    ground: ['#5c6a58', '#8a9478', '#bfc4a4'], terrain: { style: 'plateaus', amp: 9, f: 0.9, water: -2.4, liq: 'water', liqCol: '#3f7fa8' }, trees: { n: 140, tint: '#6f9a74', s: 1.3 }, rocks: 130, ruins: 6, arches: 0, mesas: 6, particles: 'mist' }),
   birch: S('birch', 'Bjørkeskogen', 1, 'Du drømmer om hvite stammer i dis.', 'Tett bjørkeskog med mose, tåke og gamle offersteiner.', {
     sky: '#9fb8a8', fog: '#c0d0be', fogD: 0.0092, hemi: ['#f0ffe8', '#5a6a40', 1.15], sun: ['#fff8d8', 2.9, [-18, 26, 16]],
     ground: ['#566a3c', '#7e9650', '#c0cc90'], terrain: { style: 'hills', amp: 3.4 }, trees: { n: 220, tint: '#c4dca0', s: 1.35 }, rocks: 70, ruins: 10, arches: 0, mesas: 2, particles: 'pollen', fx: 'grass' }),
@@ -170,8 +170,8 @@ export const DIFFS = {
   drizzle: { name: 'Drizzle', stg: 1.12, dust: 0.8, val: 1, dmg: 0.8, hp: 1, spd: 1, lvl: 1, late: 0.5, cr: 0.85, el: 0.7, cap: 0.6, alive: 0.9, desc: 'Lett. Mindre skade fra fiender og mer liv til deg.' },
   rainstorm: { name: 'Rainstorm', stg: 1.15, dust: 1, val: 2, dmg: 1.05, hp: 1, spd: 1, lvl: 1.1, late: 1, cr: 1, el: 1, cap: 0.7, alive: 1, desc: 'Standard. Slik spillet er ment å spilles.' },
   monsoon: { name: 'Monsoon', stg: 1.18, dust: 1.5, val: 4, dmg: 1.45, hp: 1.7, spd: 1.1, lvl: 1.9, late: 3, cr: 1.7, el: 2.1, cap: 0.9, alive: 1.2, desc: 'Svært vanskelig. Fiender slår mye hardere, tåler langt mer, kommer i store mengder og vokser raskt. Du må bygge perfekt og bruke alterne med omhu.' },
-  typhoon: { name: 'Typhoon', val: 6, dmg: 1.7, hp: 2.4, spd: 1.17, lvl: 2.6, late: 5, cr: 2.5, el: 3.2, cap: 1.0, alive: 1.5, stg: 1.2, dust: 2.2, desc: 'For veteraner. Enda hardere fiender, tettere flokker og flere eliter. Bossene kommer med eliter som følge.' },
-  ragnarok: { name: 'Ragnarok', val: 9, dmg: 1.6, hp: 3.0, spd: 1.24, lvl: 2.8, late: 8, cr: 2.5, el: 4.0, cap: 1.0, alive: 1.5, stg: 1.26, dust: 3.2, nocap: true, desc: 'Verdens ende. Ingen grense på antall fiender, bare hvor fort de kommer. Teleporterbossen får selskap av en ekstra boss, og det blir aldri roligere.' },
+  typhoon: { name: 'Typhoon', tpMin: 36, val: 6, dmg: 1.7, hp: 2.4, spd: 1.17, lvl: 2.6, late: 5, cr: 2.5, el: 3.2, cap: 1.0, alive: 1.5, stg: 1.2, dust: 2.2, desc: 'For veteraner. Enda hardere fiender, tettere flokker og flere eliter. Bossene kommer med eliter som følge, og teleporteren lader aldri raskere enn 36 s.' },
+  ragnarok: { name: 'Ragnarok', tpMin: 52, val: 9, dmg: 1.6, hp: 3.0, spd: 1.24, lvl: 2.8, late: 8, cr: 2.5, el: 4.0, cap: 1.0, alive: 1.5, stg: 1.26, dust: 3.2, nocap: true, desc: 'Verdens ende. Ingen grense på antall fiender, bare hvor fort de kommer. Teleporterbossen får selskap av en ekstra boss, og det blir aldri roligere. Teleporteren lader aldri raskere enn 52 s.' },
 };
 // delvanskeligheter (navn i RoR2 etter koeffisient)
 export const SUBDIFF = [[0, 'Easy'], [1.5, 'Normal'], [3, 'Hard'], [4.5, 'Very Hard'], [6, 'Insane'], [8, 'Impossible'], [10, 'I SEE YOU'], [12, "I'M COMING FOR YOU"], [14, 'HAHAHAHA']];

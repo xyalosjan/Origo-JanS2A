@@ -1011,7 +1011,7 @@ function updateTp(G, dt) {
   }
 }
 export const TP_DUR = [90, 70, 52, 36, 22, 0];
-export const tpDur = G => TP_DUR[Math.min(TP_DUR.length - 1, Math.max(0, G.mods.tpT | 0))];
+export const tpDur = G => Math.max(TP_DUR[Math.min(TP_DUR.length - 1, Math.max(0, G.mods.tpT | 0))], (DIFFS[G.diffId] || {}).tpMin || 0);
 // hurtigladning: tiden som hoppes over betales med fiender som kommer med en gang
 function tpBurst(G, secs) {
   const co = coeff(G), npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;

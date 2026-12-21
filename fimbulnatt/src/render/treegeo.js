@@ -234,7 +234,7 @@ export const GROUND_COVER = {
   scorched: { b: 30, t: 160, s: 'dry' }, sulfur: { b: 30, t: 180, s: 'dry' }, treeborn: { b: 120, t: 900, s: 'lush' }, abyssal: { b: 20, t: 120, s: 'dry' },
   siren: { b: 30, t: 200, s: 'dry' }, sundered: { b: 70, t: 650, s: 'lush' }, helminth: { b: 40, t: 300, s: 'lush' }, sky: { b: 80, t: 700, s: 'lush' },
   gilded: { b: 30, t: 260, s: 'dry' },
-  heath: { b: 120, t: 700, s: 'lush' }, fjord: { b: 70, t: 500, s: 'lush' }, birch: { b: 130, t: 900, s: 'lush' }, stave: { b: 50, t: 400, s: 'dry' }, myr: { b: 100, t: 800, s: 'lush' },
-  jotun: { b: 30, t: 200, s: 'snow' }, glacier: { b: 10, t: 100, s: 'snow' }, muspel: { b: 10, t: 60, s: 'dry' }, helheim: { b: 40, t: 300, s: 'dry' }, bifrost: { b: 30, t: 300, s: 'lush' },
+  heath: { b: 120, t: 700, s: 'lush' }, fjord: { b: 110, t: 900, s: 'lush' }, birch: { b: 130, t: 900, s: 'lush' }, stave: { b: 50, t: 400, s: 'dry' }, myr: { b: 100, t: 800, s: 'lush' },
+  jotun: { b: 30, t: 200, s: 'snow' }, glacier: { b: 40, t: 260, s: 'snow' }, muspel: { b: 10, t: 60, s: 'dry' }, helheim: { b: 40, t: 300, s: 'dry' }, bifrost: { b: 30, t: 300, s: 'lush' },
   yggdrasil: { b: 90, t: 700, s: 'lush' }, niflheim: { b: 20, t: 150, s: 'snow' }, valhall: { b: 20, t: 200, s: 'dry' }, voidfields: { b: 30, t: 350, s: 'lush' }, moment: { b: 30, t: 250, s: 'snow' }, fractured: { b: 30, t: 250, s: 'lush' },
 };
