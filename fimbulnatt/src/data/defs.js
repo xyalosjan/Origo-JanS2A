@@ -21,8 +21,8 @@ export const ENEMIES = {
   healer: { id: 'healer', name: 'Spore Mender', model: 'n_healer', tex: 1, r: 0.6, spd: 3.6, hp: 140, dmg: 0, cost: 24, grp: 1, minStage: 3, w: 4, ai: 'healer', fly: true, cap: 3, scale: 1, h: 1.6, col: '#8fe08a', tip: 'Leger fiender rundt seg. Drep den først.' },
   burrower: { id: 'burrower', name: 'Dune Burrower', model: 'n_burrower', tex: 1, r: 1.0, spd: 4.4, hp: 280, dmg: 16, cost: 30, grp: 1, minStage: 3, w: 4, ai: 'burrow', cap: 3, scale: 1, h: 2.2, col: '#b89a6a', tip: 'Graver seg ned og kommer opp under deg. Den er sårbar rett etter angrepet.' },
   summoner: { id: 'summoner', name: 'Hive Mother', model: 'n_summoner', tex: 1, r: 1.3, spd: 2.4, hp: 720, dmg: 12, cost: 56, grp: 1, minStage: 4, w: 3, ai: 'summoner', cap: 2, scale: 1, h: 2.8, col: '#c9b25a', tip: 'Kaller på biller hvert niende sekund.' },
-  draugr: { id: 'draugr', name: 'Draugr Raider', model: 'n_draugr', tex: 1, r: 0.6, spd: 3.9, hp: 170, dmg: 20, cost: 12, grp: 3, minStage: 2, w: 7, ai: 'chase', scale: 1, h: 2.0, col: '#6a7a6a', melee: 2.2, tip: 'Døde vikinger som kommer i flokk. De er seige, men trege til å snu.' },
-  troll: { id: 'troll', name: 'Frost Troll', model: 'n_troll', tex: 1, r: 1.1, spd: 2.8, hp: 560, dmg: 22, cost: 42, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 4, scale: 1, h: 3.4, col: '#8a9aa6', melee: 2.6, tip: 'Kaster steiner i bue. Gå sidelengs og kom innenfor rekkevidde av slagene bare når den lader.' },
+  draugr: { id: 'draugr', name: 'Draugr Raider', model: 'n_draugr', r: 0.6, spd: 3.9, hp: 170, dmg: 20, cost: 12, grp: 3, minStage: 2, w: 7, ai: 'chase', scale: 1, h: 2.0, col: '#6a7a6a', melee: 2.2, tip: 'Døde vikinger som kommer i flokk. De er seige, men trege til å snu.' },
+  troll: { id: 'troll', name: 'Frost Troll', model: 'n_troll', r: 1.1, spd: 2.8, hp: 560, dmg: 22, cost: 42, grp: 1, minStage: 3, w: 4, ai: 'thrower', cap: 4, scale: 1, h: 3.4, col: '#8a9aa6', melee: 2.6, tip: 'Kaster steiner i bue. Gå sidelengs og kom innenfor rekkevidde av slagene bare når den lader.' },
 };
 // teleporter-bosser og sluttbosser
 export const BOSSES = {

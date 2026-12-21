@@ -25,7 +25,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=32')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=33')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -53,12 +53,14 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   // felles radbygger for topplistene (full visning og miniliste på startskjermen)
   function lbRows(all, tab, me, key) {
     const fm = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), rows = [];
+    // kills og spilletid (minutter) vises ved siden av resultatet; eldre rader uten kills viser bare minutter
+    const ex = (k, t, tot) => { const p = []; if (k > 0) p.push(k.toLocaleString('nb-NO') + (tot ? ' drepte totalt' : ' drepte')); if (t > 0) p.push(Math.max(1, Math.round(t / 60)).toLocaleString('nb-NO') + ' min' + (tot ? ' spilt' : '')); return p.join(' · '); };
     for (const o of all) {
       const l = o.lb, self = !!me && o.username === me || o.username === 'Du';
-      if (tab === 'daily' && l.daily && l.daily.date === key) rows.push({ name: o.username, hero: l.daily.hero, n: l.daily.score, v: l.daily.score.toLocaleString('nb-NO') + ' p', me: self });
-      else if (tab === 'endless' && l.endless && l.endless.score > 0) rows.push({ name: o.username, hero: l.endless.hero, n: l.endless.score, v: l.endless.score.toLocaleString('nb-NO') + ' p', me: self });
-      else if (tab === 'time' && l.bestTime > 0) rows.push({ name: o.username, hero: l.bestHero || '', n: -l.bestTime, v: fm(l.bestTime), me: self });
-      else if (tab === 'wins' && l.wins > 0) rows.push({ name: o.username, hero: '', n: l.wins, v: l.wins + ' seire', me: self });
+      if (tab === 'daily' && l.daily && l.daily.date === key) rows.push({ name: o.username, hero: l.daily.hero, n: l.daily.score, v: l.daily.score.toLocaleString('nb-NO') + ' p', x: ex(l.daily.kills, l.daily.t), me: self });
+      else if (tab === 'endless' && l.endless && l.endless.score > 0) rows.push({ name: o.username, hero: l.endless.hero, n: l.endless.score, v: l.endless.score.toLocaleString('nb-NO') + ' p', x: ex(l.endless.kills, l.endless.t), me: self });
+      else if (tab === 'time' && l.bestTime > 0) rows.push({ name: o.username, hero: l.bestHero || '', n: -l.bestTime, v: fm(l.bestTime), x: ex(l.bestKills, 0), me: self });
+      else if (tab === 'wins' && l.wins > 0) rows.push({ name: o.username, hero: '', n: l.wins, v: l.wins + ' seire', x: ex(l.totKills, l.totTime, true), me: self });
     }
     return rows.sort((a, b) => b.n - a.n);
   }
@@ -444,7 +446,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const r = G.result, m = meta(); if (MP) { sendPos(true); view.setGhosts([]); mates.clear(); }
     if (REC && G.daily && !MP) { const rc = REC, lbd = m.lb && m.lb.daily; REC = null;
       if (lbd && lbd.date === G.daily && lbd.score === r.score && r.score > 0) pack(rc).then(d => { if (d.length < 450000) { m.rp = m.rp || {}; m.rp.daily = { date: G.daily, hero: G.heroId, score: r.score, d }; saveMeta(); } }).catch(() => {}); }
-    m.dust += r.dust; const newCh = unlockedChapters(m).filter(c => !(m.chSeen || {})[c.id]); m.chSeen = m.chSeen || {}; for (const c of unlockedChapters(m)) m.chSeen[c.id] = 1; r.newCh = newCh.map(c => c.title); saveMeta(); ui.showHud(false); showS2A(true); ui.end(G, r.dust, r.win && r.time > prevBest && prevBest > 0);
+    m.dust += r.dust; const newCh = unlockedChapters(m).filter(c => !(m.chSeen || {})[c.id]); m.chSeen = m.chSeen || {}; for (const c of unlockedChapters(m)) m.chSeen[c.id] = 1; r.newCh = newCh.map(c => c.title); saveMeta(); ui.showHud(false); showS2A(true); ui.end(G, r.dust, r.win && r.time > prevBest && prevBest > 0, m.dust);
   }
 
   // mobilknapper

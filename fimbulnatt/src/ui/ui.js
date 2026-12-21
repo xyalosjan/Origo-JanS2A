@@ -58,7 +58,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=32" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=33" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
@@ -74,14 +74,14 @@ export function createUI(root, H) {
       ['quests', 'Oppdrag', 'Fullfør oppdrag for datakjerner.'],
       ['log', 'Loggbok', 'Alt du har funnet og møtt: gjenstander, monstre, bosser og baner.'],
       ['lb', 'Topplister', 'Daglig utfordring, endeløs modus og raskeste seier.'],
-      ['lab', 'Laboratoriet', `Bruk datakjerner på varige oppgraderinger. Du har ${fmt(meta.dust)}.`],
+      ['lab', 'Laboratoriet', `Her blir du sterkere for hver runde: bruk datakjerner på varige oppgraderinger som gjelder alle overlevende. Du har ${fmt(meta.dust)}.`],
       ['help', 'Kontroller', 'Se hvilke taster som gjør hva.'],
       ['set', 'Innstillinger', 'Lyd, grafikk og kamera.'],
       ['hub', 'Spillhuben', 'Tilbake til de andre spillene.'],
     ];
     R.showScreen(`<div class="mm">
       <header class="mm-top"><div class="mm-logo">FIMBULNATT</div><div class="mm-tag">Tredjepersons overlevelsesspill</div></header>
-      <div class="mm-bot"><nav class="mm-menu" aria-label="Hovedmeny">${items.map(([k, n, d], i) => `<button class="mm-it ${i ? '' : 'on'}" data-k="${k}" data-d="${esc(d)}">${n}</button>`).join('')}</nav>
+      <div class="mm-bot"><nav class="mm-menu" aria-label="Hovedmeny">${items.map(([k, n, d], i) => `<button class="mm-it ${i ? '' : 'on'} ${k === 'lab' ? 'hot' + (meta.dust > 0 ? ' glow' : '') : ''}" data-k="${k}" data-d="${esc(d)}">${n}${k === 'lab' ? `<em class="mm-tip">${meta.dust > 0 ? fmt(meta.dust) + ' å bruke' : 'Oppgrader her'}</em>` : ''}</button>`).join('')}</nav>
         <div class="mm-desc" id="mmDesc">${items[0][2]}</div></div>
       <aside class="mm-meta"><div><b>${fmt(meta.dust)}</b><span>datakjerner</span></div><div><b>${nOpen}/${SURV_ORDER.length}</b><span>overlevende</span></div><div><b>${s.runs}</b><span>runder</span></div><div><b>${s.wins}</b><span>seire</span></div><div><b>${fmtTime(s.bestTime)}</b><span>beste tid</span></div></aside>
       <aside class="mm-lb" id="mmLb" aria-label="Topplister"></aside>
@@ -96,7 +96,7 @@ export function createUI(root, H) {
     const box = $('#mmLb'); if (!box) return;
     const tabs = [['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
     const row = (r, i) => { const sv = r.hero && SURVIVORS[r.hero];
-      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=32" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${sv ? esc(sv.name) : ''}</small></span><strong>${esc(r.v)}</strong></div>`; };
+      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=33" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${sv ? esc(sv.name) : ''}</small>${r.x ? `<small class="ml-x">${esc(r.x)}</small>` : ''}</span><strong>${esc(r.v)}</strong></div>`; };
     const body = st.loading && !st.rows.length ? '<p class="ml-m">Henter ...</p>' : st.err && !st.rows.length ? `<p class="ml-m">${esc(st.err)}</p>` : st.rows.length ? st.rows.map(row).join('') : '<p class="ml-m">Ingen resultater ennå.</p>';
     box.innerHTML = `<div class="ml-h2">Topplister</div><div class="ml-tabs">${tabs.map(([k, n]) => `<button class="${k === st.tab ? 'on' : ''}" data-ml="${k}">${n}</button>`).join('')}</div><div class="ml-list">${body}</div><button class="ml-all" data-ml-all="1">Alle topplister</button>`;
     box.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => H.miniLb(b.dataset.ml));
@@ -311,7 +311,7 @@ export function createUI(root, H) {
   R.lb = (meta, st) => {
     const tab = st.tab, rows = st.rows, mine = st.me, key = dateKey();
     const tabs = [['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
-    const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong>${r.ver ? verBadge(r) : ''}</div>`;
+    const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong><i class="lb-x">${r.x ? esc(r.x) : ''}</i>${r.ver ? verBadge(r) : ''}</div>`;
     const body = st.loading ? '<p class="small">Henter topplisten ...</p>' : st.err ? `<p class="small">${esc(st.err)}</p>` : rows.length ? rows.map(fmtRow).join('') : '<p class="small">Ingen resultater ennå. Spill en runde og bli den første.</p>';
     R.showScreen(`<div class="panel"><h2>Topplister</h2><div class="lg-tabs">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-lb="${k}">${n}</button>`).join('')}</div>
       <div class="lb-list">${body}</div>
@@ -402,7 +402,7 @@ export function createUI(root, H) {
     $('#bRes').onclick = () => H.resume(); $('#bSheet').onclick = () => H.sheet(); $('#bQuit').onclick = () => H.quit(); $('#bSet').onclick = () => H.settings(true);
   };
 
-  R.end = (G, gained, newBest) => {
+  R.end = (G, gained, newBest, totalDust) => {
     const r = G.result, win = r.win, un = (r.unlocked || []).map(id => SURVIVORS[id] && SURVIVORS[id].name).filter(Boolean);
     R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Du slapp unna' : 'Du døde'}</div>
       <div class="sub">${r.daily ? 'Daglig utfordring ' + dailyLabel(r.daily) + '. ' : r.endless ? 'Endeløs modus. ' : ''}${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
@@ -413,7 +413,9 @@ export function createUI(root, H) {
       ${un.length ? `<div class="gain">Ny overlevende låst opp: ${un.join(', ')}</div>` : ''}
       ${(r.sagas || []).length ? `<div class="gain">Oppdrag fullført: ${r.sagas.join(', ')} (+${r.sagaDust} datakjerner)</div>` : ''}
       <div class="gain">+${gained} datakjerner${newBest ? ' &middot; ny rekordtid' : ''}</div>
-      <div class="row"><button class="btn big" id="bAgain">Ny runde</button><button class="btn" id="bHub">Hovedmeny</button></div></div>`);
+      <div class="gain lab-hint">Du har nå ${fmt(totalDust)} datakjerner å bruke. Oppgrader i Laboratoriet for å bli sterkere neste runde.</div>
+      <div class="row"><button class="btn big" id="bLab">Laboratoriet</button><button class="btn big" id="bAgain">Ny runde</button><button class="btn" id="bHub">Hovedmeny</button></div></div>`);
+    $('#bLab').onclick = () => { H.toTitle(); H.menu('lab'); };
     $('#bAgain').onclick = () => H.again(); $('#bHub').onclick = () => H.toTitle();
   };
 
