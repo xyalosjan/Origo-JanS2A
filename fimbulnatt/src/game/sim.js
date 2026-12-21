@@ -572,7 +572,7 @@ export function recalc(G, init) {
   const m = modDefaults();
   const sm = G.fair ? {} : (G.meta.smia || {});
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
-  { const pr = G.fair ? 0 : (G.meta.prestige || 0); if (pr) { m.dmg += PRESTIGE.dmg * pr; m.hp += PRESTIGE.hp * pr; m.xp += PRESTIGE.xp * pr; m.speed += PRESTIGE.speed * pr; } }
+  { const pr = G.fair ? 0 : (G.meta.prestige || 0); if (pr) { m.dmg += PRESTIGE.dmg * pr; m.hp += PRESTIGE.hp * pr; m.xp += PRESTIGE.xp * pr; m.speed += PRESTIGE.speed * pr; m.crit += PRESTIGE.crit * pr; m.silver += PRESTIGE.silver * pr; for (const r of PRESTIGE.revive) if (pr >= r) m.revive += 1; } }
   for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) ITEMS[k].mod(G.items[k], m);
   for (const k in G.scrolls) if (SCROLLS[k]) SCROLLS[k].mod(G.scrolls[k], m);
   const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null, hero = G.hero, L = G.level - 1;

@@ -1,3 +1,3 @@
 // generert av scripts/stamp.mjs (ikke rediger)
-export const VERSION = 'v86';
-export const BUILT = '21.12. 20:26';
+export const VERSION = 'v87';
+export const BUILT = '21.12. 20:47';
