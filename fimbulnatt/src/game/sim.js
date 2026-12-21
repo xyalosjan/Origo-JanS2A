@@ -8,7 +8,7 @@ import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES,
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
-import { H, T, setTerrain, liquidAt, Hbase, surfAt, caveCeil, caveRw } from '../core/terrain.js';
+import { H, T, setTerrain, liquidAt, surfAt, caveCeil, caveRw } from '../core/terrain.js';
 import { logSee, bump, bumpHero, submitScore, scoreOf } from './meta2.js';
 import '../data/quests.js';
 import { admMods, admTick } from './admin.js';
@@ -254,47 +254,31 @@ function nearCave(G, x, z, m) {
   }
   return false;
 }
-// Huler: et fjell (hevet terreng) med et stort, uregelmessig kammer under bakkenivå og 2-3 lange innganger skåret ned i terrenget.
-// Gulvet er terrenget selv (se core/terrain.js), taket og fjellflaten er egne flater, og fjellet har usynlige søyler så man kan gå oppå og under det.
-// Egen rng, så resten av banen ikke endres av hulene.
+// Huler er en del av terrengen (se buildCaves i core/terrain.js): kammer under et stort fjell og innganger skåret inn fra foten av fjellet.
+// Her legger vi bare på innhold (krystaller, kister) og usynlige søyler som gjør fjellet fast over og rundt hulrommet. Egen rng, så resten av banen ikke endres.
 function genCaves(G) {
   const st = G.stage, R = st.R; if (st.final) return;
   const cr = rngMake(((G.seed >>> 0) ^ Math.imul(G.stageNo + 7, 40503) ^ 0x9e3779b1) >>> 0);
   const rd = (a, b) => a + cr() * (b - a);
-  const n = st.caves != null ? st.caves : (R >= 150 ? 2 : 1);
   const pset = PROPSETS[st.id], rs = pset && pset.rock;
   const cols = st.glow ? [st.glow] : rs === 'lava' ? ['#ff7a2a', '#ffb040'] : rs === 'ice' ? ['#6fe0ff', '#9ad0ff'] : ['#b060ff', '#40e0d0', '#6aff9a'];
-  for (let c = 0; c < n; c++) for (let tr = 0; tr < 160; tr++) {
-    const Rc = st.cavern ? rd(18, 21) : rd(15.5, 19.5), rm = Rc * 1.25 + 12, L = 32;
-    const d0 = rm + 22, d1 = R - rm - 6; if (d1 <= d0) continue;
-    const a = cr() * TAU, d = rd(d0, d1), x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (liquidHere(x, z)) continue;
-    let wet = 0; for (let q = 0; q < 16; q++) if (liquidHere(x + Math.cos(q / 16 * TAU) * (Rc + 2), z + Math.sin(q / 16 * TAU) * (Rc + 2))) wet++;
-    if (wet > (T.water > -50 ? 3 : 0)) continue;
-    const sp = span(x, z, Rc + 2); if (sp.hi - sp.lo > (st.cavern ? 5.2 : 4.4)) continue;
-    if (G.caves.some(o => Math.hypot(o.x - x, o.z - z) < o.rm + rm + 14)) continue;
-    const ly = sp.lo + (sp.hi - sp.lo) * 0.5 + 0.2; // typisk bakkenivå rundt hulen
-    let fy = ly - 8.4;
-    if (T.water > -50) fy = Math.max(fy, T.water + 0.7); // gulvet må ligge tørt
-    if (ly - fy < 6.4) continue; // kammeret trenger takhøyde og fjell over seg
-    const ng = 2 + (cr() < 0.4 ? 1 : 0), a0 = cr() * TAU, ea = [], ye = [], ramp = []; let bad = false;
-    for (let k = 0; k < ng; k++) {
-      const ga = a0 + k * TAU / ng + rd(-0.35, 0.35); ea.push(ga);
-      for (let dd = rm - 6; dd <= Rc + L; dd += 5) { const px = x + Math.cos(ga) * dd, pz = z + Math.sin(ga) * dd; ramp.push([px, pz]); if (liquidHere(px, pz) || Math.hypot(px, pz) > R - 6 || Math.hypot(px, pz) < 24) bad = true; }
-      const ex = x + Math.cos(ga) * (Rc + L), ez = z + Math.sin(ga) * (Rc + L), eh = Hbase(ex, ez); ye.push(eh);
-      if (eh < ly - 3.4 || eh > ly + 3.8 || liquidHere(ex, ez) || Math.hypot(ex, ez) > R - 6) bad = true;
-    }
-    if (bad || ramp.some(q => G.caves.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < o.r + 8))) continue;
-    const cave = { x, z, rc: Rc, rm, hb: 4.6, hw: 4.3, L, fy, ly, ea, ye, p1: cr() * TAU, p2: cr() * TAU, p3: cr() * TAU, ro2: (Rc + L + 10) ** 2,
-      r: rm + 1.5, y: fy, top: ly, col: pick(cr, cols), roof: [], gaps: ea, ramp, idx: G.caves.length };
-    T.dips.push(cave); // terrenget senkes nå: gulv i kammeret og ramper ned fra inngangene
+  for (const cave of T.dips) {
+    const { x, z, rc: Rc, rm, fy, ly, se } = cave, ramp = [];
+    for (const ga of cave.ea) for (let dd = Rc; dd <= se + 4; dd += 5) ramp.push([x + Math.cos(ga) * dd, z + Math.sin(ga) * dd]);
+    Object.assign(cave, { r: Rc * 1.2 + 5, y: fy, top: ly, col: pick(cr, cols), roof: [], gaps: cave.ea, ramp, idx: G.caves.length });
     const inside = (px, pz, m) => { const th = Math.atan2(pz - z, px - x); return Math.hypot(px - x, pz - z) < caveRw(cave, px, pz, th) - m; };
     // glødende krystaller langs innsiden og litt på gulvet, to av de svarte krystallsteinene og kister
     const nGl = 16 + ((cr() * 6) | 0);
     for (let i = 0; i < nGl; i++) {
       const aa = cr() * TAU, rw = caveRw(cave, x + Math.cos(aa) * Rc, z + Math.sin(aa) * Rc, aa), dd = i < nGl - 4 ? rw - rd(2.2, 4.0) : rd(3, rw * 0.6), gx = x + Math.cos(aa) * dd, gz = z + Math.sin(aa) * dd;
       if (!inside(gx, gz, 1.4) || liquidHere(gx, gz)) continue;
-      G.glowX.push({ x: gx, z: gz, y: H(gx, gz) - 0.3, s: rd(0.8, 1.9), rot: cr() * TAU, col: cave.col, cave: c });
+      G.glowX.push({ x: gx, z: gz, y: H(gx, gz) - 0.3, s: rd(0.8, 1.9), rot: cr() * TAU, col: cave.col, cave: cave.idx });
+    }
+    // glødende krystaller langs inngangene, så åpningene er lette å se utenfra
+    for (const ga of cave.ea) for (let dd = Rc + 6; dd < se - 2; dd += rd(6, 9)) {
+      const side = cr() < 0.5 ? -1 : 1, off = side * rd(3.2, cave.hw + 1.2), gx = x + Math.cos(ga) * dd - Math.sin(ga) * off, gz = z + Math.sin(ga) * dd + Math.cos(ga) * off;
+      if (liquidHere(gx, gz) || H(gx, gz) > fy + 5.5) continue;
+      G.glowX.push({ x: gx, z: gz, y: H(gx, gz) - 0.3, s: rd(0.9, 1.7), rot: cr() * TAU, col: cave.col, cave: cave.idx });
     }
     for (let i = 0; i < 3; i++) {
       const pk = PROP_KINDS.crystal, aa = cr() * TAU, rw = caveRw(cave, x + Math.cos(aa) * Rc, z + Math.sin(aa) * Rc, aa), dd = rw - rd(4.8, 7), px = x + Math.cos(aa) * dd, pz = z + Math.sin(aa) * dd, s = rd(1.0, 1.6), rr = pk.r * s, ps = span(px, pz, rr * 1.15);
@@ -309,15 +293,15 @@ function genCaves(G) {
       const ch = addChest(G, q[0], q[1], cr() < 0.3 ? 1 : 0, false, H(q[0], q[1])); if (ch) ch.cave = true;
     }
     // usynlige søyler som gjør fjellet fast: toppen følger fjellflaten, undersiden følger taket der det er hule
-    const CS = 1.5, N = Math.ceil(rm / CS) + 1, SM = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
+    const CS = 1.8, N = Math.ceil(rm / CS) + 1, SM = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
     for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
       const cx = x + i * CS, cz = z + j * CS; if (Math.hypot(i * CS, j * CS) > rm - 0.4) continue;
       const top = surfAt(cx, cz) + 0.04; let C = Infinity;
       for (const [sa, sb] of SM) { const q = caveCeil(cave, cx + sa * CS * 0.5, cz + sb * CS * 0.5); if (q < C) C = q; }
-      let y0 = fy - 2; if (C < Infinity) { if (top - C < 0.25) continue; y0 = C; } else if (top - H(cx, cz) < 0.3) continue;
+      if (C === Infinity || top - C < 0.25) continue; const y0 = C;
       addObj(G, { x: cx, z: cz, hx: CS / 2 + 0.04, hz: CS / 2 + 0.04, y0, top, land: true, kind: 'cell', cave: true });
     }
-    G.caves.push(cave); break;
+    G.caves.push(cave);
   }
   // åpne kamre: i en hule-bane står krystallklynger også ute i det åpne
   if (st.cavern) {

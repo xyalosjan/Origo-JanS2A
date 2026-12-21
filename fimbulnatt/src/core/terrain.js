@@ -28,6 +28,7 @@ export function setTerrain(stage, seed) {
       if (T.peaks.some(q => Math.hypot(q.x - x, q.z - z) < (q.rad + rad) * 0.9)) continue;
       T.peaks.push({ x, z, rad, hm });
     }
+    if (!stage.nocaves) buildCaves(stage, seed);
   }
 }
 const STEPM = 2.6;
@@ -87,30 +88,46 @@ export function Hbase(x, z) { noDips = true; const h = H(x, z); noDips = false; 
 export function caveRw(d, x, z, th) {
   return d.rc * (1 + 0.08 * Math.sin(2 * th + d.p1) + 0.06 * Math.sin(3 * th + d.p2) + 0.035 * Math.sin(5 * th + d.p3)) + (n(x, z, 0.25, 13) - 0.5) * 1.5;
 }
-const yFloor = (d, k, s) => d.fy + (d.ye[k] - d.fy) * sstep(d.rc + 0.5, d.rc + d.L, s);
-// høyden på fjellflaten (jevn bakke som stiger til toppen av hulen)
-export function mountBump(x, z) {
-  const D = T.dips; let b = 0;
-  for (let i = 0; i < D.length; i++) {
-    const d = D[i], dx = x - d.x, dz = z - d.z, r2 = dx * dx + dz * dz; if (r2 > d.rm * d.rm) continue;
-    const k = 1 - sstep(d.rc * 0.3, d.rm, Math.sqrt(r2)); if (k > 0) b = Math.max(b, k * (d.hb + (n(x, z, 0.09, 3) - 0.5) * 1.0));
+const yFloor = (d, k, s) => d.fy + (d.ye[k] - d.fy) * sstep(d.rc + 0.5, d.se, s);
+export const surfAt = Hbase; // fjellflaten (terrenget uten hulene)
+const groundAt = (x, z) => Hbase(x, z) - mountains(x, z); // bakkenivået rundt fjellene
+// Huler er en del av terrengen: hvert stort fjell kan få et kammer under bakkenivå og 2-3 innganger som er skåret inn fra foten av fjellet.
+function buildCaves(stage, seed) {
+  const R = T.R, maxN = stage.caves != null ? stage.caves : (R >= 150 ? 3 : 2), out = [];
+  const order = T.peaks.map((q, i) => i).sort((i, j) => hash2(i * 17 + 3, seed % 911) - hash2(j * 17 + 3, seed % 911));
+  for (const i of order) {
+    if (out.length >= maxN) break;
+    const q = T.peaks[i]; if (q.rad < 26 || q.hm < 20) continue;
+    const h = (k) => hash2(i * 31 + k, (seed >>> 3) % 7919);
+    let g = 0, gmin = 1e9, gmax = -1e9; for (let t = 0; t < 9; t++) { const a = t * 0.785, d = t ? q.rad * 0.35 : 0, v = groundAt(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d); g += v; gmin = Math.min(gmin, v); gmax = Math.max(gmax, v); }
+    g /= 9; if (gmax - gmin > 6) continue;
+    let fy = g - 0.5; if (T.water > -50) fy = Math.max(fy, T.water + 0.8);
+    let rc = 0; for (let c = 19; c >= 9; c -= 0.5) { const pr = 1 - (c / q.rad) * 1.2; if (pr > 0 && Math.pow(pr, 1.25) * q.hm - STEPM >= 13 + (fy - g + 0.5)) { rc = c; break; } }
+    if (rc < 9.5) continue;
+    const se = q.rad * 1.2 + 4, ng = 2 + (h(1) < 0.4 ? 1 : 0), a0 = h(2) * Math.PI * 2, ea = [], ye = [];
+    for (let k = 0; k < ng; k++) {
+      const ga = a0 + k * Math.PI * 2 / ng + (h(5 + k) - 0.5) * 0.7, ex = q.x + Math.cos(ga) * se, ez = q.z + Math.sin(ga) * se, eh = groundAt(ex, ez);
+      let wet = false; for (let d = rc; d <= se; d += 6) { const px = q.x + Math.cos(ga) * d, pz = q.z + Math.sin(ga) * d; if (T.water > -50 && groundAt(px, pz) < T.water + 0.3) wet = true; if (Math.hypot(px, pz) > R - 8) wet = true; }
+      if (wet || eh - fy > 4.5) continue; ea.push(ga); ye.push(Math.min(eh, fy + 4.5));
+    }
+    if (ea.length < 2) continue;
+    out.push({ x: q.x, z: q.z, rc, rm: se + 6, hw: 4.3, L: se - rc, se, fy, ly: g, ea, ye, p1: h(11) * 6.283, p2: h(12) * 6.283, p3: h(13) * 6.283, ro2: (se + 6) ** 2, rad: q.rad, hm: q.hm });
   }
-  return Math.max(0, b);
+  T.dips = out;
 }
-export const surfAt = (x, z) => Hbase(x, z) + mountBump(x, z);
 function caveCut(d, x, z, h) {
   const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx), rw = caveRw(d, x, z, th);
   if (r < rw + 2.4) { const w = 1 - sstep(rw - 0.3, rw + 1.9, r), fyN = d.fy + (n(x, z, 0.22, 5) - 0.5) * 0.5; if (h > fyN) h += (fyN - h) * w; }
   for (let k = 0; k < d.ea.length; k++) {
     const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw * 0.5 || s > d.rc + d.L + 1) continue;
-    const au = Math.abs(-dx * sa + dz * ca); if (au > d.hw + 2.6) continue;
-    const yf = yFloor(d, k, s) + (n(x, z, 0.3, 8) - 0.5) * 0.3, wu = 1 - sstep(d.hw, d.hw + 2.5, au), we = 1 - sstep(d.rc + d.L - 6, d.rc + d.L + 1, s);
+    const hv = d.hw + 4.2 * sstep(d.rc + d.L * 0.4, d.se, s), au = Math.abs(-dx * sa + dz * ca); if (au > hv + 2.6) continue;
+    const yf = yFloor(d, k, s) + (n(x, z, 0.3, 8) - 0.5) * 0.3, wu = 1 - sstep(hv, hv + 2.5, au), we = 1 - sstep(d.rc + d.L - 6, d.rc + d.L + 1, s);
     if (h > yf) h += (yf - h) * wu * we;
   }
   return h;
 }
 function dipped(x, z, h) {
-  const D = T.dips; h += mountBump(x, z);
+  const D = T.dips;
   for (let i = 0; i < D.length; i++) { const d = D[i], dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > d.ro2) continue; h = caveCut(d, x, z, h); }
   return h;
 }
@@ -126,8 +143,8 @@ export function caveCeil(d, x, z) {
   if (r < rw + 2.4) { const q = Math.min(1, r / rw); c = d.fy + 4.4 + 4.0 * (1 - q * q) + nz; }
   for (let k = 0; k < d.ea.length; k++) {
     const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw * 0.5 || s > d.rc + d.L + 1) continue;
-    const au = Math.abs(-dx * sa + dz * ca); if (au > d.hw + 2.6) continue;
-    c = Math.min(c, yFloor(d, k, s) + 4.7 + nz * 0.4 - sstep(0, d.hw, au) * 0.6);
+    const hv = d.hw + 4.2 * sstep(d.rc + d.L * 0.4, d.se, s), au = Math.abs(-dx * sa + dz * ca); if (au > hv + 2.6) continue;
+    c = Math.min(c, yFloor(d, k, s) + 4.7 + 2.4 * sstep(d.rc + d.L * 0.5, d.se, s) + nz * 0.4 - sstep(0, hv, au) * 0.6);
   }
   return c;
 }

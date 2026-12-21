@@ -671,9 +671,9 @@ export function createView(canvas, models) {
         // taket: kun der det er åpent rom, aldri høyere enn fjellflaten
         const cmap = new Map(), cind = [];
         const cvx = (i, j) => { const k = idx(i, j); let v = cmap.get(k); if (v != null) return v; const x = cv.x + i * ST, z = cv.z + j * ST, y = Math.min(Cy[k], Sy[k] - 0.02);
-          const h = vnoise(x * 0.5 + 9, z * 0.5) * 0.14 + vnoise(x * 0.13, z * 0.13 + 4) * 0.2, kk = 0.5 + h; v = cpos.length / 3; cpos.push(x, y, z); ccol.push(kk * 1.1, kk * 0.95, kk * 1.3); cmap.set(k, v); return v; };
+          const h = vnoise(x * 0.5 + 9, z * 0.5) * 0.14 + vnoise(x * 0.13, z * 0.13 + 4) * 0.2, kk = 0.36 + h * 0.8; v = cpos.length / 3; cpos.push(x, y, z); ccol.push(kk * 1.1, kk * 0.95, kk * 1.3); cmap.set(k, v); return v; };
         for (let j = -NN; j < NN; j++) for (let i = -NN; i < NN; i++) {
-          const ks = [idx(i, j), idx(i + 1, j), idx(i, j + 1), idx(i + 1, j + 1)]; if (!ks.every(k => In[k] && Cy[k] < Infinity)) continue;
+          const ks = [idx(i, j), idx(i + 1, j), idx(i, j + 1), idx(i + 1, j + 1)]; if (!ks.every(k => In[k] && Cy[k] < Infinity) || ks.every(k => Sy[k] - Cy[k] < 0.1)) continue;
           const a0 = cvx(i, j), b0 = cvx(i + 1, j), c0 = cvx(i, j + 1), d0 = cvx(i + 1, j + 1); cind.push(a0, b0, c0, b0, d0, c0);
         }
         if (cpos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cpos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(ccol, 3)); g.setIndex(cind); g.computeVertexNormals(); ceilG.push(g); }
