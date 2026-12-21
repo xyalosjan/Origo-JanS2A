@@ -1257,12 +1257,14 @@ function updatePlayer(G, inp, dt) {
   } else if (p.grounded) {
     const tx = wx * spd, tz = wz * spd, dx = tx - p.vx, dz = tz - p.vz, dl = Math.hypot(dx, dz);
     const over = hs > spd * 1.08 && p.moving;
-    const ac = (p.moving ? (over ? 16 : 90) : 70) * dt;
+    // momentum bevares bare når du fortsetter i samme retning; snur du eller svinger skarpt, bremser du kraftig
+    const al = over && hs > 0.01 ? (p.vx * wx + p.vz * wz) / hs : 1, keep = over ? clamp((al - 0.35) / 0.5, 0, 1) : 1;
+    const ac = (p.moving ? (over ? 90 - 74 * keep : 90) : 70) * dt;
     if (dl <= ac) { p.vx = tx; p.vz = tz; } else { p.vx += dx / dl * ac; p.vz += dz / dl * ac; }
   } else {
     // luftkontroll som i RoR2: god styring og momentum bevares
     if (p.moving) {
-      const cur = p.vx * wx + p.vz * wz, add = clamp(spd - cur, 0, 34 * dt);
+      const cur = p.vx * wx + p.vz * wz, add = clamp(spd - cur, 0, (cur < 0 ? 64 : 34) * dt);
       p.vx += wx * add; p.vz += wz * add;
     }
     const s = Math.hypot(p.vx, p.vz); if (s > 34) { p.vx *= 34 / s; p.vz *= 34 / s; }
