@@ -27,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=85')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=86')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -394,7 +394,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     },
     setSetting(k, v) { meta().settings[k] = v; if (k === 'vol') setVol(v); else if (k === 'mus') setMusVol(v); else if (k === 'sfx') setSfxVol(v); if (k === 'gfx') view.setGfx(v); saveMeta(); },
     reset() { Object.assign(meta(), defaultMeta()); saveMeta(); H._from = null; selHero = 'commando'; H.toTitle(); },
-    prestige() { const m = meta(); if (!Object.entries(SMIA).every(([k, d]) => (m.smia[k] || 0) >= d.max) || (m.prestige || 0) >= PRESTIGE.max) return; m.prestige = (m.prestige || 0) + 1; m.dust = 0; m.smia = {}; saveMeta(); sfx('win'); ui.smia(m); },
+    prestige() { const m = meta(); if (!Object.entries(SMIA).every(([k, d]) => (m.smia[k] || 0) >= d.max) || (m.prestige || 0) >= PRESTIGE.max) return; m.prestige = (m.prestige || 0) + 1; m.dust = Math.floor((m.dust || 0) * 0.5); m.smia = Object.fromEntries(Object.entries(SMIA).map(([k, d]) => [k, Math.ceil(d.max / 2)])); m.presFix = 1; saveMeta(); sfx('win'); ui.smia(m); },
     buy(id) { const m = meta(), d = SMIA[id], l = m.smia[id] || 0, c = d.cost(l); if (l < d.max && m.dust >= c) { m.dust -= c; m.smia[id] = l + 1; saveMeta(); sfx('chest'); ui.smia(m); } },
     pick(i) { if (!ui.caseReady()) { ui.caseSkip(); return; } if (pickCard(G, i)) { if (REC) REC.pick(i); sfx('ui'); afterCards(); } },
     sheet() { mode = 'pause'; lockOff(); ui.sheet(G); },
