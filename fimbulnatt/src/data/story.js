@@ -36,6 +36,8 @@ export const CHAPTERS = [
     text: 'Femte gang du sto på månen, hadde den sluttet å føles som et sted. Den var et vaktskifte. Du nikket til Mithrix, og han nikket tilbake, som to arbeidere som begge vet hvor det ender. Så kjempet dere, og du vant. Fortsatt var det ikke slutten, bare en natt til som endte.' },
   { id: 'c14', title: 'Etter vinteren', hint: 'Vinn med 17 ulike overlevende.', test: (s) => cnt(s.heroWins) >= 17,
     text: 'Da den siste av dem hadde vunnet, la de seg ned samtidig, hver på sin egen bane: en soldat, en jeger, en robot, en nonne, en kaptein uten skip. Stjernene kom frem. Over dem sprakk himmelen, og ut av sprekken kom lys i alle farger, som en bro. Det er sagt at Fimbulvinteren ender med en sommer. Den dagen var det sant.' },
+  { id: 'c15', title: 'Når alt brenner', hint: 'Vinn på Ragnarok.', test: (s) => ((s.winsDiff || {}).ragnarok || 0) >= 1,
+    text: 'Ragnarok er ikke en vanskelighetsgrad for de som vil ha det lett. Det var en natt der ingenting ble holdt tilbake, der flokkene aldri tok slutt og himmelen ikke hadde plass til flere vinger. Likevel sto du på steinen da lyset kom. Ulven tok ikke solen denne gangen. Noen sier det var fordi du ikke ga den noe å ta.' },
 ];
 
 // Bakgrunn for hver overlevende. Låses opp når du har spilt én runde med dem.

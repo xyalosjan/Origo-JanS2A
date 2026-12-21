@@ -24,6 +24,10 @@ if (!SAGAS.some(x => x.id === 'q_k500')) {
   list('q_dw', 'Dagens seier', 'Vinn {n} daglige utfordringer.', 0, (s) => n(s, 'dailyWins'), [[1, 150, 'Dagens seier'], [10, 800, 'Daglig mester']]);
   add('q_mon', 'Monsoon-bruker', 'Vinn en kjøring på Monsoon.', 400, s => (s.winsDiff || {}).monsoon || 0, 1);
   add('q_mon5', 'Monsoon-veteran', 'Vinn fem kjøringer på Monsoon.', 1200, s => (s.winsDiff || {}).monsoon || 0, 5);
+  add('q_ty', 'Stormøye', 'Vinn en kjøring på Typhoon.', 1500, s => (s.winsDiff || {}).typhoon || 0, 1);
+  add('q_ty5', 'Stormbryter', 'Vinn fem kjøringer på Typhoon.', 4000, s => (s.winsDiff || {}).typhoon || 0, 5);
+  add('q_rg', 'Verdens ende', 'Vinn en kjøring på Ragnarok.', 6000, s => (s.winsDiff || {}).ragnarok || 0, 1);
+  add('q_rg5', 'Etter Ragnarok', 'Vinn fem kjøringer på Ragnarok.', 20000, s => (s.winsDiff || {}).ragnarok || 0, 5);
   add('q_dr', 'Drizzle-seier', 'Vinn en kjøring på Drizzle.', 60, s => (s.winsDiff || {}).drizzle || 0, 1);
   add('q_li', 'Loggbokens venn', 'Oppdag 25 gjenstander i loggboken.', 100, (s, m) => cnt((m.log || {}).items), 25);
   add('q_li2', 'Loggbokens mester', 'Oppdag 60 gjenstander i loggboken.', 400, (s, m) => cnt((m.log || {}).items), 60);
