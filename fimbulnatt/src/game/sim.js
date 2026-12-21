@@ -3,6 +3,7 @@
 import { buildSkills } from '../data/alts.js';
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
 import { tickExtras, onHit, onKill, onHurt, onOpen, stageReset, pickModifier, useExtraShrine, useEquip, pickLunar } from './extras.js';
+import { SCROLLS, scrollCandidates } from '../data/scrolls.js';
 import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS, MODIFIERS, claimSagas } from '../data/defs.js';
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
@@ -38,7 +39,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
     stageNo: opts.stageNo || 1, stageBias: opts.stage ? Math.max(0, (opts.stageNo || 1) - 1) * 0.5 : 0, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
     mods: null, aim: { x: 0, z: 1 }, aim3: null, aimTick: -1, unstick: 0, stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
     items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
-    cards: null, cardMode: null, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
+    cards: null, cardMode: null, scrolls: {}, pendingScrolls: 0, diffPct: 0, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
     flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
     net: opts.net || null, coop: null, tgt: null,
     equip: null, eqCd: 0, eqMax: 1, later: [], mv: {}, modId: null,
@@ -55,7 +56,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
 // ---------- vanskelighet ----------
 export function coeff(G) {
   const tf = 0.0506 * G.diffVal;
-  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.1 * (G.mountain || 0));
+  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.01 * (G.diffPct || 0));
 }
 export const enemyLevel = G => 1 + (coeff(G) - 1) / 0.33;
 
@@ -234,11 +235,12 @@ function genStageWorld(G) {
     if (r() < 0.35 && !G.pacts.fattig) { const q = freeSpot(G, 20, R - 8, 0, 0); if (q) addChest(G, q[0], q[1], 2); }
     const dr = ['dgun', 'dheal', 'dmis', 'dinc', 'dgun', 'dmis'];
     for (let i = 0; i < 3; i++) { const q = freeSpot(G, 12, R - 8, 0, 0, 8); if (q) G.shrines.push({ id: G.nextId++, kind: pick(r, dr), x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); }
-    const sh = ['blod', 'lykke', 'kamp', 'berg', 'lykke', 'blod'];
+    const sh = ['blod', 'lykke', 'kamp', 'kamp', 'lykke', 'blod'];
     for (let i = 0; i < 4; i++) { const q = freeSpot(G, 16, R - 8, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind: sh[i + ((r() * 2) | 0)] || 'lykke', x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); }
     // utstyrstønner, printere, kjeler, månekapsler og skjulte skatter
     const addSh = (kind, d0, d1) => { const q = freeSpot(G, d0, d1, 0, 0, 10); if (q) G.shrines.push({ id: G.nextId++, kind, x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0 }); };
     for (let i = 0; i < 1 + (r() < 0.4 ? 1 : 0); i++) addSh('utstyr', 14, R - 8);
+    addSh('storm', 16, R - 8); addSh('berg', 16, R - 8); if (G.stageNo >= 2 || r() < 0.5) addSh('dyp', 22, R - 8);
     if (r() < 0.7) addSh(r() < 0.6 ? 'skriver1' : 'skriver2', 14, R - 8);
     if (r() < 0.6) addSh(r() < 0.65 ? 'kjel1' : 'kjel2', 14, R - 8);
     if (G.stageNo >= 2 && r() < 0.55) addSh('maane', 20, R - 8);
@@ -416,9 +418,27 @@ function openChest(G, c) {
   const pk = G.pacts.kommando ? 3 : Tt.pick;
   startCase(G, Tt.name + (pk > 1 ? ': velg en gave' : ''), Tt.w, pk);
 }
+// ---------- skriftruller (valg ved hvert nivå) ----------
+export function grantScroll(G, id) {
+  G.scrolls[id] = (G.scrolls[id] || 0) + 1; recalc(G);
+  ev(G, { k: 'sfx', n: 'level' }); ev(G, { k: 'banner', text: SCROLLS[id].name + ' nivå ' + G.scrolls[id], sub: SCROLLS[id].at(G.scrolls[id]) });
+}
+function rollScrolls(G, n) {
+  const pool = scrollCandidates(G.scrolls), out = [];
+  while (out.length < n && pool.length) out.push(pool.splice((G.rng() * pool.length) | 0, 1)[0]);
+  return out;
+}
+function autoScroll(G) { const o = rollScrolls(G, 1); if (o.length) grantScroll(G, o[0]); }
+function startScrolls(G) {
+  const ids = rollScrolls(G, 3);
+  if (!ids.length) { const g = 20 + G.level * 6; G.silver += g; ev(G, { k: 'banner', text: 'Alle rullene er på topp', sub: '+' + g + ' gull' }); return false; }
+  G.cards = ids.map(id => ({ kind: 'scroll', id, lvl: G.scrolls[id] || 0 })); G.cardMode = 'scroll'; G.cardTitle = 'Nivå ' + G.level + ': velg en skriftrull'; G.state = 'levelup';
+  return true;
+}
 export function pickCard(G, idx) {
   if (G.state !== 'levelup' || !G.cards) return false;
   const c = G.cards[idx]; if (!c) return false;
+  if (c.kind === 'scroll') { grantScroll(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6); return true; }
   if (ITEMS[c.id].rar === 4) G.meta.stats.lunars = (G.meta.stats.lunars || 0) + 1;
   grantItem(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6);
   return true;
@@ -436,6 +456,7 @@ export function recalc(G, init) {
   const sm = G.fair ? {} : (G.meta.smia || {});
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
   for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) ITEMS[k].mod(G.items[k], m);
+  for (const k in G.scrolls) if (SCROLLS[k]) SCROLLS[k].mod(G.scrolls[k], m);
   const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null, hero = G.hero, L = G.level - 1;
   G.bd = hero.dmg + hero.dmgL * L;
   G.mods = {
@@ -638,7 +659,7 @@ export function killEnemy(G, e, o) {
     if (G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   };
   if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
-  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0); gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
+  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
   fightDone(G, e);
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
@@ -660,7 +681,7 @@ export function killEnemy(G, e, o) {
   if (!e.boss && G.rng() < 0.012 * lk) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, y: e.y, v: 0.12, life: 40 });
   ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type });
   if (e.tpBoss && !gst) {
-    G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0); gban(G, e.name + ' er beseiret');
+    G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret');
   }
   if (e.final && !gst) { G.bossDead = true; winRun(G); }
 }
@@ -828,7 +849,7 @@ export function activateTp(G) {
   const a = G.rng() * TAU;
   const b = spawnEnemy(G, def, tp.x + Math.cos(a) * 12, tp.z + Math.sin(a) * 12, { boss: true, tpBoss: true, force: true });
   b.cd = 2; b.cd2 = 0; tp.boss = b; tp.bossDead = false; G.boss = b;
-  if (G.mountain) b.hp = b.max *= 1 + 0.15 * G.mountain;
+  if (G.diffPct) b.hp = b.max *= 1 + 0.015 * G.diffPct;
   if (G.coop && G.coop.nPlayers > 1) b.hp = b.max *= 1 + 0.5 * (G.coop.nPlayers - 1);
   gban(G, 'Teleporteren er aktivert', def.name + ' kommer. Hold deg innenfor kuppelen', true);
 }
@@ -1691,7 +1712,7 @@ function updatePickups(G, dt) {
 export function addXp(G, v) {
   G.xp += v * G.mods.xp;
   while (G.xp >= G.xpNext) {
-    G.xp -= G.xpNext; G.level++; G.xpNext = xpToNext(G.level);
+    G.xp -= G.xpNext; G.level++; G.xpNext = xpToNext(G.level); if (G.net) autoScroll(G); else G.pendingScrolls++;
     const was = G.p.max; recalc(G);
     if (G.items.idunseple) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.max * 0.15 * G.items.idunseple);
     ev(G, { k: 'level', lvl: G.level }); ev(G, { k: 'sfx', n: 'level' });
@@ -1710,7 +1731,7 @@ function updateWorld(G, inp, dt) {
   const cand = (kind, o, rr, label, cost, extra) => { const d = Math.hypot(p.x - o.x, p.z - o.z), dy = Math.abs((o.y || 0) - p.y); if (d < rr && dy < 3 && d < bd) { bd = d; best = Object.assign({ kind, o, x: o.x, y: o.y || 0, z: o.z, label, cost }, extra); } };
   for (const m of G.mates) if (m.dead) cand('revive', m, 3.4, 'Hold E for å gjenopplive ' + m.name, 0);
   for (const c of G.chests) if (!c.open) cand('chest', c, 3.4, CHEST_TIERS[c.tier].name, chestCost(G, c));
-  for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name, shrineCost(G, s));
+  for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name + (SHRINES[s.kind].pct ? ' (+' + SHRINES[s.kind].pct + ' % vanskelighet)' : ''), shrineCost(G, s));
   const tp = G.tp;
   if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, (G.stageNo === 5 && !G.endless) ? 'Gå inn i portalen til Commencement' : G.stage.hidden ? 'Forlat riket' : 'Neste bane', 0);
   if (best) best.afford = G.silver >= best.cost;
@@ -1744,8 +1765,8 @@ function updateWorld(G, inp, dt) {
       if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.6, 0.3, 0.1, 0], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
       if (s.uses >= 3) s.used = true;
     } else if (useExtraShrine(G, s, best.cost)) { /* håndtert i extras.js */
-    } else if (s.kind === 'kamp' || s.kind === 'berg') {
-      s.used = true; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
+    } else if (s.kind === 'kamp' || SHRINES[s.kind].pct) {
+      s.used = true; if (SHRINES[s.kind].cases) { G.pendingCases += SHRINES[s.kind].cases; ev(G, { k: 'sfx', n: 'chest' }); } ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
       if (G.net === 'guest') G.coop.req({ k: 'shr', id: s.id }); else shrineGlobal(G, s);
     }
   }
@@ -1771,8 +1792,10 @@ export function shrineGlobal(G, s) {
     gban(G, 'Kampskrinet kaller på fire eliter', undefined, true);
     const kinds = Object.keys(AFFIXES);
     for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? ENEMIES.lemurian : ENEMIES.beetle, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
-  } else if (s.kind === 'berg') {
-    G.mountain++; gban(G, 'Fjellet har hørt deg: ekstra gave fra bossen, og spillet blir 10 % vanskeligere (' + G.mountain * 10 + ' % totalt)');
+  } else if (SHRINES[s.kind] && SHRINES[s.kind].pct) {
+    const d = SHRINES[s.kind], was = G.diffPct || 0; G.diffPct = was + d.pct; if (d.mount) G.mountain++;
+    gban(G, d.name + ': +' + d.pct + ' % vanskelighet (' + G.diffPct + ' % totalt)', d.mount ? 'Bossen gir en ekstra gjenstand' : undefined);
+    if (was < 30 && G.diffPct >= 30) gban(G, 'Over 30 % vanskelighet: teleporterbossen gir en ekstra kiste');
   }
 }
 
@@ -1788,6 +1811,7 @@ export function step(G, inp, dt = DT) {
   if (G.state === 'win' || G.state === 'lose') return;
   const lv = G.state === 'levelup';
   if (lv && !G.net) return;
+  if (G.pendingScrolls > 0 && !G.cards && !lv && !G.p.dead) { G.pendingScrolls--; if (startScrolls(G)) return; }
   if (G.pendingCases > 0 && !G.cards && !lv) { G.pendingCases--; startCase(G, 'Skattekiste: velg din belønning', [0, 0.25, 0.55, 0.2], 1); return; }
   if (lv) { inp = { mx: 0, mz: 0, ax: G.aim.x, az: G.aim.z, cam: null }; G.p.inv = Math.max(G.p.inv, 0.4); }
   G.tick++; G.t += dt; G.stageT += dt;

@@ -112,7 +112,7 @@ export function admAct(G, a, v) {
     case 'chest': { const [x, z] = ringPos(G, 3, 5); addChest(G, x, z, +v, true); return CHEST_TIERS[+v].name + ' (gratis)'; }
     case 'shrine': { if (!SHRINES[v]) return ''; const [x, z] = ringPos(G, 4, 6); G.shrines.push({ id: G.nextId++, kind: v, x, z, y: H(x, z), used: false, uses: 0 }); return SHRINES[v].name; }
     case 'time': G.t = Math.max(0, G.t + n * 60); return 'Spilltid ' + Math.floor(G.t / 60) + ' min';
-    case 'mount': G.mountain = Math.max(0, (G.mountain || 0) + n); return 'Fjellalter: ' + G.mountain;
+    case 'mount': G.mountain = Math.max(0, (G.mountain || 0) + n); G.diffPct = Math.max(0, (G.diffPct || 0) + 10 * n); return 'Fjellalter: ' + G.mountain;
     case 'diff': G.diffId = v; G.diffVal = (DIFFS[v] || DIFFS.rainstorm).val; return 'Vanskelighet: ' + DIFFS[v].name;
     case 'credits': G.credits = Math.min(600, G.credits + n); return '+' + n + ' direktørkreditt';
     case 'stagesdone': G.stagesDone = Math.max(0, G.stagesDone + n); return 'Fullførte baner: ' + G.stagesDone;
@@ -127,7 +127,7 @@ export function admInfo(G) {
     ['Overlevende', G.hero.name], ['Bane', G.stage.name + ' (trinn ' + G.stageNo + ')'], ['Spilltid', m + ':' + String(s).padStart(2, '0')],
     ['Nivå', G.level], ['Gull', G.silver], ['Drepte', G.kills], ['Fiender i live', G.enemies.filter(e => !e.dead).length],
     ['Vanskelighetsfaktor', R(coeff(G)) + 'x'], ['Fiendenivå', R(enemyLevel(G), 1)], ['Direktørkreditt', Math.round(G.credits)],
-    ['Gjenstander', Object.values(G.items).reduce((a, b) => a + b, 0)], ['Fjellalter', G.mountain || 0], ['Frø (seed)', G.seed],
+    ['Gjenstander', Object.values(G.items).reduce((a, b) => a + b, 0)], ['Fjellalter', G.mountain || 0], ['Vanskelighet fra alter', (G.diffPct || 0) + ' %'], ['Frø (seed)', G.seed],
     ['Posisjon', R(G.p.x, 1) + ', ' + R(G.p.y, 1) + ', ' + R(G.p.z, 1)], ['Skade (grunn)', R(G.bd, 1)], ['Skadefaktor', R(G.mods.dmg) + 'x'],
   ];
 }

@@ -36,7 +36,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=45', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=46', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -414,7 +414,7 @@ export function createView(canvas, models) {
     scene.add(g); return g;
   }
   const shrineLight = new THREE.PointLight(0xffffff, 0, 24, 1.5); scene.add(shrineLight);
-  const SH_MODEL = { blod: 'sh_blood', lykke: 'sh_chance', kamp: 'sh_combat', berg: 'sh_mountain', utstyr: 'sh_barrel', maane: 'sh_lunar', skriver1: 'sh_printer', skriver2: 'sh_printer', kjel1: 'sh_cauldron', kjel2: 'sh_cauldron' };
+  const SH_MODEL = { blod: 'sh_blood', lykke: 'sh_chance', kamp: 'sh_combat', berg: 'sh_mountain', storm: 'sh_mountain', dyp: 'sh_mountain', utstyr: 'sh_barrel', maane: 'sh_lunar', skriver1: 'sh_printer', skriver2: 'sh_printer', kjel1: 'sh_cauldron', kjel2: 'sh_cauldron' };
   function makeShrine(s) {
     const g = new THREE.Group(), cc = new THREE.Color(SHRINES[s.kind].col);
     const dk = SHRINES[s.kind].drone;
@@ -773,7 +773,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=45', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=46', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -858,7 +858,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=45', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=46', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;

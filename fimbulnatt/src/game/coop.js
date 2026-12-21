@@ -1,6 +1,6 @@
 // Flerspiller: verten styrer verden (fiender, teleporter, baner), gjestene viser den og melder inn skade.
 // Modulen vet ikke noe om nettverket: `io.send(msg, {to, except, transient})` og `io.me()` gis av main.js.
-import { ENEMIES, BOSSES } from '../data/defs.js';
+import { ENEMIES, BOSSES, SHRINES } from '../data/defs.js';
 import { checkUnlock } from '../data/survivors.js';
 import { remoteHit, advanceStage, shrineGlobal, activateTp, hurtPlayer, addXp, netEnd, forfeit, killEnemy, revivePlayer } from './sim.js';
 
@@ -85,7 +85,7 @@ export function makeCoop(G, role, io) {
     if (r.sentT.size > ti.length + 20) { const cs = new Set(ti); for (const id of r.sentT) if (!cs.has(id)) r.sentT.delete(id); }
     const ep = []; for (let i = 0; i < G.eprojs.length && i < 150; i++) { const b = G.eprojs[i]; ep.push([r1(b.x), r1(b.y), r1(b.z), r1(b.vx), r1(b.vy), r1(b.vz)]); }
     const tp = G.tp;
-    return { k: 'sn', t: +G.t.toFixed(2), no: G.stageNo, sd: G.stagesDone, mt: G.mountain, tp: [TPS.indexOf(tp.state), Math.round(tp.charge * 1000), tp.boss && !tp.boss.dead ? tp.boss.id : 0, tp.bossDead ? 1 : 0], bs: G.boss && !G.boss.dead ? G.boss.id : 0, e, ne, ti, nt, ep };
+    return { k: 'sn', t: +G.t.toFixed(2), no: G.stageNo, sd: G.stagesDone, mt: G.mountain, dp: G.diffPct || 0, tp: [TPS.indexOf(tp.state), Math.round(tp.charge * 1000), tp.boss && !tp.boss.dead ? tp.boss.id : 0, tp.bossDead ? 1 : 0], bs: G.boss && !G.boss.dead ? G.boss.id : 0, e, ne, ti, nt, ep };
   }
   C.hostTick = (G, dt) => {
     for (const r of C.remotes.values()) if (r.inv > 0) r.inv -= dt;
@@ -101,7 +101,7 @@ export function makeCoop(G, role, io) {
       for (const m of d.a.slice(0, 400)) { const e = by.get(m.i); if (e) remoteHit(G, e, m, id); }
     } else if (d.k === 'act') { if (G.tp.state === 'idle') activateTp(G); }
     else if (d.k === 'exit') { if (G.tp.state === 'ready') G.goNext = true; }
-    else if (d.k === 'shr') { const s = G.shrines.find(s => s.id === d.id); if (s && (s.kind === 'kamp' || s.kind === 'berg')) { const was = s.used; shrineGlobal(G, s); s._s = (s.used ? 100 : 0) + s.uses; if (!was) io.send({ k: 'used', c: [], s: [[s.id, 1, s.uses]] }, { except: id }); } }
+    else if (d.k === 'shr') { const s = G.shrines.find(s => s.id === d.id); if (s && (s.kind === 'kamp' || (SHRINES[s.kind] && SHRINES[s.kind].pct))) { const was = s.used; shrineGlobal(G, s); s._s = (s.used ? 100 : 0) + s.uses; if (!was) io.send({ k: 'used', c: [], s: [[s.id, 1, s.uses]] }, { except: id }); } }
     else if (d.k === 'used') { applyUsed(G, d); io.send({ k: 'used', c: d.c || [], s: d.s || [] }, { except: id }); }
     else if (d.k === 'dead') { r.hp = 0; r.alive = false; }
     else if (d.k === 'rev') { if (d.to === 'host') revivePlayer(G, 0.5); else if (C.remotes.has(d.to)) io.send({ k: 'rev' }, { to: d.to }); }
@@ -120,7 +120,7 @@ export function makeCoop(G, role, io) {
   }
   function applySnap(G, s) {
     if (s.no !== G.stageNo) return;
-    G.t += (s.t - G.t) * 0.5; G.stagesDone = s.sd | 0; G.mountain = s.mt | 0;
+    G.t += (s.t - G.t) * 0.5; G.stagesDone = s.sd | 0; G.mountain = s.mt | 0; G.diffPct = s.dp | 0;
     const by = new Map(); for (const e of G.enemies) by.set(e.id, e);
     for (const n of s.ne || []) if (!by.has(n.i) && !C.deadIds.has(n.i)) { const e = mkPuppet(n); if (e) { G.enemies.push(e); by.set(e.id, e); } }
     const seen = new Set(), ids = new Set();
