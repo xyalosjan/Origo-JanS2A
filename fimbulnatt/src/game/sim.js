@@ -447,7 +447,7 @@ export const skipCards = () => false; export const rerollCards = () => false; ex
 
 // ---------- mods ----------
 export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0,
-  pierce: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0 });
+  pierce: 0, tpT: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0 });
 export function recalc(G, init) {
   { const ns = buildSkills(G.hero, G.fair ? null : G.meta, G.items); if (!G.skills || G.skills.sig !== ns.sig) {
     if (G.skills && !init) for (let i = 0; i < 4; i++) if (ns[i].evo && !(G.skills[i] && G.skills[i].evo)) ev(G, { k: 'banner', text: 'Evolusjon: ' + ns[i].n, sub: ns[i].evo + ' forsterker ferdigheten din' });
@@ -464,7 +464,7 @@ export function recalc(G, init) {
     hp: 1 + m.hp, regen: m.regen + hero.regen + hero.regenL * L, magnet: 1 + m.magnet, armor: hero.armor + m.armor + (b ? b.armor || 0 : 0), crit: 0.01 + m.crit,
     proj: m.proj, xp: (1 + m.xp) * (1 + m.curse * 0.8), dodge: Math.min(0.6, m.dodge), revive: m.revive,
     silver: (1 + m.silver) * (1 + m.curse), critMul: 2 + m.critMul, bossDmg: m.bossDmg, dashCdM: 1 / (1 + m.dashCd),
-    pierce: m.pierce, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
+    pierce: m.pierce, tpT: m.tpT, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
     dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc), jumps: m.jumps, quail: m.quail, psize: 1 + m.psize,
   };
   if (G.items.transcend) G.mods.hp = Math.max(0.2, G.mods.hp - 0.5 * G.items.transcend);
@@ -829,7 +829,7 @@ function updateTp(G, dt) {
   const tp = G.tp, p = G.p; if (tp.state === 'none') return;
   const d = Math.hypot(p.x - tp.x, p.z - tp.z); tp.inside = d < tp.r && !p.dead; tp.dist = d;
   if (tp.state === 'charging') {
-    if (tp.inside || (G.coop && targets(G).some(t => Math.hypot(t.x - tp.x, t.z - tp.z) < tp.r))) tp.charge = Math.min(1, tp.charge + dt / 90);
+    if (tp.inside || (G.coop && targets(G).some(t => Math.hypot(t.x - tp.x, t.z - tp.z) < tp.r))) tp.charge = Math.min(1, tp.charge + dt / (tpDur(G) || 1));
     tp.boss = tp.boss && !tp.boss.dead ? tp.boss : null;
     if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
       tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E for å dra videre'); ev(G, { k: 'sfx', n: 'varde' });
@@ -843,6 +843,31 @@ function updateTp(G, dt) {
     if (G.bossCase > 0) { G.pendingCases += G.bossCase; G.bossCase = 0; }
   }
 }
+export const TP_DUR = [90, 70, 52, 36, 22, 0];
+export const tpDur = G => TP_DUR[Math.min(TP_DUR.length - 1, Math.max(0, G.mods.tpT | 0))];
+// hurtigladning: tiden som hoppes over betales med fiender som kommer med en gang
+function tpBurst(G, secs) {
+  const co = coeff(G), npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
+  const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf;
+  let budget = Math.min(1500, (1.0 + 1.1 * co) * 2.2 * pm * ((G.mv && G.mv.cr) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).cr * secs * 0.8 + G.credits);
+  const maxN = Math.min(110, Math.round(clamp(8 + 5 * co, 8, 70) * 1.5 * pm * (DIFFS[G.diffId] || DIFFS.rainstorm).alive * 1.6));
+  let guard = 0, n = 0;
+  while (guard++ < 200 && G.enemies.length < maxN) {
+    const av = availableEnemies(G); if (!av.length) break;
+    const d = weighted(G.rng, av, d => d.w);
+    const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.floor(budget / d.cost));
+    if (grp < 1) break;
+    budget -= grp * d.cost;
+    const [x, z] = spawnPos(G, 24, 44, ts && ts.length ? ts[(G.rng() * ts.length) | 0] : null);
+    const elChance = G.pacts.eliter ? 0.35 : clamp((co - 2.0) * 0.07, 0, 0.45) * ((G.mv && G.mv.el) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).el;
+    for (let i = 0; i < grp; i++) {
+      const o = { force: false };
+      if (G.rng() < elChance && d.cost >= 8) { o.affix = pick(G.rng, Object.keys(AFFIXES)); budget -= d.cost * 2; }
+      spawnEnemy(G, d, x + (G.rng() - 0.5) * 5, z + (G.rng() - 0.5) * 5, o); n++;
+    }
+  }
+  G.credits = 0; return n;
+}
 export function activateTp(G) {
   const tp = G.tp; tp.state = 'charging'; tp.charge = 0; G.credits += 80;
   const bp = Object.values(BOSSES).filter(b => !b.final && G.stageNo >= b.minStage), def = bp[(G.rng() * bp.length) | 0];
@@ -851,6 +876,12 @@ export function activateTp(G) {
   b.cd = 2; b.cd2 = 0; tp.boss = b; tp.bossDead = false; G.boss = b;
   if (G.diffPct) b.hp = b.max *= 1 + 0.015 * G.diffPct;
   if (G.coop && G.coop.nPlayers > 1) b.hp = b.max *= 1 + 0.5 * (G.coop.nPlayers - 1);
+  const dur = tpDur(G);
+  if (dur < 90) {
+    const n = tpBurst(G, 90 - dur);
+    if (dur <= 0) { tp.charge = 1; gban(G, 'Hurtigladning: teleporteren er ladet', def.name + ' og ' + n + ' fiender kommer samtidig', true); return; }
+    gban(G, 'Teleporteren er aktivert', def.name + ' kommer, og ' + n + ' fiender kommer med en gang (ladetid ' + dur + ' s)', true); return;
+  }
   gban(G, 'Teleporteren er aktivert', def.name + ' kommer. Hold deg innenfor kuppelen', true);
 }
 
