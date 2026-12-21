@@ -385,3 +385,8 @@ select.sel option,select.sel optgroup{background:#0e141c;color:var(--ink)}
   .mm-desc{margin-top:8px;min-height:0;font-size:13px}
   .mm-top{top:3vh}.mm-logo{font-size:clamp(34px,6vw,60px)}.mm-tag{display:none}
 }
+@media (max-height:520px){
+  .scrollmode{padding-top:8px;padding-bottom:8px}.scrollmode h2{font-size:22px;margin:2px 0}.scrollmode .sub,.scrollmode p{margin:2px 0;font-size:12px}
+  .scards{gap:10px;margin-top:6px}.scard{padding:8px 10px;gap:3px}.scard .sic svg{width:44px;height:44px}.scard .snm{font-size:15px}.scard .sds{min-height:0}
+  .scard .btn{padding:6px 8px}.scard .sact.ghost{padding:3px 6px}.stools{margin-top:8px}
+}
