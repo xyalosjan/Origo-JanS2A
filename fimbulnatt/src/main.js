@@ -4,7 +4,7 @@ import { initInput, In, consume, clearPressed } from './core/input.js';
 import { initAudio, setVol, setMix, setMusVol, setSfxVol, sfx, sfxAt, audioFrame } from './core/audio.js';
 import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.js';
 import { SCROLL_SLOTS } from './data/scrolls.js';
-import { newRun, step, pickCard, forfeit, DT, newRunSeed, recalc, grantItem, startCase, solidAt, spawnEnemy } from './game/sim.js';
+import { newRun, step, pickCard, forfeit, victoryEnd, victoryContinue, DT, newRunSeed, recalc, grantItem, startCase, solidAt, spawnEnemy } from './game/sim.js';
 import { makeCoop } from './game/coop.js';
 import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
@@ -27,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=53')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=54')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -400,7 +400,9 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     admin(tab) { if (!G || !admOK(G)) return; mode = 'pause'; lockOff(); ui.admin(G, tab); },
     adm(a, v) { if (!G) return; const msg = admAct(G, a, v); handleEvents(); G.ev.length = 0; ui.admin(G, null, msg); sfx('ui'); },
     pauseMenu() { mode = 'pause'; lockOff(); ui.pause(G); },
-    resume() { In.noLock = false; mode = 'play'; ui.hideScreen(); last = performance.now(); clearPressed(); lockOn(); },
+    victoryEnd() { if (!G || G.state !== 'victory') return; ui.hideScreen(); mode = 'play'; last = performance.now(); acc = 0; clearPressed(); victoryEnd(G); sfx('ui'); },
+    victoryGo() { if (!G || G.state !== 'victory') return; ui.hideScreen(); mode = 'play'; In.noLock = false; last = performance.now(); acc = 0; clearPressed(); victoryContinue(G); sfx('ui'); lockOn(); },
+    resume() { if (G && G.state === 'victory') return; In.noLock = false; mode = 'play'; ui.hideScreen(); last = performance.now(); clearPressed(); lockOn(); },
     quit() {
       if (MP && MP.role === 'host' && G.coop && G.state === 'play' && [...G.coop.remotes.values()].some(r => r.alive)) { G.coop.overSent = true; net.reset(); view.setGhosts([]); mates.clear(); MP = null; }
       if (REC) REC.forfeit(); forfeit(G); finish();
@@ -594,6 +596,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
         if (n >= 5) acc = 0;
         if (G.coop) G.coop.after(G);
         if (G.state === 'levelup') { if (!autoScrollPick()) { mode = 'levelup'; lockOff(); ui.cards(G); } }
+        if (G.state === 'victory' && !MP) { mode = 'pause'; lockOff(); ui.victory(G); }
         if ((G.state === 'win' || G.state === 'lose') && !ended) { endAt = now + 1600; ended = 'wait'; }
       }
       if (MP && (mode === 'play' || mode === 'levelup')) { posT += dt; if (posT >= 0.1) { posT = 0; sendPos(false); } }
@@ -604,7 +607,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (In.touch) knob.style.transform = `translate(${In.stick.x * 30}px,${In.stick.y * 30}px)`;
     } else if (mode === 'pause') {
       In.mdx = In.mdy = 0;
-      if (consume('pause') || consume('sheet')) H.resume();
+      if (G.state !== 'victory' && (consume('pause') || consume('sheet'))) H.resume(); else if (G.state === 'victory') { consume('pause'); consume('sheet'); }
       if (G.coop) { G.p.inv = Math.max(G.p.inv, 0.4); stepBg(dt, now); if (MP) { posT += dt; if (posT >= 0.1) { posT = 0; sendPos(false); } } handleEvents(); if (ended === 'wait' && now > endAt) { ended = false; finish(); } }
       view.render(G, G.coop ? dt : 0, meta().settings); G.ev.length = 0;
     } else if (mode === 'end') {

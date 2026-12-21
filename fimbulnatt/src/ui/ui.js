@@ -507,10 +507,20 @@ export function createUI(root, H) {
     $('#bRes').onclick = () => H.resume(); $('#bSheet').onclick = () => H.sheet(); $('#bQuit').onclick = () => H.quit(); $('#bSet').onclick = () => H.settings(true);
   };
 
+  R.victory = G => {
+    R.showScreen(`<div class="panel end win"><div class="logo">Mithrix er beseiret</div>
+      <div class="sub">Du kan forlate planeten nå, eller fortsette i endeløs modus.</div>
+      <div class="stats"><div><b>${fmtTime(G.t)}</b><span>Tid</span></div><div><b>${G.kills}</b><span>Drepte</span></div><div><b>${G.stagesDone}</b><span>Baner fullført</span></div><div><b>${Object.values(G.items).reduce((a, b) => a + b, 0)}</b><span>Gjenstander</span></div><div><b>${G.level}</b><span>Nivå</span></div></div>
+      <div class="gain">Seieren registreres uansett hva du velger.</div>
+      <div class="gain lab-hint">Endeløs modus har ingen siste boss. Banene gjentas og blir stadig vanskeligere til du dør, og du beholder alt du har. Poeng for hvert trinn kommer på endeløs-listen.</div>
+      <div class="row"><button class="btn big" id="bVEnd">Avslutt med seier</button><button class="btn big" id="bVGo">Fortsett i endeløs modus</button></div></div>`);
+    $('#bVEnd').onclick = () => H.victoryEnd(); $('#bVGo').onclick = () => H.victoryGo();
+  };
+
   R.end = (G, gained, newBest, totalDust) => {
     const r = G.result, win = r.win, un = (r.unlocked || []).map(id => SURVIVORS[id] && SURVIVORS[id].name).filter(Boolean);
-    R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Du slapp unna' : 'Du døde'}</div>
-      <div class="sub">${r.daily ? 'Daglig utfordring ' + dailyLabel(r.daily) + '. ' : r.endless ? 'Endeløs modus. ' : ''}${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
+    R.showScreen(`<div class="panel end ${win || r.cwin ? 'win' : 'lose'}"><div class="logo">${win ? 'Du slapp unna' : r.cwin ? 'Endeløs slutt' : 'Du døde'}</div>
+      <div class="sub">${r.daily ? 'Daglig utfordring ' + dailyLabel(r.daily) + '. ' : r.endless ? 'Endeløs modus. ' : ''}${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `${r.cwin ? 'Mithrix ble beseiret før du fortsatte. ' : ''}Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
       ${r.cheat ? '<div class="gain" style="color:#ff9a7a">Adminpanelet ble brukt. Runden ga ingen belønning, opplåsinger eller topplisteplass.</div>' : ''}
       ${r.score != null && (r.endless || r.daily) ? `<div class="gain">Poeng: ${fmt(r.score)}</div>` : ''}
       <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.stages}</b><span>Baner fullført</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div><div><b>${r.level}</b><span>Nivå</span></div></div>

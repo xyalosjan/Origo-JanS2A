@@ -9,7 +9,7 @@ import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
 import { H, T, setTerrain, liquidAt, surfAt, caveCeil, caveRw } from '../core/terrain.js';
-import { logSee, bump, bumpHero, submitScore, scoreOf } from './meta2.js';
+import { logSee, bump, bumpHero, submitScore, scoreOf, winLb } from './meta2.js';
 import '../data/quests.js';
 import { admMods, admTick } from './admin.js';
 
@@ -663,7 +663,7 @@ export function killEnemy(G, e, o) {
     if (G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   };
   if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
-  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; winRun(G); } return; }
+  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; finalWin(G); } return; }
   fightDone(G, e);
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
@@ -687,7 +687,7 @@ export function killEnemy(G, e, o) {
   if (e.tpBoss && !gst) {
     G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret');
   }
-  if (e.final && !gst) { G.bossDead = true; winRun(G); }
+  if (e.final && !gst) { G.bossDead = true; finalWin(G); }
 }
 
 export function hurtPlayer(G, dmg, kind) {
@@ -745,16 +745,30 @@ function endRun(G, res) {
   st.bestTime = Math.max(st.bestTime || 0, Math.floor(G.t));
   const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: res === 'win' || true });
   for (const id of got) G.newUnlocks.push(id);
-  G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm, endless: G.endless, daily: G.daily, score: lbScore };
+  G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm, endless: G.endless, cwin: !!G.cwin, daily: G.daily, score: lbScore };
   const m = G.t / 60;
   G.result.cheat = !!G.cheat;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
-  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + G.silver / 90 + G.stagesDone * 25 + (res === 'win' ? 120 : 0)) * (1 + 0.1 * G.heat));
+  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + G.silver / 90 + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat));
   { const sg = claimSagas(G.meta); G.result.sagas = sg.got; G.result.dust += sg.dust; G.result.sagaDust = sg.dust; }
   if (G.cheat) { G.result.dust = 0; G.result.sagas = []; G.result.sagaDust = 0; G.result.unlocked = []; G.result.score = 0; }
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
 }
 function winRun(G) { endRun(G, 'win'); }
+// Mithrix er død. I vanlige solorunder får spilleren velge: avslutt med seier, eller fortsett i endeløs modus.
+function finalWin(G) {
+  if (G.endless || G.daily || G.net) { winRun(G); return; }
+  G.state = 'victory'; ev(G, { k: 'sfx', n: 'win' });
+}
+export function victoryEnd(G) { if (G.state !== 'victory') return; G.state = 'play'; winRun(G); }
+export function victoryContinue(G) {
+  if (G.state !== 'victory') return;
+  const st = G.meta.stats; st.wins = (st.wins || 0) + 1; bumpHero(G, 'heroWins'); const wd = st.winsDiff || (st.winsDiff = {}); wd[G.diffId] = (wd[G.diffId] || 0) + 1;
+  winLb(G.meta, G);
+  G.cwin = true; G.endless = true; G.state = 'play'; G.bossDead = false; G.p.inv = Math.max(G.p.inv, 3);
+  advanceStage(G);
+  ev(G, { k: 'banner', text: 'Endeløs modus', sub: 'Ingen siste boss. Baner gjentas og blir stadig vanskeligere' });
+}
 function loseRun(G) { endRun(G, 'lose'); }
 
 // ---------- spawning ----------
@@ -1845,7 +1859,7 @@ export function advanceStage(G) {
   startStage(G);
 }
 export function step(G, inp, dt = DT) {
-  if (G.state === 'win' || G.state === 'lose') return;
+  if (G.state === 'win' || G.state === 'lose' || G.state === 'victory') return;
   const lv = G.state === 'levelup';
   if (lv && !G.net) return;
   if (G.pendingScrolls > 0 && !G.cards && !lv && !G.p.dead) { G.pendingScrolls--; if (startScrolls(G)) return; }

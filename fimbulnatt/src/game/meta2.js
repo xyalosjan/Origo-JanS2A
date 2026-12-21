@@ -24,6 +24,12 @@ export function scoreOf(G, win) {
   return Math.round(base);
 }
 
+// seier registrert i det øyeblikket Mithrix faller, selv om spilleren fortsetter i endeløs modus
+export function winLb(meta, G) {
+  const lb = meta.lb || (meta.lb = { daily: null, endless: { score: 0, stages: 0 }, bestTime: 0, wins: 0 });
+  lb.wins = (lb.wins || 0) + 1; if (!lb.bestTime || G.t < lb.bestTime) { lb.bestTime = Math.floor(G.t); lb.bestHero = G.heroId; lb.bestKills = G.kills | 0; }
+}
+
 // ---------- resultat til topplisten (lagres i meta.lb og synkes via S2A.save) ----------
 export function submitScore(meta, G, res) {
   const lb = meta.lb || (meta.lb = { daily: null, endless: { score: 0, stages: 0 }, bestTime: 0, wins: 0 });
