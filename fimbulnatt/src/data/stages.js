@@ -55,7 +55,7 @@ export const STAGES = {
     ground: ['#dfe7f2', '#b9c7dd', '#8896b4'], terrain: { style: 'hills', amp: 4.5 }, trees: { n: 110, tint: '#e6f0f8', s: 1.3 }, rocks: 90, ruins: 12, arches: 0, mesas: 4, particles: 'snow' }),
   scorched: S('scorched', 'Scorched Acres', 3, 'Du drømmer om aske og glør.', 'Store sirkulære plattformer og glør i lufta.', {
     sky: '#7a3a22', fog: '#a2502c', fogD: 0.0078, hemi: ['#ffb27a', '#4a2418', 1.05], sun: ['#ff9050', 3.3, [-20, 16, 18]],
-    ground: ['#3a2a24', '#6a3c28', '#a8643a'], terrain: { style: 'terraces', amp: 2, steps: 4, stepH: 2.4 }, trees: { n: 30, tint: '#4a3028', s: 1.2 }, rocks: 120, ruins: 12, arches: 0, mesas: 6, particles: 'embers' }),
+    ground: ['#3a2a24', '#6a3c28', '#a8643a'], terrain: { style: 'terraces', amp: 2, steps: 4, stepH: 2.4 }, trees: { n: 30, tint: '#a06a3c', s: 1.2 }, rocks: 120, ruins: 12, arches: 0, mesas: 6, particles: 'embers' }),
   sulfur: S('sulfur', 'Sulfur Pools', 3, 'Du drømmer om gule sjøer.', 'Terrassert svovelvann med broer og huler.', {
     sky: '#c8b45a', fog: '#c9b86a', fogD: 0.0095, hemi: ['#fff0a0', '#6a5a2a', 1.1], sun: ['#ffe890', 3.0, [-18, 22, 16]],
     ground: ['#8a7e3c', '#b8a850', '#dccf84'], terrain: { style: 'terraces', amp: 2, steps: 4, stepH: 2.0, water: -1.6, liq: 'sulfur', liqCol: '#d6cf3a' }, trees: { n: 24, tint: '#8a8a40', s: 1 }, rocks: 100, ruins: 6, arches: 2, mesas: 5, particles: 'sulfur' }),
