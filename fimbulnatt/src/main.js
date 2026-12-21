@@ -27,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=83')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=84')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -568,6 +568,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   function frame(now) {
     requestAnimationFrame(frame);
+    if (window.__FN && window.__FN.rig.hold) { last = now; return; }
     // skån maskinen: ingen tegning i skjult fane, og lavere bildefrekvens i menyer (fryser ikke strøm/video i andre faner)
     if (document.hidden) { last = now; return; }
     updateTeam(now);
@@ -647,8 +648,10 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   window.__FN = {
     G: null, mode: () => mode, quit: () => H.quit(), meta: meta(), view, recalc, grantItem, startCase, replayDaily, H, spawn: (id, dx, dz) => { const d = BOSSES[id] || ENEMIES[id]; if (!G || !d) return null; const e = spawnEnemy(G, d, G.p.x + (dx || 0), G.p.z + (dz == null ? 9 : dz), { boss: !!BOSSES[id], force: true }); return e; },
     step(n, inp) { for (let i = 0; i < n; i++) { step(G, inp || idle(), DT); if (G.state === 'levelup') pickCard(G, 0); G.ev.length = 0; } },
+    // testrigg: kjør simuleringen uten å tømme hendelser, og tegn et bilde med gitt dt (hold = stopp hovedløkka)
+    rig: { hold: false, sim(n, inp) { for (let i = 0; i < n; i++) step(G, inp || idle(), DT); }, draw(dt) { view.render(G, dt, meta().settings); G.ev.length = 0; } },
     start: hero => { initAudio(0); startRun(hero || 'commando'); },
-    bot(n) { // enkel bot: går mot teleporteren, skyter nærmeste fiende, bruker E
+    bot(n, keep) { // enkel bot (keep: behold hendelsene så den ekte bildesløyfa håndterer dem): går mot teleporteren, skyter nærmeste fiende, bruker E
       for (let i = 0; i < n && G.state !== 'win' && G.state !== 'lose'; i++) {
         const p = G.p, tp = G.tp, o = idle(); let tx = null, tz = null;
         let e = null, bd = 1e9; for (const x of G.enemies) { if (x.dead) continue; const d = Math.hypot(x.x - p.x, x.z - p.z); if (d < bd) { bd = d; e = x; } }
@@ -661,7 +664,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
           o.m2 = i % 90 === 0; o.rP = o.r = i % 600 === 0;
         } else if (e && tx === null) { const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1; o.mx = dx / d; o.mz = dz / d; }
         o.eP = i % 15 === 0; o.jumpP = o.jump = i % 120 === 0;
-        step(G, o, DT); if (G.state === 'levelup') pickCard(G, 0); G.ev.length = 0;
+        step(G, o, DT); if (G.state === 'levelup') pickCard(G, 0); if (!keep) G.ev.length = 0;
       }
     },
   };

@@ -21,6 +21,7 @@ import { makeTree, makeBush, makeTuft, treeMaterial, TREE_STYLES, GROUND_COVER }
 import { SURVIVORS } from '../data/survivors.js';
 import { H, T as TERR, vnoise, dipWeight, surfAt, caveCeil as caveCeilFn } from '../core/terrain.js';
 import { createVfx } from './vfx.js';
+import { createSkillFx } from './skillfx.js';
 import { chestCost, shrineCost, solidAt, TP_R } from '../game/sim.js';
 import { rngMake, clamp } from '../core/util.js';
 
@@ -413,6 +414,7 @@ export function createView(canvas, models) {
   }
   // ---------- effekter, prosjektiler og plukk ----------
   const vfx = createVfx(scene, camera, H);
+  const sfx = createSkillFx({ scene, camera, vfx, H });
   const burst = vfx.burst;
   const P = (g, r, gg, b) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const triGeo = (pts) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return g; };
@@ -976,14 +978,7 @@ export function createView(canvas, models) {
   const ballMesh = mkInst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), 300);
   const eprojMesh = mkInst(new THREE.IcosahedronGeometry(0.3, 1), new THREE.MeshBasicMaterial({ color: 0xff4bd8, toneMapped: false }), 260);
   const healMesh = mkInst(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff4a5a, toneMapped: false }), 40);
-  const mineMesh = mkInst(new THREE.CylinderGeometry(0.4, 0.5, 0.25, 10), new THREE.MeshStandardMaterial({ color: 0x555a66, roughness: 0.5, metalness: 0.7 }), 60);
-  const zonePool = [], domePool = [];
   const zoneObjs = new Map();
-  const zoneMat = (c) => new THREE.MeshBasicMaterial({ map: vfx.tex.disc, color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.4 });
-  const domeGeo = new THREE.SphereGeometry(1, 28, 16);
-  const domeMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: new THREE.Color(0x9ad8ff) }, uA: { value: 0.3 } }, fog: false,
-    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform vec3 uCol; uniform float uA; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); gl_FragColor = vec4(uCol * (0.2 + f), (0.08 + f * 0.8) * uA); }' });
 
   // ---------- 2D-lag ----------
   const ov = document.getElementById('ov'), octx = ov.getContext('2d');
@@ -1137,6 +1132,7 @@ export function createView(canvas, models) {
     const cam = V.camCalc(G, dt);
     // ---------- hendelser ----------
     for (const e of G.ev) {
+      if (sfx.event(e)) continue;
       switch (e.k) {
         case 'dmg': if (settings.dmgNums) popNum(e.x, e.y, e.z, e.v, e.crit); vfx.burst(e.x, e.y, e.z, e.crit ? 7 : 2, e.crit ? 0xffe066 : 0xfff2dc, 3, 0.1, 0.35); break;
         case 'gold': popNum(e.x, e.y + 0.4, e.z, '+' + e.v, false, '#ffd860'); break;
@@ -1148,8 +1144,6 @@ export function createView(canvas, models) {
         case 'beam': { const dx = e.x2 - e.x1, dy = e.y2 - e.y1, dz = e.z2 - e.z1, L = Math.hypot(dx, dy, dz), n = Math.min(40, Math.ceil(L / 0.7)); for (let i = 0; i <= n; i++) { const f = i / n; vfx.emit(e.x1 + dx * f, e.y1 + dy * f, e.z1 + dz * f, 0, 0, 0, e.col || '#ffe9b0', e.glaive ? 0.5 : 0.3, e.glaive ? 0.25 : 0.14, 0, 0); } break; }
         case 'dshot': { for (let i = 0; i <= 6; i++) { const f = i / 6; vfx.emit(e.x + (e.tx - e.x) * f, e.y + (e.ty - e.y) * f, e.z + (e.tz - e.z) * f, 0, 0, 0, e.col, 0.28, 0.16, 0, 0); } break; }
         case 'fire': V.shoot = 0.22; vfx.emit(cam.ox + cam.dx * 0.1, p.y + 1.35, cam.oz + cam.dz * 0.1, 0, 0, 0, '#ffe9b0', 0.01, 0.01); { const f = G.aim; vfx.emit(p.x + f.x * 0.8, p.y + 1.25, p.z + f.z * 0.8, 0, 0, 0, '#ffe9b0', 1.5, 0.07); } break;
-        case 'flame': for (let i = 0; i < 6; i++) { const a = (e.ang || 0) + (Math.random() - 0.5) * (e.wide || 0.5), s = 7 + Math.random() * 5; vfx.emit(e.x, e.y, e.z, Math.cos(a) * s, (Math.random() - 0.3) * 1.5, Math.sin(a) * s, Math.random() < 0.5 ? '#ff7a2a' : '#ffd27a', 0.7, 0.35, 0.5, 1.2); } break;
-        case 'smoke': for (let i = 0; i < 8; i++) vfx.emit(e.x + (Math.random() - 0.5) * e.r, e.y + 0.3, e.z + (Math.random() - 0.5) * e.r, (Math.random() - 0.5) * 1.5, 0.8, (Math.random() - 0.5) * 1.5, '#9aa3ac', 1.4, 1.2, -0.2, 1); break;
         case 'hurt': V.shake = Math.max(V.shake, 0.3); vfx.burst(p.x, p.y + 1.1, p.z, 10, 0xff4040, 4, 0.12, 0.5); break;
         case 'dash': vfx.burst(e.x, e.y + 0.3, e.z, 12, 0xbfd8ff, 3, 0.1, 0.4, 1); vfx.ring(e.x, e.z, 2.2, '#bfd8ff', 0.3, { y: e.y }); break;
         case 'jump': vfx.burst(e.x, e.y + 0.1, e.z, 5, 0xcfd8e6, 2, 0.09, 0.35, 0.8); break;
@@ -1285,7 +1279,7 @@ export function createView(canvas, models) {
     for (const k in etypes) { const T = etypes[k]; T.mesh.count = T.n; T.mesh.instanceMatrix.needsUpdate = true; { const aa = T.mesh.geometry.attributes.aAnim; if (aa) aa.needsUpdate = true; } if (T.mesh.instanceColor) T.mesh.instanceColor.needsUpdate = true; }
     for (const [id, g] of specials) if (!seen.has(id)) { scene.remove(g); specials.delete(id); }
     // ---------- prosjektiler ----------
-    vfx.begin();
+    vfx.begin(); sfx.begin();
     let nt = 0, nb = 0; const pc = new THREE.Color();
     for (const b of G.projs) {
       const sp = Math.hypot(b.vx, b.vy || 0, b.vz) || 1; pc.set(b.col);
@@ -1294,6 +1288,7 @@ export function createView(canvas, models) {
         vfx.sprite(b.x, b.y, b.z, 0.55 + b.r, pc.r * 0.7, pc.g * 0.7, pc.b * 0.7);
         for (let k = 1; k <= 3; k++) vfx.sprite(b.x - b.vx / sp * k * 0.5, b.y - (b.vy || 0) / sp * k * 0.5, b.z - b.vz / sp * k * 0.5, 0.45 - k * 0.1, pc.r * 0.4 / k, pc.g * 0.4 / k, pc.b * 0.4 / k);
       } else {
+        if (sfx.proj(b, dt, time)) continue;
         if (nb < 300) { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(Math.max(0.18, b.r * (b.kind === 'grenade' ? 0.8 : 0.9))); dummy.updateMatrix(); ballMesh.setMatrixAt(nb, dummy.matrix); ballMesh.setColorAt(nb++, col.setRGB(pc.r * 1.5 + 0.2, pc.g * 1.5 + 0.2, pc.b * 1.5 + 0.2)); }
         vfx.sprite(b.x, b.y, b.z, 1.2 + b.r * 2, pc.r * 0.8, pc.g * 0.8, pc.b * 0.8);
         if (Math.random() < dt * 45) vfx.emit(b.x, b.y, b.z, (Math.random() - 0.5) * 1.2, (Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 1.2, b.col, 0.3, 0.4, 0, 1);
@@ -1306,27 +1301,12 @@ export function createView(canvas, models) {
     let nh = 0;
     for (const k of G.pickups) { const y = k.y + 0.6 + Math.sin(time * 5 + k.x) * 0.1; if (nh < 40) { dummy.position.set(k.x, y, k.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1 + Math.sin(time * 6) * 0.1); dummy.updateMatrix(); healMesh.setMatrixAt(nh++, dummy.matrix); } vfx.sprite(k.x, y, k.z, 1.9, 1, 0.2, 0.3); }
     healMesh.count = nh; healMesh.instanceMatrix.needsUpdate = true;
-    // miner
-    n = 0; for (const m of G.mines) { if (n >= 60) break; dummy.position.set(m.x, m.y + 0.15, m.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); mineMesh.setMatrixAt(n++, dummy.matrix); vfx.sprite(m.x, m.y + 0.35, m.z, 0.8, m.arm > 0 ? 0.3 : 1, m.arm > 0 ? 0.3 : 0.2, 0.1); }
-    mineMesh.count = n; mineMesh.instanceMatrix.needsUpdate = true;
-    // soner (gass, frost, nedslag)
-    G.zones.forEach((z, i) => {
-      let m = zonePool[i]; if (!m) { m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), zoneMat(0xffffff)); m.renderOrder = 4; scene.add(m); zonePool[i] = m; }
-      m.visible = true; m.position.set(z.x, (z.y != null ? z.y : H(z.x, z.z)) + 0.15, z.z); m.scale.setScalar(z.r); m.material.color.set(z.col || '#ffffff');
-      const fade = z.strike ? 0.2 + 0.5 * (z.t / Math.max(0.1, z.dur)) : 0.28 + Math.sin(time * 5 + i) * 0.06; m.material.opacity = fade; m.rotation.y = time * 0.4;
-      if (z.strike) { const f = z.t / Math.max(0.1, z.dur); vfx.sprite(z.x, m.position.y + 3 * f, z.z, z.r * 1.2, f * 0.9, f * 0.7, f * 0.4); }
-      else if (Math.random() < dt * 10) vfx.emit(z.x + (Math.random() - 0.5) * z.r * 1.4, m.position.y + 0.3, z.z + (Math.random() - 0.5) * z.r * 1.4, 0, 1 + Math.random(), 0, z.col || '#ffffff', 0.5, 0.9, -0.3, 0.4);
-    });
-    for (let i = G.zones.length; i < zonePool.length; i++) zonePool[i].visible = false;
-    G.domes.forEach((d, i) => {
-      let m = domePool[i]; if (!m) { m = new THREE.Mesh(domeGeo, domeMat()); m.renderOrder = 5; scene.add(m); domePool[i] = m; }
-      m.visible = true; m.position.set(d.x, d.y, d.z); m.scale.setScalar(d.r); m.material.uniforms.uA.value = 0.35 * clamp(d.t / 0.6, 0, 1);
-    });
-    for (let i = G.domes.length; i < domePool.length; i++) domePool[i].visible = false;
+    // miner, soner, kupler, tårn, droppkasser og røyk: egne modeller i skillfx
+    sfx.frame(G, dt, time);
     // ---------- kister ----------
     const seenC = new Set();
     for (const c of G.chests) {
-      const dd = Math.hypot(c.x - p.x, c.z - p.z), cy = c.y; let g = chestObjs.get(c.id);
+      const dd = Math.hypot(c.x - p.x, c.z - p.z), cy = c.y + sfx.dropOff(c); let g = chestObjs.get(c.id);
       if (dd > (c.secret ? 48 : 90)) { if (g) g.visible = false; seenC.add(c.id); continue; }
       if (!g) { g = makeChest(c); chestObjs.set(c.id, g); } g.visible = true; seenC.add(c.id);
       const T = TIERC[Math.min(2, c.tier)], gl = T.glow;
@@ -1365,6 +1345,7 @@ export function createView(canvas, models) {
     // ---------- droner ----------
     { const seenD = new Set();
       G.drones.forEach((d, i) => {
+        if (d.type === 'turret') return;
         seenD.add(d.id); let g = droneObjs.get(d.id);
         if (!g) { const src = models['d' + (d.type === 'turret' ? 'gun' : d.type)]; g = new THREE.Group(); if (src) { const o = src.clone(true); o.scale.setScalar(d.type === 'turret' ? 1.3 : 1.0); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); g.add(o); } else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0x9aa3b2 }))); scene.add(g); droneObjs.set(d.id, g); }
         const hy = d.y + (d.type === 'turret' ? 0.6 : 1.3 + Math.sin(time * 2.4 + i * 1.7) * 0.12);
