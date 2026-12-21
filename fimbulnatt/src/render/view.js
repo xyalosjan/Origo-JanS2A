@@ -645,7 +645,7 @@ export function createView(canvas, models) {
     });
   }
   // egne våpenmodeller (Hyper3D): lastes ved behov, klones per helt. Per-helt-justering av grep (x,y,z, rotasjon) i WOFF.
-  const WPNS = {}, WLOAD = new Set(), WOFF = {}, WSC = { bandit: 1.4, adventurer: 1.4, operative: 1.45, redcoat: 1.4, engi: 1.1, captain: 1.1, commando: 1.1, arti: 1.2 };
+  const WPNS = {}, WLOAD = new Set(), WOFF = {}, WPIV = { arti: [0, 0.25, 0.1] }, WSC = { bandit: 1.4, adventurer: 1.4, operative: 1.45, redcoat: 1.4, engi: 1.1, captain: 1.1, commando: 1.1, arti: 1.2 };
   function wpnModel(id) {
     const f = _manifest.weapons && _manifest.weapons[id]; if (!f) return null;
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
@@ -731,7 +731,7 @@ export function createView(canvas, models) {
     solveArm(K.ik.R.up, K.ik.R.lo, K.ik.R.wr, tR, poleR); solveArm(K.ik.L.up, K.ik.L.lo, K.ik.L.wr, tL, poleL);
     for (const b of K.ik.all) { const st = b.userData._ik; if (K.ikW < 0.999) b.quaternion.slerpQuaternions(st.pre, b.quaternion, K.ikW); st.applied.copy(b.quaternion); }
   }
-  const _ax = new THREE.Vector3(1, 0, 0), _fw = new THREE.Vector3(), _pr = new THREE.Vector3(), _pl = new THREE.Vector3(), _up = new THREE.Vector3();
+  const _pv = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _fw = new THREE.Vector3(), _pr = new THREE.Vector3(), _pl = new THREE.Vector3(), _up = new THREE.Vector3();
   function buildHeroRig(sv) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
@@ -764,7 +764,7 @@ export function createView(canvas, models) {
           if (wk === 'bow') p.rotation.set(0, Math.PI / 2, 0); else if (wk === 'blade') p.rotation.set(Math.PI - 0.35, 0, 0); else if (wk === 'staff') p.rotation.set(Math.PI - 0.12, 0, 0); else p.rotation.set(0.1, 0, 0);
           if (wm && WSC[sv.id]) p.scale.multiplyScalar(WSC[sv.id]);
           const wo = wm && WOFF[sv.id]; if (wo) { p.position.set(wo[0] || 0, wo[1] || 0, wo[2] || 0); if (wo[3] !== undefined) p.rotation.set(wo[3], wo[4] || 0, wo[5] || 0); }
-          rig.aimProp = !!wm && wk !== 'blade' && wk !== 'staff'; rig.prop = p;
+          rig.aimProp = !!wm && wk !== 'blade' && wk !== 'staff'; rig.prop = p; if (wm && WPIV[sv.id]) rig.pivot = new THREE.Vector3().fromArray(WPIV[sv.id]); // flytende våpen (kule): midten av modellen svever over hånden
         }
       } else if (!ownBody) {
         if (sv.prop === 'gun' && wr) { const p = makeProp('gun', tcol); wr.add(p); fixScale(wr, p); p.rotation.set(0.1, 0, 0); p.position.set(0, 0, 0); rig.prop = p; }
@@ -1023,6 +1023,7 @@ export function createView(canvas, models) {
         if (rig.aimProp && rig.prop && rig.prop.parent) { // skytevåpen og bue peker alltid dit helten ser, uansett håndleddets vridning i animasjonen
           hero.updateMatrixWorld(true); rig.prop.parent.getWorldQuaternion(_qa); hero.getWorldQuaternion(_qb);
           _qb.multiply(_qc.setFromEuler(_ea.set(-clamp(V.pitch, -0.6, 0.8) * 0.8, 0, 0))); rig.prop.quaternion.copy(_qa.invert().multiply(_qb));
+          if (rig.pivot) { const pr = rig.prop; pr.position.copy(rig.pivot).multiplyScalar(pr.scale.x).applyQuaternion(pr.quaternion).negate().add(_pv.set(0, 0.11, 0).applyQuaternion(_qa)); }
         }
         const flinch = p.hurtT > 0 ? Math.min(1, p.hurtT / 0.25) : 0;
         const st = air ? 1 + clamp(p.vy * 0.012, -0.06, 0.08) : 1 - V.land * 0.08, S = 1.15 * sv.scale;
