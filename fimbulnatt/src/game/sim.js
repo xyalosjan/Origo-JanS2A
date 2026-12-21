@@ -1500,7 +1500,7 @@ function updateSkills(G, inp, dt) {
     } else if (p.cd[slot] > 0) p.cd[slot] = Math.max(0, p.cd[slot] - dt * (slot === 'sh' ? 1 / M.dashCdM : 1));
   }
   // kø av skudd
-  for (let i = p.shotQ.length - 1; i >= 0; i--) { const q = p.shotQ[i]; q.t -= dt; if (q.t <= 0) { fireShot(G, q.sk, q.slot, q.mult); p.shotQ.splice(i, 1); } }
+  for (let i = p.shotQ.length - 1; i >= 0; i--) { const q = p.shotQ[i]; q.t -= dt; if (q.t <= 0) { if (q.proj) { fireProjOne(G, q.sk, q.dm); ev(G, { k: 'fire', kind: 'proj' }); } else fireShot(G, q.sk, q.slot, q.mult); p.shotQ.splice(i, 1); } }
   // kanalisering
   if (p.chan) {
     const c = p.chan; c.t -= dt; c.acc += dt; p.atkT = 0.3;
@@ -1554,29 +1554,29 @@ function spawnProj(G, o) {
   const b = Object.assign({ hit: [], life: 1, pierce: 0, r: 0.4, grav: 0, kind: 'bullet', col: '#fff', bn: 0, opts: {} }, o); G.projs.push(b); return b;
 }
 
+function fireProjOne(G, sk, dm) {
+  const M = G.mods, dir = aimDir3(G), m = muzzle(G); let { x: dx, y: dy, z: dz } = dir; const sp = sk.spread || 0;
+  if (sp) { dx += (G.rng() - 0.5) * sp * 2; dz += (G.rng() - 0.5) * sp * 2; dy += 0.15 + (G.rng() - 0.5) * sp; }
+  const spd = sk.spd * M.pspd;
+  spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd + (sk.grav ? 4 : 0), vz: dz * spd, dmg: dm, life: sk.bounce ? 1.6 : 2.2, r: 0.4 * M.psize, grav: sk.grav || 0, bounce: !!sk.bounce, aoe: (sk.r || 0) * M.area, kind: sk.bounce ? 'grenade' : sk.poison ? 'spit' : sk.heal ? 'seed' : 'fireb', col: sk.col,
+    opts: { burn: sk.burn, poison: sk.poison, stun: sk.stun, kb: 3, heal: sk.heal }, pierce: 0 });
+}
 function doSkill(G, slot, sk, mult) {
   const p = G.p, M = G.mods, sv = G.hero;
   const dm = skillDmg(G, slot, sk, mult);
   if (sk.k !== 'shot') ev(G, { k: 'cast', s: sk.k, slot, x: p.x, y: p.y, z: p.z });
   switch (sk.k) {
     case 'shot': {
-      const n = (sk.cnt || 1) + (sk.cnt > 1 ? 0 : M.proj * 0);
-      const extra = sk.cnt && sk.cnt <= 3 ? M.proj : 0;
-      for (let i = 0; i < n + extra; i++) {
-        const gap = sk.gap || 0;
-        if (gap > 0 && i > 0) p.shotQ.push({ t: gap * i, sk, slot, mult }); else fireShot(G, sk, slot, mult);
-      }
+      const n = sk.cnt || 1, extra = sk.cnt && sk.cnt <= 3 ? M.proj : 0, gap = sk.gap || 0;
+      for (let i = 0; i < n; i++) { if (gap > 0 && i > 0) p.shotQ.push({ t: gap * i, sk, slot, mult }); else fireShot(G, sk, slot, mult); }
+      // ekstra prosjektiler fra gjenstander kommer litt etter hovedskuddet, så man ser dem hver for seg: 0,1 s, deretter 0,05 s mellom hver
+      for (let k = 0; k < extra; k++) p.shotQ.push({ t: 0.1 + 0.05 * k, sk, slot, mult });
       break;
     }
     case 'proj': {
-      const n = (sk.cnt || 1) + (sk.cnt > 1 ? 0 : M.proj);
-      for (let i = 0; i < n; i++) {
-        const dir = aimDir3(G), m = muzzle(G); let { x: dx, y: dy, z: dz } = dir; const sp = sk.spread || 0;
-        if (sp) { dx += (G.rng() - 0.5) * sp * 2; dz += (G.rng() - 0.5) * sp * 2; dy += 0.15 + (G.rng() - 0.5) * sp; }
-        const spd = sk.spd * M.pspd;
-        spawnProj(G, { x: m.x, y: m.y, z: m.z, vx: dx * spd, vy: dy * spd + (sk.grav ? 4 : 0), vz: dz * spd, dmg: dm, life: sk.bounce ? 1.6 : 2.2, r: 0.4 * M.psize, grav: sk.grav || 0, bounce: !!sk.bounce, aoe: (sk.r || 0) * M.area, kind: sk.bounce ? 'grenade' : sk.poison ? 'spit' : sk.heal ? 'seed' : 'fireb', col: sk.col,
-          opts: { burn: sk.burn, poison: sk.poison, stun: sk.stun, kb: 3, heal: sk.heal }, pierce: 0 });
-      }
+      const n = sk.cnt || 1, extra = sk.cnt > 1 ? 0 : M.proj;
+      for (let i = 0; i < n; i++) fireProjOne(G, sk, dm);
+      for (let k = 0; k < extra; k++) p.shotQ.push({ t: 0.1 + 0.05 * k, sk, slot, dm, proj: true });
       ev(G, { k: 'fire', kind: 'proj' });
       if (sk.selfCost) p.hp = Math.max(1, p.hp - p.max * sk.selfCost);
       break;
