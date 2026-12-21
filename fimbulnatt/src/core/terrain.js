@@ -101,14 +101,14 @@ function buildCaves(stage, seed) {
     const h = (k) => hash2(i * 31 + k, (seed >>> 3) % 7919);
     let g = 0, gmin = 1e9, gmax = -1e9; for (let t = 0; t < 9; t++) { const a = t * 0.785, d = t ? q.rad * 0.35 : 0, v = groundAt(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d); g += v; gmin = Math.min(gmin, v); gmax = Math.max(gmax, v); }
     g /= 9; if (gmax - gmin > 6) continue;
-    let fy = g - 0.5; if (T.water > -50) fy = Math.max(fy, T.water + 0.8);
+    const want = clamp(5 + (q.hm - 22) * 0.3 + h(21) * 2.5, 5, 11.5); let fy = g - 0.5 - want; if (T.water > -50) fy = Math.max(fy, T.water + 0.8); const dep = g - fy;
     let rc = 0; for (let c = 19; c >= 9; c -= 0.5) { const pr = 1 - (c / q.rad) * 1.2; if (pr > 0 && Math.pow(pr, 1.25) * q.hm - STEPM >= 13 + (fy - g + 0.5)) { rc = c; break; } }
     if (rc < 9.5) continue;
-    const se = q.rad * 1.2 + 4, ng = 2 + (h(1) < 0.4 ? 1 : 0), a0 = h(2) * Math.PI * 2, ea = [], ye = [];
+    const se = Math.max(q.rad * 1.2 + 4, rc + dep * 3.8), ng = 2 + (h(1) < 0.4 ? 1 : 0), a0 = h(2) * Math.PI * 2, ea = [], ye = [];
     for (let k = 0; k < ng; k++) {
       const ga = a0 + k * Math.PI * 2 / ng + (h(5 + k) - 0.5) * 0.7, ex = q.x + Math.cos(ga) * se, ez = q.z + Math.sin(ga) * se, eh = groundAt(ex, ez);
       let wet = false; for (let d = rc; d <= se; d += 6) { const px = q.x + Math.cos(ga) * d, pz = q.z + Math.sin(ga) * d; if (T.water > -50 && groundAt(px, pz) < T.water + 0.3) wet = true; if (Math.hypot(px, pz) > R - 8) wet = true; }
-      if (wet || eh - fy > 4.5) continue; ea.push(ga); ye.push(Math.min(eh, fy + 4.5));
+      if (wet || eh - fy > dep + 1.5) continue; ea.push(ga); ye.push(Math.min(eh, fy + dep + 1));
     }
     if (ea.length < 2) continue;
     out.push({ x: q.x, z: q.z, rc, rm: se + 6, hw: 5.2, L: se - rc, se, fy, ly: g, ea, ye, p1: h(11) * 6.283, p2: h(12) * 6.283, p3: h(13) * 6.283, ro2: (se + 6) ** 2, rad: q.rad, hm: q.hm });
