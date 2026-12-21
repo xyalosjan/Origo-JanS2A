@@ -262,7 +262,7 @@ export function createUI(root, H) {
         <button class="btn" data-id="${id}" ${max || meta.dust < cost ? 'disabled' : ''}>${max ? 'Maks' : fmt(cost) + ' datakjerner'}</button></div>`;
     };
     const rows = Object.entries(SMIA).filter(e => !e[1].adv).map(mkRow).join('') + '<h3>Avanserte oppgraderinger</h3>' + Object.entries(SMIA).filter(e => e[1].adv).map(mkRow).join('');
-    const sg = SAGAS.map(s => `<div class="saga ${s.test(meta.stats) ? 'done' : ''}">${s.test(meta.stats) ? '&#10003; ' : ''}<b>${s.name}</b>: ${s.desc} <span class="lv">+${s.reward}</span></div>`).join('');
+    const sg = SAGAS.map(s => `<div class="saga ${s.test(meta.stats || {}, meta) ? 'done' : ''}">${s.test(meta.stats || {}, meta) ? '&#10003; ' : ''}<b>${s.name}</b>: ${s.desc} <span class="lv">+${s.reward}</span></div>`).join('');
     R.showScreen(`<div class="panel"><h2>Laboratoriet</h2><div class="small">Datakjerner: <b>${fmt(meta.dust)}</b></div>${rows}<h3>Oppdrag</h3>${sg}
       <div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
     screen.querySelectorAll('[data-id]').forEach(b => b.onclick = () => H.buy(b.dataset.id));
