@@ -1,6 +1,6 @@
 import { VERSION, BUILT } from './core/version.js';
 import { initInput, In, consume, clearPressed } from './core/input.js';
-import { initAudio, setVol, sfx } from './core/audio.js';
+import { initAudio, setVol, setMix, setMusVol, setSfxVol, sfx, sfxAt, audioFrame } from './core/audio.js';
 import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.js';
 import { newRun, step, pickCard, forfeit, DT, newRunSeed, recalc, grantItem, startCase, solidAt, spawnEnemy } from './game/sim.js';
 import { makeCoop } from './game/coop.js';
@@ -25,7 +25,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=33')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=34')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -356,12 +356,12 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (!MP || MP.role !== 'host' || MP.phase !== 'lobby' || !MP.players.every(p => p.ready || p.host)) return;
       const seed = newRunSeed(); MP.phase = 'play'; bcast(); net.send({ k: 'go', seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
       MP.players.forEach(p => { p.ready = false; });
-      initAudio(meta().settings.vol); startRun(MP.players[0].hero, { seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
+      initAudio(meta().settings.vol, meta().settings.mus, meta().settings.sfx); startRun(MP.players[0].hero, { seed, diff: MP.diff, map: MP.map, pacts: activePacts() });
     },
     setAlt(hero, slot, v) { const m = meta(); m.alts = m.alts || {}; (m.alts[hero] = m.alts[hero] || {})[slot] = v; saveMeta(); sfx('ui'); render(); },
     setMode(k) { const m = meta(); m.mode = k; saveMeta(); sfx('ui'); view.setHero(k === 'daily' ? dailyHero() : selHero); render(); },
     start() {
-      const m = meta(), md = m.mode || 'std'; initAudio(m.settings.vol); sfx('ui');
+      const m = meta(), md = m.mode || 'std'; initAudio(m.settings.vol, m.settings.mus, m.settings.sfx); sfx('ui');
       if (md === 'daily') { const key = dateKey(); startRun(dailyHero(key), { seed: dailySeed(key), diff: 'rainstorm', map: '', daily: key }); return; }
       if (!m.unlockedHeroes.includes(selHero)) return;
       if (md === 'endless') { startRun(selHero, { seed: newRunSeed(), diff: m.diff, map: m.pickStage, endless: true }); return; }
@@ -388,7 +388,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (H._from === 'pause') { H._from = null; ui.pause(G); return; }
       lockOff(); if (MP) { net.reset(); MP = null; view.setGhosts([]); } menuWorld(); showTitle();
     },
-    setSetting(k, v) { meta().settings[k] = v; if (k === 'vol') setVol(v); if (k === 'gfx') view.setGfx(v); saveMeta(); },
+    setSetting(k, v) { meta().settings[k] = v; if (k === 'vol') setVol(v); else if (k === 'mus') setMusVol(v); else if (k === 'sfx') setSfxVol(v); if (k === 'gfx') view.setGfx(v); saveMeta(); },
     reset() { Object.assign(meta(), defaultMeta()); saveMeta(); H._from = null; selHero = 'commando'; H.toTitle(); },
     buy(id) { const m = meta(), d = SMIA[id], l = m.smia[id] || 0, c = d.cost(l); if (l < d.max && m.dust >= c) { m.dust -= c; m.smia[id] = l + 1; saveMeta(); sfx('chest'); ui.smia(m); } },
     pick(i) { if (!ui.caseReady()) { ui.caseSkip(); return; } if (pickCard(G, i)) { if (REC) REC.pick(i); sfx('ui'); afterCards(); } },
@@ -471,15 +471,61 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   }
 
   function handleEvents() {
-    for (const e of G.ev) {
-      if (e.k === 'sfx') sfx(e.n); else if (e.k === 'banner') ui.banner(e.text, e.sub); else if (e.k === 'hurt') { ui.hurt(); sfx('hurt'); }
-      else if (e.k === 'kill') sfx('kill'); else if (e.k === 'dmg') sfx('hit'); else if (e.k === 'boom') sfx('boom'); else if (e.k === 'dash') sfx('dash');
-      else if (e.k === 'jump') sfx('jump'); else if (e.k === 'item') ui.itemToast(e.id);
-      else if (e.k === 'deny') { ui.banner(e.text || ('Trenger $' + e.cost), ''); sfx('tick'); }
-      else if (e.k === 'chest' || e.k === 'altar') sfx('chest');
-      else if (e.k === 'stage') { view.buildWorld(G); view.camReset && view.camReset(); if (e.no > 1 || G.stagesDone) ui.banner(G.stage.name, 'Trinn ' + e.no); }
-      else if (e.k === 'unlock') { const s = SURVIVORS[e.id]; if (s) { ui.toast('Ny overlevende låst opp', s.name, '#7ee0a0'); saveMeta(); } }
+    const E = G.ev, me = G.p, wpn = G.hero && G.hero.wpn; let anyCast = false, anyBig = false;
+    for (const e of E) { if (e.k === 'cast') anyCast = true; else if (e.k === 'item' || e.k === 'level' || e.k === 'chest' || e.k === 'altar') anyBig = true; }
+    for (const e of E) {
+      const k = e.k;
+      if (k === 'sfx') {
+        const n = e.n;
+        if (n === 'bossroar' || n === 'varde' || n === 'tele' || n === 'win' || n === 'lose') sfx(n);
+        else if (n === 'dash') { if (!anyCast) sfxAt('dash', me.x, me.y, me.z); }
+        else if (n === 'gold') sfx('pick');
+        else if ((n === 'level' || n === 'chest') && !anyBig) sfx('chime');
+      } else if (k === 'banner') ui.banner(e.text, e.sub);
+      else if (k === 'hurt') { ui.hurt(); sfx('hurt'); }
+      else if (k === 'kill') { const d = ENEMIES[e.t] || BOSSES[e.t]; sfxAt('kill', e.x, e.y, e.z, { size: e.big ? Math.max(3.2, d ? d.h || 1 : 3.2) : (d && d.h) || 1 }); }
+      else if (k === 'dmg') sfxAt('hit', e.x, e.y, e.z, { crit: e.crit });
+      else if (k === 'boom') sfxAt('boom', e.x, e.y, e.z, { r: e.r });
+      else if (k === 'dash') { if (!anyCast) sfxAt('dash', e.x, e.y, e.z); }
+      else if (k === 'jump') sfxAt('jump', e.x, e.y, e.z, { air: e.air });
+      else if (k === 'land') sfxAt('land', e.x, e.y, e.z, { v: e.v });
+      else if (k === 'walljump' || k === 'mantle' || k === 'pad') sfxAt(k, e.x, e.y, e.z);
+      else if (k === 'slide' || k === 'dodge') sfxAt(k, e.x, me.y, e.z);
+      else if (k === 'down') sfx('down');
+      else if (k === 'cast') { const near = Math.hypot(e.x - me.x, e.z - me.z) < 3; if (e.slot === 'm1') sfxAt('gun', e.x, e.y, e.z, { w: near ? wpn : 'rifle', vol: near ? 1 : 0.7 }); else sfxAt('cast', e.x, e.y, e.z, { s: e.s }); }
+      else if (k === 'fire') { if (e.kind === 'bullet') { const near = Math.hypot(e.x - me.x, e.z - me.z) < 4; sfxAt('gun', e.x, e.y, e.z, { w: near ? wpn : 'rifle', vol: near ? 1 : 0.7 }); } }
+      else if (k === 'eshot') sfxAt('eshot', e.x, e.y, e.z, { big: e.big });
+      else if (k === 'gold') sfxAt('coin', e.x, e.y, e.z, { vol: 0.7 });
+      else if (k === 'heal') sfx('heal');
+      else if (k === 'item') { ui.itemToast(e.id); sfx('item', { rar: e.rar }); }
+      else if (k === 'level') sfx('level');
+      else if (k === 'deny') { ui.banner(e.text || ('Trenger $' + e.cost), ''); sfx('deny'); }
+      else if (k === 'chest') sfxAt('chest', e.x, e.y, e.z, { tier: e.tier });
+      else if (k === 'altar') sfxAt('altar', e.x, me.y, e.z);
+      else if (k === 'bolt') sfxAt('bolt', e.x, e.y, e.z);
+      else if (k === 'dshot') sfxAt('dshot', e.x, e.y, e.z);
+      else if (k === 'flame') sfxAt('flame', e.x, e.y, e.z);
+      else if (k === 'stage') { view.buildWorld(G); view.camReset && view.camReset(); sfx('stage'); if (e.no > 1 || G.stagesDone) ui.banner(G.stage.name, 'Trinn ' + e.no); }
+      else if (k === 'unlock') { const s = SURVIVORS[e.id]; if (s) { ui.toast('Ny overlevende låst opp', s.name, '#7ee0a0'); saveMeta(); sfx('unlock'); } }
     }
+  }
+
+  // lydtilstand: lytterposisjon, musikkmodus og intensitet utledes av spillet hver ramme
+  let stepAcc = 0;
+  function audioState() {
+    const S = { mode };
+    if (G && mode !== 'title') {
+      const p = G.p, f = view.fwd(), st = G.stage || {}; S.x = p.x; S.y = p.y + 1.5; S.z = p.z; S.fx = f.x; S.fz = f.z; S.stage = st.id || ''; S.particles = st.particles || '';
+      S.boss = !!(G.boss && G.boss.hp > 0 && !G.boss.dead); S.tele = !!(G.tp && G.tp.state === 'charging'); S.tprog = G.tp ? G.tp.charge || 0 : 0; S.hp = p.max ? p.hp / p.max : 1; S.win = G.state === 'win';
+      let n = 0; for (const e of G.enemies) { const dx = e.x - p.x, dz = e.z - p.z; if (dx * dx + dz * dz < 900) n++; }
+      S.inten = clamp01(n / 18 * 0.8 + (1 - S.hp) * 0.25 + Math.min(1, G.t / 900) * 0.15);
+    }
+    return S;
+  }
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  function footsteps(dt) {
+    const p = G.p; if (!p || G.state !== 'play') return; const hs = Math.hypot(p.vx, p.vz);
+    if (p.grounded && !p.slide && hs > 1.5) { stepAcc += hs * dt; const stride = hs > 9 ? 3.1 : 2.2; if (stepAcc > stride) { stepAcc = 0; const pt = G.stage && G.stage.particles; sfxAt('step', p.x, p.y, p.z, { surf: pt === 'snow' ? 'snow' : (pt === 'ash' || pt === 'embers' || pt === 'sulfur') ? 'hard' : 'dust', v: Math.min(1, 0.45 + hs / 22), vol: 0.8 }); } } else if (!p.grounded) stepAcc = 0;
   }
 
   // flerspiller: verden står aldri stille mens du velger gjenstand eller har pausemenyen oppe
@@ -498,6 +544,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     if (document.hidden) { last = now; return; }
     updateTeam(now);
     if (mode !== 'play' && mode !== 'levelup') { const gap = mode === 'pause' ? 66 : 33; if (now - lastMenuDraw < gap) return; lastMenuDraw = now; }
+    audioFrame(audioState());
     const dt = Math.min(0.1, (now - last) / 1000); if (mode === 'play') view.perf((now - last)); fpsUpdate(now - last); last = now; if (mode !== 'play') lockHint.style.display = 'none';
     if (MP && G && mode !== 'title' && mode !== 'end') { specUpdate(now); matesUpdate(now); pingUpdate(now); if (now - chatT > 500) { chatT = now; chatDraw(now); } if (mode === 'play') { if (consume('ping')) pingMake(); if (consume('chat')) chatOpen(); } } else { if (view.spec) view.spec = null; if (specEl.style.display !== 'none') specEl.style.display = 'none'; while (pings.length) pings.pop().el.remove(); if (chatLog.firstChild && !MP) chatLog.innerHTML = ''; }
     if (mode === 'play' || mode === 'levelup') {
@@ -517,7 +564,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (mode === 'play') {
         acc += dt; let n = 0;
         while (acc >= DT && n < 5) {
-          { const o = buildInput(n === 0); if (REC) { qin(o); REC.add(o); } step(G, o, DT); } acc -= DT; n++;
+          { const o = buildInput(n === 0); if (REC) { qin(o); REC.add(o); } step(G, o, DT); } acc -= DT; n++; footsteps(DT);
           if (n === 1) { In.pressed.m1 = In.pressed.sh = In.pressed.r = In.pressed.jump = In.pressed.e = In.pressed.sprint = false; }
           if (G.state !== 'play') break;
         }
@@ -545,6 +592,12 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
 
   // testkroker (brukes av automatiske tester og kan ignoreres av spillere)
   const idle = () => ({ mx: 0, mz: 0, ax: 0, az: 1, cam: null });
+  { const st = meta().settings; setMix(st.vol, st.mus, st.sfx); }
+  { // klikk og sveving i menyene
+    const hov = e => { const b = e.target.closest && e.target.closest('button,.btn,.card,[data-k]'); if (b && b !== hovEl && mode !== 'play') { hovEl = b; sfx('hover'); } else if (!b) hovEl = null; };
+    let hovEl = null; document.addEventListener('mouseover', hov, true);
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button,.btn'); if (b && mode !== 'play' && !b.classList.contains('tbtn')) sfx('ui'); }, true);
+  }
   window.__FN = {
     G: null, mode: () => mode, quit: () => H.quit(), meta: meta(), view, recalc, grantItem, startCase, replayDaily, H, spawn: (id, dx, dz) => { const d = BOSSES[id] || ENEMIES[id]; if (!G || !d) return null; const e = spawnEnemy(G, d, G.p.x + (dx || 0), G.p.z + (dz == null ? 9 : dz), { boss: !!BOSSES[id], force: true }); return e; },
     step(n, inp) { for (let i = 0; i < n; i++) { step(G, inp || idle(), DT); if (G.state === 'levelup') pickCard(G, 0); G.ev.length = 0; } },

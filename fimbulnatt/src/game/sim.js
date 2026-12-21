@@ -712,6 +712,7 @@ function fireE(G, e, spd, dmg, kind, spread) {
   let dx = p.x + p.vx * 0.25 - ox, dy = p.y + 1.0 - oy, dz = p.z + p.vz * 0.25 - oz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
   if (spread) { dx += (G.rng() - 0.5) * spread; dz += (G.rng() - 0.5) * spread; }
   G.eprojs.push({ x: ox, y: oy, z: oz, vx: dx * spd, vy: dy * spd, vz: dz * spd, r: 0.4, dmg, life: 5, kind });
+  ev(G, { k: 'eshot', x: ox, y: oy, z: oz, kind, big: e.h > 2.5 });
 }
 
 const NOMELEE = { boss: 1, queen: 1, shooter: 1, bomber: 1, mortar: 1, spitter: 1, sniper: 1, healer: 1, diver: 1, summoner: 1, burrow: 1 };
@@ -1275,6 +1276,7 @@ function spawnProj(G, o) {
 function doSkill(G, slot, sk, mult) {
   const p = G.p, M = G.mods, sv = G.hero;
   const dm = skillDmg(G, slot, sk, mult);
+  if (sk.k !== 'shot') ev(G, { k: 'cast', s: sk.k, slot, x: p.x, y: p.y, z: p.z });
   switch (sk.k) {
     case 'shot': {
       const n = (sk.cnt || 1) + (sk.cnt > 1 ? 0 : M.proj * 0);
@@ -1439,7 +1441,6 @@ function doSkill(G, slot, sk, mult) {
       break;
     }
   }
-  if (slot !== 'm1') ev(G, { k: 'sfx', n: slot === 'r' ? 'bossroar' : 'boom' });
 }
 
 function channelTick(G, sk) {
