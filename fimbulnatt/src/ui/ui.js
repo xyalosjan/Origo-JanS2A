@@ -561,6 +561,7 @@ export function createUI(root, H) {
     { const [ox, oy] = T(0, 0); mmX.beginPath(); mmX.arc(ox, oy, G.R * k, 0, 6.2832); mmX.strokeStyle = 'rgba(255,120,90,.55)'; mmX.lineWidth = 3; mmX.setLineDash([8, 6]); mmX.stroke(); mmX.setLineDash([]); }
     mmX.strokeStyle = 'rgba(255,255,255,.12)'; mmX.lineWidth = 1; for (const r of [25, 50]) { mmX.beginPath(); mmX.arc(c, c, r * k, 0, 6.2832); mmX.stroke(); }
     const dot = (x, z, col, r, sq) => { const [px, py] = T(x, z); if (px < -10 || py < -10 || px > W + 10 || py > W + 10) return; mmX.fillStyle = col; if (sq) mmX.fillRect(px - r, py - r, r * 2, r * 2); else { mmX.beginPath(); mmX.arc(px, py, r, 0, 6.2832); mmX.fill(); } };
+    if (G.lm) { const [lx, ly] = T(G.lm.x, G.lm.z); if (lx > -12 && ly > -12 && lx < W + 12 && ly < W + 12) { mmX.beginPath(); mmX.moveTo(lx, ly - 8); mmX.lineTo(lx + 7, ly + 5); mmX.lineTo(lx - 7, ly + 5); mmX.closePath(); mmX.fillStyle = 'rgba(214,204,176,.9)'; mmX.fill(); mmX.lineWidth = 1.5; mmX.strokeStyle = '#06101a'; mmX.stroke(); } }
     for (const ch of G.chests) if (!ch.open) dot(ch.x, ch.z, ch.tier >= 2 ? '#ffd86a' : ch.tier === 1 ? '#7bd96a' : '#d8c7a0', 6, true);
     for (const sh of G.shrines) if (!sh.used) dot(sh.x, sh.z, SHRINES[sh.kind] ? SHRINES[sh.kind].col : '#fff', 6);
     for (const e of G.enemies) { if (e.dead) continue; const b = e.boss, el = e.elite; dot(e.x, e.z, b ? '#ff3030' : el ? '#ff9a3c' : '#c8483c', b ? 9 : el ? 6 : 3.4); }
