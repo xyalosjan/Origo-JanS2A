@@ -981,7 +981,7 @@ function streamTick(G, w, dt, ts) {
   while (w.sAcc >= 1 && guard++ < 8) {
     if (nf >= cap || G.enemies.length >= 280) { w.sAcc = Math.min(w.sAcc, 3); break; }
     w.sAcc -= 1;
-    const def = G.rng() < big ? ENEMIES.nattskrekk : ENEMIES.natthauk;
+    const rr = G.rng(), def = rr < big ? ENEMIES.hvisker : rr < big + 0.3 ? ENEMIES.skyggeulv : ENEMIES.natthauk;
     if (def.cap && G.enemies.reduce((a, e) => a + (e.type === def.id ? 1 : 0), 0) >= def.cap * pf) continue;
     const [x, z] = spawnPos(G, 30, 46, ts && ts.length ? ts[(G.rng() * ts.length) | 0] : null);
     const n = def.id === 'natthauk' ? 1 + (G.rng() < 0.5 ? 1 : 0) : 1;
