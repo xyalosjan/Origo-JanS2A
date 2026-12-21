@@ -1269,7 +1269,7 @@ export function createView(canvas, models) {
       const sq = e.flash > 0 ? 1.12 : 1, wd = e.st === 'wind' || e.st === 'fuse' || e.st === 'burst' ? 0.9 + Math.sin(time * 40) * 0.08 : sq;
       dummy.scale.set(e.scale * sq * ps.sxz * spawn, e.scale * wd * ps.sy * spawn, e.scale * sq * ps.sxz * spawn); dummy.updateMatrix();
       T.mesh.setMatrixAt(i, dummy.matrix);
-      if (e.flash > 0) col.setRGB(3, 3, 3); else if (e.burn > 0) col.setRGB(1.8, 0.9, 0.4); else if (e.frost > 0) col.setRGB(0.6, 0.95, 1.6); else if (e.mark > 0) col.setRGB(1.5, 0.6, 0.6); else col.copy(tintFor(e));
+      if (e.flash > 0) col.setRGB(3, 3, 3); else if (e.burn > 0) col.setRGB(1.8, 0.9, 0.4); else if (e.frost > 0) col.setRGB(0.6, 0.95, 1.6); else if (e.mark > 0) col.setRGB(1.5, 0.6, 0.6); else if (e.def.tint) col.setRGB(e.def.tint[0], e.def.tint[1], e.def.tint[2]); else col.copy(tintFor(e));
       T.mesh.setColorAt(i, col);
       if (e.hurtT > 0 && e.hp < e.max && e.st !== 'hide') labels.push({ x: e.x, y: yy + e.h * e.scale + 0.4, z: e.z, bar: Math.max(0, e.hp / e.max), col: '#ff6a5a', small: true });
     }

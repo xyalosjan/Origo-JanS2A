@@ -886,7 +886,7 @@ function spawnPos(G, minD, maxD, tg) {
 
 function availableEnemies(G) {
   const n = G.stageNo;
-  let av = Object.values(ENEMIES).filter(d => n >= d.minStage && (!d.cap || G.enemies.reduce((a, e) => a + (e.type === d.id ? 1 : 0), 0) < d.cap));
+  let av = Object.values(ENEMIES).filter(d => !d.stream && n >= d.minStage && (!d.cap || G.enemies.reduce((a, e) => a + (e.type === d.id ? 1 : 0), 0) < d.cap));
   if (G.pacts.slekt) { const k = av.filter(d => d.id === G.kin); av = k.length ? k : av.filter(d => d.id === 'beetle'); }
   return av;
 }
@@ -933,6 +933,7 @@ function waveTick(G, dt) {
   if (G.adm && G.adm.nospawn) return;
   const ts = G.coop ? targets(G) : null; if (ts && !ts.length) return;
   w.t += dt;
+  streamTick(G, w, dt, ts);
   if (w.t >= w.next) {
     w.k++; const k = w.k;
     w.next = w.t + Math.max(5, 15 - 0.9 * k);
@@ -948,7 +949,7 @@ function waveTick(G, dt) {
   }
   // fordel opprettingen over flere bilder så det ikke hakker
   let guard = 0;
-  while (w.pend > 0 && guard++ < 3 && G.enemies.length < w.cap) {
+  while (w.pend > 0 && guard++ < 3 && w.ng < w.cap) {
     const av = availableEnemies(G); if (!av.length) { w.pend = 0; break; }
     const d = weighted(G.rng, av, d => d.w);
     const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.max(1, Math.floor(w.pend / d.cost)));
@@ -958,10 +959,34 @@ function waveTick(G, dt) {
     for (let i = 0; i < grp; i++) {
       const o = { force: false };
       if (G.rng() < el && d.cost >= 8) { o.affix = pick(G.rng, Object.keys(AFFIXES)); w.pend -= d.cost * 2; }
-      spawnEnemy(G, d, x + (G.rng() - 0.5) * 5, z + (G.rng() - 0.5) * 5, o);
+      spawnEnemy(G, d, x + (G.rng() - 0.5) * 5, z + (G.rng() - 0.5) * 5, o); w.ng++;
     }
   }
-  if (w.pend > 0 && G.enemies.length >= w.cap) w.pend = Math.min(w.pend, 2500);
+  if (w.pend > 0 && w.ng >= w.cap) w.pend = Math.min(w.pend, 2500);
+}
+
+// Nattsvermen: flyvende skrekk som strømmer på hele tiden. Tempoet øker jevnt, til det blir altfor mange.
+export const STREAM_FIRST = 8, STREAM_CAP = 190;
+export function streamRate(t) { const x = Math.max(0, t - STREAM_FIRST); return 0.7 + 0.05 * x + 0.0006 * x * x; }
+function streamTick(G, w, dt, ts) {
+  let ng = 0, nf = 0; for (const e of G.enemies) { if (e.def.stream) nf++; else ng++; } w.ng = ng; w.nf = nf;
+  if (w.t < STREAM_FIRST) return;
+  if (!w.sOn) { w.sOn = 1; w.sAcc = 0; gban(G, 'Nattsvermen kommer', 'Flygende skrekk strømmer inn og blir bare flere. Dra videre', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
+  for (const [tt, tx] of [[50, 'Svermen blir tettere'], [100, 'Svermen er uten ende'], [150, 'Himmelen er svart av dem']]) if (w.t >= tt && (w.sMs || 0) < tt) { w.sMs = tt; gban(G, tx, 'Dra videre nå', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
+  const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), DF = DIFFS[G.diffId] || DIFFS.rainstorm;
+  w.sAcc += streamRate(w.t) * pf * Math.min(1.6, DF.cr || 1) * dt;
+  const cap = Math.min(STREAM_CAP * Math.min(2, pf), 20 + 2.2 * (w.t - STREAM_FIRST));
+  const big = clamp((w.t - 30) / 200, 0, 0.28);
+  let guard = 0;
+  while (w.sAcc >= 1 && guard++ < 8) {
+    if (nf >= cap || G.enemies.length >= 280) { w.sAcc = Math.min(w.sAcc, 3); break; }
+    w.sAcc -= 1;
+    const def = G.rng() < big ? ENEMIES.nattskrekk : ENEMIES.natthauk;
+    if (def.cap && G.enemies.reduce((a, e) => a + (e.type === def.id ? 1 : 0), 0) >= def.cap * pf) continue;
+    const [x, z] = spawnPos(G, 30, 46, ts && ts.length ? ts[(G.rng() * ts.length) | 0] : null);
+    const n = def.id === 'natthauk' ? 1 + (G.rng() < 0.5 ? 1 : 0) : 1;
+    for (let i = 0; i < n; i++) { if (spawnEnemy(G, def, x + (G.rng() - 0.5) * 6, z + (G.rng() - 0.5) * 6, {})) nf++; }
+  }
 }
 
 // ---------- teleporteren ----------
@@ -973,7 +998,7 @@ function updateTp(G, dt) {
     tp.boss = tp.boss && !tp.boss.dead ? tp.boss : null;
     if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
       tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E. Om ' + WAVE_FIRST + ' s begynner bølgene'); ev(G, { k: 'sfx', n: 'varde' });
-      G.wv = { k: 0, t: 0, next: WAVE_FIRST, pend: 0, cap: 30 }; G.waveSpd = 1;
+      G.wv = { k: 0, t: 0, next: WAVE_FIRST, pend: 0, cap: 30, ng: 0, nf: 0 }; G.waveSpd = 1;
       for (const e of G.enemies) { e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
       G.tpRun++; bumpHero(G, 'heroTp'); G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
       const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }
@@ -1081,6 +1106,12 @@ function updateEnemies(G, dt) {
           if (dist > want + 3) { mx = nx; mz = nz; } else if (dist < want - 5) { mx = -nx; mz = -nz; speed *= 0.8; } else { mx = -nz * 0.6; mz = nx * 0.6; speed *= 0.7; }
           if (!cloak && dist < 36 && e.cd <= 0) { e.st = 'wind'; e.stT = 0.55; }
         } else { speed *= 0.2; e.stT -= dt; if (e.stT <= 0) { e.st = 'move'; e.cd = 3.2 + G.rng() * 1.4; fireE(G, e, 20, e.dmg, 'bolt'); if (e.def.id === 'vulture') { fireE(G, e, 20, e.dmg, 'bolt', 0.1); } } }
+        break;
+      }
+      case 'swoop': {
+        const wv = Math.sin(e.age * 3.1 + e.phase);
+        mx = nx - nz * wv * 0.75; mz = nz + nx * wv * 0.75;
+        speed *= 1 + 0.55 * Math.max(0, Math.sin(e.age * 1.4 + e.phase * 2));
         break;
       }
       case 'bomber':
