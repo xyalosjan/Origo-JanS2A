@@ -61,8 +61,8 @@ export const STAGES = {
     ground: ['#3a5a2c', '#6a8a3c', '#b4c46a'], terrain: { style: 'terraces', amp: 2, steps: 4, stepH: 2.4 }, trees: { n: 130, tint: '#8ac060', s: 1.9 }, rocks: 40, ruins: 12, arches: 0, mesas: 4, particles: 'spores' }),
   // ---------- trinn 4 ----------
   abyssal: S('abyssal', 'Abyssal Depths', 4, 'Du drømmer om flammer under jorden.', 'Lavahuler, glødende sprekker og svidd berg.', {
-    sky: '#3a0e08', fog: '#5a1a0c', fogD: 0.0105, hemi: ['#ff9060', '#2a0c08', 0.95], sun: ['#ff7a3a', 2.8, [-14, 18, 14]],
-    ground: ['#2a1812', '#4a2418', '#84402a'], terrain: { style: 'crater', amp: 5, water: -1.4, liq: 'lava', liqCol: '#ff5a1c' }, trees: { n: 0, tint: '#333', s: 1 }, rocks: 140, ruins: 6, arches: 0, mesas: 6, particles: 'embers' }),
+    sky: '#4a1409', fog: '#6a2010', fogD: 0.0098, hemi: ['#ffa070', '#3a1610', 1.25], sun: ['#ff8040', 3.0, [-14, 18, 14]],
+    ground: ['#3a2218', '#5e3020', '#9a5232'], terrain: { style: 'crater', amp: 5, water: -1.4, liq: 'lava', liqCol: '#ff5a1c' }, trees: { n: 0, tint: '#333', s: 1 }, rocks: 140, ruins: 6, arches: 0, mesas: 6, particles: 'embers' }),
   siren: S('siren', "Siren's Call", 4, 'Du drømmer om et skip som kaller.', 'Rød kløft med et havarert skip og et fremmed kall.', {
     sky: '#d98a6a', fog: '#d9966a', fogD: 0.0085, hemi: ['#ffd0b0', '#7a4430', 1.1], sun: ['#ffb070', 3.2, [-20, 18, 16]],
     ground: ['#8a4a34', '#b4663e', '#d8946a'], terrain: { style: 'canyon', amp: 9 }, trees: { n: 20, tint: '#a0604a', s: 1 }, rocks: 130, ruins: 20, arches: 4, mesas: 5, particles: 'dust' }),
@@ -95,8 +95,8 @@ export const STAGES = {
     sky: '#6a7288', fog: '#8c92a4', fogD: 0.0088, hemi: ['#d0d6ea', '#4a4a50', 1.05], sun: ['#e8e4f4', 2.6, [-18, 22, 14]],
     ground: ['#4e5648', '#78806a', '#a8aa92'], terrain: { style: 'terraces', amp: 2.4, steps: 3, stepH: 2.2 }, trees: { n: 60, tint: '#6a8068', s: 1.2 }, rocks: 70, ruins: 44, arches: 4, mesas: 3, particles: 'ash' }),
   myr: S('myr', 'Myrmark', 2, 'Du drømmer om svart vann og glemte ofre.', 'Svart myr med råtne stokker og irrlys over gjørma.', {
-    sky: '#4a5a52', fog: '#5e7066', fogD: 0.0125, hemi: ['#b8d0c0', '#2e3a2a', 0.95], sun: ['#d8e8c8', 2.3, [-16, 22, 14]],
-    ground: ['#2e3a2a', '#4e5e3a', '#8a9060'], terrain: { style: 'swamp', amp: 2.6, water: -0.4, liq: 'water', liqCol: '#1f2f2a' }, trees: { n: 110, tint: '#6a7a50', s: 1.3 }, rocks: 40, ruins: 12, arches: 0, mesas: 2, particles: 'spores' }),
+    sky: '#4a5a52', fog: '#5e7066', fogD: 0.0125, hemi: ['#c4dcc8', '#3a4a34', 1.15], sun: ['#e0f0d0', 2.6, [-16, 22, 14]],
+    ground: ['#3c4c34', '#62743f', '#a0a46c'], terrain: { style: 'swamp', amp: 2.6, water: -0.4, liq: 'water', liqCol: '#1f2f2a' }, trees: { n: 110, tint: '#6a7a50', s: 1.3 }, rocks: 40, ruins: 12, arches: 0, mesas: 2, particles: 'spores' }),
   // trinn 3
   jotun: S('jotun', 'Jotunheimen', 3, 'Du drømmer om jettenes hjem.', 'Iskald kløft mellom steintårn som er større enn noe annet du har sett.', {
     sky: '#8aa0c0', fog: '#b4c4dc', fogD: 0.0078, hemi: ['#e0ecff', '#7a8aa8', 1.2], sun: ['#f4f8ff', 2.8, [-20, 24, 14]],
@@ -106,8 +106,8 @@ export const STAGES = {
     ground: ['#c4dcec', '#e4f0f8', '#ffffff'], terrain: { style: 'plateaus', amp: 7, f: 1.3 }, trees: { n: 0, tint: '#ddd', s: 1 }, rocks: 90, ruins: 2, arches: 4, mesas: 6, particles: 'snow' }),
   // trinn 4
   muspel: S('muspel', 'Muspelheim', 4, 'Du drømmer om ild som aldri slukner.', 'Ildrikets svarte stein og elver av glødende lava.', {
-    sky: '#4a0a06', fog: '#701406', fogD: 0.0098, hemi: ['#ff8a4a', '#2a0804', 1.0], sun: ['#ff6a24', 3.0, [-14, 18, 14]],
-    ground: ['#1c0e0a', '#3a1a12', '#8a3a1c'], terrain: { style: 'canyon', amp: 8, water: -1.8, liq: 'lava', liqCol: '#ff4a10' }, trees: { n: 0, tint: '#222', s: 1 }, rocks: 150, ruins: 8, arches: 3, mesas: 8, particles: 'embers' }),
+    sky: '#5a1208', fog: '#7a1a08', fogD: 0.0088, hemi: ['#ffa060', '#4a1a10', 1.45], sun: ['#ff7a30', 3.3, [-14, 18, 14]],
+    ground: ['#2e1a14', '#5a2c1c', '#b0602e'], terrain: { style: 'canyon', amp: 8, water: -1.8, liq: 'lava', liqCol: '#ff4a10' }, trees: { n: 0, tint: '#222', s: 1 }, rocks: 150, ruins: 8, arches: 3, mesas: 8, particles: 'embers' }),
   helheim: S('helheim', 'Helheim', 4, 'Du drømmer om de som ikke døde i kamp.', 'Den kalde dødsverdenen: grå aske, blekt lys og et rike som aldri sover.', {
     sky: '#2c3844', fog: '#46586a', fogD: 0.0112, hemi: ['#a8c8d8', '#202a34', 0.95], sun: ['#b8d8e8', 2.2, [-16, 22, 14]],
     ground: ['#2a323a', '#4a5864', '#8a9aa6'], terrain: { style: 'swamp', amp: 3.6, water: -0.8, liq: 'water', liqCol: '#2a6a74' }, trees: { n: 70, tint: '#7a8a96', s: 1.5 }, rocks: 90, ruins: 30, arches: 5, mesas: 3, particles: 'ash' }),
@@ -135,8 +135,8 @@ export const STAGES = {
     R: 70, sky: '#060c20', fog: '#101c3c', fogD: 0.005, hemi: ['#90b0ff', '#101c3c', 0.95], sun: ['#b8ccff', 2.4, [-14, 24, 12]],
     ground: ['#303a60', '#505e90', '#9aa8d8'], terrain: { style: 'arena', amp: 4 }, trees: { n: 0, tint: '#888', s: 1 }, rocks: 20, ruins: 24, arches: 6, mesas: 2, particles: 'dust', stars: true, hidden: true }),
   bulwark: S('bulwark', "Bulwark's Ambry", 0, 'Du drømmer om et hvelv.', 'Skjult rike: et mørkt hvelv under verden.', {
-    R: 70, sky: '#0a0a12', fog: '#16161f', fogD: 0.012, hemi: ['#8890a8', '#14141c', 0.9], sun: ['#a0a8c8', 2.0, [-14, 22, 12]],
-    ground: ['#22222c', '#3a3a4a', '#6a6a80'], terrain: { style: 'arena', amp: 3 }, trees: { n: 0, tint: '#555', s: 1 }, rocks: 20, ruins: 34, arches: 8, mesas: 2, particles: 'dust', hidden: true }),
+    R: 70, sky: '#0a0a12', fog: '#16161f', fogD: 0.012, hemi: ['#a0a8c8', '#2c2c3a', 1.35], sun: ['#b4bcdc', 2.8, [-14, 22, 12]],
+    ground: ['#34343f', '#52526a', '#8a8aa6'], terrain: { style: 'arena', amp: 3 }, trees: { n: 0, tint: '#555', s: 1 }, rocks: 20, ruins: 34, arches: 8, mesas: 2, particles: 'dust', hidden: true }),
 
   yggdrasil: S('yggdrasil', 'Yggdrasils røtter', 0, 'Du drømmer om røttene under alle verdener.', 'Skjult rike: kjempestore røtter i en hule, med lys fra en kilde langt nede.', {
     R: 80, sky: '#0c1a14', fog: '#1c3a2c', fogD: 0.0115, hemi: ['#a0ffc8', '#142a1e', 1.0], sun: ['#c8ffd8', 2.2, [-14, 24, 12]],

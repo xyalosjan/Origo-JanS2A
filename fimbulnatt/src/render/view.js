@@ -35,7 +35,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=41', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=42', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -223,7 +223,7 @@ export function createView(canvas, models) {
     const hs = new Float32Array(n); let lo = 1e9, hi = -1e9;
     for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i), h = H(x, z); hs[i] = h; p.setY(i, h); uv.setXY(i, x / REP, z / REP); if (Math.hypot(x, z) < R - 6) { lo = Math.min(lo, h); hi = Math.max(hi, h); } }
     const cL = new THREE.Color(st.ground[0]), cM = new THREE.Color(st.ground[1]), cH = new THREE.Color(st.ground[2]), c = new THREE.Color(), rock = new THREE.Color().lerpColors(cH, new THREE.Color(0x777777), 0.55);
-    const span = Math.max(2, hi - lo), step = SIZE / SEG;
+    const span = Math.max(2, hi - lo), step = SIZE / SEG, charC = new THREE.Color(0x0b0504), wetC = new THREE.Color(st.ground[0]).lerp(new THREE.Color(0x222a22), 0.35);
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), z = p.getZ(i), h = hs[i], r = Math.hypot(x, z);
       const gx = H(x + step, z) - H(x - step, z), gz = H(x, z + step) - H(x, z - step), slope = Math.hypot(gx, gz) / (2 * step);
@@ -233,7 +233,15 @@ export function createView(canvas, models) {
       if (t < 0.5) c.lerpColors(cL, cM, t * 2); else c.lerpColors(cM, cH, (t - 0.5) * 2);
       c.lerp(rock, clamp((slope - 0.55) * 1.6, 0, 0.8));
       c.multiplyScalar(0.84 + n2 * 0.3);
-      if (TERR.water > -50 && h < TERR.water + 0.5) c.multiplyScalar(0.7);
+      { // store flekker i en litt annen nyanse, så flatene ikke blir ensfargede
+        const n3 = vnoise(x * 0.021 + 200, z * 0.021 - 90), n4 = vnoise(x * 0.045 - 30, z * 0.045 + 140);
+        c.offsetHSL((n3 - 0.5) * 0.07, (n4 - 0.5) * 0.12, (n3 - 0.5) * 0.09 + (n4 - 0.5) * 0.05);
+      }
+      if (TERR.water > -50) {
+        const dw = h - TERR.water;
+        if (TERR.liq === 'lava') { const k = clamp(1 - (dw - 0.1) / 1.6, 0, 1); if (k > 0) { c.lerp(charC, k * 0.7); } if (dw < 0.9) { const g = clamp(1 - dw / 0.9, 0, 1); c.r += g * g * 0.35; c.g += g * g * 0.08; } }
+        else if (dw < 1.1) { const k = clamp(1 - (dw + 0.3) / 1.4, 0, 1); c.lerp(wetC, k * 0.45); c.multiplyScalar(1 - k * 0.22); }
+      }
       if (r > R - 5) c.multiplyScalar(clamp(1 - (r - (R - 5)) / 30, 0.35, 1));
       cs[i * 3] = c.r; cs[i * 3 + 1] = c.g; cs[i * 3 + 2] = c.b;
     }
@@ -252,11 +260,73 @@ export function createView(canvas, models) {
       } }
     scene.add(terrain);
     if (TERR.water > -50) {
-      const lava = TERR.liq === 'lava', col = new THREE.Color((st.terrain && st.terrain.liqCol) || st.liqCol || '#3a7a90');
-      liqMat = lava ? new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.4), toneMapped: false })
-        : new THREE.MeshStandardMaterial({ color: col, roughness: 0.12, metalness: 0.15, transparent: true, opacity: TERR.liq === 'tar' ? 0.97 : 0.8, emissive: TERR.liq === 'sulfur' ? col : 0x000000, emissiveIntensity: TERR.liq === 'sulfur' ? 0.25 : 0 });
+      // væske: eget rutenett med dybde per punkt. Kystlinjen blir glatt (alt over vann forkastes i fragmentet), med skum, farge etter dybde og bølger.
+      const kind = TERR.liq || 'water', lava = kind === 'lava', col = new THREE.Color((st.terrain && st.terrain.liqCol) || st.liqCol || '#3a7a90');
+      const lg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); lg.rotateX(-Math.PI / 2);
+      const lp = lg.attributes.position, dep = new Float32Array(lp.count);
+      for (let i = 0; i < lp.count; i++) { dep[i] = TERR.water - hs[i]; lp.setY(i, TERR.water); }
+      lg.setAttribute('aDepth', new THREE.BufferAttribute(dep, 1));
+      { const ia = lg.index.array, keep = []; for (let q = 0; q < ia.length; q += 3) { if (dep[ia[q]] > -0.6 || dep[ia[q + 1]] > -0.6 || dep[ia[q + 2]] > -0.6) keep.push(ia[q], ia[q + 1], ia[q + 2]); } lg.setIndex(keep); }
+      lg.computeBoundingSphere(); lg.computeBoundingBox();
+      liqMat = new THREE.ShaderMaterial({
+        uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uCol: { value: col }, uKind: { value: lava ? 1 : kind === 'tar' ? 2 : kind === 'sulfur' ? 3 : 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uSky: { value: new THREE.Color() } }]),
+        fog: true, transparent: true, depthWrite: false, toneMapped: !lava,
+        vertexShader: `attribute float aDepth; varying float vD; varying vec3 vW;
+          #include <fog_pars_vertex>
+          void main(){ vD = aDepth; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+          }`,
+        fragmentShader: `uniform float uTime; uniform vec3 uCol, uSun, uSunCol, uAmb, uSky; uniform float uKind; varying float vD; varying vec3 vW;
+          #include <fog_pars_fragment>
+          float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+          float fb(vec2 p){ return vn(p) * 0.6 + vn(p * 2.13 + 7.0) * 0.4; }
+          void main(){
+            float d = vD; if (d < 0.0) discard;
+            vec2 p = vW.xz; float t = uTime;
+            vec3 col; float a;
+            if (uKind > 0.5 && uKind < 1.5) {
+              // lava: glødende strøm med mørk skorpe som driver sakte, tykkere skorpe langs kanten
+              vec2 q = p * 0.16 + vec2(t * 0.025, t * 0.012);
+              float f = fb(q + fb(q * 1.7 + t * 0.03) * 1.2);
+              float crust = smoothstep(0.50, 0.68, f) + smoothstep(0.9, 0.0, d) * 0.85;
+              crust = clamp(crust, 0.0, 1.0);
+              float pulse = 0.88 + 0.12 * sin(t * 1.3 + f * 9.0);
+              vec3 hot = mix(uCol * 1.5, vec3(1.0, 0.82, 0.3), smoothstep(0.55, 0.2, f)) * pulse;
+              col = mix(hot, vec3(0.09, 0.025, 0.015) + uCol * 0.05, crust * 0.92);
+              col += uCol * 0.55 * smoothstep(0.7, 0.3, crust) * (0.5 + 0.5 * sin(t * 0.9 + p.x * 0.3 + p.y * 0.2));
+              a = 1.0;
+            } else {
+              vec2 e = vec2(0.35, 0.0);
+              float sp = uKind > 2.5 ? 0.6 : 1.0;
+              float w0 = fb(p * 0.55 * sp + vec2(t * 0.11, t * 0.07));
+              float wx = fb((p + e.xy) * 0.55 * sp + vec2(t * 0.11, t * 0.07)), wz = fb((p + e.yx) * 0.55 * sp + vec2(t * 0.11, t * 0.07));
+              vec3 N = normalize(vec3((w0 - wx) * (uKind > 1.5 && uKind < 2.5 ? 0.9 : 2.2), 1.0, (w0 - wz) * (uKind > 1.5 && uKind < 2.5 ? 0.9 : 2.2)));
+              vec3 V = normalize(cameraPosition - vW);
+              float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+              float deepK = smoothstep(0.1, 3.2, d);
+              vec3 shallow = uCol * 1.45 + uSky * 0.06, deep = uCol * 0.55;
+              col = mix(shallow, deep, deepK) * (0.8 + 0.4 * w0);
+              col *= clamp(uAmb + uSunCol * 0.12, 0.28, 1.35);
+              col = mix(col, uSky * (0.55 + 0.5 * w0), fr * (uKind > 1.5 && uKind < 2.5 ? 0.18 : 0.5));
+              vec3 R = reflect(-V, N); float sg = pow(max(dot(R, normalize(uSun)), 0.0), uKind > 1.5 && uKind < 2.5 ? 40.0 : 90.0);
+              col += uSunCol * sg * 0.55;
+              if (uKind > 2.5) col += uCol * 0.35 * (0.6 + 0.4 * sin(t * 0.8 + w0 * 8.0));
+              float foam = smoothstep(0.55, 0.0, d) * (0.45 + 0.55 * fb(p * 1.3 + t * 0.35)) + smoothstep(0.07, 0.0, abs(fb(p * 0.9 - t * 0.12) - 0.55)) * smoothstep(1.4, 0.2, d) * 0.35;
+              if (uKind > 1.5 && uKind < 2.5) foam *= 0.25;
+              col = mix(col, clamp(uSky * 0.6 + vec3(0.55), 0.0, 1.0) * clamp(uAmb + 0.25, 0.5, 1.1), clamp(foam, 0.0, 0.85));
+              a = (uKind > 1.5 && uKind < 2.5) ? 0.97 : mix(0.5, 0.93, smoothstep(0.0, 1.6, d));
+              a = max(a, clamp(foam, 0.0, 0.85));
+              a *= smoothstep(0.0, 0.12, d);
+            }
+            gl_FragColor = vec4(col, a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            #include <fog_fragment>
+          }`,
+      });
       liqMat.userData.lava = lava; liqMat.userData.base = col.clone();
-      liquid = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE, 1, 1).rotateX(-Math.PI / 2), liqMat); liquid.position.y = TERR.water; liquid.receiveShadow = !lava; scene.add(liquid);
+      liquid = new THREE.Mesh(lg, liqMat); liquid.renderOrder = 2; liquid.frustumCulled = false; scene.add(liquid);
     }
   }
 
@@ -504,6 +574,20 @@ export function createView(canvas, models) {
         add(im);
       }
     }
+    // småstein og grus (kun pynt): tettest rundt startområdet, så de flate flatene får noe å lese størrelse og fart av
+    {
+      const rk2 = phPart((G.rockSet ? 'pr_rock_' + G.rockSet : 'ph_boulder') + '_lo') || (G.rockSet ? phPart('pr_rock_' + G.rockSet) : null) || phRock;
+      if (rk2) {
+        const Rr = st.R, N = Math.round(80 + Rr * 0.6), pts = [];
+        for (let i = 0; i < N * 3 && pts.length < N; i++) {
+          const near = i % 5 < 2, a = rr() * TAU, d = near ? 4 + Math.sqrt(rr()) * 34 : 6 + Math.sqrt(rr()) * (Rr - 14), x = Math.cos(a) * d, z = Math.sin(a) * d, y = H(x, z);
+          if (TERR.water > -50 && y < TERR.water + 0.5) continue; pts.push([x, y, z]);
+        }
+        const im = new THREE.InstancedMesh(rk2.geo, rk2.mat, pts.length), tintP = new THREE.Color().lerpColors(new THREE.Color(0x9a9890), new THREE.Color(st.ground[1]), 0.35);
+        pts.forEach((q, i) => { const w = 0.3 + rr() * rr() * 0.9; dummy.position.set(q[0], q[1] - w * 0.12, q[2]); dummy.rotation.set((rr() - 0.5) * 0.4, rr() * TAU, (rr() - 0.5) * 0.4); dummy.scale.set(w / rk2.size * 1.4, w * (0.45 + rr() * 0.3) / rk2.h * 1.4, w / rk2.size * 1.4 * (0.8 + rr() * 0.4)); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); if (G.rockSet) col.setScalar(0.95 + rr() * 0.5); else col.copy(tintP).multiplyScalar(0.95 + rr() * 0.6); im.setColorAt(i, col); });
+        add(im);
+      }
+    }
     // miljørekvisitter (Hyper3D-modeller)
     if (G.props && G.props.length) {
       const by = {}; for (const o of G.props) (by[o.k] || (by[o.k] = [])).push(o);
@@ -651,7 +735,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=41', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=42', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -736,7 +820,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=41', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=42', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -1000,7 +1084,7 @@ export function createView(canvas, models) {
     { const q = V.spec || p; sun.target.position.set(q.x, q.y, q.z); sun.position.set(q.x + sunOff.x, q.y + sunOff.y, q.z + sunOff.z);
     rimL.target.position.set(q.x, q.y, q.z); rimL.position.set(q.x + 22, q.y + 9, q.z - 18); }
     sky.position.copy(camera.position); stars.position.copy(camera.position);
-    if (liqMat) { if (liqMat.userData.lava) { const k = 1.15 + Math.sin(time * 1.4) * 0.12; liqMat.color.copy(liqMat.userData.base).multiplyScalar(k * 1.2); } }
+    if (liqMat) { const u = liqMat.uniforms; u.uTime.value = time; u.uSun.value.copy(skyU.uSun.value); u.uSunCol.value.copy(sun.color).multiplyScalar(Math.min(1, sun.intensity / 3)); u.uAmb.value.copy(hemi.color).lerp(hemi.groundColor, 0.35).multiplyScalar(Math.min(1.2, hemi.intensity * 0.85)); u.uSky.value.copy(skyU.uHor.value); }
     // ---------- hjelten ----------
     const hide = (V.camD < 1.7 && !V.menu) || !!p.dead;
     if (hero) {
