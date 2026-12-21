@@ -84,11 +84,23 @@ export function createUI(root, H) {
       <div class="mm-bot"><nav class="mm-menu" aria-label="Hovedmeny">${items.map(([k, n, d], i) => `<button class="mm-it ${i ? '' : 'on'}" data-k="${k}" data-d="${esc(d)}">${n}</button>`).join('')}</nav>
         <div class="mm-desc" id="mmDesc">${items[0][2]}</div></div>
       <aside class="mm-meta"><div><b>${fmt(meta.dust)}</b><span>datakjerner</span></div><div><b>${nOpen}/${SURV_ORDER.length}</b><span>overlevende</span></div><div><b>${s.runs}</b><span>runder</span></div><div><b>${s.wins}</b><span>seire</span></div><div><b>${fmtTime(s.bestTime)}</b><span>beste tid</span></div></aside>
+      <aside class="mm-lb" id="mmLb" aria-label="Topplister"></aside>
     </div>`, 'mainscreen');
     const its = [...screen.querySelectorAll('.mm-it')], desc = $('#mmDesc');
     const on = i => { its.forEach((b, j) => b.classList.toggle('on', i === j)); desc.textContent = its[i].dataset.d; };
     its.forEach((b, i) => { b.onmouseenter = () => { on(i); b.focus({ preventScroll: true }); }; b.onfocus = () => on(i); b.onclick = () => H.menu(b.dataset.k); });
     its[0].focus({ preventScroll: true });
+  };
+  // miniliste på startskjermen: de fem beste totalt, med navn og overlevende som ble brukt
+  R.miniLb = st => {
+    const box = $('#mmLb'); if (!box) return;
+    const tabs = [['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
+    const row = (r, i) => { const sv = r.hero && SURVIVORS[r.hero];
+      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=32" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${sv ? esc(sv.name) : ''}</small></span><strong>${esc(r.v)}</strong></div>`; };
+    const body = st.loading && !st.rows.length ? '<p class="ml-m">Henter ...</p>' : st.err && !st.rows.length ? `<p class="ml-m">${esc(st.err)}</p>` : st.rows.length ? st.rows.map(row).join('') : '<p class="ml-m">Ingen resultater ennå.</p>';
+    box.innerHTML = `<div class="ml-h2">Topplister</div><div class="ml-tabs">${tabs.map(([k, n]) => `<button class="${k === st.tab ? 'on' : ''}" data-ml="${k}">${n}</button>`).join('')}</div><div class="ml-list">${body}</div><button class="ml-all" data-ml-all="1">Alle topplister</button>`;
+    box.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => H.miniLb(b.dataset.ml));
+    box.querySelector('[data-ml-all]').onclick = () => H.lb(st.tab);
   };
   document.addEventListener('keydown', e => {
     const m = screen.querySelector('.mm-menu'); if (!m || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
@@ -298,7 +310,7 @@ export function createUI(root, H) {
   const verBadge = r => { const t = { ok: ['bekreftet', 'ok'], run: ['sjekker ...', 'run'], wait: ['i kø', 'run'], no: ['ikke bekreftet', 'no'], skip: ['ikke sjekket', 'no'] }[r.ver]; return t ? `<small class="vb ${t[1]}"${r.why ? ' title="' + esc(r.why) + '"' : ''}>${t[0]}</small>` : ''; };
   R.lb = (meta, st) => {
     const tab = st.tab, rows = st.rows, mine = st.me, key = dateKey();
-    const tabs = [['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier']];
+    const tabs = [['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
     const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong>${r.ver ? verBadge(r) : ''}</div>`;
     const body = st.loading ? '<p class="small">Henter topplisten ...</p>' : st.err ? `<p class="small">${esc(st.err)}</p>` : rows.length ? rows.map(fmtRow).join('') : '<p class="small">Ingen resultater ennå. Spill en runde og bli den første.</p>';
     R.showScreen(`<div class="panel"><h2>Topplister</h2><div class="lg-tabs">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-lb="${k}">${n}</button>`).join('')}</div>

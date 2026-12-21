@@ -50,9 +50,35 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const net = createNet();
   const myPid = () => net.isHost() ? 'host' : net.id;
   const pname = () => { try { return localStorage.getItem('fn_pname') || ''; } catch (e) { return ''; } };
-  const showTitle = () => { mode = 'title'; scr = 'main'; view.menuShift = -3.0; ui.showHud(false); showS2A(true); ui.title(meta(), selHero); };
+  // felles radbygger for topplistene (full visning og miniliste på startskjermen)
+  function lbRows(all, tab, me, key) {
+    const fm = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), rows = [];
+    for (const o of all) {
+      const l = o.lb, self = !!me && o.username === me || o.username === 'Du';
+      if (tab === 'daily' && l.daily && l.daily.date === key) rows.push({ name: o.username, hero: l.daily.hero, n: l.daily.score, v: l.daily.score.toLocaleString('nb-NO') + ' p', me: self });
+      else if (tab === 'endless' && l.endless && l.endless.score > 0) rows.push({ name: o.username, hero: l.endless.hero, n: l.endless.score, v: l.endless.score.toLocaleString('nb-NO') + ' p', me: self });
+      else if (tab === 'time' && l.bestTime > 0) rows.push({ name: o.username, hero: l.bestHero || '', n: -l.bestTime, v: fm(l.bestTime), me: self });
+      else if (tab === 'wins' && l.wins > 0) rows.push({ name: o.username, hero: '', n: l.wins, v: l.wins + ' seire', me: self });
+    }
+    return rows.sort((a, b) => b.n - a.n);
+  }
+  const MINI = { tab: 'endless', all: null, at: 0, loading: false, err: '' };
+  function miniLb(tab) {
+    if (tab) MINI.tab = tab;
+    const draw = () => { if (scr === 'main') ui.miniLb({ tab: MINI.tab, loading: MINI.loading, err: MINI.err, rows: MINI.all ? lbRows(MINI.all, MINI.tab, window.S2A && S2A.username || '', dateKey()).slice(0, 5) : [] }); };
+    draw();
+    if (MINI.all && Date.now() - MINI.at < 60000) return;
+    if (MINI.loading) return;
+    MINI.loading = true; MINI.err = ''; draw();
+    fetch('https://hxhuyolaviqrfpherhtg.supabase.co/rest/v1/saves?select=username,lb:fimbulnatt-%3Elb&limit=1000', { headers: { apikey: 'sb_publishable_DnFbeQnYffXsDXEGNNgybQ_T_-o9Kja' } }).then(r => { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(list => {
+      const me = window.S2A && S2A.username || '', all = (list || []).filter(o => o && o.lb), mine = meta().lb;
+      if (mine && !all.some(o => o.username === me)) all.push({ username: me || 'Du', lb: mine });
+      MINI.all = all; MINI.at = Date.now(); MINI.loading = false; draw();
+    }).catch(() => { MINI.loading = false; MINI.err = 'Fikk ikke kontakt med topplisten.'; draw(); });
+  }
+  const showTitle = () => { mode = 'title'; scr = 'main'; view.menuShift = -3.0; ui.showHud(false); showS2A(true); ui.title(meta(), selHero); miniLb(); };
   const render = () => {
-    if (scr === 'main') ui.title(meta(), selHero);
+    if (scr === 'main') { ui.title(meta(), selHero); miniLb(); }
     else if (scr === 'select') ui.select(meta(), selHero, selOpts);
     else if (scr === 'mp') ui.mp({ name: pname() || (window.S2A && S2A.username) || 'Spiller', rooms: net.rooms, searching: mpSearching, msg: mpMsg });
     else if (scr === 'lobby' && MP) { const me = MP.players.find(p => p.id === myPid()) || { ready: false }; ui.lobby(meta(), { isHost: MP.role === 'host', code: MP.code, players: MP.players.map(p => ({ ...p, me: p.id === myPid() })), me, diff: MP.diff, map: MP.map, phase: MP.phase, pacts: MP.role === 'host' ? Object.keys(activePacts()) : (MP.pacts || []), msg: mpMsg }); }
@@ -339,6 +365,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       if (md === 'endless') { startRun(selHero, { seed: newRunSeed(), diff: m.diff, map: m.pickStage, endless: true }); return; }
       startRun(selHero);
     },
+    miniLb(tab) { miniLb(tab); },
     lb(tab) {
       const st = { tab, rows: [], loading: true, user: window.S2A && S2A.username || '' }, tok = H._lbTok = (H._lbTok || 0) + 1, key = dateKey();
       ui.lb(meta(), st);
@@ -347,14 +374,8 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
         if (tok !== H._lbTok || scr !== 'main') return;
         const mine = meta().lb, me = st.user, all = (list || []).filter(o => o && o.lb);
         if (mine && !all.some(o => o.username === me)) all.push({ username: me || 'Du', lb: mine });
-        const fm = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), rows = [];
-        for (const o of all) {
-          const l = o.lb, self = !!me && o.username === me || o.username === 'Du';
-          if (tab === 'daily' && l.daily && l.daily.date === key) rows.push({ name: o.username, hero: l.daily.hero, n: l.daily.score, v: l.daily.score.toLocaleString('nb-NO') + ' p', me: self });
-          else if (tab === 'endless' && l.endless && l.endless.score > 0) rows.push({ name: o.username, hero: l.endless.hero, n: l.endless.score, v: l.endless.score.toLocaleString('nb-NO') + ' p', me: self });
-          else if (tab === 'time' && l.bestTime > 0) rows.push({ name: o.username, hero: '', n: -l.bestTime, v: fm(l.bestTime), me: self });
-        }
-        rows.sort((a, b) => b.n - a.n); st.rows = rows.slice(0, 50); st.loading = false;
+        const rows = lbRows(all, tab, me, key);
+        st.rows = rows.slice(0, 50); st.loading = false;
         if (tab === 'daily') { st.rows.forEach((r, i) => { r.ver = i < 12 ? 'wait' : 'skip'; }); ui.lb(meta(), st); verifyDaily(st, tok, key); } else ui.lb(meta(), st);
       }).catch(() => { if (tok !== H._lbTok) return; st.loading = false; st.err = 'Fikk ikke kontakt med topplisten. Prøv igjen senere.'; ui.lb(meta(), st); });
     },

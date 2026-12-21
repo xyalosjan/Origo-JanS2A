@@ -28,7 +28,7 @@ export function scoreOf(G, win) {
 export function submitScore(meta, G, res) {
   const lb = meta.lb || (meta.lb = { daily: null, endless: { score: 0, stages: 0 }, bestTime: 0, wins: 0 });
   const win = res === 'win';
-  if (win) { lb.wins = (lb.wins || 0) + 1; if (!lb.bestTime || G.t < lb.bestTime) lb.bestTime = Math.floor(G.t); }
+  if (win) { lb.wins = (lb.wins || 0) + 1; if (!lb.bestTime || G.t < lb.bestTime) { lb.bestTime = Math.floor(G.t); lb.bestHero = G.heroId; } }
   const sc = scoreOf(G, win);
   if (G.endless) { lb.endless = lb.endless || { score: 0, stages: 0 }; if (sc > lb.endless.score) lb.endless = { score: sc, stages: G.stagesDone, hero: G.heroId, t: Math.floor(G.t) }; }
   if (G.daily) { const d = lb.daily; if (!d || d.date !== G.daily || sc > d.score) lb.daily = { date: G.daily, score: sc, hero: G.heroId, win, t: Math.floor(G.t) }; }
