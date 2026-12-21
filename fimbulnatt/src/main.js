@@ -8,7 +8,7 @@ import { newRun, step, pickCard, forfeit, victoryEnd, victoryContinue, DT, newRu
 import { makeCoop } from './game/coop.js';
 import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
-import { SMIA, pactOpen, PACTS, SHRINES, ENEMIES, BOSSES } from './data/defs.js';
+import { SMIA, PRESTIGE, pactOpen, PACTS, SHRINES, ENEMIES, BOSSES } from './data/defs.js';
 import { SURVIVORS } from './data/survivors.js';
 import { dateKey, dailyHero, dailySeed } from './game/meta2.js';
 import { unlockedChapters } from './data/story.js';
@@ -27,12 +27,12 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=78')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=79')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
 
-  let mode = 'title', G = null, menuG = null, acc = 0, ended = false, endAt = 0, prevBest = 0, last = performance.now(), lastMenuDraw = 0, mapsOpen = false;
+  let mode = 'title', G = null, menuG = null, acc = 0, ended = false, endAt = 0, prevBest = 0, last = performance.now(), lastMenuDraw = 0, lastDraw = 0, mapsOpen = false;
   let selHero = meta().lastHero && SURVIVORS[meta().lastHero] ? meta().lastHero : 'commando';
   const s2a = () => document.getElementById('s2aBtn');
   const showS2A = on => { const b = s2a(); if (b) b.style.display = on ? '' : 'none'; };
@@ -394,6 +394,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     },
     setSetting(k, v) { meta().settings[k] = v; if (k === 'vol') setVol(v); else if (k === 'mus') setMusVol(v); else if (k === 'sfx') setSfxVol(v); if (k === 'gfx') view.setGfx(v); saveMeta(); },
     reset() { Object.assign(meta(), defaultMeta()); saveMeta(); H._from = null; selHero = 'commando'; H.toTitle(); },
+    prestige() { const m = meta(); if (!Object.entries(SMIA).every(([k, d]) => (m.smia[k] || 0) >= d.max) || (m.prestige || 0) >= PRESTIGE.max) return; m.prestige = (m.prestige || 0) + 1; m.dust = 0; m.smia = {}; saveMeta(); sfx('win'); ui.smia(m); },
     buy(id) { const m = meta(), d = SMIA[id], l = m.smia[id] || 0, c = d.cost(l); if (l < d.max && m.dust >= c) { m.dust -= c; m.smia[id] = l + 1; saveMeta(); sfx('chest'); ui.smia(m); } },
     pick(i) { if (!ui.caseReady()) { ui.caseSkip(); return; } if (pickCard(G, i)) { if (REC) REC.pick(i); sfx('ui'); afterCards(); } },
     sheet() { mode = 'pause'; lockOff(); ui.sheet(G); },
@@ -602,8 +603,10 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       }
       if (MP && (mode === 'play' || mode === 'levelup')) { posT += dt; if (posT >= 0.1) { posT = 0; sendPos(false); } }
       handleEvents();
-      view.render(G, dt, meta().settings); G.ev.length = 0;
-      ui.hud(G, view);
+      // verden står stille mens kassen/valget er åpent: tegn scenen sjeldnere slik at rullen får full GPU
+      if (mode === 'play') lastDraw = now;
+      const slow = mode === 'levelup' && !G.coop && !MP && now - lastDraw < 100;
+      if (!slow) { lastDraw = now; view.render(G, dt, meta().settings); G.ev.length = 0; ui.hud(G, view); }
       if (ended === 'wait' && now > endAt) { ended = false; finish(); }
       if (In.touch) knob.style.transform = `translate(${In.stick.x * 30}px,${In.stick.y * 30}px)`;
     } else if (mode === 'pause') {

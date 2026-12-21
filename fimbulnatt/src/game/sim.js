@@ -4,7 +4,7 @@ import { buildSkills } from '../data/alts.js';
 import { rngMake, clamp, pick, weighted } from '../core/util.js';
 import { tickExtras, onHit, onKill, onHurt, onOpen, stageReset, pickModifier, useExtraShrine, useEquip, pickLunar } from './extras.js';
 import { SCROLLS, scrollCandidates } from '../data/scrolls.js';
-import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PACTS, MODIFIERS, claimSagas } from '../data/defs.js';
+import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES, AFFIXES, PRESTIGE, PACTS, MODIFIERS, claimSagas } from '../data/defs.js';
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
@@ -59,7 +59,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
 // ---------- vanskelighet ----------
 export function coeff(G) {
   const tf = 0.0506 * G.diffVal;
-  return (1 + tf * (G.t / 60)) * Math.pow((DIFFS[G.diffId] || DIFFS.rainstorm).stg || 1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.01 * (G.diffPct || 0));
+  return (1 + tf * (G.t / 60)) * Math.pow((DIFFS[G.diffId] || DIFFS.rainstorm).stg || 1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.01 * (G.diffPct || 0)) * (G.fair ? 1 : 1 + PRESTIGE.hard * ((G.meta && G.meta.prestige) || 0));
 }
 export const enemyLevel = G => 1 + (coeff(G) - 1) / 0.33;
 
@@ -563,6 +563,7 @@ export function recalc(G, init) {
   const m = modDefaults();
   const sm = G.fair ? {} : (G.meta.smia || {});
   for (const k in sm) if (SMIA[k]) SMIA[k].mod(sm[k], m);
+  { const pr = G.fair ? 0 : (G.meta.prestige || 0); if (pr) { m.dmg += PRESTIGE.dmg * pr; m.hp += PRESTIGE.hp * pr; m.xp += PRESTIGE.xp * pr; m.speed += PRESTIGE.speed * pr; } }
   for (const k in G.items) if (ITEMS[k] && ITEMS[k].mod) ITEMS[k].mod(G.items[k], m);
   for (const k in G.scrolls) if (SCROLLS[k]) SCROLLS[k].mod(G.scrolls[k], m);
   const b = G.p.buffT > 0 && G.p.buff ? G.p.buff : null, hero = G.hero, L = G.level - 1;
@@ -854,7 +855,7 @@ function endRun(G, res) {
   const m = G.t / 60;
   G.result.cheat = !!G.cheat;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
-  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + 90 * Math.log(1 + G.silver / 9000) + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat) * ((DIFFS[G.diffId] || {}).dust || 1));
+  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + 90 * Math.log(1 + G.silver / 9000) + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat) * ((DIFFS[G.diffId] || {}).dust || 1) * (G.fair ? 1 : 1 + PRESTIGE.dust * ((G.meta && G.meta.prestige) || 0)));
   { const sg = claimSagas(G.meta); G.result.sagas = sg.got; G.result.dust += sg.dust; G.result.sagaDust = sg.dust; }
   if (G.cheat) { G.result.dust = 0; G.result.sagas = []; G.result.sagaDust = 0; G.result.unlocked = []; G.result.score = 0; }
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });

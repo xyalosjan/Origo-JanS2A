@@ -45,6 +45,9 @@ export const BOSSES = {
 
 // Laboratoriet: dyre, mange nivåer. Prisen vokser jevnt (r = vekstfaktor), slik at full utbygging tar mange runder.
 const gc = (base, r) => l => Math.round(base * Math.pow(r, l) / 5) * 5;
+// Gjenfødsel (prestisje): når alle laboratorieoppgraderinger er på maks kan du nullstille laboratoriet og datakjernene mot en varig rang.
+// Hver rang gir faste bonuser og mer datakjerner, men gjør også fiendene tøffere i alle runder. Daglig utfordring (rettferdig modus) berøres ikke.
+export const PRESTIGE = { max: 10, dmg: 0.03, hp: 0.03, xp: 0.03, speed: 0.01, dust: 0.4, hard: 0.04 };
 export const SMIA = {
   hp: { name: 'Herdet stål', desc: '+6 % maks liv per nivå', max: 8, cost: gc(60, 1.5), mod: (l, m) => { m.hp += 0.06 * l; } },
   dmg: { name: 'Skarp egg', desc: '+4 % skade per nivå', max: 8, cost: gc(80, 1.5), mod: (l, m) => { m.dmg += 0.04 * l; } },

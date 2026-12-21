@@ -1,6 +1,6 @@
 // DOM-grensesnitt: meny, HUD (Risk of Rain 2-oppsett), kasseåpning, pause, slutt. Norsk bokmål.
 import { CHAPTERS, HERO_BIO, HERO_END, LORE, unlockedChapters } from '../data/story.js';
-import { SMIA, SAGAS, ITEMS, ENEMIES, BOSSES, SHRINES, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen, AFFIXES, CHEST_TIERS } from '../data/defs.js';
+import { SMIA, SAGAS, ITEMS, ENEMIES, BOSSES, SHRINES, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen, AFFIXES, PRESTIGE, CHEST_TIERS } from '../data/defs.js';
 import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
 import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF, STAGES } from '../data/stages.js';
 import { dateKey, dailyHero, dailyLabel } from '../game/meta2.js';
@@ -85,7 +85,7 @@ export function createUI(root, H) {
       <header class="mm-top"><div class="mm-logo">FIMBULNATT</div><div class="mm-tag">Tredjepersons overlevelsesspill</div></header>
       <div class="mm-bot"><nav class="mm-menu" aria-label="Hovedmeny">${items.map(([k, n, d], i) => `<button class="mm-it ${i ? '' : 'on'} ${k === 'lab' ? 'hot' + (meta.dust > 0 ? ' glow' : '') : ''}" data-k="${k}" data-d="${esc(d)}">${n}${k === 'lab' ? `<em class="mm-tip">${meta.dust > 0 ? fmt(meta.dust) + ' å bruke' : 'Oppgrader her'}</em>` : ''}</button>`).join('')}</nav>
         <div class="mm-desc" id="mmDesc">${items[0][2]}</div></div>
-      <aside class="mm-meta"><div><b>${fmt(meta.dust)}</b><span>datakjerner</span></div><div><b>${nOpen}/${SURV_ORDER.length}</b><span>overlevende</span></div><div><b>${s.runs}</b><span>runder</span></div><div><b>${s.wins}</b><span>seire</span></div><div><b>${fmtTime(s.bestTime)}</b><span>beste tid</span></div></aside>
+      <aside class="mm-meta"><div><b>${fmt(meta.dust)}</b><span>datakjerner</span></div><div><b>${nOpen}/${SURV_ORDER.length}</b><span>overlevende</span></div><div><b>${s.runs}</b><span>runder</span></div><div><b>${s.wins}</b><span>seire</span></div>${meta.prestige ? `<div><b>${meta.prestige}</b><span>gjenfødsel</span></div>` : ''}<div><b>${fmtTime(s.bestTime)}</b><span>beste tid</span></div></aside>
       <aside class="mm-lb" id="mmLb" aria-label="Topplister"></aside>
     </div>`, 'mainscreen');
     const its = [...screen.querySelectorAll('.mm-it')], desc = $('#mmDesc');
@@ -274,9 +274,16 @@ export function createUI(root, H) {
     };
     const rows = Object.entries(SMIA).filter(e => !e[1].adv).map(mkRow).join('') + '<h3>Avanserte oppgraderinger</h3>' + Object.entries(SMIA).filter(e => e[1].adv).map(mkRow).join('');
     const sg = SAGAS.map(s => `<div class="saga ${s.test(meta.stats || {}, meta) ? 'done' : ''}">${s.test(meta.stats || {}, meta) ? '&#10003; ' : ''}<b>${s.name}</b>: ${s.desc} <span class="lv">+${s.reward}</span></div>`).join('');
-    R.showScreen(`<div class="panel"><h2>Laboratoriet</h2><div class="small">Datakjerner: <b>${fmt(meta.dust)}</b></div>${rows}<h3>Oppdrag</h3>${sg}
+    const all = Object.entries(SMIA), nMax = all.filter(([k, d]) => (meta.smia[k] || 0) >= d.max).length, pr = meta.prestige || 0, can = nMax === all.length && pr < PRESTIGE.max;
+    const pct = v => Math.round(v * 100);
+    const prest = `<h3>Gjenfødsel${pr ? ' &middot; rang ' + pr : ''}</h3><div class="prest ${can ? 'ready' : ''}"><div class="small">Når alle ${all.length} oppgraderinger er på maks, kan du gjenfødes: laboratoriet og datakjernene nullstilles, og du får en varig rang. Overlevende, loggbok og opplåsinger beholdes.</div>
+      <div class="small">Hver rang: +${pct(PRESTIGE.dmg)} % skade, +${pct(PRESTIGE.hp)} % liv, +${pct(PRESTIGE.xp)} % erfaring, +${pct(PRESTIGE.speed)} % fart og +${pct(PRESTIGE.dust)} % datakjerner. Fiendene blir også ${pct(PRESTIGE.hard)} % sterkere per rang i alle vanlige runder.</div>
+      ${pr ? `<div class="small">Nå: +${pct(PRESTIGE.dmg * pr)} % skade, +${pct(PRESTIGE.hp * pr)} % liv, +${pct(PRESTIGE.dust * pr)} % datakjerner, fiender +${pct(PRESTIGE.hard * pr)} %.</div>` : ''}
+      <div class="row">${pr >= PRESTIGE.max ? '<span class="lv">Høyeste rang nådd</span>' : `<span class="lv">${nMax}/${all.length} på maks</span><button class="btn warn" id="bPrest" ${can ? '' : 'disabled'}>Gjenfød deg til rang ${pr + 1}</button>`}</div></div>`;
+    R.showScreen(`<div class="panel"><h2>Laboratoriet</h2><div class="small">Datakjerner: <b>${fmt(meta.dust)}</b></div>${rows}${prest}<h3>Oppdrag</h3>${sg}
       <div class="row"><button class="btn" id="bBack">Tilbake</button></div></div>`);
     screen.querySelectorAll('[data-id]').forEach(b => b.onclick = () => H.buy(b.dataset.id));
+    { const bp = $('#bPrest'); if (bp) bp.onclick = () => { if (bp.dataset.ok) { H.prestige(); return; } bp.dataset.ok = 1; bp.textContent = 'Bekreft: nullstiller lab og datakjerner'; setTimeout(() => { if (bp.isConnected) { delete bp.dataset.ok; bp.textContent = 'Gjenfød deg til rang ' + (pr + 1); } }, 5000); }; }
     $('#bBack').onclick = () => H.toTitle();
   };
 
