@@ -4,7 +4,8 @@ import { A, clamp, mtof, hash, rng, osc, nz, voice, pluck, bow, pad, kick, tom, 
 
 const MODES = { aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10] };
 const PROGS = [[0, 5, 3, 4, 0, 5, 6, 4], [0, 3, 4, 0, 5, 3, 6, 4], [0, 6, 5, 4, 0, 6, 3, 4], [0, 4, 5, 3, 0, 4, 6, 6]];
-const BPM = { menu: 56, play: 88, boss: 112, tele: 100, win: 74, lose: 58 };
+const BPROGS = [[0, 0, 5, 4, 0, 0, 6, 4], [0, 1, 0, 4, 0, 5, 3, 4], [0, 0, 3, 4, 0, 0, 5, 6], [0, 6, 0, 5, 0, 4, 5, 1]];
+const BPM = { menu: 56, play: 88, boss: 126, tele: 100, win: 74, lose: 58 };
 
 export const M = {
   on: false, st: { mode: 'menu', stage: '', particles: '', inten: 0.3, duck: 0 }, th: null, L: null,
@@ -12,12 +13,13 @@ export const M = {
 };
 
 function theme(id, particles) {
-  const h = hash(id || 'menu'); const r = rng(h);
+  const h = hash(id || 'menu'); const r = rng(h); const isBoss = (id || '').startsWith('boss|');
   let mode = ['aeolian', 'dorian', 'phrygian'][h % 3];
   if (particles === 'snow' || particles === 'mist') mode = 'dorian';
   if (particles === 'embers' || particles === 'ash' || particles === 'sulfur') mode = 'phrygian';
-  const root = 36 + (h >>> 3) % 9; // C2..G#2
-  return { id, mode, scale: MODES[mode], root, prog: PROGS[(h >>> 6) % PROGS.length], seed: h, bpmOff: Math.floor(r() * 10) - 4 };
+  if (isBoss) mode = (h & 1) ? 'phrygian' : 'aeolian';
+  const root = 36 + (h >>> 3) % 9 + (isBoss ? 0 : 0); // C2..G#2
+  return { id, mode, scale: MODES[mode], root, prog: isBoss ? BPROGS[(h >>> 6) % BPROGS.length] : PROGS[(h >>> 6) % PROGS.length], seed: h, bpmOff: Math.floor(r() * 10) - 4 };
 }
 
 export function musicStart() {
@@ -51,17 +53,18 @@ export function musicTick() {
   A.musLp.frequency.setTargetAtTime(M.musLpTarget, now, 0.25);
   if (M.next < now - 0.4) M.next = now + 0.05;
   if (st.mode !== M.lastMode || wantId() !== M.th.id) onChange(now);
+  else if (st.mode === 'boss' && (st.phase || 1) !== M.lastPhase) { M.lastPhase = st.phase || 1; const t0 = Math.max(now + 0.02, M.next); taiko(M.L.drum, t0, 1); taiko(M.L.drum, t0 + 0.2, 0.8); nz(M.L.drum, t0, 1.2, 0.18, 'bandpass', 300, 4000, 1, 0.9); }
   let guard = 0;
   while (M.next < now + 0.35 && guard++ < 64) schedule(M.next);
 }
 
-const wantId = () => (M.st.mode === 'menu' || M.st.mode === 'lose' && !M.st.stage ? 'menu' : (M.st.stage || 'menu'));
+const wantId = () => (M.st.mode === 'boss' ? 'boss|' + (M.st.stage || 'x') : M.st.mode === 'menu' || M.st.mode === 'lose' && !M.st.stage ? 'menu' : (M.st.stage || 'menu'));
 function onChange(now) {
   const st = M.st, prev = M.lastMode;
   if (wantId() !== M.th.id) {
     const id = wantId(); M.th = theme(id, st.particles); M.bar = 0; M.step = 0; M.next = Math.max(M.next, now + 0.1);
   }
-  M.lastMode = st.mode;
+  M.lastMode = st.mode; if (st.mode === 'boss') M.lastPhase = st.phase || 1;
   const t = Math.max(now + 0.02, M.next);
   if (st.mode === 'boss' && prev !== 'boss') { // lavt horn ved bosskamp
     const r = mtof(M.th.root + 12); const b = M.L.choir;
@@ -72,7 +75,8 @@ function onChange(now) {
 
 function schedule(t) {
   const th = M.th, st = M.st, L = M.L, m = st.mode;
-  const bpm = (BPM[m] || 88) + (m === 'play' ? th.bpmOff + Math.round(M.cur.inten * 8) : 0);
+  const ph = st.phase || 1;
+  const bpm = (BPM[m] || 88) + (m === 'play' ? th.bpmOff + Math.round(M.cur.inten * 8) : 0) + (m === 'boss' ? (ph - 1) * 12 + th.bpmOff : 0);
   const sd = 60 / bpm / 4, s = M.step, bar = M.bar, barLen = sd * 16;
   const sc = th.scale, deg = th.prog[bar % 8], r = rng(th.seed + (bar % 8) * 977 + (M.loop & 1) * 131 + s * 7);
   const nt = (d, o = 0) => th.root + sc[((d % 7) + 7) % 7] + 12 * (Math.floor(d / 7) + o);
@@ -89,7 +93,7 @@ function schedule(t) {
   }
   // bass
   if (L.bass.gain.value > 0.03 && m !== 'menu') {
-    const pat = boss ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 3, 6, 8, 11, 14];
+    const pat = boss ? (ph >= 3 ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 2, 4, 6, 8, 10, 12, 14]) : [0, 3, 6, 8, 11, 14];
     if (pat.includes(s)) { const f = mtof(nt(deg, 0) - (s === 6 || s === 14 ? -7 : 0)); osc(L.bass, t, 'sawtooth', f, f * 0.995, sd * (boss ? 1.5 : 2.2), 0.2, 0.004); osc(L.bass, t, 'sine', f * 0.5, f * 0.5, sd * 2.4, 0.3, 0.006); }
   }
   // trommer
@@ -98,7 +102,7 @@ function schedule(t) {
     else {
       if (s === 0 || s === 8 || (boss && (s === 6 || s === 10)) || (!boss && s === 11 && I > 0.6)) kick(L.drum, t, boss ? 0.95 : 0.8);
       if (s === 4 || s === 12) { tom(L.drum, t, boss ? 0.8 : 0.55, boss ? 95 : 120); if (boss || tele) snare(L.drum, t, 0.18); }
-      if (s % 2 === 0 && I > 0.5) hat(L.drum, t, 0.12 + (s % 4 === 2 ? 0.07 : 0), s === 14);
+      if ((s % 2 === 0 && I > 0.5) || (boss && ph >= 2)) hat(L.drum, t, 0.12 + (s % 4 === 2 ? 0.07 : 0), s === 14);
       if (boss && bar % 4 === 3 && s >= 12) taiko(L.drum, t, 0.6 + (s - 12) * 0.1);
     }
   }
@@ -113,7 +117,7 @@ function schedule(t) {
   }
   // bosskamp: tydelig messing-riff som skjærer gjennom resten
   if (boss && L.bow.gain.value > 0.04 && (s === 0 || s === 6 || s === 10 || s === 14)) {
-    const f = mtof(nt(deg, 1) + (s === 6 || s === 14 ? 7 : 0)); osc(L.bow, t, 'sawtooth', f, f * 0.997, sd * 2.4, 0.16, 0.012); osc(L.bow, t, 'sawtooth', f * 2.005, f * 2, sd * 2, 0.07, 0.012);
+    const f = mtof(nt(deg, 1) + (s === 6 || s === 14 ? 7 : 0) + (ph >= 2 ? 12 : 0)); osc(L.bow, t, 'sawtooth', f, f * 0.997, sd * 2.4, 0.16, 0.012); osc(L.bow, t, 'sawtooth', f * 2.005, f * 2, sd * 2, 0.07, 0.012);
   }
   // nyckelharpe-lead
   if (L.bow.gain.value > 0.04 && (s === 0 || s === 8) && m !== 'lose') {

@@ -203,7 +203,7 @@ function audioFrame2(S) {
   let m = 'menu';
   if (S.mode === 'play' || S.mode === 'levelup' || S.mode === 'pause') m = S.boss ? 'boss' : S.tele ? 'tele' : 'play';
   if (S.mode === 'end') m = S.win ? 'win' : 'lose';
-  musicSet({ mode: m, stage: S.stage || '', particles: S.particles || '', inten: S.inten == null ? 0.3 : S.inten, duck: S.mode === 'pause' || S.mode === 'levelup' ? 1 : 0, lowhp: S.hp != null && S.hp < 0.3 && S.mode === 'play' });
+  musicSet({ mode: m, stage: S.stage || '', particles: S.particles || '', inten: S.inten == null ? 0.3 : S.inten, phase: S.bossHp == null ? 1 : S.bossHp < 0.33 ? 3 : S.bossHp < 0.66 ? 2 : 1, duck: S.mode === 'pause' || S.mode === 'levelup' ? 1 : 0, lowhp: S.hp != null && S.hp < 0.3 && S.mode === 'play' });
   musicTick();
   ambTick(m === 'menu' ? 'menu' : (S.stage || 'x'), m === 'menu' ? 'menu' : S.particles);
   const t = A.ac.currentTime;

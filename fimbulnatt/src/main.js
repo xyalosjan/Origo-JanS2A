@@ -25,7 +25,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=35')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=37')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -516,7 +516,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const S = { mode };
     if (G && mode !== 'title') {
       const p = G.p, f = view.fwd(), st = G.stage || {}; S.x = p.x; S.y = p.y + 1.5; S.z = p.z; S.fx = f.x; S.fz = f.z; S.stage = st.id || ''; S.particles = st.particles || '';
-      S.boss = !!(G.boss && G.boss.hp > 0 && !G.boss.dead); S.tele = !!(G.tp && G.tp.state === 'charging'); S.tprog = G.tp ? G.tp.charge || 0 : 0; S.hp = p.max ? p.hp / p.max : 1; S.win = G.state === 'win';
+      S.boss = !!(G.boss && G.boss.hp > 0 && !G.boss.dead); S.bossHp = S.boss && G.boss.max ? G.boss.hp / G.boss.max : null; S.tele = !!(G.tp && G.tp.state === 'charging'); S.tprog = G.tp ? G.tp.charge || 0 : 0; S.hp = p.max ? p.hp / p.max : 1; S.win = G.state === 'win';
       let n = 0; for (const e of G.enemies) { const dx = e.x - p.x, dz = e.z - p.z; if (dx * dx + dz * dz < 900) n++; }
       S.inten = clamp01(n / 18 * 0.8 + (1 - S.hp) * 0.25 + Math.min(1, G.t / 900) * 0.15);
     }

@@ -28,7 +28,7 @@ export function build(ctx, offline) {
   A.master.connect(A.comp); A.comp.connect(sh); sh.connect(ac.destination);
   A.sfx = g(A.sfxV); A.sfx.connect(A.master);
   A.musLp = ac.createBiquadFilter(); A.musLp.type = 'lowpass'; A.musLp.frequency.value = 20000; A.musLp.Q.value = 0.4;
-  A.mus = g(A.musV * 0.55); A.mus.connect(A.musLp); A.musLp.connect(A.master);
+  A.mus = g(A.musV * 0.275); A.mus.connect(A.musLp); A.musLp.connect(A.master);
   A.amb = g(A.sfxV * 0.5); A.amb.connect(A.master);
   const conv = ac.createConvolver(); conv.buffer = makeImpulse(ac, 2.6, 2.4);
   A.rev = g(1); const revOut = g(0.85); A.rev.connect(conv); conv.connect(revOut); revOut.connect(A.master);
@@ -45,7 +45,7 @@ export function build(ctx, offline) {
 
 export function applyVolumes() {
   if (!A.ac) return; const t = A.ac.currentTime;
-  A.master.gain.setTargetAtTime(A.vol, t, 0.05); A.sfx.gain.setTargetAtTime(A.sfxV, t, 0.05); A.mus.gain.setTargetAtTime(A.musV * 0.55, t, 0.05); A.amb.gain.setTargetAtTime(A.sfxV * 0.5, t, 0.05);
+  A.master.gain.setTargetAtTime(A.vol, t, 0.05); A.sfx.gain.setTargetAtTime(A.sfxV, t, 0.05); A.mus.gain.setTargetAtTime(A.musV * 0.275, t, 0.05); A.amb.gain.setTargetAtTime(A.sfxV * 0.5, t, 0.05);
 }
 
 // ---------- byggeklosser ----------
