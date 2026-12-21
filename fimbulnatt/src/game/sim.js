@@ -9,6 +9,7 @@ import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
 import { STAGE_LM } from '../data/landmarks.js';
+import { LM_COL } from '../data/landmarkCol.js';
 import { LM_DIMS } from '../data/landmarkDims.js';
 import { H, T, setTerrain, liquidAt, surfAt, caveCeil, caveRw, caveBlock, roofAt } from '../core/terrain.js';
 import { logSee, bump, bumpHero, submitScore, scoreOf, winLb } from './meta2.js';
@@ -144,7 +145,15 @@ function placeLandmark(G, st, R) {
     if (bad || nearCaveRaw(G, x, z, big + 10)) continue;
     const rot = q() * TAU, ph = -rot, ox = cx * Math.cos(ph) + cz * Math.sin(ph), oz = -cx * Math.sin(ph) + cz * Math.cos(ph), y0 = sp.lo;
     G.lm = { k, x, z, rot, y0, rad: big, w, dp, h };
-    addObj(G, { kind: 'lm', x: x + ox, z: z + oz, hx: Math.max(2.5, w * 0.5), hz: Math.max(2.5, dp * 0.5), rot, y0: y0 - 3, top: y0 + h * 0.7, land: false });
+    addObj(G, { kind: 'lm', x: x + ox, z: z + oz, hx: Math.max(2.5, w * 0.5), hz: Math.max(2.5, dp * 0.5), rot, y0: y0 - 3, top: y0 + h * 0.7, land: false, deco: true }); // grov boks: bare til plassering og tester
+    // faktisk kollisjon: bokser utledet fra modellen, slik at ringer, buer og porter er åpne og ingenting er usynlig vegg
+    const cph = -rot, cc = Math.cos(cph), cs = Math.sin(cph);
+    for (const [bx0, bz0, bx1, bz1, bt] of LM_COL[k] || []) {
+      const mx = (bx0 + bx1) / 2, mz = (bz0 + bz1) / 2;
+      const wx = x + mx * cc + mz * cs, wz = z + (-mx * cs + mz * cc), hb = Math.max(bt, 3.5);
+      // toppen følger terrenget slik at man aldri kan gå opp på en skjult boks langs en skråning
+      addObj(G, { kind: 'lmc', x: wx, z: wz, hx: (bx1 - bx0) / 2, hz: (bz1 - bz0) / 2, rot, y0: y0 - 3, top: Math.max(y0 + (sp.hi - sp.lo) + hb, H(wx, wz) + hb), land: false });
+    }
     return;
   }
 }
@@ -186,7 +195,7 @@ function genStageWorld(G) {
         const [x, z] = place(7, R - 8); if (liquidHere(x, z) || grad(x, z) > 0.8 || nearSolid(G, x, z, pk.r + 1.2) || nearCave(G, x, z, 1.5)) continue;
         const s = pk.s[0] + r() * (pk.s[1] - pk.s[0]), rr = pk.r * s, sp = span(x, z, rr * 1.15); if (sp.hi - sp.lo > Math.min(1.5, 0.35 + 0.45 * rr)) continue;
         const y0 = sp.lo - 0.06, rot = r() * TAU;
-        const o = { x, z, r: rr, s, y0, k: kind, rot, kind: 'prop', land: pk.m === 'lav', hgt: pk.h * s, top: pk.m === 'lav' ? y0 + pk.h * s * 0.8 : y0 + 90, lr: rr * 0.75 };
+        const cr = (pk.cr || pk.r) * s, o = { x, z, r: cr, s, y0, k: kind, rot, kind: 'prop', land: pk.m === 'lav', hgt: pk.h * s, top: pk.m === 'lav' ? y0 + pk.h * s * 0.8 : y0 + pk.h * s, lr: cr * 0.75 };
         G.props.push(o); if (pk.m !== 'pynt') addSolid(G, o); break;
       }
     }

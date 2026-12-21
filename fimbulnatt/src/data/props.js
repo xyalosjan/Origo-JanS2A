@@ -1,22 +1,22 @@
 // Miljørekvisitter per bane: egne Hyper3D-modeller (pr_*.glb). rock = steintype, p = [type, antall ved radius 190]
-// h = høyde i meter ved skala 1 (samme som ved bearbeiding), r = kollisjonsradius, m = 'tall' (blokkerer), 'lav' (kan stå på) eller 'pynt' (ingen kollisjon)
+// h = høyde i meter ved skala 1 (samme som ved bearbeiding), r = avstandsradius ved plassering, cr = faktisk kollisjonsradius (målt fra modellen; ellers r), m = 'tall' (blokkerer), 'lav' (kan stå på) eller 'pynt' (ingen kollisjon)
 export const PROP_KINDS = {
-  cactus: { h: 3.6, r: 0.7, m: 'tall', s: [0.8, 1.5] },
+  cactus: { h: 3.6, r: 0.7, cr: 0.6, m: 'tall', s: [0.8, 1.5] },
   deadtree: { h: 4.5, r: 0.6, m: 'tall', s: [0.8, 1.6] },
   crystal: { h: 3.2, r: 1.1, m: 'tall', s: [0.7, 2.2], sink: 0.3 },
   icespire: { h: 5.5, r: 1.0, m: 'tall', s: [0.7, 1.8] },
-  crates: { h: 1.7, r: 1.0, m: 'lav', s: [0.9, 1.5] },
-  column: { h: 2.8, r: 1.4, m: 'lav', s: [0.9, 1.6] },
+  crates: { h: 1.7, r: 1.0, cr: 0.82, m: 'lav', s: [0.9, 1.5] },
+  column: { h: 2.8, r: 1.4, cr: 1.0, m: 'lav', s: [0.9, 1.6] },
   mushroom: { h: 2.0, r: 0.9, m: 'pynt', s: [0.7, 1.8] },
   bones: { h: 1.0, r: 0.8, m: 'pynt', s: [0.9, 1.6] },
   ancienttree: { h: 7.5, r: 1.1, m: 'tall', s: [0.8, 1.5] },
   glowplant: { h: 1.7, r: 0.7, m: 'pynt', s: [0.7, 1.7] },
-  pod: { h: 2.6, r: 1.3, m: 'lav', s: [0.9, 1.4] },
-  container: { h: 2.4, r: 1.5, m: 'lav', s: [0.9, 1.5] },
+  pod: { h: 2.6, r: 1.3, cr: 1.1, m: 'lav', s: [0.9, 1.4] },
+  container: { h: 2.4, r: 1.5, cr: 1.1, m: 'lav', s: [0.9, 1.5] },
   antenna: { h: 6.0, r: 0.6, m: 'tall', s: [0.8, 1.4] },
   statue: { h: 4.2, r: 1.0, m: 'tall', s: [0.8, 1.4] },
-  monolith: { h: 5.0, r: 1.1, m: 'tall', s: [0.7, 1.5] },
-  robotwreck: { h: 2.8, r: 1.5, m: 'lav', s: [0.8, 1.5] },
+  monolith: { h: 5.0, r: 1.1, cr: 0.8, m: 'tall', s: [0.7, 1.5] },
+  robotwreck: { h: 2.8, r: 1.5, cr: 0.62, m: 'lav', s: [0.8, 1.5] },
 };
 export const PROPSETS = {
   titanic: { p: [['bones', 6], ['mushroom', 4], ['ancienttree', 5], ['glowplant', 8]] },
