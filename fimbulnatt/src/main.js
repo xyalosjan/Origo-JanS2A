@@ -27,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=66')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=67')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -595,6 +595,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
         }
         if (n >= 5) acc = 0;
         if (G.coop) G.coop.after(G);
+        tutTick();
         if (G.state === 'levelup') { if (!autoScrollPick()) { mode = 'levelup'; lockOff(); ui.cards(G); } }
         if (G.state === 'victory' && !MP) { mode = 'pause'; lockOff(); ui.victory(G); }
         if ((G.state === 'win' || G.state === 'lose') && !ended) { endAt = now + 1600; ended = 'wait'; }
@@ -623,6 +624,19 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     const hov = e => { const b = e.target.closest && e.target.closest('button,.btn,.card,[data-k]'); if (b && b !== hovEl && mode !== 'play') { hovEl = b; sfx('hover'); } else if (!b) hovEl = null; };
     let hovEl = null; document.addEventListener('mouseover', hov, true);
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button,.btn'); if (b && mode !== 'play' && !b.classList.contains('tbtn')) sfx('ui'); }, true);
+  }
+  // enkel veiledning de første rundene: korte tips som dukker opp når de er relevante
+  let tutG = null, tutShown = {};
+  function tutTick() {
+    if (MP || In.touch || !G || (meta().stats.runs || 0) >= 3 || G.state !== 'play' || G.adm) return;
+    if (tutG !== G) { tutG = G; tutShown = {}; }
+    const t = G.t, say = (k, title, sub) => { if (tutShown[k]) return; tutShown[k] = 1; ui.toast(title, sub, '#9ad8ff'); };
+    if (t > 2) say('move', 'Bevegelse', 'W A S D går og musen sikter. Hold venstre museknapp for å skyte.');
+    if (t > 14) say('jump', 'Parkour', 'Mellomrom hopper, og igjen i lufta for ekstra hopp. Hopp mot vegger og kanter for å klatre. C glir ned bakker.');
+    if (t > 28) say('skills', 'Ferdigheter', 'Høyre museknapp, Shift og R bruker ferdighetene dine. Ikonene nederst til høyre viser nedkjøling.');
+    if (t > 45) say('gold', 'Gull og kister', 'Fiender gir gull. Gå bort til en kiste og trykk E for å åpne den.');
+    const tp = G.tp; if (tp && tp.state === 'idle' && Math.hypot(G.p.x - tp.x, G.p.z - tp.z) < 30) say('tp', 'Teleporteren', 'Trykk E for å starte den. Bli i kuppelen mens den lader og fell vokteren som dukker opp.');
+    if (tp && tp.state === 'charging' && tp.inside) say('tp2', 'Lader', 'Hold deg inne i kuppelen. Når vokteren er falt og ladingen er full, trykk E for å gå videre.');
   }
   window.__FN = {
     G: null, mode: () => mode, quit: () => H.quit(), meta: meta(), view, recalc, grantItem, startCase, replayDaily, H, spawn: (id, dx, dz) => { const d = BOSSES[id] || ENEMIES[id]; if (!G || !d) return null; const e = spawnEnemy(G, d, G.p.x + (dx || 0), G.p.z + (dz == null ? 9 : dz), { boss: !!BOSSES[id], force: true }); return e; },
