@@ -390,3 +390,8 @@ select.sel option,select.sel optgroup{background:#0e141c;color:var(--ink)}
   .scards{gap:10px;margin-top:6px}.scard{padding:8px 10px;gap:3px}.scard .sic svg{width:44px;height:44px}.scard .snm{font-size:15px}.scard .sds{min-height:0}
   .scard .btn{padding:6px 8px}.scard .sact.ghost{padding:3px 6px}.stools{margin-top:8px}
 }
+@media (max-height:520px){
+  .casepanel{padding-top:8px;padding-bottom:8px}.casepanel h2{font-size:22px;margin:2px 0}.casepanel .sub,.casepanel .small,.casepanel p{margin:2px 0;font-size:12px}
+  .cases{gap:6px;margin:6px 0 2px}.cases .reel,.cases.m3 .reel{height:58px}.cases .tile{gap:1px}.cases .tile svg{width:28px;height:28px}.cases .tile span{font-size:10px}
+  .cres,.cases.m3 .cres{padding:2px 10px;gap:8px;flex-wrap:nowrap}.cres .ctx{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.cres .btn{padding:4px 10px}.cres .cic svg{width:26px;height:26px}.cres .ctx{min-width:120px}.cnm,.cases.m3 .cnm{font-size:15px}.crar{font-size:10px}.cds,.cases.m3 .cds{font-size:11px}
+}

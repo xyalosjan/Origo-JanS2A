@@ -626,7 +626,9 @@ export function createUI(root, H) {
         const f = view.fwd(), dx = tp.x - p.x, dz = tp.z - p.z, rx = -f.z, rz = f.x;
         const sx = dx * rx + dz * rz, sy = dx * f.x + dz * f.z, ang = Math.atan2(sx, sy);
         const cx = innerWidth / 2, cy = innerHeight / 2, k = Math.min((cx - 50) / Math.max(0.01, Math.abs(Math.sin(ang))), (cy - 90) / Math.max(0.01, Math.abs(Math.cos(ang))));
-        ta.style.transform = `translate(${cx + Math.sin(ang) * k - 14}px,${cy - Math.cos(ang) * k - 14}px) rotate(${ang}rad)`;
+        let ax = cx + Math.sin(ang) * k - 14; const ay = cy - Math.cos(ang) * k - 14;
+        if (ax > innerWidth - 310 && ay < 250) ax = innerWidth - 310; // unngå HUD-tekst og minikart øverst til høyre
+        ta.style.transform = `translate(${ax}px,${ay}px) rotate(${ang}rad)`;
       } else if (s.x > 0) { ta.classList.remove('hide'); ta.style.transform = `translate(${s.x - 14}px,${s.y - 60}px) rotate(3.14159rad)`; }
     } else ta.classList.add('hide');
   };
