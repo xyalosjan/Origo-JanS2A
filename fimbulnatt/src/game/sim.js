@@ -8,6 +8,8 @@ import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES,
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
+import { STAGE_LM } from '../data/landmarks.js';
+import { LM_DIMS } from '../data/landmarkDims.js';
 import { H, T, setTerrain, liquidAt, surfAt, caveCeil, caveRw, caveBlock, roofAt } from '../core/terrain.js';
 import { logSee, bump, bumpHero, submitScore, scoreOf, winLb } from './meta2.js';
 import '../data/quests.js';
@@ -78,7 +80,7 @@ function startStage0(G, forced) {
   G.stage = st; logSee(G, 'stages', st.id); G.stageT = 0; G.R = st.R;
   pickModifier(G, st); stageReset(G);
   setTerrain(st, (G.seed + G.stageNo * 7919) >>> 0);
-  G.trees = []; G.rocks = []; G.props = []; G.objs = []; G.pads = []; G.chests = []; G.shrines = []; G.solid = new Map();
+  G.trees = []; G.rocks = []; G.props = []; G.lm = null; G.objs = []; G.pads = []; G.chests = []; G.shrines = []; G.solid = new Map();
   G.enemies.length = 0; G.projs.length = 0; G.eprojs.length = 0; G.tele.length = 0; G.zones.length = 0; G.mines.length = 0; G.domes.length = 0; G.chains.length = 0; G.pickups.length = 0; G.fights.length = 0;
   G.drones = G.drones.filter(d => d.type !== 'turret');
   G.credits = 40 + 10 * coeff(G); G.spawnT = 0;
@@ -129,6 +131,24 @@ function spanBox(x, z, hx, hz) {
   return { lo, hi };
 }
 
+// landemerke: ett stort monument per bane. Egen tilfeldighetsstrøm, så resten av banen blir lik som før.
+function placeLandmark(G, st, R) {
+  G.lm = null;
+  const k = STAGE_LM[st.id], d = k && LM_DIMS[k]; if (!d || R < 140 || st.final || st.peaceful) return;
+  const q = rngMake((G.seed + 4093 * (G.stageNo + 1) + 17) >>> 0), [w, dp, h, cx, cz] = d, big = Math.max(w, dp);
+  for (let t = 0; t < 120; t++) {
+    const a = q() * TAU, dist = (R * 0.32) + q() * (R - 40 - R * 0.32), x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+    if (Math.hypot(x, z) < big + 34 || Math.hypot(x, z) > R - big * 0.6 - 10 || liquidHere(x, z)) continue;
+    const sp = span(x, z, big * 0.75); if (sp.hi - sp.lo > (t < 60 ? 3.2 : 6)) continue;
+    let bad = false; for (let i = 0; i < 12 && !bad; i++) { const aa = i / 12 * TAU; if (liquidHere(x + Math.cos(aa) * big * 0.8, z + Math.sin(aa) * big * 0.8)) bad = true; }
+    if (bad || nearCaveRaw(G, x, z, big + 10)) continue;
+    const rot = q() * TAU, ph = -rot, ox = cx * Math.cos(ph) + cz * Math.sin(ph), oz = -cx * Math.sin(ph) + cz * Math.cos(ph), y0 = sp.lo;
+    G.lm = { k, x, z, rot, y0, rad: big, w, dp, h };
+    addObj(G, { kind: 'lm', x: x + ox, z: z + oz, hx: Math.max(2.5, w * 0.5), hz: Math.max(2.5, dp * 0.5), rot, y0: y0 - 3, top: y0 + h * 0.7, land: false });
+    return;
+  }
+}
+const nearLm = (G, x, z, m) => !!G.lm && (x - G.lm.x) ** 2 + (z - G.lm.z) ** 2 < (G.lm.rad + m) ** 2;
 function genStageWorld(G) {
   const r = G.rng, st = G.stage, R = st.R;
   const rnd = (a, b) => a + r() * (b - a);
@@ -136,6 +156,7 @@ function genStageWorld(G) {
   // huler først, slik at trær, steiner og rekvisitter holder seg unna
   G.caves = []; G.glowX = []; G.stoneCaves = [];
   genCaves(G); genStoneCaves(G);
+  placeLandmark(G, st, R);
   // trær
   const pset = PROPSETS[st.id] || null; G.rockSet = pset && pset.rock || null;
   for (let i = 0, tn = Math.round(st.trees.n * (pset && pset.tm || 1)); i < tn; i++) {
@@ -250,6 +271,10 @@ function genStageWorld(G) {
   }
 }
 function nearCave(G, x, z, m) {
+  if (nearLm(G, x, z, m)) return true;
+  return nearCaveRaw(G, x, z, m);
+}
+function nearCaveRaw(G, x, z, m) {
   for (const c of G.stoneCaves || []) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
   for (const c of G.caves) {
     if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
@@ -410,7 +435,7 @@ function freeSpot(G, d0, d1, cx, cz, sep, flat) {
   for (let k = 0; k < 60; k++) {
     const a = G.rng() * TAU, d = d0 + G.rng() * (d1 - d0);
     const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-    if (Math.hypot(x, z) > G.R - 8 || nearSolid(G, x, z, 2.4) || liquidHere(x, z) || grad(x, z) > (flat ? 0.12 : 0.3)) continue;
+    if (Math.hypot(x, z) > G.R - 8 || nearSolid(G, x, z, 2.4) || nearLm(G, x, z, 3) || liquidHere(x, z) || grad(x, z) > (flat ? 0.12 : 0.3)) continue;
     { const sp = span(x, z, 1.6); if (sp.hi - sp.lo > (flat ? 0.3 : 0.45)) continue; }
     let ok = true;
     if (flat) { const h0 = H(x, z); for (let q = 0; q < 8; q++) if (Math.abs(H(x + Math.cos(q * 0.785) * 16, z + Math.sin(q * 0.785) * 16) - h0) > 3.2) { ok = false; break; } }

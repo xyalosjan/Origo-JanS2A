@@ -16,6 +16,7 @@ import { ENEMIES, RARITY, SHRINES, AFFIXES } from '../data/defs.js';
 import { PROP_KINDS } from '../data/props.js';
 import { rockBlock, pillarGeo } from './rockgeo.js';
 import { crystalCluster, stalactiteGeo, ceilingGeo } from './caveGeo.js';
+import { buildLandmark } from './landmarks.js';
 import { makeTree, makeBush, makeTuft, treeMaterial, TREE_STYLES, GROUND_COVER } from './treegeo.js';
 import { SURVIVORS } from '../data/survivors.js';
 import { H, T as TERR, vnoise, dipWeight, surfAt, caveCeil as caveCeilFn } from '../core/terrain.js';
@@ -644,6 +645,14 @@ export function createView(canvas, models) {
         const im = new THREE.InstancedMesh(rb.geo, rb.mat, rubble.length);
         rubble.forEach((q, i) => { dummy.position.set(q.x, q.y != null ? q.y : H(q.x, q.z) - 0.18, q.z); dummy.rotation.set((rr() - 0.5) * 0.3, q.rot, (rr() - 0.5) * 0.3); dummy.scale.set(q.w / rb.size, q.w * 0.6 / rb.h, q.w / rb.size); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar((G.rockSet ? 0.85 + rr() * 0.3 : 0.5 + rr() * 0.35) * (q.dark ? 0.6 : 1)); col.multiply(G.rockSet ? new THREE.Color(1, 1, 1) : stoneC); im.setColorAt(i, col); });
         const lo = phPart((G.rockSet ? 'pr_rock_' + G.rockSet : 'ph_boulder') + '_lo'); add(im, lo && lo.geo);
+      }
+    }
+    // landemerke: ett stort monument per bane
+    if (G.lm) {
+      const L = buildLandmark({ k: G.lm.k }), pos = new THREE.Vector3(G.lm.x, G.lm.y0, G.lm.z), rotY = -G.lm.rot;
+      if (L.stone) { const im = new THREE.InstancedMesh(L.stone, matStoneV, 1); im.setMatrixAt(0, new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY, 0)), new THREE.Vector3(1, 1, 1))); im.castShadow = true; im.receiveShadow = true; scene.add(im); worldMeshes.push(im); }
+      for (const [geo, mat] of [[L.org, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, flatShading: true })], [L.glow, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })]]) {
+        if (!geo) continue; const m = new THREE.Mesh(geo, mat); m.position.copy(pos); m.rotation.y = rotY; m.castShadow = mat.isMeshStandardMaterial; m.receiveShadow = mat.isMeshStandardMaterial; scene.add(m); worldMeshes.push(m);
       }
     }
     // huler: glødende krystallklynger, hengende stein under takene og (i hule-banen) et stort tak av stein
