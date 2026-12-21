@@ -88,6 +88,7 @@ export function Hbase(x, z) { noDips = true; const h = H(x, z); noDips = false; 
 export function caveRw(d, x, z, th) {
   return d.rc * (1 + 0.08 * Math.sin(2 * th + d.p1) + 0.06 * Math.sin(3 * th + d.p2) + 0.035 * Math.sin(5 * th + d.p3)) + (n(x, z, 0.25, 13) - 0.5) * 1.5;
 }
+const linkY = (d, L, s) => d.fy + (L.ym - d.fy) * sstep(d.rc + 0.5, d.rc + 20, s);
 const yFloor = (d, k, s) => d.fy + (d.ye[k] - d.fy) * sstep(d.rc + 0.5, d.se, s);
 export const surfAt = Hbase; // fjellflaten (terrenget uten hulene)
 const groundAt = (x, z) => Hbase(x, z) - mountains(x, z); // bakkenivået rundt fjellene
@@ -113,7 +114,53 @@ function buildCaves(stage, seed) {
     if (ea.length < 2) continue;
     out.push({ x: q.x, z: q.z, rc, rm: se + 6, hw: 5.2, L: se - rc, se, fy, ly: g, ea, ye, p1: h(11) * 6.283, p2: h(12) * 6.283, p3: h(13) * 6.283, ro2: (se + 6) ** 2, rad: q.rad, hm: q.hm });
   }
+  linkCaves(out, seed);
   T.dips = out;
+}
+// Underjordiske tunneler: noen huler henger sammen med andre huler, og noen har et skjult kammer lenger nede som bare nås gjennom tunnelen.
+function linkCaves(out, seed) {
+  const R = T.R, hs = k => hash2(k * 13 + 5, (seed >>> 5) % 6007);
+  const segs = [];
+  const wetAt = (x, z) => T.water > -50 && groundAt(x, z) < T.water + 0.6;
+  const tryLink = (a, b, ymOv) => {
+    const dx = b.x - a.x, dz = b.z - a.z, D = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
+    if (D < a.rc + b.rc + 46 || D > 190) return false;
+    const ym = ymOv != null ? ymOv : Math.min(a.fy, b.fy) - 5.5; if (T.water > -50 && ym < T.water + 0.8) return false;
+    const adf = (u, v) => { let q = Math.abs(u - v) % 6.2832; return q > 3.1416 ? 6.2832 - q : q; };
+    for (const [d, an] of [[a, ang], [b, ang + Math.PI]]) { for (const L of d.ln) if (adf(L.a, an) < 0.75) return false; for (const e of d.ea) if (adf(e, an) < 0.55) return false; }
+    const split = a.rc + 20 + (D - a.rc - b.rc - 40) / 2, hwL = 5.0, c0 = Math.cos(ang), s0 = Math.sin(ang);
+    for (const sg of segs) for (let s = a.rc + 10; s <= D - b.rc - 10; s += 5) { const px = a.x + c0 * s, pz = a.z + s0 * s; const vx = sg[2] - sg[0], vz = sg[3] - sg[1], t = clamp(((px - sg[0]) * vx + (pz - sg[1]) * vz) / (vx * vx + vz * vz), 0, 1); if (Math.hypot(sg[0] + vx * t - px, sg[1] + vz * t - pz) < 16) return false; }
+    for (let s = a.rc + 14; s <= D - b.rc - 14; s += 4) {
+      const px = a.x + c0 * s, pz = a.z + s0 * s; if (Math.hypot(px, pz) > R - 8) return false;
+      for (let o = -hwL - 3; o <= hwL + 3; o += 4) { const qx = px - s0 * o, qz = pz + c0 * o; if (surfAt(qx, qz) < ym + 9.6 || wetAt(qx, qz)) return false; }
+    }
+    segs.push([a.x, a.z, b.x, b.z]); a.ln.push({ a: ang, Lh: split, ym, hw: hwL }); b.ln.push({ a: ang + Math.PI, Lh: D - split, ym, hw: hwL });
+    return true;
+  };
+  for (const d of out) { d.ln = []; d.rb = d.rm; }
+  // 1) forbind nære huler to og to
+  const pr = []; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) pr.push([Math.hypot(out[i].x - out[j].x, out[i].z - out[j].z), i, j]);
+  pr.sort((p, q) => p[0] - q[0]);
+  for (const [, i, j] of pr) if (out[i].ln.length < 2 && out[j].ln.length < 2 && hs(i * 7 + j) < 0.8) tryLink(out[i], out[j]);
+  // 2) skjulte kamre: en satellitthule helt nede, bare nådd via tunnel
+  const n0 = out.length;
+  for (let i = 0; i < n0; i++) {
+    const a = out[i]; if (a.ln.length >= 2 || hs(40 + i) > 0.75) continue;
+    const rs = 8 + hs(50 + i) * 2.5, D = a.rc + rs + 46, ym = a.fy - 5.5, a0 = hs(60 + i) * 6.283; let best = null;
+    if (T.water > -50 && ym < T.water + 0.8) continue;
+    for (let t = 0; t < 12; t++) {
+      const ang = a0 + t * 0.5236, sx = a.x + Math.cos(ang) * D, sz = a.z + Math.sin(ang) * D; if (Math.hypot(sx, sz) > R - 14) continue;
+      if (out.some(o => o !== a && Math.hypot(o.x - sx, o.z - sz) < o.rb + rs + 8)) continue;
+      let mn = 1e9, wet = false; for (let q = 0; q < 9; q++) { const rr = q ? rs + 2 : 0, aa = q * 0.785, px = sx + Math.cos(aa) * rr, pz = sz + Math.sin(aa) * rr; mn = Math.min(mn, surfAt(px, pz)); if (wetAt(px, pz)) wet = true; }
+      if (wet || mn < ym + 7.6 + 2 + 1.2) continue;
+      if (!best || mn > best.mn) best = { ang, sx, sz, mn };
+    }
+    if (!best) continue;
+    const g = groundAt(best.sx, best.sz), sat = { x: best.sx, z: best.sz, rc: rs, rm: rs + 10, rb: rs + 10, hw: 5.0, L: 0, se: rs + 4, fy: ym, ly: g, ea: [], ye: [], ln: [], hc: 2.2, sat: true, p1: hs(70 + i) * 6.283, p2: hs(71 + i) * 6.283, p3: hs(72 + i) * 6.283, rad: a.rad, hm: a.hm };
+    sat.ro2 = sat.rm * sat.rm; out.push(sat);
+    if (!tryLink(a, sat, ym)) out.pop();
+  }
+  for (const d of out) { if (d.rb == null) d.rb = d.rm; for (const L of d.ln) d.rm = Math.max(d.rm, L.Lh + 7); d.ro2 = d.rm * d.rm; }
 }
 function caveCut(d, x, z, h) {
   const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx), rw = caveRw(d, x, z, th);
@@ -123,6 +170,12 @@ function caveCut(d, x, z, h) {
     const hv = d.hw + 4.2 * sstep(d.rc + d.L * 0.4, d.se, s), au = Math.abs(-dx * sa + dz * ca); if (au > hv + 2.6) continue;
     const yf = yFloor(d, k, s) + (n(x, z, 0.3, 8) - 0.5) * 0.3, wu = 1 - sstep(hv, hv + 2.5, au), we = 1 - sstep(d.rc + d.L - 6, d.rc + d.L + 1, s);
     if (h > yf) h += (yf - h) * wu * we;
+  }
+  if (d.ln) for (let k = 0; k < d.ln.length; k++) { // tunneler under bakken til andre huler
+    const L = d.ln[k], ca = Math.cos(L.a), sa = Math.sin(L.a), s = dx * ca + dz * sa; if (s < rw * 0.5 || s > L.Lh + 1) continue;
+    const au = Math.abs(-dx * sa + dz * ca); if (au > L.hw + 2.6) continue;
+    const yf = linkY(d, L, s) + (n(x, z, 0.3, 8) - 0.5) * 0.3, wu = 1 - sstep(L.hw, L.hw + 2.5, au);
+    if (h > yf) h += (yf - h) * wu;
   }
   return h;
 }
@@ -140,11 +193,16 @@ export function dipWeight(x, z) {
 export function caveCeil(d, x, z) {
   const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz); if (r > d.rm) return Infinity;
   const th = Math.atan2(dz, dx), rw = caveRw(d, x, z, th), nz = (n(x, z, 0.3, 9) - 0.5) * 1.3; let c = Infinity;
-  if (r < rw + 3.2) { const q = Math.min(1, r / rw); c = d.fy + 7.6 + 6.4 * (1 - q * q) + nz; }
+  if (r < rw + 3.2) { const q = Math.min(1, r / rw); c = d.fy + 7.6 + (d.hc != null ? d.hc : 6.4) * (1 - q * q) + nz; }
   for (let k = 0; k < d.ea.length; k++) {
     const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw || s > d.rc + d.L + 1) continue;
     const hv = d.hw + 4.2 * sstep(d.rc + d.L * 0.4, d.se, s), au = Math.abs(-dx * sa + dz * ca); if (au > hv + 2.6) continue;
     c = Math.min(c, yFloor(d, k, s) + 7.6 + 2.6 * sstep(d.rc + d.L * 0.5, d.se, s) + nz - sstep(0, hv, au) * 0.6);
+  }
+  if (d.ln) for (let k = 0; k < d.ln.length; k++) {
+    const L = d.ln[k], ca = Math.cos(L.a), sa = Math.sin(L.a), s = dx * ca + dz * sa; if (s < rw || s > L.Lh + 1) continue;
+    const au = Math.abs(-dx * sa + dz * ca); if (au > L.hw + 2.6) continue;
+    c = Math.min(c, linkY(d, L, s) + 7.6 + nz - sstep(0, L.hw, au) * 0.6);
   }
   return c;
 }

@@ -269,7 +269,7 @@ function genStoneCaves(G) {
     if (R - Math.hypot(x, z) < Rc + 12 || liquidHere(x, z)) continue;
     let wet = false; for (let q = 0; q < 12; q++) if (liquidHere(x + Math.cos(q / 12 * TAU) * (Rc + 3), z + Math.sin(q / 12 * TAU) * (Rc + 3))) wet = true;
     if (wet) continue;
-    if (T.dips.some(o => Math.hypot(o.x - x, o.z - z) < o.rm + Rc + 8) || T.peaks.some(q => Math.hypot(q.x - x, q.z - z) < q.rad + Rc + 4)) continue;
+    if (T.dips.some(o => Math.hypot(o.x - x, o.z - z) < o.rb + Rc + 8 || (o.ln || []).some(L => { for (let dd = 0; dd <= L.Lh; dd += 6) if (Math.hypot(o.x + Math.cos(L.a) * dd - x, o.z + Math.sin(L.a) * dd - z) < Rc + 12) return true; return false; })) || T.peaks.some(q => Math.hypot(q.x - x, q.z - z) < q.rad + Rc + 4)) continue;
     const sp = span(x, z, Rc + 2); if (sp.hi - sp.lo > 3.2) continue;
     if (G.stoneCaves.some(o => Math.hypot(o.x - x, o.z - z) < o.r + Rc + 22)) continue;
     const top = sp.hi + rd(7.6, 9.4), segs = 10 + ((cr() * 3) | 0), arc = TAU / segs, a0 = cr() * TAU;
@@ -323,6 +323,7 @@ function genCaves(G) {
   for (const cave of T.dips) {
     const { x, z, rc: Rc, rm, fy, ly, se } = cave, ramp = [];
     for (const ga of cave.ea) for (let dd = Rc; dd <= se + 4; dd += 5) ramp.push([x + Math.cos(ga) * dd, z + Math.sin(ga) * dd]);
+    for (const L of cave.ln || []) for (let dd = Rc; dd <= L.Lh; dd += 5) ramp.push([x + Math.cos(L.a) * dd, z + Math.sin(L.a) * dd]);
     Object.assign(cave, { r: Rc * 1.2 + 5, y: fy, top: ly, col: pick(cr, cols), roof: [], gaps: cave.ea, ramp, idx: G.caves.length });
     const inside = (px, pz, m) => { const th = Math.atan2(pz - z, px - x); return Math.hypot(px - x, pz - z) < caveRw(cave, px, pz, th) - m; };
     // glødende krystaller langs innsiden og litt på gulvet, to av de svarte krystallsteinene og kister
@@ -338,6 +339,11 @@ function genCaves(G) {
       if (liquidHere(gx, gz) || H(gx, gz) > fy + 5.5) continue;
       G.glowX.push({ x: gx, z: gz, y: H(gx, gz) - 0.3, s: rd(0.9, 1.7), rot: cr() * TAU, col: cave.col, cave: cave.idx });
     }
+    // lys langs tunnelene under bakken
+    for (const L of cave.ln || []) for (let dd = Rc + 5; dd < L.Lh - 1; dd += rd(5, 8)) {
+      const side = cr() < 0.5 ? -1 : 1, off = side * rd(2.6, L.hw - 0.6), gx = x + Math.cos(L.a) * dd - Math.sin(L.a) * off, gz = z + Math.sin(L.a) * dd + Math.cos(L.a) * off;
+      if (liquidHere(gx, gz)) continue; G.glowX.push({ x: gx, z: gz, y: H(gx, gz) - 0.3, s: rd(0.8, 1.5), rot: cr() * TAU, col: cave.col, cave: cave.idx });
+    }
     for (let i = 0; i < 3; i++) {
       const pk = PROP_KINDS.crystal, aa = cr() * TAU, rw = caveRw(cave, x + Math.cos(aa) * Rc, z + Math.sin(aa) * Rc, aa), dd = rw - rd(4.8, 7), px = x + Math.cos(aa) * dd, pz = z + Math.sin(aa) * dd, s = rd(1.0, 1.6), rr = pk.r * s, ps = span(px, pz, rr * 1.15);
       if (!inside(px, pz, 3) || nearSolid(G, px, pz, rr + 1) || ps.hi - ps.lo > 1.2) continue;
@@ -346,7 +352,7 @@ function genCaves(G) {
     }
     // skattekammer: en stor kiste i midten (av og til en legendarisk), en ring av små kister og noe å bruke dem på
     const rwAt = aa => caveRw(cave, x + Math.cos(aa) * Rc, z + Math.sin(aa) * Rc, aa);
-    const spots = [{ aa: 0, dd: 0, tier: cr() < 0.35 ? 2 : 1 }];
+    const spots = [{ aa: 0, dd: 0, tier: cr() < (cave.sat ? 0.6 : 0.35) ? 2 : 1 }];
     const nSm = 4 + ((cr() * 3) | 0), a1 = cr() * TAU;
     for (let k = 0; k < nSm; k++) { const aa = a1 + k * TAU / nSm + rd(-0.25, 0.25); spots.push({ aa, dd: rwAt(aa) * rd(0.5, 0.7), tier: k === 0 && cr() < 0.5 ? 1 : 0 }); }
     for (const sp of spots) {
