@@ -826,7 +826,7 @@ export function createView(canvas, models) {
     });
   }
   // egne våpenmodeller (Hyper3D): lastes ved behov, klones per helt. Per-helt-justering av grep (x,y,z, rotasjon) i WOFF.
-  const WPNS = {}, WLOAD = new Set(), WOFF = {}, WPIV = { arti: [0, 0.25, 0.1] }, WSC = { bandit: 1.4, adventurer: 1.4, operative: 1.45, redcoat: 1.4, engi: 1.1, captain: 1.1, commando: 1.1, arti: 1.2 };
+  const WPNS = {}, WLOAD = new Set(), WOFF = {}, WPIV = { arti: [0, 0.25, 0.1] }, WSC = { bandit: 1.4, adventurer: 1.4, operative: 1.65, redcoat: 1.4, engi: 1.6, mult: 2.6, rex: 2.0, loader: 1, captain: 1.1, commando: 1.1, arti: 1.2 };
   function wpnModel(id) {
     const f = _manifest.weapons && _manifest.weapons[id]; if (!f) return null;
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
