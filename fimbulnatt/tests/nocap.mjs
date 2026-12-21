@@ -8,7 +8,7 @@ const G = newRun(5, 'commando', meta, { diff: 'ragnarok' });
 G.adm = { god: true };
 const defs = Object.values(ENEMIES).filter(d => !d.stream && d.minStage <= 1);
 let ok = 0;
-for (let i = 0; i < 1500; i++) { const d = defs[i % defs.length]; const a = i * 2.4, r = 20 + (i % 60); if (spawnEnemy(G, d, Math.cos(a) * r, Math.sin(a) * r, {})) ok++; }
+for (let i = 0; i < 1500; i++) { const d = defs[i % defs.length]; const a = i * 2.4, r = 6 + (i % 40); if (spawnEnemy(G, d, Math.cos(a) * r, Math.sin(a) * r, {})) ok++; }
 console.log('spawnet', ok, 'i live', G.enemies.length);
 if (G.enemies.length < 1300) { console.log('FEIL: tak på fiender på Ragnarok'); process.exit(1); }
 const t0 = Date.now(); for (let i = 0; i < 120; i++) step(G, { mx: 0, mz: 0 }, DT);

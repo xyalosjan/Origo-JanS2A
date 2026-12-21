@@ -70,13 +70,16 @@ export function makeCoop(G, role, io) {
   // ---------- vert: hovedløkke ----------
   function snapshot(G, r) {
     const e = [], ne = [], cur = new Set();
-    for (const x of G.enemies) {
+    // mange fiender (Ragnarok): bare de nærmeste 350 sendes til hver spiller, så nettverket klarer seg
+    let list = G.enemies, culled = false;
+    if (list.length > 400) { const dd = x => (x.x - r.x) * (x.x - r.x) + (x.z - r.z) * (x.z - r.z); list = list.filter(x => !x.dead).sort((a, b) => (b.boss ? 1e9 : 0) - (a.boss ? 1e9 : 0) || dd(a) - dd(b)).slice(0, 350); culled = true; }
+    for (const x of list) {
       if (x.dead) continue; cur.add(x.id);
       if (!r.sent.has(x.id)) { r.sent.add(x.id); ne.push({ i: x.id, ty: x.type, m: Math.round(x.max), h: x.h, r: x.r, sc: x.scale, lv: x.lvl, f: (x.elite ? 1 : 0) | (x.boss ? 2 : 0) | (x.tpBoss ? 4 : 0) | (x.final ? 8 : 0) | (x.big ? 16 : 0), af: x.affix || 0, ph: +x.phase.toFixed(2), dm: +x.dmg.toFixed(1), sp: +x.spd.toFixed(2), fi: x.fight || 0, fx: x.fx || 0 }); }
       const fl = (x.burn > 0 ? 1 : 0) | (x.frost > 0 ? 2 : 0) | (x.mark > 0 ? 4 : 0) | (x.stun > 0 ? 8 : 0) | (Math.max(0, STS.indexOf(x.st)) << 4);
       e.push([x.id, r1(x.x), r1(x.y), r1(x.z), Math.round(x.face * 50), Math.round(x.hp), fl]);
     }
-    if (r.sent.size > cur.size + 40) for (const id of r.sent) if (!cur.has(id)) r.sent.delete(id);
+    if (culled || r.sent.size > cur.size + 40) for (const id of r.sent) if (!cur.has(id)) r.sent.delete(id);
     const nt = [], ti = [];
     for (const t of G.tele) {
       ti.push(t.id);
