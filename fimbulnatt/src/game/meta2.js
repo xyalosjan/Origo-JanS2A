@@ -29,6 +29,7 @@ export function submitScore(meta, G, res) {
   const lb = meta.lb || (meta.lb = { daily: null, endless: { score: 0, stages: 0 }, bestTime: 0, wins: 0 });
   const win = res === 'win';
   if (win) { lb.wins = (lb.wins || 0) + 1; if (!lb.bestTime || G.t < lb.bestTime) { lb.bestTime = Math.floor(G.t); lb.bestHero = G.heroId; lb.bestKills = G.kills | 0; } }
+  { const k = G.kills | 0; if (k > ((lb.topKills && lb.topKills.kills) || 0)) lb.topKills = { kills: k, hero: G.heroId, t: Math.floor(G.t), stages: G.stagesDone | 0, win }; }
   lb.totKills = (lb.totKills || 0) + (G.kills | 0); lb.totTime = (lb.totTime || 0) + Math.floor(G.t);
   const sc = scoreOf(G, win);
   if (G.endless) { lb.endless = lb.endless || { score: 0, stages: 0 }; if (sc > lb.endless.score) lb.endless = { score: sc, stages: G.stagesDone, hero: G.heroId, t: Math.floor(G.t), kills: G.kills | 0 }; }

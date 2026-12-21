@@ -10,6 +10,7 @@ import { PROPSETS, PROP_KINDS } from '../data/props.js';
 import { H, T, setTerrain, liquidAt } from '../core/terrain.js';
 import { logSee, bump, bumpHero, submitScore, scoreOf } from './meta2.js';
 import '../data/quests.js';
+import { admMods, admTick } from './admin.js';
 
 export const DT = 1 / 60;
 const CELL = 3;
@@ -334,6 +335,7 @@ export function recalc(G, init) {
   if (G.adrT > 0 && G.items.adrenalin) G.mods.as += 0.4 * G.items.adrenalin;
   if (G.hornT > 0 && G.items.jaktrop) G.mods.speed *= 1 + 0.2 * G.items.jaktrop;
   if (G.calm && G.items.dommedagsur) G.mods.dmg += 0.8 * G.items.dommedagsur;
+  if (G.adm) admMods(G);
   const nm = Math.round((hero.hp + hero.hpL * L) * G.mods.hp + (G.infuse || 0));
   if (nm !== G.p.max) { const d = nm - G.p.max; G.p.max = nm; if (!init && d > 0) G.p.hp += d; G.p.hp = Math.min(G.p.hp, G.p.max); }
   G.shMax = (G.items.skjoldgen ? Math.round(G.p.max * 0.08 * G.items.skjoldgen) : 0) + (G.items.topaz ? Math.round(G.p.max * 0.08 * G.items.topaz) : 0) + (G.items.skjoldkrans ? Math.round(G.p.max * 0.06 * G.items.skjoldkrans) : 0) + (G.items.transcend ? Math.round(G.p.max * 1.5 * Math.min(2, G.items.transcend)) : 0);
@@ -429,7 +431,7 @@ export function damageEnemy(G, e, dmg, o) {
   if (e.dead || e.st === 'hide') return;
   o = o || {};
   const pre = e.puppet ? [e.burn, e.bleed, e.frost, e.stun, e.mark, e.kx, e.kz] : null;
-  let d = dmg;
+  let d = G.adm && G.adm.one ? 1e9 : dmg;
   let crit = false;
   if (!o.noCrit && G.rng() < G.mods.crit + (o.crit || 0)) { d *= G.mods.critMul; crit = true; }
   if (e.mark > 0) d *= 1.25;
@@ -543,6 +545,7 @@ export function killEnemy(G, e, o) {
 export function hurtPlayer(G, dmg, kind) {
   const p = G.p;
   if (G.state !== 'play' || p.dead) return false;
+  if (G.adm && G.adm.god) return false;
   if (p.inv > 0) return false;
   if (p.dash && p.dash.inv > 0) return false;
   if (G.rng() < G.mods.dodge) { ev(G, { k: 'dodge', x: p.x, z: p.z }); p.inv = 0.2; return false; }
@@ -596,9 +599,11 @@ function endRun(G, res) {
   for (const id of got) G.newUnlocks.push(id);
   G.result = { win: res === 'win', time: G.t, kills: G.kills, level: G.level, silver: G.silver, dust: 0, stages: G.stagesDone, stageName: G.stage.name, unlocked: G.newUnlocks.slice(), diff: G.diffId, realm: !!G.flagRealm, endless: G.endless, daily: G.daily, score: lbScore };
   const m = G.t / 60;
+  G.result.cheat = !!G.cheat;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
   G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + G.silver / 90 + G.stagesDone * 25 + (res === 'win' ? 120 : 0)) * (1 + 0.1 * G.heat));
   { const sg = claimSagas(G.meta); G.result.sagas = sg.got; G.result.dust += sg.dust; G.result.sagaDust = sg.dust; }
+  if (G.cheat) { G.result.dust = 0; G.result.sagas = []; G.result.sagaDust = 0; G.result.unlocked = []; G.result.score = 0; }
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
 }
 function winRun(G) { endRun(G, 'win'); }
@@ -648,6 +653,7 @@ function availableEnemies(G) {
 function director(G, dt) {
   const st = G.stage, tp = G.tp;
   if (st.peaceful || st.id === 'bazaar') return;
+  if (G.adm && G.adm.nospawn) return;
   if (tp.state === 'ready' || tp.state === 'leaving') return;
   const co = coeff(G), active = tp.state === 'charging';
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
@@ -721,6 +727,7 @@ function updateEnemies(G, dt) {
   buildHash(G);
   for (let i = 0; i < es.length; i++) {
     const e = es[i]; if (e.dead) continue;
+    if (G.adm && G.adm.freeze) { e.kx = e.kz = 0; continue; }
     e.age += dt;
     if (e.flash > 0) e.flash -= dt;
     if (e.cd > 0) e.cd -= dt;
@@ -1665,6 +1672,7 @@ export function step(G, inp, dt = DT) {
   computeAim(G, inp);
   const dead = G.p.dead;
   if (!dead) updatePlayer(G, inp, dt);
+  if (G.adm) admTick(G, inp, dt);
   if (G.state !== 'play' && !(G.net && G.state === 'levelup')) return;
   if (!lv && !dead) updateSkills(G, inp, dt);
   if (inp.qP && !dead && !lv) useEquip(G);

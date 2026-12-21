@@ -1,6 +1,6 @@
 // DOM-grensesnitt: meny, HUD (Risk of Rain 2-oppsett), kasseåpning, pause, slutt. Norsk bokmål.
 import { CHAPTERS, HERO_BIO, HERO_END, LORE, unlockedChapters } from '../data/story.js';
-import { SMIA, SAGAS, ITEMS, ENEMIES, BOSSES, SHRINES, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen } from '../data/defs.js';
+import { SMIA, SAGAS, ITEMS, ENEMIES, BOSSES, SHRINES, EQUIP, MODIFIERS, RARITY, PACTS, PACT_REQ, pactOpen, AFFIXES, CHEST_TIERS } from '../data/defs.js';
 import { SURVIVORS, SURV_ORDER } from '../data/survivors.js';
 import { MAIN_STAGES, HIDDEN_STAGES, DIFFS, SUBDIFF, STAGES } from '../data/stages.js';
 import { dateKey, dailyHero, dailyLabel } from '../game/meta2.js';
@@ -11,6 +11,7 @@ import { fmtTime, fmt } from '../core/util.js';
 import { coeff } from '../game/sim.js';
 import { breakdown, itemEffect } from '../game/stats.js';
 import { sfx } from '../core/audio.js';
+import { ADM_STATS, ADM_SPEEDS, admInfo, admOK } from '../game/admin.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const SLOT_KEYS = [['m1', 'VM'], ['m2', 'HM'], ['sh', 'SHIFT'], ['r', 'R']];
@@ -58,7 +59,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=38" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=40" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
@@ -91,12 +92,12 @@ export function createUI(root, H) {
     its.forEach((b, i) => { b.onmouseenter = () => { on(i); b.focus({ preventScroll: true }); }; b.onfocus = () => on(i); b.onclick = () => H.menu(b.dataset.k); });
     its[0].focus({ preventScroll: true });
   };
-  // miniliste på startskjermen: de fem beste totalt, med navn og overlevende som ble brukt
+  // miniliste på startskjermen: de ti beste, med navn og overlevende som ble brukt
   R.miniLb = st => {
     const box = $('#mmLb'); if (!box) return;
-    const tabs = [['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
+    const tabs = [['kills', 'Flest drepte'], ['tot', 'Totalt'], ['endless', 'Endeløs'], ['time', 'Raskest'], ['wins', 'Seire']];
     const row = (r, i) => { const sv = r.hero && SURVIVORS[r.hero];
-      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=38" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${sv ? esc(sv.name) : ''}</small>${r.x ? `<small class="ml-x">${esc(r.x)}</small>` : ''}</span><strong>${esc(r.v)}</strong></div>`; };
+      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=40" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([sv ? sv.name : '', r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
     const body = st.loading && !st.rows.length ? '<p class="ml-m">Henter ...</p>' : st.err && !st.rows.length ? `<p class="ml-m">${esc(st.err)}</p>` : st.rows.length ? st.rows.map(row).join('') : '<p class="ml-m">Ingen resultater ennå.</p>';
     box.innerHTML = `<div class="ml-h2">Topplister</div><div class="ml-tabs">${tabs.map(([k, n]) => `<button class="${k === st.tab ? 'on' : ''}" data-ml="${k}">${n}</button>`).join('')}</div><div class="ml-list">${body}</div><button class="ml-all" data-ml-all="1">Alle topplister</button>`;
     box.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => H.miniLb(b.dataset.ml));
@@ -315,7 +316,7 @@ export function createUI(root, H) {
   const verBadge = r => { const t = { ok: ['bekreftet', 'ok'], run: ['sjekker ...', 'run'], wait: ['i kø', 'run'], no: ['ikke bekreftet', 'no'], skip: ['ikke sjekket', 'no'] }[r.ver]; return t ? `<small class="vb ${t[1]}"${r.why ? ' title="' + esc(r.why) + '"' : ''}>${t[0]}</small>` : ''; };
   R.lb = (meta, st) => {
     const tab = st.tab, rows = st.rows, mine = st.me, key = dateKey();
-    const tabs = [['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
+    const tabs = [['kills', 'Flest drepte i ett løp'], ['tot', 'Totalt drepte'], ['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
     const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong><i class="lb-x">${r.x ? esc(r.x) : ''}</i>${r.ver ? verBadge(r) : ''}</div>`;
     const body = st.loading ? '<p class="small">Henter topplisten ...</p>' : st.err ? `<p class="small">${esc(st.err)}</p>` : rows.length ? rows.map(fmtRow).join('') : '<p class="small">Ingen resultater ennå. Spill en runde og bli den første.</p>';
     R.showScreen(`<div class="panel"><h2>Topplister</h2><div class="lg-tabs">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-lb="${k}">${n}</button>`).join('')}</div>
@@ -396,9 +397,64 @@ export function createUI(root, H) {
     R.showScreen(`<div class="panel sheet"><h2>Karakterark</h2><div class="small">${h.name} &middot; nivå ${G.level} &middot; ${G.kills} drepte &middot; ${G.silver} gull. Trykk på en egenskap for å se hvor den kommer fra.</div>
       <div class="sgrid"><div class="scol"><h3>Egenskaper</h3>${act.map(row).join('')}${off.length ? `<details class="st off"><summary><span>Uten bonus (${off.length})</span></summary>${off.map(b => `<div class="sp"><span>${b.name}</span><i>${b.value}</i></div><div class="small">${b.desc}</div>`).join('')}</details>` : ''}</div>
       <div class="scol"><h3>Ferdigheter</h3>${sks}<h3>Gjenstander (${Object.values(G.items).reduce((a, b) => a + b, 0)})</h3>${its}</div></div>
-      <div class="row"><button class="btn big" id="bRes">Fortsett (Tab)</button><button class="btn" id="bBack">Pause</button></div></div>`);
-    $('#bRes').onclick = () => H.resume(); $('#bBack').onclick = () => H.pauseMenu();
+      <div class="row"><button class="btn big" id="bRes">Fortsett (Tab)</button><button class="btn" id="bBack">Pause</button>${admOK(G) ? '<button class="btn adm" id="bAdm">Adminpanel <u>Shift+V</u></button>' : ''}</div></div>`);
+    $('#bRes').onclick = () => H.resume(); $('#bBack').onclick = () => H.pauseMenu(); if ($('#bAdm')) $('#bAdm').onclick = () => H.admin();
   };
+
+  // ---------- adminpanel ----------
+  let admTab = 'sp', admQ = '', admCnt = 5, admAff = '';
+  const ADM_TABS = [['sp', 'Spiller'], ['it', 'Gjenstander'], ['fi', 'Fiender'], ['ba', 'Bane'], ['sy', 'System']];
+  R.admin = (G, tab, msg) => {
+    if (tab) admTab = tab;
+    const old = screen.querySelector('.adm-body'), top = old ? old.scrollTop : 0, A = G.adm || {};
+    const b = (a, v, label, on, tip) => `<button class="ab ${on ? 'on' : ''}" data-a="${a}" data-v="${esc(v)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`;
+    const tg = (k, label, tip) => b('tog', k, label, A[k], tip);
+    let body = '';
+    if (admTab === 'sp') {
+      body = `<h3>Raske handlinger</h3><div class="abs">${b('heal', '', 'Full helse')}${b('cd', '', 'Nullstill ventetid')}${[1, 5, 10, 25, 100].map(n => b('lvl', n, '+' + n + ' nivå')).join('')}${[1000, 100000, 10000000].map(n => b('silver', n, '+' + fmt(n) + ' gull')).join('')}</div>
+        <h3>Moduser</h3><div class="abs">${tg('god', 'Udødelig', 'Ingen skade og alltid full helse')}${tg('one', 'Ett-slag-drap', 'Alle treff dreper')}${tg('nocd', 'Ingen ventetid', 'Alle ferdigheter og utstyr er alltid klare')}${tg('jumps', 'Uendelig med hopp')}${tg('fly', 'Flyging', 'Mellomrom opp, C ned')}</div>
+        <h3>Verdier</h3><div class="arows">${ADM_STATS.map(([k, n, vals, u]) => `<div class="arow"><span>${n} <small>${u}</small></span><div class="abs">${vals.map(x => b('stat', k + ':' + x, String(x), (A[k] == null ? vals[0] : A[k]) === x)).join('')}</div></div>`).join('')}</div>
+        <h3>Utstyr (Q)</h3><div class="abs">${Object.keys(EQUIP).map(k => b('equip', k, esc(EQUIP[k].name), G.equip === k, EQUIP[k].desc)).join('')}</div>`;
+    } else if (admTab === 'it') {
+      const ids = Object.keys(ITEMS).sort((a, c) => ITEMS[c].rar - ITEMS[a].rar || ITEMS[a].name.localeCompare(ITEMS[c].name));
+      body = `<h3>Mange på én gang</h3><div class="abs">${['vanlige', 'uvanlige', 'legendariske', 'boss-', 'måne-'].map((n, i) => b('rar', i, '+1 av alle ' + n + (i > 2 ? 'gjenstander' : ''))).join('')}${[5, 20].map(n => b('randitems', n, n + ' tilfeldige')).join('')}${b('clearitems', '', 'Fjern alle')}</div>
+        <h3>Alle gjenstander (${ids.length})</h3><input class="asearch" id="admQ" placeholder="Søk etter navn eller effekt" value="${esc(admQ)}" autocomplete="off">
+        <div class="ilist2">${ids.map(id => { const d = ITEMS[id], r = RARITY[d.rar], n = G.items[id] || 0; return `<div class="ai" data-s="${esc((d.name + ' ' + d.desc + ' ' + id).toLowerCase())}" style="--c:${r.col}"><span class="swi">${icon(id, r.col, 24)}</span><div class="ainf"><b style="color:${r.col}">${esc(d.name)}</b><small>${esc(d.desc)}</small></div><span class="acnt">${n}</span><div class="abs">${b('unitem', id + ':1', '-1')}${b('item', id + ':1', '+1')}${b('item', id + ':10', '+10')}</div></div>`; }).join('')}</div>`;
+    } else if (admTab === 'fi') {
+      body = `<h3>Moduser</h3><div class="abs">${tg('freeze', 'Frys fiender')}${tg('nospawn', 'Ingen nye fiender')}</div>
+        <h3>Rydd</h3><div class="abs">${b('killall', 'mob', 'Drep alle vanlige')}${b('killall', 'all', 'Drep alle og bosser')}${b('clearshots', '', 'Fjern fiendeskudd')}${[20, 60].map(n => b('horde', n, 'Horde på ' + n)).join('')}</div>
+        <h3>Tilkall</h3><div class="arow"><span>Antall</span><div class="abs">${[1, 5, 10, 25, 50].map(n => `<button class="ab ${admCnt === n ? 'on' : ''}" data-cnt="${n}">${n}</button>`).join('')}</div></div>
+        <div class="arow"><span>Elite</span><div class="abs"><button class="ab ${!admAff ? 'on' : ''}" data-aff="">Ingen</button>${Object.keys(AFFIXES).map(k => `<button class="ab ${admAff === k ? 'on' : ''}" data-aff="${k}">${esc(AFFIXES[k].name)}</button>`).join('')}</div></div>
+        <h3>Fiender</h3><div class="abs">${Object.keys(ENEMIES).map(k => b('spawn', k + ':' + admCnt + ':' + admAff, esc(ENEMIES[k].name))).join('')}</div>
+        <h3>Bosser</h3><div class="abs">${Object.keys(BOSSES).map(k => b('spawn', k + ':1:' + admAff, esc(BOSSES[k].name))).join('')}</div>`;
+    } else if (admTab === 'ba') {
+      const mains = Object.values(STAGES).filter(x => x.stage > 0), hid = Object.values(STAGES).filter(x => !(x.stage > 0));
+      body = `<h3>Fremdrift</h3><div class="abs">${b('next', '', 'Neste bane')}${b('tpon', '', 'Aktiver teleporter')}${b('tp', '', 'Fullfør teleporter')}${b('stagesdone', 1, '+1 fullført bane')}${b('stagesdone', -1, '-1 fullført bane')}</div>
+        <h3>Flytt deg</h3><div class="abs">${[['tp', 'Til teleporter'], ['chest', 'Til nærmeste kiste'], ['shrine', 'Til nærmeste alter'], ['boss', 'Til bossen'], ['start', 'Til start']].map(([k, n]) => b('warp', k, n)).join('')}</div>
+        <h3>Vanskelighet</h3><div class="abs">${Object.keys(DIFFS).map(k => b('diff', k, esc(DIFFS[k].name), G.diffId === k)).join('')}${[-5, 5, 10, 30].map(n => b('time', n, (n > 0 ? '+' : '') + n + ' min')).join('')}${b('mount', 1, '+1 fjellalter')}${b('mount', -1, '-1 fjellalter')}${b('credits', 200, '+200 kreditt')}</div>
+        <h3>Gå til bane</h3><div class="abs">${mains.map(x => b('goto', x.id, esc(x.name) + ' <small>' + x.stage + '</small>', G.stage.id === x.id)).join('')}</div>
+        <h3>Skjulte steder</h3><div class="abs">${hid.map(x => b('goto', x.id, esc(x.name), G.stage.id === x.id)).join('')}</div>
+        <h3>Kister (gratis)</h3><div class="abs">${CHEST_TIERS.map((t, i) => b('chest', i, esc(t.name))).join('')}</div>
+        <h3>Altere og maskiner</h3><div class="abs">${Object.keys(SHRINES).map(k => b('shrine', k, esc(SHRINES[k].name), false, SHRINES[k].desc)).join('')}</div>`;
+    } else {
+      body = `<h3>Spillhastighet</h3><div class="abs">${ADM_SPEEDS.map(x => b('speed', x, x + 'x', (A.ts || 1) === x)).join('')}</div>
+        <h3>Status</h3><div class="ainfo">${admInfo(G).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+        <p class="small">Hurtigtast: Shift+V åpner og lukker panelet. Esc går tilbake til spillet. Panelet er ikke tilgjengelig i flerspiller eller daglig utfordring.</p>`;
+    }
+    R.showScreen(`<div class="panel wide admin"><div class="adm-h"><h2>Adminpanel</h2><div class="adm-w ${G.cheat ? 'on' : ''}">${G.cheat ? 'Runden er merket: ingen belønning, opplåsinger eller topplisteplass' : 'Bruk av panelet gjør at runden ikke gir belønning, opplåsinger eller plass på topplistene'}</div></div>
+      <div class="adm-tabs">${ADM_TABS.map(([k, n]) => `<button class="${k === admTab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
+      <div class="adm-msg">${msg ? esc(msg) : '&nbsp;'}</div>
+      <div class="adm-body">${body}</div>
+      <div class="row"><button class="btn big" id="bRes">Tilbake til spillet</button><button class="btn" id="bSheet">Karakterark</button></div></div>`);
+    const nb = screen.querySelector('.adm-body'); if (nb) nb.scrollTop = tab ? 0 : top;
+    screen.querySelectorAll('[data-t]').forEach(x => x.onclick = () => R.admin(G, x.dataset.t));
+    screen.querySelectorAll('[data-a]').forEach(x => x.onclick = () => H.adm(x.dataset.a, x.dataset.v));
+    screen.querySelectorAll('[data-cnt]').forEach(x => x.onclick = () => { admCnt = +x.dataset.cnt; R.admin(G); });
+    screen.querySelectorAll('[data-aff]').forEach(x => x.onclick = () => { admAff = x.dataset.aff; R.admin(G); });
+    $('#bRes').onclick = () => H.resume(); $('#bSheet').onclick = () => H.sheet();
+    const q = $('#admQ'); if (q) { const f = () => { admQ = q.value.trim().toLowerCase(); screen.querySelectorAll('.ai').forEach(r => { r.style.display = !admQ || r.dataset.s.includes(admQ) ? '' : 'none'; }); }; q.oninput = f; f(); }
+  };
+
 
   R.pause = G => {
     const its = Object.entries(G.items).map(([k, n]) => `<div class="pit" style="color:${RARITY[ITEMS[k].rar].col}">${icon(k, RARITY[ITEMS[k].rar].col, 20)}<b>${ITEMS[k].name}${n > 1 ? ' x' + n : ''}</b><span>${ITEMS[k].desc}</span></div>`).join('') || '<div class="small">Ingen gjenstander ennå.</div>';
@@ -411,6 +467,7 @@ export function createUI(root, H) {
     const r = G.result, win = r.win, un = (r.unlocked || []).map(id => SURVIVORS[id] && SURVIVORS[id].name).filter(Boolean);
     R.showScreen(`<div class="panel end ${win ? 'win' : 'lose'}"><div class="logo">${win ? 'Du slapp unna' : 'Du døde'}</div>
       <div class="sub">${r.daily ? 'Daglig utfordring ' + dailyLabel(r.daily) + '. ' : r.endless ? 'Endeløs modus. ' : ''}${win ? 'Mithrix er beseiret og du har forlatt planeten.' : `Du falt på ${r.stageName}, trinn ${r.stages + 1}.`}</div>
+      ${r.cheat ? '<div class="gain" style="color:#ff9a7a">Adminpanelet ble brukt. Runden ga ingen belønning, opplåsinger eller topplisteplass.</div>' : ''}
       ${r.score != null && (r.endless || r.daily) ? `<div class="gain">Poeng: ${fmt(r.score)}</div>` : ''}
       <div class="stats"><div><b>${fmtTime(r.time)}</b><span>Tid</span></div><div><b>${r.kills}</b><span>Drepte</span></div><div><b>${r.stages}</b><span>Baner fullført</span></div><div><b>${r.items || 0}</b><span>Gjenstander</span></div><div><b>${r.level}</b><span>Nivå</span></div></div>
       ${win && HERO_END[G.heroId] ? `<p class="epi">${esc(HERO_END[G.heroId])}</p>` : ''}
