@@ -228,9 +228,9 @@ export const TREE_STYLES = {
 };
 // bakkedekke: [busker, gresstuster] og stil
 export const GROUND_COVER = {
-  titanic: { b: 110, t: 900, s: 'lush' }, roost: { b: 90, t: 600, s: 'lush' }, siphoned: { b: 70, t: 350, s: 'snow' }, verdant: { b: 130, t: 900, s: 'lush' },
-  viscous: { b: 110, t: 800, s: 'lush' }, shattered: { b: 70, t: 450, s: 'dry' }, disturbed: { b: 40, t: 420, s: 'lush' }, aqueduct: { b: 70, t: 450, s: 'dry' },
-  wetland: { b: 110, t: 800, s: 'lush' }, aphelian: { b: 60, t: 450, s: 'dry' }, reformed: { b: 40, t: 400, s: 'lush' }, rallypoint: { b: 70, t: 320, s: 'snow' },
+  titanic: { b: 110, t: 900, s: 'lush' }, roost: { b: 110, t: 1000, s: 'lush' }, siphoned: { b: 70, t: 350, s: 'snow' }, verdant: { b: 130, t: 900, s: 'lush' },
+  viscous: { b: 110, t: 800, s: 'lush' }, shattered: { b: 70, t: 450, s: 'dry' }, disturbed: { b: 80, t: 800, s: 'lush' }, aqueduct: { b: 70, t: 450, s: 'dry' },
+  wetland: { b: 110, t: 800, s: 'lush' }, aphelian: { b: 60, t: 450, s: 'dry' }, reformed: { b: 80, t: 800, s: 'lush' }, rallypoint: { b: 70, t: 320, s: 'snow' },
   scorched: { b: 60, t: 380, s: 'dry' }, sulfur: { b: 60, t: 380, s: 'dry' }, treeborn: { b: 120, t: 900, s: 'lush' }, abyssal: { b: 50, t: 300, s: 'dry' },
   siren: { b: 60, t: 400, s: 'dry' }, sundered: { b: 70, t: 650, s: 'lush' }, helminth: { b: 40, t: 300, s: 'lush' }, sky: { b: 80, t: 700, s: 'lush' },
   gilded: { b: 60, t: 450, s: 'dry' },
