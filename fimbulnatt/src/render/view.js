@@ -18,7 +18,7 @@ import { rockBlock, pillarGeo } from './rockgeo.js';
 import { crystalCluster, stalactiteGeo, ceilingGeo } from './caveGeo.js';
 import { makeTree, makeBush, makeTuft, treeMaterial, TREE_STYLES, GROUND_COVER } from './treegeo.js';
 import { SURVIVORS } from '../data/survivors.js';
-import { H, T as TERR, vnoise } from '../core/terrain.js';
+import { H, T as TERR, vnoise, dipWeight } from '../core/terrain.js';
 import { createVfx } from './vfx.js';
 import { chestCost, shrineCost, solidAt, TP_R } from '../game/sim.js';
 import { rngMake, clamp } from '../core/util.js';
@@ -36,7 +36,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=44', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=45', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -224,7 +224,7 @@ export function createView(canvas, models) {
     const hs = new Float32Array(n); let lo = 1e9, hi = -1e9;
     for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i), h = H(x, z); hs[i] = h; p.setY(i, h); uv.setXY(i, x / REP, z / REP); if (Math.hypot(x, z) < R - 6) { lo = Math.min(lo, h); hi = Math.max(hi, h); } }
     const cL = new THREE.Color(st.ground[0]), cM = new THREE.Color(st.ground[1]), cH = new THREE.Color(st.ground[2]), c = new THREE.Color(), rock = new THREE.Color().lerpColors(cH, new THREE.Color(0x777777), 0.55);
-    const span = Math.max(2, hi - lo), step = SIZE / SEG, charC = new THREE.Color(0x0b0504), wetC = new THREE.Color(st.ground[0]).lerp(new THREE.Color(0x222a22), 0.35);
+    const caveFl = rock.clone().multiplyScalar(0.5).lerp(new THREE.Color(st.ground[0]), 0.25), span = Math.max(2, hi - lo), step = SIZE / SEG, charC = new THREE.Color(0x0b0504), wetC = new THREE.Color(st.ground[0]).lerp(new THREE.Color(0x222a22), 0.35);
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), z = p.getZ(i), h = hs[i], r = Math.hypot(x, z);
       const gx = H(x + step, z) - H(x - step, z), gz = H(x, z + step) - H(x, z - step), slope = Math.hypot(gx, gz) / (2 * step);
@@ -233,6 +233,7 @@ export function createView(canvas, models) {
       t = clamp(t + (n1 - 0.5) * 0.5, 0, 1);
       if (t < 0.5) c.lerpColors(cL, cM, t * 2); else c.lerpColors(cM, cH, (t - 0.5) * 2);
       c.lerp(rock, clamp((slope - 0.55) * 1.6, 0, 0.8));
+      if (TERR.dips.length) { const dw = dipWeight(x, z); if (dw > 0.02) { c.lerp(caveFl, clamp(dw * 1.25, 0, 0.9)); } }
       c.multiplyScalar(0.84 + n2 * 0.3);
       { // store flekker i en litt annen nyanse, så flatene ikke blir ensfargede
         const n3 = vnoise(x * 0.021 + 200, z * 0.021 - 90), n4 = vnoise(x * 0.045 - 30, z * 0.045 + 140);
@@ -615,7 +616,7 @@ export function createView(canvas, models) {
         if (o.cave) { const cnt = o.kind === 'lintel' ? Math.round(o.hx * o.hz / 9) : 2; for (let j = 0; j < cnt; j++) { const lx = (rr() * 2 - 1) * (o.hx - 0.8), lz = (rr() * 2 - 1) * (o.hz - 0.8), c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0); rubble.push({ x: o.x + lx * c - lz * sn, z: o.z + lx * sn + lz * c, w: 1.7 + rr() * 2.6, rot: rr() * TAU, y: o.top - 0.25, dark: true }); } }
         const h = o.top - o.y0, rot = o.rot || 0, k = o.cave ? 0.5 + rr() * 0.14 : o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
         const g = rockBlock(o.hx * 2, h, o.hz * 2, n + 1 + G.stageNo * 3, o.cave ? 'mesa' : o.kind === 'lintel' ? 'lintel' : o.kind); g.rotateY(-rot); g.translate(o.x, o.y0 + h / 2, o.z); put(o, g, k);
-        if (o.kind === 'mesa' || o.cave && o.kind === 'wall' || (o.kind === 'step' && h > 1.2)) {
+        if (o.kind === 'mesa' || (o.kind === 'step' && h > 1.2)) {
           const cnt = Math.round(3 + (o.hx + o.hz) * 0.55);
           for (let j = 0; j < cnt; j++) { const a = rr() * TAU, ex = Math.cos(a) * (o.hx + 0.6 + rr() * 1.4), ez = Math.sin(a) * (o.hz + 0.6 + rr() * 1.4); rubble.push({ x: o.x + ex, z: o.z + ez, w: 0.9 + rr() * (o.kind === 'mesa' ? 2.2 : 1.1), rot: rr() * TAU }); }
         }
@@ -772,7 +773,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=44', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=45', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -857,7 +858,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=44', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=45', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;

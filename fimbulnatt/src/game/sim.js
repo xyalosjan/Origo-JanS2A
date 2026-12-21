@@ -103,7 +103,8 @@ function flattenCheck() { /* teleporteren settes på flatt sted via freeSpot */ 
 
 function cellKey(x, z) { return (Math.floor(x / 6) + 600) * 2048 + (Math.floor(z / 6) + 600); }
 function addSolid(G, o) {
-  const hx = o.hx != null ? o.hx : o.r, hz = o.hz != null ? o.hz : o.r;
+  let hx = o.hx != null ? o.hx : o.r, hz = o.hz != null ? o.hz : o.r;
+  if (o.hx != null && o.rot) { const c = Math.abs(Math.cos(o.rot)), sn = Math.abs(Math.sin(o.rot)), ex = c * hx + sn * hz, ez = sn * hx + c * hz; hx = ex; hz = ez; }
   for (let i = Math.floor((o.x - hx) / 6); i <= Math.floor((o.x + hx) / 6); i++) for (let j = Math.floor((o.z - hz) / 6); j <= Math.floor((o.z + hz) / 6); j++) {
     const k = (i + 600) * 2048 + (j + 600); let l = G.solid.get(k); if (!l) G.solid.set(k, l = []); l.push(o);
   }
@@ -245,7 +246,10 @@ function genStageWorld(G) {
   }
 }
 function nearCave(G, x, z, m) {
-  for (const c of G.caves) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
+  for (const c of G.caves) {
+    if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
+    for (const q of c.ramp) if ((x - q[0]) ** 2 + (z - q[1]) ** 2 < (5.5 + m) ** 2) return true;
+  }
   return false;
 }
 // Huler: en ring av store steinblokker med to eller tre åpninger, tak av heller med lysåpninger, glødende krystaller og en kiste inni.
@@ -257,45 +261,59 @@ function genCaves(G) {
   const n = st.caves != null ? st.caves : (R >= 150 ? 2 : 1);
   const pset = PROPSETS[st.id], rs = pset && pset.rock;
   const cols = st.glow ? [st.glow] : rs === 'lava' ? ['#ff7a2a', '#ffb040'] : rs === 'ice' ? ['#6fe0ff', '#9ad0ff'] : ['#b060ff', '#40e0d0', '#6aff9a'];
-  for (let c = 0; c < n; c++) for (let tr = 0; tr < 30; tr++) {
+  for (let c = 0; c < n; c++) for (let tr = 0; tr < 120; tr++) {
     const Rc = st.cavern ? rd(12.5, 16) : rd(10, 13.5);
     const a = cr() * TAU, d = rd(Math.min(28, R * 0.32), R - Rc - 14), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (R - Math.hypot(x, z) < Rc + 12 || liquidHere(x, z)) continue;
-    let wet = false; for (let q = 0; q < 12; q++) if (liquidHere(x + Math.cos(q / 12 * TAU) * (Rc + 3), z + Math.sin(q / 12 * TAU) * (Rc + 3))) wet = true;
-    if (wet) continue;
-    const sp = span(x, z, Rc + 2); if (sp.hi - sp.lo > 3.2) continue;
-    if (G.caves.some(o => Math.hypot(o.x - x, o.z - z) < o.r + Rc + 22)) continue;
-    const top = sp.hi + rd(7.6, 9.4), segs = 10 + ((cr() * 3) | 0), arc = TAU / segs, a0 = cr() * TAU;
+    let wet = 0; for (let q = 0; q < 12; q++) if (liquidHere(x + Math.cos(q / 12 * TAU) * (Rc + 3), z + Math.sin(q / 12 * TAU) * (Rc + 3))) wet++;
+    if (wet > (T.water > -50 ? 3 : 0)) continue;
+    const sp = span(x, z, Rc + 4); if (sp.hi - sp.lo > (st.cavern ? 4.6 : 3.0)) continue;
+    if (G.caves.some(o => Math.hypot(o.x - x, o.z - z) < o.r + Rc + 22 + (st.cavern ? 8 : 30))) continue;
+    let fy = sp.lo - 6.2;
+    if (T.water > -50) fy = Math.max(fy, T.water + 0.7); // gulvet må ligge tørt
+    if (sp.lo - fy < (T.water > -50 ? 0.9 : 2.0)) continue; // og skal være nedgravd (i vannbaner holder det med en grunn nedsenking)
+    const segs = 10 + ((cr() * 3) | 0), arc = TAU / segs, a0 = cr() * TAU;
     const gaps = new Set(), ng = 2 + (cr() < 0.4 ? 1 : 0);
     for (let g = 0; g < 40 && gaps.size < ng; g++) { const gi = (cr() * segs) | 0; if (!gaps.has(gi) && !gaps.has((gi + 1) % segs) && !gaps.has((gi + segs - 1) % segs)) gaps.add(gi); }
-    const cave = { x, z, r: Rc + 3, rc: Rc, y: sp.hi, top, col: pick(cr, cols), roof: [], gaps: [], idx: G.caves.length };
-    for (let i = 0; i < segs; i++) {
-      const ang = a0 + (i + 0.5) * arc, wx = x + Math.cos(ang) * Rc, wz = z + Math.sin(ang) * Rc;
-      if (gaps.has(i)) { cave.gaps.push(ang); continue; }
-      const hx = Rc * Math.sin(arc / 2) * 1.08 + 0.5, hz = rd(1.7, 2.5), sb = spanBox(wx, wz, hx * 2, hz * 2);
-      addObj(G, { x: wx, z: wz, hx, hz, y0: sb.lo - 1.5, top: top + rd(-1.6, 1.1), land: true, kind: 'wall', cave: true, rot: ang + Math.PI / 2 });
+    const gAng = [...gaps].map(i => a0 + (i + 0.5) * arc), RL = 26, ramp = []; let bad = false;
+    for (const ga of gAng) {
+      for (let dd = Rc + 8; dd <= Rc + 2 + RL; dd += 6) { const px = x + Math.cos(ga) * dd, pz = z + Math.sin(ga) * dd; ramp.push([px, pz]); if (liquidHere(px, pz) || Math.hypot(px, pz) > R - 6 || Math.hypot(px, pz) < 24) bad = true; }
+      const ex = x + Math.cos(ga) * (Rc + 2 + RL), ez = z + Math.sin(ga) * (Rc + 2 + RL), eh = H(ex, ez);
+      if (eh < sp.hi - 2.2 || eh > sp.hi + 3.6) bad = true;
     }
-    // tak: parallelle heller med glipper mellom
+    if (bad || ramp.some(q => G.caves.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < o.r + 8))) continue;
+    // terrenget senkes: flatt gulv rundt i hulen og lange ramper ned fra åpningene
+    T.dips.push({ x, z, rc: Rc, wall: 1.7, L: RL, ea: gAng, fy, ro2: (Rc + 1.7 + RL) ** 2 });
+    const roofY = Math.max(sp.hi - 1.3, fy + 4.8), wallTop = roofY + 3.9;
+    const cave = { x, z, r: Rc + 3.6, rc: Rc, y: fy, top: roofY, col: pick(cr, cols), roof: [], gaps: gAng, ramp, idx: G.caves.length };
+    for (let i = 0; i < segs; i++) {
+      const ang = a0 + (i + 0.5) * arc;
+      if (gaps.has(i)) continue;
+      const wr = Rc + 0.9, wx = x + Math.cos(ang) * wr, wz = z + Math.sin(ang) * wr;
+      const hx = Rc * Math.sin(arc / 2) * 1.08 + 0.6, hz = rd(2.2, 2.8);
+      addObj(G, { x: wx, z: wz, hx, hz, y0: fy - 1.5, top: wallTop + rd(-0.5, 1.2), land: true, kind: 'wall', cave: true, rot: ang + Math.PI / 2 });
+    }
+    // tak: parallelle heller av stein man kan gå på, med åpninger i noen av dem
     const rot0 = cr() * Math.PI, nStr = Rc < 12.8 ? 3 : 4, step = 8.4, hz = 3.9;
     for (let i = 0; i < nStr; i++) {
       const off = (i - (nStr - 1) / 2) * step; if (Math.abs(off) > Rc - 1) continue;
-      const L = Math.sqrt(Rc * Rc - off * off) + 1.9, cx0 = x + Math.cos(rot0 + Math.PI / 2) * off, cz0 = z + Math.sin(rot0 + Math.PI / 2) * off, ty = top + rd(-0.3, 0.9);
-      const pieces = cr() < 0.5 ? [[-L * 0.55, L * 0.45], [L * 0.62, L * 0.38]] : [[0, L]];
+      const L = Math.sqrt(Rc * Rc - off * off) + 2.6, cx0 = x + Math.cos(rot0 + Math.PI / 2) * off, cz0 = z + Math.sin(rot0 + Math.PI / 2) * off, ty = roofY + rd(-0.2, 0.3);
+      const pieces = cr() < 0.55 ? [[-L * 0.55, L * 0.45], [L * 0.62, L * 0.38]] : [[0, L]];
       for (const [mid, hl] of pieces) {
         const px = cx0 + Math.cos(rot0) * mid, pz = cz0 + Math.sin(rot0) * mid;
-        const o = { x: px, z: pz, hx: hl, hz, y0: ty - 0.4, top: ty + rd(1.7, 2.6), land: false, kind: 'lintel', cave: true, rot: rot0, deco: true };
-        G.objs.push(o); cave.roof.push({ x: px, z: pz, hx: hl, hz, rot: rot0, y: ty - 0.4 });
+        addObj(G, { x: px, z: pz, hx: hl, hz, y0: ty, top: ty + 2.9 + rd(0, 0.5), land: true, kind: 'lintel', cave: true, rot: rot0 });
+        cave.roof.push({ x: px, z: pz, hx: hl, hz, rot: rot0, y: ty });
       }
     }
     // glødende krystaller langs innsiden og litt på gulvet, to av de svarte krystallsteinene og en kiste
     const nGl = 8 + ((cr() * 4) | 0);
     for (let i = 0; i < nGl; i++) {
-      const aa = cr() * TAU, dd = i < nGl - 3 ? Rc - rd(1.6, 3.0) : rd(3, Rc * 0.55), gx = x + Math.cos(aa) * dd, gz = z + Math.sin(aa) * dd;
+      const aa = cr() * TAU, dd = i < nGl - 3 ? Rc - rd(3.0, 4.4) : rd(3, Rc * 0.55), gx = x + Math.cos(aa) * dd, gz = z + Math.sin(aa) * dd;
       if (nearSolid(G, gx, gz, -0.4) || liquidHere(gx, gz)) continue;
       G.glowX.push({ x: gx, z: gz, y: span(gx, gz, 0.9).lo - 0.3, s: rd(0.8, 1.7), rot: cr() * TAU, col: cave.col, cave: c });
     }
     for (let i = 0; i < 2; i++) {
-      const pk = PROP_KINDS.crystal, aa = cr() * TAU, dd = Rc - 3.4, px = x + Math.cos(aa) * dd, pz = z + Math.sin(aa) * dd, s = rd(1.0, 1.5), rr = pk.r * s, ps = span(px, pz, rr * 1.15);
+      const pk = PROP_KINDS.crystal, aa = cr() * TAU, dd = Rc - 4.8, px = x + Math.cos(aa) * dd, pz = z + Math.sin(aa) * dd, s = rd(1.0, 1.5), rr = pk.r * s, ps = span(px, pz, rr * 1.15);
       if (nearSolid(G, px, pz, rr + 1) || ps.hi - ps.lo > 1.2) continue;
       const o = { x: px, z: pz, r: rr, s, y0: ps.lo - 0.06, k: 'crystal', rot: cr() * TAU, kind: 'prop', land: false, hgt: pk.h * s, top: ps.lo + 90, lr: rr * 0.75, glow: cave.col };
       G.props.push(o); addSolid(G, o);

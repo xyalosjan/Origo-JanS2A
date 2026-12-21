@@ -9,14 +9,14 @@ export function vnoise(x, z) {
 }
 
 // aktivt terreng (settes ved hver bane)
-export const T = { style: 'hills', amp: 3, R: 120, ox: 0, oz: 0, water: -99, liq: 'none', steps: 3, stepH: 3 };
+export const T = { dips: [], style: 'hills', amp: 3, R: 120, ox: 0, oz: 0, water: -99, liq: 'none', steps: 3, stepH: 3 };
 
 export function setTerrain(stage, seed) {
   Object.assign(T, { style: 'hills', amp: 3, water: -99, liq: 'none', steps: 3, stepH: 3, f: 1 }, stage.terrain || {});
   T.R = stage.R || 120;
   T.ox = (seed % 997) * 1.7 + 11; T.oz = ((seed >>> 8) % 991) * 1.3 + 5;
   // fjell inne i banen: terrassert og klatrbare (avsatser på ca. 2,6 m kan hoppes og mantles), spredt med fast frø per bane
-  T.peaks = [];
+  T.peaks = []; T.dips = []; // dips: nedsenkede hulegulv (settes av genCaves)
   if (T.style !== 'arena' && !stage.final) {
     const cnt = Math.round(T.R / 22) + (T.style === 'island' ? -2 : 0), big = stage.hidden ? 0.7 : 1;
     let k = 0, tries = 0;
@@ -74,7 +74,36 @@ export function H(x, z) {
   const rim = Math.max(0, r - (R - 7));
   const ridge = 1 - Math.abs(n(x, z, 0.017, 31) * 2 - 1), far = sstep(R - 10, R + 55, r);
   const mnt = T.style === 'arena' ? 0 : mountains(x, z) * f0;
-  return h * f0 + mnt + rim * 0.9 + rim * rim * 0.05 + far * (18 + ridge * ridge * 80);
+  let out = h * f0 + mnt + rim * 0.9 + rim * rim * 0.05 + far * (18 + ridge * ridge * 80);
+  if (T.dips.length) out = dipped(x, z, out);
+  return out;
+}
+// underjordiske huler: flatt gulv langt under bakken, bratt vegg rundt, og lange rampe-innganger i retningene til åpningene
+export function dipWeight(x, z) {
+  const D = T.dips; let best = 0;
+  for (let i = 0; i < D.length; i++) {
+    const d = D[i], dx = x - d.x, dz = z - d.z, d2 = dx * dx + dz * dz;
+    if (d2 > d.ro2) continue;
+    const r = Math.sqrt(d2); let ramp = 0;
+    if (r > d.rc * 0.6) { const a = Math.atan2(dz, dx); for (let k = 0; k < d.ea.length; k++) { const c = Math.cos(a - d.ea[k]); if (c > 0.8) { const q = sstep(0.8, 0.96, c); if (q > ramp) ramp = q; } } }
+    const tt = clamp((r - d.rc) / (d.wall + ramp * d.L), 0, 1), w = 1 - tt * tt * (3 - 2 * tt); if (w > best) best = w;
+  }
+  return best;
+}
+function dipped(x, z, h) {
+  const D = T.dips;
+  for (let i = 0; i < D.length; i++) {
+    const d = D[i], dx = x - d.x, dz = z - d.z, d2 = dx * dx + dz * dz;
+    if (d2 > d.ro2) continue;
+    const r = Math.sqrt(d2);
+    let ramp = 0;
+    if (r > d.rc * 0.6) { const a = Math.atan2(dz, dx); for (let k = 0; k < d.ea.length; k++) { const c = Math.cos(a - d.ea[k]); if (c > 0.8) { const q = sstep(0.8, 0.96, c); if (q > ramp) ramp = q; } } }
+    const L = d.wall + ramp * d.L, t = clamp((r - d.rc) / L, 0, 1), w = 1 - t * t * (3 - 2 * t);
+    if (w <= 0) continue;
+    const fy = d.fy + (n(x, z, 0.22, 5) - 0.5) * 0.5 * w;
+    if (h > fy) h = h + (fy - h) * w;
+  }
+  return h;
 }
 
 export function liquidAt(x, z) { return T.water > -50 && H(x, z) < T.water - 0.15 ? T.liq : null; }
