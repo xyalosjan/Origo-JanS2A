@@ -555,7 +555,7 @@ export function createUI(root, H) {
     el.className = 'toast r' + d.rar; el.style.setProperty('--c', r.col);
     el.innerHTML = `<div class="ti">${icon(id, r.col, 34)}</div><div><div class="tr">${r.name}</div><div class="tn">${d.name}</div><div class="td">${d.desc}</div></div>`;
     const box = $('#toasts'); box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, Math.max(4200, 1800 + String(sub).length * 55));
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, Math.max(4200, 1800 + String(d.desc).length * 55));
   };
 
   // ---------- minikart ----------

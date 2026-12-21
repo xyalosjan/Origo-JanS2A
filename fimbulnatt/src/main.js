@@ -27,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=82')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=83')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -495,7 +495,10 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     return o;
   }
 
-  function handleEvents() {
+  let evErrs = 0;
+  // en feil i en lyd- eller UI-hendelse skal aldri stoppe tegningen av spillet (slik itemToast gjorde i v67–v81)
+  function handleEvents() { try { handleEvents0(); } catch (err) { if (evErrs++ < 5) console.error('handleEvents', err); } }
+  function handleEvents0() {
     const E = G.ev, me = G.p, wpn = G.hero && G.hero.wpn; let anyCast = false, anyBig = false;
     for (const e of E) { if (e.k === 'cast') anyCast = true; else if (e.k === 'item' || e.k === 'level' || e.k === 'chest' || e.k === 'altar') anyBig = true; }
     for (const e of E) {

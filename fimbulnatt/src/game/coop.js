@@ -117,7 +117,7 @@ export function makeCoop(G, role, io) {
   // ---------- gjest: viser verdenen ----------
   function mkPuppet(n) {
     const def = ENEMIES[n.ty] || BOSSES[n.ty]; if (!def) return null; const f = n.f | 0;
-    const e = { id: n.i, type: def.id, name: def.name, def, model: def.model || def.id, x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp: n.m, max: n.m, r: n.r, spd: 0, dmg: 0, h: n.h, cd: 0, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0, scale: n.sc, elite: !!(f & 1), boss: !!(f & 2), tpBoss: !!(f & 4), final: !!(f & 8), big: !!(f & 16), ai: def.ai || 'chase', dead: false, phase: n.ph, age: 0, lvl: n.lv, fight: 0, puppet: true, hdmg: n.dm || def.dmg, hspd: n.sp || def.spd, fight: n.fi || 0, fx: n.fx || 0, init: false, tx: 0, ty: 0, tz: 0, tf: 0 };
+    const e = { id: n.i, type: def.id, name: def.name, def, model: def.model || def.id, x: 0, z: 0, y: 0, gy: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp: n.m, max: n.m, r: n.r, spd: 0, dmg: 0, h: n.h, cd: 0, cd2: 0, st: 'move', stT: 0, face: 0, flash: 0, burn: 0, burnD: 0, bleed: 0, bleedD: 0, frost: 0, stun: 0, mark: 0, hurtT: 0, blk: 0, scale: n.sc, elite: !!(f & 1), boss: !!(f & 2), tpBoss: !!(f & 4), final: !!(f & 8), big: !!(f & 16), ai: def.ai || 'chase', dead: false, phase: n.ph, age: 0, lvl: n.lv, puppet: true, hdmg: n.dm || def.dmg, hspd: n.sp || def.spd, fight: n.fi || 0, fx: n.fx || 0, init: false, tx: 0, ty: 0, tz: 0, tf: 0 };
     if (n.af) e.affix = n.af;
     return e;
   }
