@@ -248,6 +248,9 @@ export const AFFIXES = {
   is: { name: 'Frossen', col: '#7fd8ff', hp: 1.2, desc: 'Bremser deg i nærheten' },
   lyn: { name: 'Lynende', col: '#f2e65a', hp: 0.9, desc: 'Kaller lyn ned på deg' },
   jern: { name: 'Herdet', col: '#b8bcc8', hp: 1.6, desc: 'Tåler mye mer, går tregere' },
+  rask: { name: 'Hurtig', col: '#7dff6a', hp: 0.8, desc: 'Løper mye raskere enn vanlige fiender' },
+  regen: { name: 'Helende', col: '#ff7fb5', hp: 1.1, desc: 'Leger seg selv hvis du ikke holder trykket oppe' },
+  bombe: { name: 'Sprengende', col: '#ffa63a', hp: 1.0, desc: 'Eksploderer når den dør. Hold avstand' },
 };
 
 // ---------- pakter (frivillige vansker, mer datakjerner) ----------

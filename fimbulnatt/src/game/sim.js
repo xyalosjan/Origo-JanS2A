@@ -749,6 +749,7 @@ function fightDone(G, e) {
 export function killEnemy(G, e, o) {
   if (e.dead) return; e.dead = true;
   const rem = !!(o && o.remote), gst = G.net === 'guest';
+  if (e.affix === 'bombe' && !gst) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 4.2, dur: 0.9, dmg: e.dmg * 1.2, col: '#ffa63a' });
   const def = e.def, co = coeff(G);
   const sm = G.mods.silver, IT = G.items, lk = 1 + G.mods.luck;
   const mv = G.mv || {}, xpv = def.cost * 0.9 * Math.pow(co, 0.9) * (e.affix ? 3 : 1) * (e.boss ? 0.3 : 1) * (mv.xp || 1);
@@ -892,6 +893,7 @@ export function spawnEnemy(G, def, x, z, opt) {
   if (opt.affix) {
     const A = AFFIXES[opt.affix]; e.affix = opt.affix; e.fight = opt.fight || 0; e.elite = true; e.scale *= 1.3; e.r *= 1.2; e.h *= 1.25; e.dmg *= 1.6; e.hp = e.max = e.hp * 4 * A.hp; e.big = true; e.fx = 1 + G.rng() * 2;
     if (opt.affix === 'jern') e.spd *= 0.85;
+    if (opt.affix === 'rask') e.spd *= 1.45;
   }
   if (G.waveSpd > 1 && !opt.boss) e.spd *= G.waveSpd;
   G.enemies.push(e);
@@ -910,9 +912,16 @@ function spawnPos(G, minD, maxD, tg) {
   return [P.x + minD, P.z];
 }
 
+// Vekting etter bane og vanskelighet: på senere baner og høye nivåer blir de billige småfiendene sjeldnere,
+// og de tunge typene (golem, tempelridder, troll, tilkaller) kommer oftere og får høyere tak. Slik blir flokken mer variert i stedet for bare biller.
+function lateMix(G) { const v = (DIFFS[G.diffId] || DIFFS.rainstorm).val || 2; return Math.max(0, G.stageNo - 1) * (0.25 + 0.15 * v); }
+export function enemyWeight(G, d) {
+  const m = lateMix(G); if (m <= 0) return d.w;
+  return d.w * (d.cost <= 12 ? Math.max(0.3, 1 - 0.09 * m) : d.cost >= 26 ? 1 + 0.35 * m : 1 + 0.1 * m);
+}
 function availableEnemies(G) {
-  const n = G.stageNo;
-  let av = Object.values(ENEMIES).filter(d => !d.stream && n >= d.minStage && (!d.cap || G.enemies.reduce((a, e) => a + (e.type === d.id ? 1 : 0), 0) < d.cap));
+  const n = G.stageNo, capK = (DIFFS[G.diffId] || {}).nocap ? 1 + 0.5 * Math.max(0, n - 1) : 1 + 0.15 * lateMix(G);
+  let av = Object.values(ENEMIES).filter(d => !d.stream && n >= d.minStage && (!d.cap || G.enemies.reduce((a, e) => a + (e.type === d.id ? 1 : 0), 0) < Math.round(d.cap * capK)));
   if (G.pacts.slekt) { const k = av.filter(d => d.id === G.kin); av = k.length ? k : av.filter(d => d.id === 'beetle'); }
   return av;
 }
@@ -934,7 +943,7 @@ function director(G, dt) {
   let guard = 0;
   while (guard++ < (nocap ? 14 : 4) && G.enemies.length < maxAlive) {
     const av = availableEnemies(G); if (!av.length) return;
-    const d = weighted(G.rng, av, d => d.w);
+    const d = weighted(G.rng, av, d => enemyWeight(G, d));
     const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.floor(G.credits / d.cost));
     if (grp < 1) return;
     G.credits -= grp * d.cost;
@@ -977,7 +986,7 @@ function waveTick(G, dt) {
   let guard = 0;
   while (w.pend > 0 && guard++ < 3 && w.ng < w.cap) {
     const av = availableEnemies(G); if (!av.length) { w.pend = 0; break; }
-    const d = weighted(G.rng, av, d => d.w);
+    const d = weighted(G.rng, av, d => enemyWeight(G, d));
     const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.max(1, Math.floor(w.pend / d.cost)));
     w.pend -= grp * d.cost;
     const [x, z] = spawnPos(G, 24, 44, ts && ts.length ? ts[(G.rng() * ts.length) | 0] : null);
@@ -1046,7 +1055,7 @@ function tpBurst(G, secs) {
   let guard = 0, n = 0;
   while (guard++ < 200 && G.enemies.length < maxN) {
     const av = availableEnemies(G); if (!av.length) break;
-    const d = weighted(G.rng, av, d => d.w);
+    const d = weighted(G.rng, av, d => enemyWeight(G, d));
     const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.floor(budget / d.cost));
     if (grp < 1) break;
     budget -= grp * d.cost;
@@ -1113,6 +1122,7 @@ function updateEnemies(G, dt) {
     if (G.coop) p = G.tgt = pickTarget(G, e.x, e.z);
     const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.001, nx = dx / dist, nz = dz / dist;
     const cloak = p.cloakT > 0;
+    if (e.affix === 'regen' && e.hp < e.max && e.hurtT <= 0 && G.net !== 'guest') e.hp = Math.min(e.max, e.hp + e.max * 0.035 * dt);
     if (e.affix && e.stun <= 0 && !cloak) {
       e.fx -= dt;
       if (e.affix === 'is' && dist < 6) p.slowT = 0.2;
