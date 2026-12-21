@@ -59,7 +59,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=43" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=44" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
@@ -97,7 +97,7 @@ export function createUI(root, H) {
     const box = $('#mmLb'); if (!box) return;
     const tabs = [['kills', 'Flest drepte'], ['tot', 'Totalt'], ['endless', 'Endeløs'], ['time', 'Raskest'], ['wins', 'Seire']];
     const row = (r, i) => { const sv = r.hero && SURVIVORS[r.hero];
-      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=43" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([sv ? sv.name : '', r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
+      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=44" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([sv ? sv.name : '', r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
     const body = st.loading && !st.rows.length ? '<p class="ml-m">Henter ...</p>' : st.err && !st.rows.length ? `<p class="ml-m">${esc(st.err)}</p>` : st.rows.length ? st.rows.map(row).join('') : '<p class="ml-m">Ingen resultater ennå.</p>';
     box.innerHTML = `<div class="ml-h2">Topplister</div><div class="ml-tabs">${tabs.map(([k, n]) => `<button class="${k === st.tab ? 'on' : ''}" data-ml="${k}">${n}</button>`).join('')}</div><div class="ml-list">${body}</div><button class="ml-all" data-ml-all="1">Alle topplister</button>`;
     box.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => H.miniLb(b.dataset.ml));
@@ -241,6 +241,8 @@ export function createUI(root, H) {
       <label class="set"><input type="checkbox" id="sInv" ${st.invertY ? 'checked' : ''}> Inverter Y-aksen</label>
       <label class="set"><input type="checkbox" id="sShake" ${st.shake ? 'checked' : ''}> Skjermristing</label>
       <label class="set"><input type="checkbox" id="sNums" ${st.dmgNums ? 'checked' : ''}> Skadetall</label>
+      <label class="set"><input type="checkbox" id="sAutoChest" ${st.autoChest ? 'checked' : ''}> Åpne kister automatisk når du står ved dem og har råd</label>
+      <label class="set"><input type="checkbox" id="sInstCase" ${st.instCase ? 'checked' : ''}> Åpne kister umiddelbart uten rulleanimasjon (kister med én gave tas imot med en gang)</label>
       <label class="set"><input type="checkbox" id="sPost" ${st.post !== false ? 'checked' : ''}> Glød og fargegradering (slå av hvis du ser svarte flekker)</label>
       <label class="set">Grafikk <select id="sGfx">${[['auto', 'Automatisk'], ['0', 'Høy'], ['1', 'Middels'], ['2', 'Lav'], ['3', 'Svært lav']].map(([v, n]) => `<option value="${v}" ${String(st.gfx == null ? 'auto' : st.gfx) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="set"><input type="checkbox" id="sFps" ${st.fps ? 'checked' : ''}> Vis bilder per sekund</label>
@@ -252,6 +254,7 @@ export function createUI(root, H) {
     $('#sInv').onchange = e => H.setSetting('invertY', e.target.checked);
     $('#sFps').onchange = e => H.setSetting('fps', e.target.checked);
     $('#sShake').onchange = e => H.setSetting('shake', e.target.checked); $('#sNums').onchange = e => H.setSetting('dmgNums', e.target.checked);
+    $('#sAutoChest').onchange = e => H.setSetting('autoChest', e.target.checked); $('#sInstCase').onchange = e => H.setSetting('instCase', e.target.checked);
     $('#sPost').onchange = e => H.setSetting('post', e.target.checked);
     $('#sGfx').onchange = e => { H.setSetting('gfx', e.target.value); if (e.target.value === 'auto') try { localStorage.removeItem('fn_q'); } catch (x) { /* */ } };
     $('#sVol').oninput = e => H.setSetting('vol', e.target.value / 100);
@@ -371,6 +374,10 @@ export function createUI(root, H) {
       if (any) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+    if (G.meta && G.meta.settings && G.meta.settings.instCase) { // umiddelbar åpning: ingen rulling, enkeltgaver tas imot med en gang
+      for (const r of cs.reels) finishReel(r, true);
+      if (cs.reels.length === 1) { cs.picked = 1; setTimeout(() => { if (screen.isConnected) H.pick(0); }, 40); }
+    }
   }
   // ---------- gjenstandsvalg (kasseåpning) ----------
   R.cards = G => {
