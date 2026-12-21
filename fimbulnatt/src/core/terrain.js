@@ -97,7 +97,7 @@ function buildCaves(stage, seed) {
   const order = T.peaks.map((q, i) => i).sort((i, j) => hash2(i * 17 + 3, seed % 911) - hash2(j * 17 + 3, seed % 911));
   for (const i of order) {
     if (out.length >= maxN) break;
-    const q = T.peaks[i]; if (q.rad < 26 || q.hm < 20) continue;
+    const q = T.peaks[i]; if (q.rad < 26 || q.hm < 22) continue;
     const h = (k) => hash2(i * 31 + k, (seed >>> 3) % 7919);
     let g = 0, gmin = 1e9, gmax = -1e9; for (let t = 0; t < 9; t++) { const a = t * 0.785, d = t ? q.rad * 0.35 : 0, v = groundAt(q.x + Math.cos(a) * d, q.z + Math.sin(a) * d); g += v; gmin = Math.min(gmin, v); gmax = Math.max(gmax, v); }
     g /= 9; if (gmax - gmin > 6) continue;
@@ -111,7 +111,7 @@ function buildCaves(stage, seed) {
       if (wet || eh - fy > 4.5) continue; ea.push(ga); ye.push(Math.min(eh, fy + 4.5));
     }
     if (ea.length < 2) continue;
-    out.push({ x: q.x, z: q.z, rc, rm: se + 6, hw: 4.3, L: se - rc, se, fy, ly: g, ea, ye, p1: h(11) * 6.283, p2: h(12) * 6.283, p3: h(13) * 6.283, ro2: (se + 6) ** 2, rad: q.rad, hm: q.hm });
+    out.push({ x: q.x, z: q.z, rc, rm: se + 6, hw: 5.2, L: se - rc, se, fy, ly: g, ea, ye, p1: h(11) * 6.283, p2: h(12) * 6.283, p3: h(13) * 6.283, ro2: (se + 6) ** 2, rad: q.rad, hm: q.hm });
   }
   T.dips = out;
 }
@@ -140,13 +140,31 @@ export function dipWeight(x, z) {
 export function caveCeil(d, x, z) {
   const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz); if (r > d.rm) return Infinity;
   const th = Math.atan2(dz, dx), rw = caveRw(d, x, z, th), nz = (n(x, z, 0.3, 9) - 0.5) * 1.3; let c = Infinity;
-  if (r < rw + 2.4) { const q = Math.min(1, r / rw); c = d.fy + 4.4 + 4.0 * (1 - q * q) + nz; }
+  if (r < rw + 3.2) { const q = Math.min(1, r / rw); c = d.fy + 7.6 + 6.4 * (1 - q * q) + nz; }
   for (let k = 0; k < d.ea.length; k++) {
-    const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw * 0.5 || s > d.rc + d.L + 1) continue;
+    const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw || s > d.rc + d.L + 1) continue;
     const hv = d.hw + 4.2 * sstep(d.rc + d.L * 0.4, d.se, s), au = Math.abs(-dx * sa + dz * ca); if (au > hv + 2.6) continue;
-    c = Math.min(c, yFloor(d, k, s) + 4.7 + 2.4 * sstep(d.rc + d.L * 0.5, d.se, s) + nz * 0.4 - sstep(0, hv, au) * 0.6);
+    c = Math.min(c, yFloor(d, k, s) + 7.6 + 2.6 * sstep(d.rc + d.L * 0.5, d.se, s) + nz - sstep(0, hv, au) * 0.6);
   }
   return c;
+}
+
+// sant der man står i hulen og terrenget her stikker opp i hodehøyde under taket (kammerveggen): da skal man ikke kunne klatre eller hoppe opp i fjellet
+export function caveBlock(x, z, y) {
+  const D = T.dips; for (let i = 0; i < D.length; i++) {
+    const d = D[i], dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > d.ro2) continue;
+    const C = caveCeil(d, x, z); if (C === Infinity || y > C - 0.3) continue;
+    if (surfAt(x, z) - C > 0.5 && H(x, z) > C - 1.9) return true;
+  }
+  return false;
+}
+// loftet i hulen over et punkt (Infinity hvis det ikke er tak her)
+export function roofAt(x, z, y) {
+  const D = T.dips; for (let i = 0; i < D.length; i++) {
+    const d = D[i], dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > d.ro2) continue;
+    const C = caveCeil(d, x, z); if (C !== Infinity && y < C + 0.2 && surfAt(x, z) - C > 0.3) return C;
+  }
+  return Infinity;
 }
 
 export function liquidAt(x, z) { return T.water > -50 && H(x, z) < T.water - 0.15 ? T.liq : null; }

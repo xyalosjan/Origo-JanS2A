@@ -8,7 +8,7 @@ import { ENEMIES, BOSSES, SMIA, xpToNext, armorRed, ITEMS, CHEST_TIERS, SHRINES,
 import { SURVIVORS, checkUnlock } from '../data/survivors.js';
 import { STAGES, STAGE_POOL, DIFFS } from '../data/stages.js';
 import { PROPSETS, PROP_KINDS } from '../data/props.js';
-import { H, T, setTerrain, liquidAt, surfAt, caveCeil, caveRw } from '../core/terrain.js';
+import { H, T, setTerrain, liquidAt, surfAt, caveCeil, caveRw, caveBlock, roofAt } from '../core/terrain.js';
 import { logSee, bump, bumpHero, submitScore, scoreOf, winLb } from './meta2.js';
 import '../data/quests.js';
 import { admMods, admTick } from './admin.js';
@@ -132,8 +132,8 @@ function genStageWorld(G) {
   const rnd = (a, b) => a + r() * (b - a);
   const place = (d0, d1) => { const a = r() * TAU, d = d0 + Math.sqrt(r()) * (d1 - d0); return [Math.cos(a) * d, Math.sin(a) * d]; };
   // huler først, slik at trær, steiner og rekvisitter holder seg unna
-  G.caves = []; G.glowX = [];
-  genCaves(G);
+  G.caves = []; G.glowX = []; G.stoneCaves = [];
+  genCaves(G); genStoneCaves(G);
   // trær
   const pset = PROPSETS[st.id] || null; G.rockSet = pset && pset.rock || null;
   for (let i = 0, tn = Math.round(st.trees.n * (pset && pset.tm || 1)); i < tn; i++) {
@@ -248,11 +248,69 @@ function genStageWorld(G) {
   }
 }
 function nearCave(G, x, z, m) {
+  for (const c of G.stoneCaves || []) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
   for (const c of G.caves) {
     if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
     for (const q of c.ramp) if ((x - q[0]) ** 2 + (z - q[1]) ** 2 < (8 + m) ** 2) return true;
   }
   return false;
+}
+// Steinhuler: en ring av steinmurer med åpninger og et tak av heller. Står på flat mark, ved siden av hulene som er skåret inn i fjellene.
+function genStoneCaves(G) {
+  const st = G.stage, R = st.R; if (st.final || st.peaceful || R < 90) return;
+  const cr = rngMake(((G.seed >>> 0) ^ Math.imul(G.stageNo + 11, 40503) ^ 0x51ed2701) >>> 0);
+  const rd = (a, b) => a + cr() * (b - a);
+  const n = st.scaves != null ? st.scaves : (R >= 150 ? 2 : 1);
+  const pset = PROPSETS[st.id], rs = pset && pset.rock;
+  const cols = st.glow ? [st.glow] : rs === 'lava' ? ['#ff7a2a', '#ffb040'] : rs === 'ice' ? ['#6fe0ff', '#9ad0ff'] : ['#b060ff', '#40e0d0', '#6aff9a'];
+  for (let c = 0; c < n; c++) for (let tr = 0; tr < 40; tr++) {
+    const Rc = st.cavern ? rd(12.5, 16) : rd(10, 13.5);
+    const a = cr() * TAU, d = rd(Math.min(28, R * 0.32), R - Rc - 14), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (R - Math.hypot(x, z) < Rc + 12 || liquidHere(x, z)) continue;
+    let wet = false; for (let q = 0; q < 12; q++) if (liquidHere(x + Math.cos(q / 12 * TAU) * (Rc + 3), z + Math.sin(q / 12 * TAU) * (Rc + 3))) wet = true;
+    if (wet) continue;
+    if (T.dips.some(o => Math.hypot(o.x - x, o.z - z) < o.rm + Rc + 8) || T.peaks.some(q => Math.hypot(q.x - x, q.z - z) < q.rad + Rc + 4)) continue;
+    const sp = span(x, z, Rc + 2); if (sp.hi - sp.lo > 3.2) continue;
+    if (G.stoneCaves.some(o => Math.hypot(o.x - x, o.z - z) < o.r + Rc + 22)) continue;
+    const top = sp.hi + rd(7.6, 9.4), segs = 10 + ((cr() * 3) | 0), arc = TAU / segs, a0 = cr() * TAU;
+    const gaps = new Set(), ng = 2 + (cr() < 0.4 ? 1 : 0);
+    for (let g = 0; g < 40 && gaps.size < ng; g++) { const gi = (cr() * segs) | 0; if (!gaps.has(gi) && !gaps.has((gi + 1) % segs) && !gaps.has((gi + segs - 1) % segs)) gaps.add(gi); }
+    const cave = { x, z, r: Rc + 3, rc: Rc, y: sp.hi, top, col: pick(cr, cols), gaps: [] };
+    for (let i = 0; i < segs; i++) {
+      const ang = a0 + (i + 0.5) * arc, wx = x + Math.cos(ang) * Rc, wz = z + Math.sin(ang) * Rc;
+      if (gaps.has(i)) { cave.gaps.push(ang); continue; }
+      const hx = Rc * Math.sin(arc / 2) * 1.08 + 0.5, hz = rd(1.7, 2.5), sb = spanBox(wx, wz, hx * 2, hz * 2);
+      addObj(G, { x: wx, z: wz, hx, hz, y0: sb.lo - 1.5, top: top + rd(-1.6, 1.1), land: true, kind: 'wall', cave: true, rot: ang + Math.PI / 2 });
+    }
+    const rot0 = cr() * Math.PI, nStr = Rc < 12.8 ? 3 : 4, step = 8.4, hz = 3.9;
+    for (let i = 0; i < nStr; i++) {
+      const off = (i - (nStr - 1) / 2) * step; if (Math.abs(off) > Rc - 1) continue;
+      const L = Math.sqrt(Rc * Rc - off * off) + 1.9, cx0 = x + Math.cos(rot0 + Math.PI / 2) * off, cz0 = z + Math.sin(rot0 + Math.PI / 2) * off, ty = top + rd(-0.3, 0.9);
+      const pieces = cr() < 0.5 ? [[-L * 0.55, L * 0.45], [L * 0.62, L * 0.38]] : [[0, L]];
+      for (const [mid, hl] of pieces) {
+        const px = cx0 + Math.cos(rot0) * mid, pz = cz0 + Math.sin(rot0) * mid;
+        G.objs.push({ x: px, z: pz, hx: hl, hz, y0: ty - 0.4, top: ty + rd(1.7, 2.6), land: false, kind: 'lintel', cave: true, rot: rot0, deco: true });
+      }
+    }
+    const nGl = 8 + ((cr() * 4) | 0);
+    for (let i = 0; i < nGl; i++) {
+      const aa = cr() * TAU, dd = i < nGl - 3 ? Rc - rd(1.6, 3.0) : rd(3, Rc * 0.55), gx = x + Math.cos(aa) * dd, gz = z + Math.sin(aa) * dd;
+      if (nearSolid(G, gx, gz, -0.4) || liquidHere(gx, gz)) continue;
+      G.glowX.push({ x: gx, z: gz, y: span(gx, gz, 0.9).lo - 0.3, s: rd(0.8, 1.7), rot: cr() * TAU, col: cave.col, cave: -2 });
+    }
+    for (let i = 0; i < 2; i++) {
+      const pk = PROP_KINDS.crystal, aa = cr() * TAU, dd = Rc - 3.4, px = x + Math.cos(aa) * dd, pz = z + Math.sin(aa) * dd, s = rd(1.0, 1.5), rr = pk.r * s, ps = span(px, pz, rr * 1.15);
+      if (nearSolid(G, px, pz, rr + 1) || ps.hi - ps.lo > 1.2) continue;
+      const o = { x: px, z: pz, r: rr, s, y0: ps.lo - 0.06, k: 'crystal', rot: cr() * TAU, kind: 'prop', land: false, hgt: pk.h * s, top: ps.lo + 90, lr: rr * 0.75, glow: cave.col };
+      G.props.push(o); addSolid(G, o);
+    }
+    for (let i = 0; i < 3; i++) {
+      const aa = cr() * TAU, dd = i ? rd(3.5, Rc * 0.6) : rd(0, 2), q = [x + Math.cos(aa) * dd, z + Math.sin(aa) * dd];
+      if (nearSolid(G, q[0], q[1], 1.6)) continue;
+      const ch = addChest(G, q[0], q[1], i === 0 ? 1 : 0, false, span(q[0], q[1], 1).hi); if (ch) ch.cave = true;
+    }
+    G.stoneCaves.push(cave); break;
+  }
 }
 // Huler er en del av terrengen (se buildCaves i core/terrain.js): kammer under et stort fjell og innganger skåret inn fra foten av fjellet.
 // Her legger vi bare på innhold (krystaller, kister) og usynlige søyler som gjør fjellet fast over og rundt hulrommet. Egen rng, så resten av banen ikke endres.
@@ -286,20 +344,33 @@ function genCaves(G) {
       const o = { x: px, z: pz, r: rr, s, y0: ps.lo - 0.06, k: 'crystal', rot: cr() * TAU, kind: 'prop', land: false, hgt: pk.h * s, top: ps.lo + 90, lr: rr * 0.75, glow: cave.col };
       G.props.push(o); addSolid(G, o);
     }
-    for (let i = 0; i < 2; i++) {
-      if (i === 1 && cr() < 0.45) break;
-      const aa = i ? cave.p1 : 0, dd = i ? rd(Rc * 0.45, Rc * 0.6) : 0, q = [x + Math.cos(aa) * dd + rd(-2.5, 2.5), z + Math.sin(aa) * dd + rd(-2.5, 2.5)];
-      if (!inside(q[0], q[1], 3)) continue;
-      const ch = addChest(G, q[0], q[1], cr() < 0.3 ? 1 : 0, false, H(q[0], q[1])); if (ch) ch.cave = true;
+    // skattekammer: en stor kiste i midten (av og til en legendarisk), en ring av små kister og noe å bruke dem på
+    const rwAt = aa => caveRw(cave, x + Math.cos(aa) * Rc, z + Math.sin(aa) * Rc, aa);
+    const spots = [{ aa: 0, dd: 0, tier: cr() < 0.35 ? 2 : 1 }];
+    const nSm = 4 + ((cr() * 3) | 0), a1 = cr() * TAU;
+    for (let k = 0; k < nSm; k++) { const aa = a1 + k * TAU / nSm + rd(-0.25, 0.25); spots.push({ aa, dd: rwAt(aa) * rd(0.5, 0.7), tier: k === 0 && cr() < 0.5 ? 1 : 0 }); }
+    for (const sp of spots) {
+      const q = [x + Math.cos(sp.aa) * sp.dd + (sp.dd ? 0 : rd(-1.5, 1.5)), z + Math.sin(sp.aa) * sp.dd + (sp.dd ? 0 : rd(-1.5, 1.5))];
+      if (!inside(q[0], q[1], 3) || nearSolid(G, q[0], q[1], 1.6)) continue;
+      const ch = addChest(G, q[0], q[1], sp.tier, false, H(q[0], q[1])); if (ch) ch.cave = true;
+    }
+    if (!G.pacts.fattig) {
+      const kinds = ['utstyr', cr() < 0.6 ? 'skriver1' : 'skriver2', cr() < 0.65 ? 'kjel1' : 'kjel2', 'blod']; const nSh = 2 + (cr() < 0.5 ? 1 : 0);
+      for (let k = 0, a2 = cr() * TAU; k < nSh; k++) {
+        const aa = a2 + k * TAU / nSh + 0.6, dd = rwAt(aa) * 0.38, q = [x + Math.cos(aa) * dd, z + Math.sin(aa) * dd];
+        if (!inside(q[0], q[1], 3) || nearSolid(G, q[0], q[1], 1.8) || G.shrines.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < 3)) continue;
+        G.shrines.push({ id: G.nextId++, kind: kinds[k], x: q[0], z: q[1], y: H(q[0], q[1]), used: false, uses: 0, cave: true });
+      }
     }
     // usynlige søyler som gjør fjellet fast: toppen følger fjellflaten, undersiden følger taket der det er hule
     const CS = 1.8, N = Math.ceil(rm / CS) + 1, SM = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
     for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
       const cx = x + i * CS, cz = z + j * CS; if (Math.hypot(i * CS, j * CS) > rm - 0.4) continue;
-      const top = surfAt(cx, cz) + 0.04; let C = Infinity;
-      for (const [sa, sb] of SM) { const q = caveCeil(cave, cx + sa * CS * 0.5, cz + sb * CS * 0.5); if (q < C) C = q; }
-      if (C === Infinity || top - C < 0.25) continue; const y0 = C;
-      addObj(G, { x: cx, z: cz, hx: CS / 2 + 0.04, hz: CS / 2 + 0.04, y0, top, land: true, kind: 'cell', cave: true });
+      const top = surfAt(cx, cz) + 0.04; let C = Infinity, Cm = Infinity;
+      for (const [sa, sb] of SM) { const q = caveCeil(cave, cx + sa * CS * 0.5, cz + sb * CS * 0.5); if (q < Cm) Cm = q; }
+      C = caveCeil(cave, cx, cz); if (C === Infinity) C = Cm;
+      if (C === Infinity || C >= top) continue; const y0 = Math.min(C, top - 0.4);
+      addObj(G, { x: cx, z: cz, hx: CS / 2 + 0.04, hz: CS / 2 + 0.04, y0, top, land: true, kind: 'cell', cave: true, roof: true });
     }
     G.caves.push(cave);
   }
@@ -554,7 +625,7 @@ function pushOut(G, o, rad, y) {
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const l = G.solid.get((cx + i + 600) * 2048 + (cz + j + 600)); if (!l) continue;
     for (const s of l) {
-      if (s.top <= yy + STEP || s.y0 > yy + 1.9) continue;
+      if (s.top <= yy + STEP || s.y0 > yy + (s.roof ? 0.05 : 1.9)) continue;
       if (s.hx != null) {
         const dx = o.x - s.x, dz = o.z - s.z; let c = 1, sn = 0;
         if (s.rot) { c = Math.cos(-s.rot); sn = Math.sin(-s.rot); }
@@ -1227,7 +1298,8 @@ function updatePlayer(G, inp, dt) {
   p.liquid = null; let liqSlow = 1;
   if (T.water > -50) { const lq = liquidAt(p.x, p.z); if (lq && p.y <= T.water + 0.4) { p.liquid = lq; liqSlow = lq === 'tar' ? 0.5 : lq === 'lava' ? 0.8 : 0.7; } }
   let spd = sv.speed * M.speed * (p.slowT > 0 ? 0.65 : 1) * liqSlow * (p.sprint ? 1.45 : 1) * (p.rush ? p.rush.mul : 1);
-  const wx = ml > 0.05 ? mx / Math.max(ml, 1) : 0, wz = ml > 0.05 ? mz / Math.max(ml, 1) : 0;
+  let wx = ml > 0.05 ? mx / Math.max(ml, 1) : 0, wz = ml > 0.05 ? mz / Math.max(ml, 1) : 0;
+  if (p.rush && wx === 0 && wz === 0) { const fl = Math.hypot(p.fx, p.fz) || 1; wx = p.fx / fl; wz = p.fz / fl; } // kanonkula ruller alltid fremover
   const hs = Math.hypot(p.vx, p.vz);
 
   // hopp / klatring
@@ -1316,7 +1388,11 @@ function updatePlayer(G, inp, dt) {
 
 function movePlayer(G, inp, dt) {
   const p = G.p;
-  let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+  let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt; const ox = p.x, oz = p.z;
+  if (T.dips.length && caveBlock(nx, nz, p.y)) {
+    const bx = caveBlock(nx, p.z, p.y), bz = caveBlock(p.x, nz, p.y);
+    if (bx && bz || (!bx && !bz)) { nx = p.x; nz = p.z; p.vx = p.vz = 0; } else if (bx) { nx = p.x; p.vx = 0; } else { nz = p.z; p.vz = 0; }
+  }
   const wantMantle = (inp.jump || !p.grounded) && p.mantleCd <= 0 && !p.evis;
   let g = surfaceAt(G, nx, nz, p.y), rise = g - p.y;
   if (rise > STEP && !p.evis) {
@@ -1340,6 +1416,7 @@ function movePlayer(G, inp, dt) {
     if (hit.land && hit.top - p.y > STEP && hit.top - p.y <= 1.9 && (inp.jump || !p.grounded) && p.mantleCd <= 0) { p.y = hit.top + 0.02; p.vy = 0; p.grounded = true; p.mantleCd = 0.25; p.x -= wnx * 0.45; p.z -= wnz * 0.45; ev(G, { k: 'mantle', x: p.x, y: p.y, z: p.z }); }
     else if (!p.grounded && hit.top - p.y > 1.9) p.wall = { nx: wnx, nz: wnz, t: 0.25 };
   }
+  if (T.dips.length && caveBlock(p.x, p.z, p.y)) { p.x = ox; p.z = oz; }
   const l = Math.hypot(p.x, p.z); if (l > G.R - 1) { p.x *= (G.R - 1) / l; p.z *= (G.R - 1) / l; }
   // vertikal
   const gnd = surfaceAt(G, p.x, p.z, p.y);
@@ -1349,6 +1426,8 @@ function movePlayer(G, inp, dt) {
     const fallV = p.vy; p.y = gnd; p.vy = 0;
     if (!p.grounded) { p.grounded = true; if (fallV < -9) ev(G, { k: 'land', x: p.x, y: p.y, z: p.z, v: -fallV }); landFx(G, fallV); }
   } else if (p.y > gnd + 0.05) p.grounded = false;
+  // taket i hulen: hodet kan aldri komme opp i fjellet over
+  if (T.dips.length && !p.evis) { const C = roofAt(p.x, p.z, p.y + 0.1); if (C !== Infinity && p.y + 1.9 > C && p.y < C) { p.y = C - 1.9; if (p.vy > 0) p.vy = 0; } }
   // hodet mot undersiden av noe
   if (p.vy > 0) { const l2 = G.solid.get(cellKey(p.x, p.z)); if (l2) for (const s of l2) if (s.y0 > p.y + 0.5 && s.y0 < p.y + 2.2 + p.vy * dt && inFoot(s, p.x, p.z, 0.3)) { p.vy = 0; } }
   if (p.grounded) { p.airT = 0; }
