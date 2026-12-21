@@ -18,7 +18,7 @@ import { rockBlock, pillarGeo } from './rockgeo.js';
 import { crystalCluster, stalactiteGeo, ceilingGeo } from './caveGeo.js';
 import { makeTree, makeBush, makeTuft, treeMaterial, TREE_STYLES, GROUND_COVER } from './treegeo.js';
 import { SURVIVORS } from '../data/survivors.js';
-import { H, T as TERR, vnoise, dipWeight } from '../core/terrain.js';
+import { H, T as TERR, vnoise, dipWeight, surfAt, caveCeil as caveCeilFn } from '../core/terrain.js';
 import { createVfx } from './vfx.js';
 import { chestCost, shrineCost, solidAt, TP_R } from '../game/sim.js';
 import { rngMake, clamp } from '../core/util.js';
@@ -643,31 +643,53 @@ export function createView(canvas, models) {
       add(im);
     }
     if (G.caves && G.caves.length && terrain_colAt) {
-      // taket ligger i flukt med bakken og har bakkens egen tekstur og farge, så hulen ser ut som en vanlig bakke fra oversiden
-      const geos = [];
-      for (const cv of G.caves) for (const q of cv.roof) {
-        const nx = Math.max(1, Math.round(q.hx / 1.1)), nz = Math.max(1, Math.round(q.hz / 1.1));
-        const g = new THREE.PlaneGeometry(q.hx * 2, q.hz * 2, nx, nz); g.rotateX(-Math.PI / 2); g.rotateY(-q.rot); g.translate(q.x, cv.ly + 0.045, q.z);
-        const pp = g.attributes.position, uv = g.attributes.uv, cs2 = new Float32Array(pp.count * 3);
-        for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i), c2 = terrain_colAt(x, z, cv.ly, 0, true); uv.setXY(i, x / 6, z / 6); cs2[i * 3] = c2.r; cs2[i * 3 + 1] = c2.g; cs2[i * 3 + 2] = c2.b; }
-        g.setAttribute('color', new THREE.BufferAttribute(cs2, 3)); geos.push(g);
-      }
-      if (geos.length) { const lm = new THREE.Mesh(mergeGeometries(geos), tmat); lm.receiveShadow = true; add(lm); }
-    }
-    if (G.caves && G.caves.length) {
-      const pts = [];
+      // fjellet over hulen: en jevn flate som har bakkens egen tekstur og farge (lokk), og en mørk steinflate under (taket i kammeret)
+      const lidG = [], ceilG = [], hang = [], ST = 1.3;
       for (const cv of G.caves) {
+        const NN = Math.ceil(cv.rm / ST) + 1, W = NN * 2 + 1, idx = (i, j) => (j + NN) * W + (i + NN);
+        const Sy = new Float32Array(W * W), Cy = new Float32Array(W * W), In = new Uint8Array(W * W);
+        for (let j = -NN; j <= NN; j++) for (let i = -NN; i <= NN; i++) {
+          const x = cv.x + i * ST, z = cv.z + j * ST, k = idx(i, j); In[k] = Math.hypot(i * ST, j * ST) <= cv.rm ? 1 : 0;
+          Sy[k] = surfAt(x, z); Cy[k] = caveCeilFn(cv, x, z);
+        }
+        const Nr = new Uint8Array(W * W);
+        for (let j = -NN; j <= NN; j++) for (let i = -NN; i <= NN; i++) { const k = idx(i, j); if (Sy[k] - H(cv.x + i * ST, cv.z + j * ST) > 0.12 || Cy[k] < Infinity) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const ii = i + a, jj = j + b; if (ii >= -NN && ii <= NN && jj >= -NN && jj <= NN) Nr[idx(ii, jj)] = 1; } }
+        const pos = [], col = [], uvs = [], ind = [], cpos = [], ccol = [], vmap = new Map();
+        const vtx = (i, j) => { const k = idx(i, j); let v = vmap.get(k); if (v != null) return v; const x = cv.x + i * ST, z = cv.z + j * ST, y = Sy[k] + 0.03;
+          const gx = (Sy[idx(Math.min(NN, i + 1), j)] - Sy[idx(Math.max(-NN, i - 1), j)]) / (2 * ST), gz = (Sy[idx(i, Math.min(NN, j + 1))] - Sy[idx(i, Math.max(-NN, j - 1))]) / (2 * ST);
+          const c2 = terrain_colAt(x, z, y, Math.hypot(gx, gz), true); v = pos.length / 3; pos.push(x, y, z); col.push(c2.r, c2.g, c2.b); uvs.push(x / 6, z / 6); vmap.set(k, v); return v; };
+        for (let j = -NN; j < NN; j++) for (let i = -NN; i < NN; i++) {
+          const k00 = idx(i, j), k10 = idx(i + 1, j), k01 = idx(i, j + 1), k11 = idx(i + 1, j + 1);
+          if (!(In[k00] && In[k10] && In[k01] && In[k11])) continue;
+          const thin = [k00, k10, k01, k11].every(k => Cy[k] < Infinity && Sy[k] - Cy[k] < 0.1);
+          if (thin || ![k00, k10, k01, k11].some(k => Nr[k])) continue;
+          const a = vtx(i, j), b = vtx(i + 1, j), c3 = vtx(i, j + 1), d3 = vtx(i + 1, j + 1); ind.push(a, c3, b, b, c3, d3);
+        }
+        if (ind.length) {
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(ind); g.computeVertexNormals(); lidG.push(g);
+        }
+        // taket: kun der det er åpent rom, aldri høyere enn fjellflaten
+        const cmap = new Map(), cind = [];
+        const cvx = (i, j) => { const k = idx(i, j); let v = cmap.get(k); if (v != null) return v; const x = cv.x + i * ST, z = cv.z + j * ST, y = Math.min(Cy[k], Sy[k] - 0.02);
+          const h = vnoise(x * 0.5 + 9, z * 0.5) * 0.14 + vnoise(x * 0.13, z * 0.13 + 4) * 0.2, kk = 0.5 + h; v = cpos.length / 3; cpos.push(x, y, z); ccol.push(kk * 1.1, kk * 0.95, kk * 1.3); cmap.set(k, v); return v; };
+        for (let j = -NN; j < NN; j++) for (let i = -NN; i < NN; i++) {
+          const ks = [idx(i, j), idx(i + 1, j), idx(i, j + 1), idx(i + 1, j + 1)]; if (!ks.every(k => In[k] && Cy[k] < Infinity)) continue;
+          const a0 = cvx(i, j), b0 = cvx(i + 1, j), c0 = cvx(i, j + 1), d0 = cvx(i + 1, j + 1); cind.push(a0, b0, c0, b0, d0, c0);
+        }
+        if (cpos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cpos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(ccol, 3)); g.setIndex(cind); g.computeVertexNormals(); ceilG.push(g); }
+        // dryppstein som henger fra taket
         let made = 0;
-        for (let t = 0; t < 400 && made < 34; t++) {
-          const a = rr() * TAU, d = Math.sqrt(rr()) * (cv.rc - 0.6), x = cv.x + Math.cos(a) * d, z = cv.z + Math.sin(a) * d;
-          let rp = null; for (const q of cv.roof) { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.rot), sn = Math.sin(q.rot), lx = dx * c + dz * sn, lz = -dx * sn + dz * c; if (Math.abs(lx) < q.hx - 0.5 && Math.abs(lz) < q.hz - 0.5) { rp = q; break; } }
-          if (!rp) continue;
-          pts.push({ x, y: rp.y + 0.3, z, w: 0.35 + rr() * 0.5, h: 0.9 + rr() * rr() * 3.2 }); made++;
+        for (let t = 0; t < 900 && made < 70; t++) {
+          const a = rr() * TAU, dd = Math.sqrt(rr()) * (cv.rc * 0.95), x = cv.x + Math.cos(a) * dd, z = cv.z + Math.sin(a) * dd, cy = caveCeilFn(cv, x, z);
+          if (cy === Infinity || surfAt(x, z) - cy < 0.8 || H(x, z) > cy - 3.2) continue;
+          hang.push({ x, y: cy + 0.35, z, w: 0.35 + rr() * 0.6, h: 0.9 + rr() * rr() * 3.4 }); made++;
         }
       }
-      if (pts.length) {
-        const im = new THREE.InstancedMesh(stalactiteGeo(), matStoneV, pts.length);
-        pts.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.set(q.w, q.h, q.w); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(0.55 + rr() * 0.2); im.setColorAt(i, col); });
+      if (lidG.length) { const lm = new THREE.Mesh(mergeGeometries(lidG), tmat); lm.receiveShadow = true; add(lm); }
+      if (ceilG.length) { const m = new THREE.InstancedMesh(mergeGeometries(ceilG), matStoneV, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.instanceMatrix.needsUpdate = true; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; add(m); }
+      if (hang.length) {
+        const im = new THREE.InstancedMesh(stalactiteGeo(), matStoneV, hang.length);
+        hang.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.set(q.w, q.h, q.w); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(0.55 + rr() * 0.2); im.setColorAt(i, col); });
         add(im);
       }
     }

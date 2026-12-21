@@ -75,36 +75,61 @@ export function H(x, z) {
   const ridge = 1 - Math.abs(n(x, z, 0.017, 31) * 2 - 1), far = sstep(R - 10, R + 55, r);
   const mnt = T.style === 'arena' ? 0 : mountains(x, z) * f0;
   let out = h * f0 + mnt + rim * 0.9 + rim * rim * 0.05 + far * (18 + ridge * ridge * 80);
-  if (T.dips.length) out = dipped(x, z, out);
+  if (T.dips.length && !noDips) out = dipped(x, z, out);
   return out;
 }
-// underjordiske huler: flatt gulv langt under bakken, bratt vegg rundt, og lange rampe-innganger i retningene til åpningene
-export function dipWeight(x, z) {
-  const D = T.dips; let best = 0;
-  for (let i = 0; i < D.length; i++) {
-    const d = D[i], dx = x - d.x, dz = z - d.z, d2 = dx * dx + dz * dz;
-    if (d2 > d.ro2) continue;
-    const r = Math.sqrt(d2); let ramp = 0;
-    if (r > d.rc * 0.6) { const a = Math.atan2(dz, dx); for (let k = 0; k < d.ea.length; k++) { const c = Math.cos(a - d.ea[k]); if (c > 0.8) { const q = sstep(0.8, 0.96, c); if (q > ramp) ramp = q; } } }
-    const tt = clamp((r - d.rc) / (d.wall + ramp * d.L), 0, 1), w = 1 - tt * tt * (3 - 2 * tt); if (w > best) best = w;
-  }
-  return best;
+// ---------- huler: fjell med et stort kammer inni ----------
+// Hver hule er et fjell (hevet terreng) med et stort, uregelmessig kammer under bakkenivå og 2-3 lange innganger som er skåret ned i terrenget.
+// Gulvet er selve terrenget (kammer og ramper senkes), taket er en egen flate (caveCeil) med stein over, og toppen av fjellet er en jevn flate (surfAt).
+// Alle funksjoner tar hule-objektet d: { x, z, rc, rm, hb, hw, L, fy, ea[], ye[], p1, p2, p3, ro2 }.
+let noDips = false;
+export function Hbase(x, z) { noDips = true; const h = H(x, z); noDips = false; return h; }
+export function caveRw(d, x, z, th) {
+  return d.rc * (1 + 0.08 * Math.sin(2 * th + d.p1) + 0.06 * Math.sin(3 * th + d.p2) + 0.035 * Math.sin(5 * th + d.p3)) + (n(x, z, 0.25, 13) - 0.5) * 1.5;
 }
-function dipped(x, z, h) {
-  const D = T.dips;
+const yFloor = (d, k, s) => d.fy + (d.ye[k] - d.fy) * sstep(d.rc + 0.5, d.rc + d.L, s);
+// høyden på fjellflaten (jevn bakke som stiger til toppen av hulen)
+export function mountBump(x, z) {
+  const D = T.dips; let b = 0;
   for (let i = 0; i < D.length; i++) {
-    const d = D[i], dx = x - d.x, dz = z - d.z, d2 = dx * dx + dz * dz;
-    if (d2 > d.ro2) continue;
-    const r = Math.sqrt(d2);
-    let ramp = 0;
-    if (r > d.rc * 0.6) { const a = Math.atan2(dz, dx); for (let k = 0; k < d.ea.length; k++) { const c = Math.cos(a - d.ea[k]); if (c > 0.8) { const q = sstep(0.8, 0.96, c); if (q > ramp) ramp = q; } } }
-    if (d.ly != null && r < d.rp + 10) { const pw = 1 - sstep(d.rp, d.rp + 10, r); h = h + (d.ly - h) * pw; } // jevn flate over hulen, så taket ligger i flukt med bakken
-    const L = d.wall + ramp * d.L, t = clamp((r - d.rc) / L, 0, 1), w = 1 - t * t * (3 - 2 * t);
-    if (w <= 0) continue;
-    const fy = d.fy + (n(x, z, 0.22, 5) - 0.5) * 0.5 * w;
-    if (h > fy) h = h + (fy - h) * w;
+    const d = D[i], dx = x - d.x, dz = z - d.z, r2 = dx * dx + dz * dz; if (r2 > d.rm * d.rm) continue;
+    const k = 1 - sstep(d.rc * 0.3, d.rm, Math.sqrt(r2)); if (k > 0) b = Math.max(b, k * (d.hb + (n(x, z, 0.09, 3) - 0.5) * 1.0));
+  }
+  return Math.max(0, b);
+}
+export const surfAt = (x, z) => Hbase(x, z) + mountBump(x, z);
+function caveCut(d, x, z, h) {
+  const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx), rw = caveRw(d, x, z, th);
+  if (r < rw + 2.4) { const w = 1 - sstep(rw - 0.3, rw + 1.9, r), fyN = d.fy + (n(x, z, 0.22, 5) - 0.5) * 0.5; if (h > fyN) h += (fyN - h) * w; }
+  for (let k = 0; k < d.ea.length; k++) {
+    const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw * 0.5 || s > d.rc + d.L + 1) continue;
+    const au = Math.abs(-dx * sa + dz * ca); if (au > d.hw + 2.6) continue;
+    const yf = yFloor(d, k, s) + (n(x, z, 0.3, 8) - 0.5) * 0.3, wu = 1 - sstep(d.hw, d.hw + 2.5, au), we = 1 - sstep(d.rc + d.L - 6, d.rc + d.L + 1, s);
+    if (h > yf) h += (yf - h) * wu * we;
   }
   return h;
+}
+function dipped(x, z, h) {
+  const D = T.dips; h += mountBump(x, z);
+  for (let i = 0; i < D.length; i++) { const d = D[i], dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > d.ro2) continue; h = caveCut(d, x, z, h); }
+  return h;
+}
+// hvor mye terrenget er senket her (0 til 1), brukes til å farge gulvet
+export function dipWeight(x, z) {
+  if (!T.dips.length) return 0;
+  return clamp((surfAt(x, z) - H(x, z)) / 2.5, 0, 1);
+}
+// takhøyde i hulen (Infinity der det ikke er noe åpent rom)
+export function caveCeil(d, x, z) {
+  const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz); if (r > d.rm) return Infinity;
+  const th = Math.atan2(dz, dx), rw = caveRw(d, x, z, th), nz = (n(x, z, 0.3, 9) - 0.5) * 1.3; let c = Infinity;
+  if (r < rw + 2.4) { const q = Math.min(1, r / rw); c = d.fy + 4.4 + 4.0 * (1 - q * q) + nz; }
+  for (let k = 0; k < d.ea.length; k++) {
+    const ca = Math.cos(d.ea[k]), sa = Math.sin(d.ea[k]), s = dx * ca + dz * sa; if (s < rw * 0.5 || s > d.rc + d.L + 1) continue;
+    const au = Math.abs(-dx * sa + dz * ca); if (au > d.hw + 2.6) continue;
+    c = Math.min(c, yFloor(d, k, s) + 4.7 + nz * 0.4 - sstep(0, d.hw, au) * 0.6);
+  }
+  return c;
 }
 
 export function liquidAt(x, z) { return T.water > -50 && H(x, z) < T.water - 0.15 ? T.liq : null; }
