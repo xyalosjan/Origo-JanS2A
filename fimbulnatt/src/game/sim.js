@@ -15,7 +15,8 @@ import { admMods, admTick } from './admin.js';
 
 export const DT = 1 / 60;
 const CELL = 3;
-const CAP_E = 300, CAP_P = 500;
+const CAP_E = 300, CAP_P = 500, CAP_HARD = 4000;
+const capE = G => ((DIFFS[G.diffId] || {}).nocap ? CAP_HARD : CAP_E);
 const TAU = Math.PI * 2;
 const CLIMB = 12, GRAV = 30, JUMP_V = 13, STEP = 0.62, EYE = 1.5;
 export const TP_R = 34;
@@ -56,7 +57,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
 // ---------- vanskelighet ----------
 export function coeff(G) {
   const tf = 0.0506 * G.diffVal;
-  return (1 + tf * (G.t / 60)) * Math.pow(1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.01 * (G.diffPct || 0));
+  return (1 + tf * (G.t / 60)) * Math.pow((DIFFS[G.diffId] || DIFFS.rainstorm).stg || 1.15, G.stagesDone + (G.stageBias || 0)) * (1 + 0.01 * (G.diffPct || 0));
 }
 export const enemyLevel = G => 1 + (coeff(G) - 1) / 0.33;
 
@@ -737,7 +738,7 @@ export function killEnemy(G, e, o) {
   const pactDrops = () => {
     if (e.boss) return;
     if (G.pacts.ondskap && G.rng() < 0.3 && G.tele.length < 40) pushTele(G, { shape: 'circle', x: e.x, z: e.z, r: 2.2, dur: 1.1, dmg: e.dmg * 0.6 });
-    if (G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < CAP_E) spawnEnemy(G, ENEMIES.wisp, e.x, e.z);
+    if (G.pacts.sjel && G.rng() < 0.12 && G.enemies.length < capE(G)) spawnEnemy(G, ENEMIES.wisp, e.x, e.z);
     if (G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   };
   if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
@@ -827,7 +828,7 @@ function endRun(G, res) {
   const m = G.t / 60;
   G.result.cheat = !!G.cheat;
   G.result.heat = G.heat; G.result.items = Object.values(G.items).reduce((a, b) => a + b, 0);
-  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + 90 * Math.log(1 + G.silver / 9000) + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat));
+  G.result.dust = Math.floor((G.kills / 20 + m * 2.5 + 90 * Math.log(1 + G.silver / 9000) + G.stagesDone * 25 + (res === 'win' || G.cwin ? 120 : 0)) * (1 + 0.1 * G.heat) * ((DIFFS[G.diffId] || {}).dust || 1));
   { const sg = claimSagas(G.meta); G.result.sagas = sg.got; G.result.dust += sg.dust; G.result.sagaDust = sg.dust; }
   if (G.cheat) { G.result.dust = 0; G.result.sagas = []; G.result.sagaDust = 0; G.result.unlocked = []; G.result.score = 0; }
   ev(G, { k: 'sfx', n: res === 'win' ? 'win' : 'lose' });
@@ -852,7 +853,7 @@ function loseRun(G) { endRun(G, 'lose'); }
 // ---------- spawning ----------
 export function spawnEnemy(G, def, x, z, opt) {
   opt = opt || {};
-  if (G.enemies.length >= CAP_E && !opt.force) return null;
+  if (G.enemies.length >= capE(G) && !opt.force) return null;
   const lvl = enemyLevel(G), DF = DIFFS[G.diffId] || DIFFS.rainstorm, hs = (1 + 0.3 * (lvl - 1)) * DF.hp, ds = (1 + 0.2 * (lvl - 1) * DF.lvl + 0.012 * DF.late * Math.pow(Math.max(0, lvl - 3), 1.5)) * DF.dmg;
   const mv = G.mv || {};
   const hp = def.hp * hs * (mv.hp || 1) * (1 + G.mods.curse) * (opt.hpMul || 1) * (G.pacts.tykk && !opt.boss ? 1.25 : 1) * (G.pacts.flokk && !(opt.boss || opt.affix) ? 0.5 : 1) * (opt.boss || !G.coop ? 1 : 1 + 0.2 * (Math.max(1, G.coop.nPlayers) - 1));
@@ -901,12 +902,12 @@ function director(G, dt) {
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
   if (ts && !ts.length) return;
   const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf;
-  G.credits = Math.min(600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * ((G.mv && G.mv.cr) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).cr * dt);
-  const maxAlive = clamp(8 + 5 * co, 8, 70) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).alive;
+  G.credits = Math.min((DIFFS[G.diffId] || {}).nocap ? 1e5 : 600, G.credits + (1.0 + 1.1 * co) * (active ? 2.2 : 1) * (st.final ? 1.2 : 1) * pm * ((G.mv && G.mv.cr) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).cr * dt);
+  const nocap = !!(DIFFS[G.diffId] || {}).nocap, maxAlive = (nocap ? Math.max(8, 8 + 5 * co) : clamp(8 + 5 * co, 8, 70)) * (active ? 1.5 : 1) * pm * (st.final ? 0.8 : 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).alive;
   G.spawnT -= dt; if (G.spawnT > 0) return;
   G.spawnT = 0.35;
   let guard = 0;
-  while (guard++ < 4 && G.enemies.length < maxAlive) {
+  while (guard++ < (nocap ? 14 : 4) && G.enemies.length < maxAlive) {
     const av = availableEnemies(G); if (!av.length) return;
     const d = weighted(G.rng, av, d => d.w);
     const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.floor(G.credits / d.cost));
@@ -942,7 +943,7 @@ function waveTick(G, dt) {
     const co = coeff(G), npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1);
     const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf, DF = DIFFS[G.diffId] || DIFFS.rainstorm;
     w.pend += (1.0 + 1.1 * co) * 1.76 * pm * ((G.mv && G.mv.cr) || 1) * DF.cr * waveSize(k);
-    w.cap = Math.round(Math.min(160, 34 + 12 * k) * Math.min(2, pf));
+    w.cap = Math.round(((DIFFS[G.diffId] || {}).nocap ? 34 + 14 * k : Math.min(160, 34 + 12 * k)) * Math.min(2, pf));
     const big = k >= 8;
     gban(G, big ? 'Kjempebølge ' + k : 'Bølge ' + k, big ? 'En enorm flokk kommer, og de er raskere enn før. Dra videre nå' : 'Fiendene kommer raskere og i større flokker. Dra videre før det blir verre', true);
     ev(G, { k: 'sfx', n: 'varde' });
@@ -975,11 +976,11 @@ function streamTick(G, w, dt, ts) {
   for (const [tt, tx] of [[50, 'Svermen blir tettere'], [100, 'Svermen er uten ende'], [150, 'Himmelen er svart av dem']]) if (w.t >= tt && (w.sMs || 0) < tt) { w.sMs = tt; gban(G, tx, 'Dra videre nå', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), DF = DIFFS[G.diffId] || DIFFS.rainstorm;
   w.sAcc += streamRate(w.t) * pf * Math.min(1.6, DF.cr || 1) * dt;
-  const cap = Math.min(STREAM_CAP * Math.min(2, pf), 20 + 2.2 * (w.t - STREAM_FIRST));
+  const nocap = !!DF.nocap, cap = nocap ? 20 + 3.5 * (w.t - STREAM_FIRST) : Math.min(STREAM_CAP * Math.min(2, pf), 20 + 2.2 * (w.t - STREAM_FIRST));
   const big = clamp((w.t - 30) / 200, 0, 0.28);
   let guard = 0;
   while (w.sAcc >= 1 && guard++ < 8) {
-    if (nf >= cap || G.enemies.length >= 280) { w.sAcc = Math.min(w.sAcc, 3); break; }
+    if (nf >= cap || G.enemies.length >= (nocap ? CAP_HARD : 280)) { w.sAcc = Math.min(w.sAcc, 3); break; }
     w.sAcc -= 1;
     const rr = G.rng(), def = rr < big ? ENEMIES.hvisker : rr < big + 0.3 ? ENEMIES.skyggeulv : ENEMIES.natthauk;
     if (def.cap && G.enemies.reduce((a, e) => a + (e.type === def.id ? 1 : 0), 0) >= def.cap * pf) continue;
@@ -1042,6 +1043,13 @@ export function activateTp(G) {
   b.cd = 2; b.cd2 = 0; tp.boss = b; tp.bossDead = false; G.boss = b;
   if (G.diffPct) b.hp = b.max *= 1 + 0.015 * G.diffPct;
   if (G.coop && G.coop.nPlayers > 1) b.hp = b.max *= 1 + 0.5 * (G.coop.nPlayers - 1);
+  const DFb = DIFFS[G.diffId] || {};
+  if (DFb.late >= 5) {
+    // følge: eliter rundt bossen (Typhoon), og en ekstra boss i tillegg (Ragnarok)
+    const nEl = DFb.nocap ? 6 : 3, ak = Object.keys(AFFIXES), es = availableEnemies(G).filter(d => d.cost >= 8 && !d.boss);
+    for (let k = 0; k < nEl && es.length; k++) { const a2 = (k / nEl) * TAU; spawnEnemy(G, pick(G.rng, es), tp.x + Math.cos(a2) * 16, tp.z + Math.sin(a2) * 16, { affix: pick(G.rng, ak), force: true }); }
+    if (DFb.nocap && bp.length > 1) { const d2 = pick(G.rng, bp.filter(x => x !== def)); const b2 = spawnEnemy(G, d2, tp.x + Math.cos(a + 3.1) * 14, tp.z + Math.sin(a + 3.1) * 14, { boss: true, force: true }); b2.cd = 3; b2.cd2 = 0; b2.hp = b2.max *= 0.6 * (1 + 0.015 * (G.diffPct || 0)); }
+  }
   const dur = tpDur(G);
   if (dur < 90) {
     const n = tpBurst(G, 90 - dur);

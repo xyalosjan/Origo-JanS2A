@@ -63,7 +63,7 @@ export function createUI(root, H) {
   const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=49" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
-  const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
+  const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle', typhoon: 'lyn', ragnarok: 'ragnarokhorn' };
   const PACT_ICON = { tykk: 'liv', rask: 'hurtighet', flokk: 'ulvetann', hard: 'sverd', fattig: 'kiste', eliter: 'krone', glass: 'skjoldbrudd', ondskap: 'surtsflaske', sjel: 'willowisp', slekt: 'fenrisband', kommando: 'kunnskapstavle' };
   let csTab = 'sk';
 

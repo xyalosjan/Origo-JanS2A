@@ -167,9 +167,11 @@ export const HIDDEN_STAGES = Object.values(STAGES).filter(s => s.stage === 0);
 // vanskelighetsgrader (RoR2): verdi brukes i tidsfaktoren
 export const DIFFS = {
   // dmg/hp/spd: fiendens grunnverdier, lvl: hvor raskt skaden vokser per nivå, late: ekstra sen-spill-skalering, cr: spawn-kreditter, el: elitesjanse, cap: maks andel av livet ett treff kan ta
-  drizzle: { name: 'Drizzle', val: 1, dmg: 0.8, hp: 1, spd: 1, lvl: 1, late: 0.5, cr: 0.85, el: 0.7, cap: 0.6, alive: 0.9, desc: 'Lett. Mindre skade fra fiender og mer liv til deg.' },
-  rainstorm: { name: 'Rainstorm', val: 2, dmg: 1.05, hp: 1, spd: 1, lvl: 1.1, late: 1, cr: 1, el: 1, cap: 0.7, alive: 1, desc: 'Standard. Slik spillet er ment å spilles.' },
-  monsoon: { name: 'Monsoon', val: 4, dmg: 1.45, hp: 1.7, spd: 1.1, lvl: 1.9, late: 3, cr: 1.7, el: 2.1, cap: 0.9, alive: 1.2, desc: 'Svært vanskelig. Fiender slår mye hardere, tåler langt mer, kommer i store mengder og vokser raskt. Du må bygge perfekt og bruke alterne med omhu.' },
+  drizzle: { name: 'Drizzle', stg: 1.12, dust: 0.8, val: 1, dmg: 0.8, hp: 1, spd: 1, lvl: 1, late: 0.5, cr: 0.85, el: 0.7, cap: 0.6, alive: 0.9, desc: 'Lett. Mindre skade fra fiender og mer liv til deg.' },
+  rainstorm: { name: 'Rainstorm', stg: 1.15, dust: 1, val: 2, dmg: 1.05, hp: 1, spd: 1, lvl: 1.1, late: 1, cr: 1, el: 1, cap: 0.7, alive: 1, desc: 'Standard. Slik spillet er ment å spilles.' },
+  monsoon: { name: 'Monsoon', stg: 1.18, dust: 1.5, val: 4, dmg: 1.45, hp: 1.7, spd: 1.1, lvl: 1.9, late: 3, cr: 1.7, el: 2.1, cap: 0.9, alive: 1.2, desc: 'Svært vanskelig. Fiender slår mye hardere, tåler langt mer, kommer i store mengder og vokser raskt. Du må bygge perfekt og bruke alterne med omhu.' },
+  typhoon: { name: 'Typhoon', val: 6, dmg: 1.7, hp: 2.4, spd: 1.17, lvl: 2.6, late: 5, cr: 2.5, el: 3.2, cap: 1.0, alive: 1.5, stg: 1.2, dust: 2.2, desc: 'For veteraner. Enda hardere fiender, tettere flokker og flere eliter. Bossene kommer med eliter som følge.' },
+  ragnarok: { name: 'Ragnarok', val: 9, dmg: 1.6, hp: 3.0, spd: 1.24, lvl: 2.8, late: 8, cr: 2.5, el: 4.0, cap: 1.0, alive: 1.5, stg: 1.26, dust: 3.2, nocap: true, desc: 'Verdens ende. Ingen grense på antall fiender, bare hvor fort de kommer. Teleporterbossen får selskap av en ekstra boss, og det blir aldri roligere.' },
 };
 // delvanskeligheter (navn i RoR2 etter koeffisient)
 export const SUBDIFF = [[0, 'Easy'], [1.5, 'Normal'], [3, 'Hard'], [4.5, 'Very Hard'], [6, 'Insane'], [8, 'Impossible'], [10, 'I SEE YOU'], [12, "I'M COMING FOR YOU"], [14, 'HAHAHAHA']];

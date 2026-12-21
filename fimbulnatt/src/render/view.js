@@ -368,9 +368,9 @@ export function createView(canvas, models) {
     let geo = tp ? tp.geo : (src ? mergedGeo(src) : null); if (!geo) geo = fallbackGeo(d.col, 1.3);
     const emat = tp ? rimMat(tp.mat.clone(), 0xaed0ff, 0.35) : rimMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }));
     const ak = ANIM_KIND[d.model];
-    if (ak && src) { geo.computeBoundingBox(); geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array(520 * 4), 4).setUsage(THREE.DynamicDrawUsage)); const li = legInfo(d.model, ak); addLegAttr(geo, li, null); animMat(emat, ak, geo.boundingBox, true, null, li); }
-    const mesh = new THREE.InstancedMesh(geo, emat, 520);
-    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(520 * 3).fill(1), 3);
+    if (ak && src) { geo.computeBoundingBox(); geo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array(1400 * 4), 4).setUsage(THREE.DynamicDrawUsage)); const li = legInfo(d.model, ak); addLegAttr(geo, li, null); animMat(emat, ak, geo.boundingBox, true, null, li); }
+    const mesh = new THREE.InstancedMesh(geo, emat, 1400);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(1400 * 3).fill(1), 3);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.count = 0; scene.add(mesh); etypes[id] = { mesh, n: 0 };
   }
   const specials = new Map();
@@ -1261,7 +1261,7 @@ export function createView(canvas, models) {
         }
         continue;
       }
-      const T = etypes[e.type]; if (!T || T.n >= 520) continue;
+      const T = etypes[e.type]; if (!T || T.n >= 1400) continue;
       const i = T.n++;
       { const aa = T.mesh.geometry.attributes.aAnim; if (aa) { animState(e, dt); aa.setXYZW(i, e._cy, e._mv, e._at, e._rn); } }
       const ps = enemyPose(e.model || e.type, e, time, _pose), spawn = e.st === 'hide' ? 0.001 : e.age != null && e.age < 0.35 ? 0.4 + 0.6 * (e.age / 0.35) : 1;
