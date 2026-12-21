@@ -1,7 +1,9 @@
 // Felles lydgrunnlag: Web Audio-grafen (master, effekt-, musikk- og ambiensbuss, romklang, ekko) og små syntesebyggeklosser.
 // All lyd i spillet lages av disse. Ingen lydfiler brukes.
-export const A = { ac: null, master: null, comp: null, sfx: null, mus: null, musLp: null, amb: null, rev: null, echo: null, echoDl: null, noise: null, vol: 0.6, musV: 0.7, sfxV: 1, offline: false };
+export const A = { ac: null, master: null, comp: null, sfx: null, mus: null, musLp: null, amb: null, rev: null, echo: null, echoDl: null, noise: null, vol: 0.5, musV: 0.5, sfxV: 0.5, offline: false };
 
+// hovedvolum er kubisk: 50 % på slideren er omtrent -18 dB, så standarden ikke er for høy
+export const masterGain = () => 0.4 * Math.pow(A.vol, 3);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 export const rand = (a, b) => a + Math.random() * (b - a);
@@ -21,7 +23,7 @@ function makeImpulse(ac, secs, decay) {
 export function build(ctx, offline) {
   const ac = A.ac = ctx; A.offline = !!offline;
   const g = (v) => { const n = ac.createGain(); n.gain.value = v; return n; };
-  A.master = g(A.vol); A.comp = ac.createDynamicsCompressor();
+  A.master = g(masterGain()); A.comp = ac.createDynamicsCompressor();
   A.comp.threshold.value = -15; A.comp.knee.value = 14; A.comp.ratio.value = 5; A.comp.attack.value = 0.004; A.comp.release.value = 0.22;
   // myk begrenser til slutt, så ingenting kan klippe selv med alt skrudd opp
   const sh = ac.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) cv[i] = Math.tanh((i / 512 - 1) * 1.15) / Math.tanh(1.15) * 0.98; sh.curve = cv;
@@ -45,7 +47,7 @@ export function build(ctx, offline) {
 
 export function applyVolumes() {
   if (!A.ac) return; const t = A.ac.currentTime;
-  A.master.gain.setTargetAtTime(A.vol, t, 0.05); A.sfx.gain.setTargetAtTime(A.sfxV, t, 0.05); A.mus.gain.setTargetAtTime(A.musV * 0.275, t, 0.05); A.amb.gain.setTargetAtTime(A.sfxV * 0.5, t, 0.05);
+  A.master.gain.setTargetAtTime(masterGain(), t, 0.05); A.sfx.gain.setTargetAtTime(A.sfxV, t, 0.05); A.mus.gain.setTargetAtTime(A.musV * 0.275, t, 0.05); A.amb.gain.setTargetAtTime(A.sfxV * 0.5, t, 0.05);
 }
 
 // ---------- byggeklosser ----------

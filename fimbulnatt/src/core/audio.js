@@ -5,7 +5,7 @@ import { musicStart, musicSet, musicTick } from './music.js';
 
 const L = { on: false, x: 0, y: 0, z: 0, fx: 0, fz: 1 };
 const last = {}; let started = false, vis = true, ambOn = null, ambNext = {}, hbT = 0, tpHum = null;
-const cfg = { vol: 0.6, mus: 0.7, sfx: 1 };
+const cfg = { vol: 0.5, mus: 0.5, sfx: 0.5 };
 let recent = [];
 
 export function ctxReady() { return !!A.ac; }
