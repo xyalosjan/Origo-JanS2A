@@ -129,11 +129,14 @@ function genStageWorld(G) {
   const r = G.rng, st = G.stage, R = st.R;
   const rnd = (a, b) => a + r() * (b - a);
   const place = (d0, d1) => { const a = r() * TAU, d = d0 + Math.sqrt(r()) * (d1 - d0); return [Math.cos(a) * d, Math.sin(a) * d]; };
+  // huler først, slik at trær, steiner og rekvisitter holder seg unna
+  G.caves = []; G.glowX = [];
+  genCaves(G);
   // trær
   const pset = PROPSETS[st.id] || null; G.rockSet = pset && pset.rock || null;
   for (let i = 0, tn = Math.round(st.trees.n * (pset && pset.tm || 1)); i < tn; i++) {
     for (let tr = 0; tr < 4; tr++) {
-      const [x, z] = place(9, R - 10); if (liquidHere(x, z) || grad(x, z) > 0.9) continue;
+      const [x, z] = place(9, R - 10); if (liquidHere(x, z) || grad(x, z) > 0.9 || nearCave(G, x, z, 1.5)) continue;
       const s = (0.8 + r() * 0.9) * st.trees.s, rt = 0.35 + 0.18 * s, sp = span(x, z, rt); if (sp.hi - sp.lo > 1.1) continue;
       const y0 = sp.lo + 0.08;
       const t = { x, z, r: rt, s, k: (r() * 3) | 0, y0, top: y0 + 90, land: false, kind: 'tree' };
@@ -143,7 +146,7 @@ function genStageWorld(G) {
   // steiner (kan stå på)
   for (let i = 0; i < st.rocks; i++) {
     for (let tr = 0; tr < 5; tr++) {
-      const [x, z] = place(8, R - 8); if (liquidHere(x, z)) continue;
+      const [x, z] = place(8, R - 8); if (liquidHere(x, z) || nearCave(G, x, z, 1.5)) continue;
       const s = 0.9 + r() * r() * 3.2, rr = 0.9 * s, sp = span(x, z, rr); if (sp.hi - sp.lo > 0.5 + 0.5 * rr) continue;
       const y0 = Math.min(H(x, z), sp.lo + 0.3) - 0.25, hgt = 1.0 * s + 0.2 + (H(x, z) - 0.25 - y0) * 0.8;
       const o = { x, z, r: rr, s, y0, hgt, top: y0 + hgt, land: true, kind: 'rock', rot: r() * TAU, lr: rr * 0.78 };
@@ -155,7 +158,7 @@ function genStageWorld(G) {
     const pk = PROP_KINDS[kind], cnt = Math.round(n0 * clamp(R * R / (190 * 190), 0.35, 1.4));
     for (let i = 0; i < cnt; i++) {
       for (let tr = 0; tr < 4; tr++) {
-        const [x, z] = place(7, R - 8); if (liquidHere(x, z) || grad(x, z) > 0.8 || nearSolid(G, x, z, pk.r + 1.2)) continue;
+        const [x, z] = place(7, R - 8); if (liquidHere(x, z) || grad(x, z) > 0.8 || nearSolid(G, x, z, pk.r + 1.2) || nearCave(G, x, z, 1.5)) continue;
         const s = pk.s[0] + r() * (pk.s[1] - pk.s[0]), rr = pk.r * s, sp = span(x, z, rr * 1.15); if (sp.hi - sp.lo > Math.min(1.5, 0.35 + 0.45 * rr)) continue;
         const y0 = sp.lo - 0.06, rot = r() * TAU;
         const o = { x, z, r: rr, s, y0, k: kind, rot, kind: 'prop', land: pk.m === 'lav', hgt: pk.h * s, top: pk.m === 'lav' ? y0 + pk.h * s * 0.8 : y0 + 90, lr: rr * 0.75 };
@@ -167,7 +170,7 @@ function genStageWorld(G) {
   for (let i = 0; i < st.mesas; i++) {
     let x = 0, z = 0, hx = 0, hz = 0, h = 0, lo = 0, hi = 0, okm = false;
     for (let tr = 0; tr < 10 && !okm; tr++) {
-      [x, z] = place(22, R - 22); if (liquidHere(x, z)) continue;
+      [x, z] = place(22, R - 22); if (liquidHere(x, z) || nearCave(G, x, z, 12)) continue;
       hx = rnd(4, 8); hz = rnd(4, 8); h = rnd(3.2, 7.5);
       const sp = spanBox(x, z, hx * 2, hz * 2); lo = sp.lo; hi = sp.hi; okm = hi - lo < 4.5;
     }
@@ -189,7 +192,7 @@ function genStageWorld(G) {
     const [sx, sz] = place(26, R - 40), a0 = r() * TAU, cnt = 5 + ((r() * 4) | 0);
     let x = sx, z = sz, ang = a0, top0 = null, last = null; const made = [];
     for (let i = 0; i < cnt; i++) {
-      if (Math.hypot(x, z) > R - 16 || liquidHere(x, z) || nearSolid(G, x, z, 2.4)) break;
+      if (Math.hypot(x, z) > R - 16 || liquidHere(x, z) || nearSolid(G, x, z, 2.4) || nearCave(G, x, z, 3)) break;
       const gy = H(x, z); if (top0 == null) top0 = gy + 2.2; const top = top0 + i * 1.7;
       if (top < gy + 1.2) break;
       const last_i = i === cnt - 1, rr = last_i ? 3.0 : 1.9, sp = span(x, z, rr); if (sp.hi - sp.lo > 3.4) break;
@@ -200,7 +203,7 @@ function genStageWorld(G) {
   }
   // ruiner: søyler, murer og trinn
   for (let i = 0; i < st.ruins; i++) {
-    const [cx, cz] = place(14, R - 12); if (liquidHere(cx, cz)) continue;
+    const [cx, cz] = place(14, R - 12); if (liquidHere(cx, cz) || nearCave(G, cx, cz, 9)) continue;
     const n = 3 + ((r() * 4) | 0);
     for (let k = 0; k < n; k++) for (let tr = 0; tr < 3; tr++) {
       const x = cx + rnd(-6, 6), z = cz + rnd(-6, 6), yc = H(x, z), t = r();
@@ -213,7 +216,7 @@ function genStageWorld(G) {
   for (let i = 0; i < st.arches; i++) {
     let x = 0, z = 0, a = 0, x1 = 0, z1 = 0, x2 = 0, z2 = 0, s1 = null, s2 = null, oka = false; const d = 7.5;
     for (let tr = 0; tr < 6 && !oka; tr++) {
-      [x, z] = place(18, R - 18); a = r() * Math.PI;
+      [x, z] = place(18, R - 18); a = r() * Math.PI; if (nearCave(G, x, z, 12)) continue;
       x1 = x + Math.cos(a) * d; z1 = z + Math.sin(a) * d; x2 = x - Math.cos(a) * d; z2 = z - Math.sin(a) * d;
       s1 = span(x1, z1, 1.6); s2 = span(x2, z2, 1.6); oka = !liquidHere(x1, z1) && !liquidHere(x2, z2) && s1.hi - s1.lo < 2.6 && s2.hi - s2.lo < 2.6 && Math.abs(H(x1, z1) - H(x2, z2)) < 5;
     }
@@ -241,6 +244,76 @@ function genStageWorld(G) {
     if (r() < 0.7 && !G.pacts.fattig) { const q = freeSpot(G, Math.max(20, R - 20), R - 6, 0, 0, 8); if (q) { const c = addChest(G, q[0], q[1], 1, true); c.secret = true; } }
   }
 }
+function nearCave(G, x, z, m) {
+  for (const c of G.caves) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
+  return false;
+}
+// Huler: en ring av store steinblokker med to eller tre åpninger, tak av heller med lysåpninger, glødende krystaller og en kiste inni.
+// Egen rng, så resten av banen ikke endres av hulene.
+function genCaves(G) {
+  const st = G.stage, R = st.R; if (st.final) return;
+  const cr = rngMake(((G.seed >>> 0) ^ Math.imul(G.stageNo + 7, 40503) ^ 0x9e3779b1) >>> 0);
+  const rd = (a, b) => a + cr() * (b - a);
+  const n = st.caves != null ? st.caves : (R >= 150 ? 2 : 1);
+  const pset = PROPSETS[st.id], rs = pset && pset.rock;
+  const cols = st.glow ? [st.glow] : rs === 'lava' ? ['#ff7a2a', '#ffb040'] : rs === 'ice' ? ['#6fe0ff', '#9ad0ff'] : ['#b060ff', '#40e0d0', '#6aff9a'];
+  for (let c = 0; c < n; c++) for (let tr = 0; tr < 30; tr++) {
+    const Rc = st.cavern ? rd(12.5, 16) : rd(10, 13.5);
+    const a = cr() * TAU, d = rd(Math.min(28, R * 0.32), R - Rc - 14), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (R - Math.hypot(x, z) < Rc + 12 || liquidHere(x, z)) continue;
+    let wet = false; for (let q = 0; q < 12; q++) if (liquidHere(x + Math.cos(q / 12 * TAU) * (Rc + 3), z + Math.sin(q / 12 * TAU) * (Rc + 3))) wet = true;
+    if (wet) continue;
+    const sp = span(x, z, Rc + 2); if (sp.hi - sp.lo > 3.2) continue;
+    if (G.caves.some(o => Math.hypot(o.x - x, o.z - z) < o.r + Rc + 22)) continue;
+    const top = sp.hi + rd(7.6, 9.4), segs = 10 + ((cr() * 3) | 0), arc = TAU / segs, a0 = cr() * TAU;
+    const gaps = new Set(), ng = 2 + (cr() < 0.4 ? 1 : 0);
+    for (let g = 0; g < 40 && gaps.size < ng; g++) { const gi = (cr() * segs) | 0; if (!gaps.has(gi) && !gaps.has((gi + 1) % segs) && !gaps.has((gi + segs - 1) % segs)) gaps.add(gi); }
+    const cave = { x, z, r: Rc + 3, rc: Rc, y: sp.hi, top, col: pick(cr, cols), roof: [], gaps: [], idx: G.caves.length };
+    for (let i = 0; i < segs; i++) {
+      const ang = a0 + (i + 0.5) * arc, wx = x + Math.cos(ang) * Rc, wz = z + Math.sin(ang) * Rc;
+      if (gaps.has(i)) { cave.gaps.push(ang); continue; }
+      const hx = Rc * Math.sin(arc / 2) * 1.08 + 0.5, hz = rd(1.7, 2.5), sb = spanBox(wx, wz, hx * 2, hz * 2);
+      addObj(G, { x: wx, z: wz, hx, hz, y0: sb.lo - 1.5, top: top + rd(-1.6, 1.1), land: true, kind: 'wall', cave: true, rot: ang + Math.PI / 2 });
+    }
+    // tak: parallelle heller med glipper mellom
+    const rot0 = cr() * Math.PI, nStr = Rc < 12.8 ? 3 : 4, step = 8.4, hz = 3.9;
+    for (let i = 0; i < nStr; i++) {
+      const off = (i - (nStr - 1) / 2) * step; if (Math.abs(off) > Rc - 1) continue;
+      const L = Math.sqrt(Rc * Rc - off * off) + 1.9, cx0 = x + Math.cos(rot0 + Math.PI / 2) * off, cz0 = z + Math.sin(rot0 + Math.PI / 2) * off, ty = top + rd(-0.3, 0.9);
+      const pieces = cr() < 0.5 ? [[-L * 0.55, L * 0.45], [L * 0.62, L * 0.38]] : [[0, L]];
+      for (const [mid, hl] of pieces) {
+        const px = cx0 + Math.cos(rot0) * mid, pz = cz0 + Math.sin(rot0) * mid;
+        const o = { x: px, z: pz, hx: hl, hz, y0: ty - 0.4, top: ty + rd(1.7, 2.6), land: false, kind: 'lintel', cave: true, rot: rot0, deco: true };
+        G.objs.push(o); cave.roof.push({ x: px, z: pz, hx: hl, hz, rot: rot0, y: ty - 0.4 });
+      }
+    }
+    // glødende krystaller langs innsiden og litt på gulvet, to av de svarte krystallsteinene og en kiste
+    const nGl = 8 + ((cr() * 4) | 0);
+    for (let i = 0; i < nGl; i++) {
+      const aa = cr() * TAU, dd = i < nGl - 3 ? Rc - rd(1.6, 3.0) : rd(3, Rc * 0.55), gx = x + Math.cos(aa) * dd, gz = z + Math.sin(aa) * dd;
+      if (nearSolid(G, gx, gz, -0.4) || liquidHere(gx, gz)) continue;
+      G.glowX.push({ x: gx, z: gz, y: span(gx, gz, 0.9).lo - 0.3, s: rd(0.8, 1.7), rot: cr() * TAU, col: cave.col, cave: c });
+    }
+    for (let i = 0; i < 2; i++) {
+      const pk = PROP_KINDS.crystal, aa = cr() * TAU, dd = Rc - 3.4, px = x + Math.cos(aa) * dd, pz = z + Math.sin(aa) * dd, s = rd(1.0, 1.5), rr = pk.r * s, ps = span(px, pz, rr * 1.15);
+      if (nearSolid(G, px, pz, rr + 1) || ps.hi - ps.lo > 1.2) continue;
+      const o = { x: px, z: pz, r: rr, s, y0: ps.lo - 0.06, k: 'crystal', rot: cr() * TAU, kind: 'prop', land: false, hgt: pk.h * s, top: ps.lo + 90, lr: rr * 0.75, glow: cave.col };
+      G.props.push(o); addSolid(G, o);
+    }
+    { const q = [x + rd(-2.5, 2.5), z + rd(-2.5, 2.5)], ch = addChest(G, q[0], q[1], cr() < 0.3 ? 1 : 0, false, span(q[0], q[1], 1).hi); if (ch) ch.cave = true; }
+    G.caves.push(cave); break;
+  }
+  // åpne kamre: i en hule-bane står krystallklynger også ute i det åpne
+  if (st.cavern) {
+    const cols2 = cols;
+    for (let i = 0, N = Math.round(R * 0.6); i < N; i++) for (let tr = 0; tr < 4; tr++) {
+      const a = cr() * TAU, d = 8 + Math.sqrt(cr()) * (R - 16), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (liquidHere(x, z) || grad(x, z) > 0.9 || nearSolid(G, x, z, 1.2)) continue;
+      G.glowX.push({ x, z, y: span(x, z, 1.2).lo - 0.3, s: rd(0.9, 2.2), rot: cr() * TAU, col: pick(cr, cols2), cave: -1 }); break;
+    }
+  }
+}
+
 function nearSolid(G, x, z, rad) {
   const l0 = G.solid; const cx = Math.floor(x / 6), cz = Math.floor(z / 6);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {

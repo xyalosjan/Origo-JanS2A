@@ -46,6 +46,9 @@ export const STAGES = {
   reformed: S('reformed', 'Reformed Altar', 2, 'Du drømmer om tilflukt.', 'Et omformet alter i lilla og hvitt.', {
     sky: '#5a4a88', fog: '#7a6aa0', fogD: 0.0082, hemi: ['#e0d4ff', '#4a3a68', 1.05], sun: ['#f4e8ff', 2.9, [-18, 24, 14]],
     ground: ['#4a3f6a', '#7c70a8', '#c4bce0'], terrain: { style: 'terraces', amp: 2, steps: 3, stepH: 2.6 }, trees: { n: 20, tint: '#c4a8ff', s: 1 }, rocks: 50, ruins: 34, arches: 4, mesas: 3, particles: 'spores' }),
+  glimmer: S('glimmer', 'Glimmerhulen', 2, 'Du drømmer om lys som aldri nådde overflaten.', 'En enorm hule under fjellet: glødende krystaller, hengende stein og åpne saler å løpe i.', {
+    R: 110, sky: '#0a0c24', fog: '#1c2052', fogD: 0.0085, hemi: ['#b4b0ff', '#33265a', 1.7], sun: ['#c0b8ff', 2.2, [-12, 26, 10]],
+    ground: ['#3a3262', '#5e54a2', '#9c92dc'], terrain: { style: 'hills', amp: 3.4 }, trees: { n: 0, tint: '#888', s: 1 }, rocks: 90, ruins: 6, arches: 0, mesas: 4, caves: 5, cavern: true, particles: 'spores', fx: null }),
   // ---------- trinn 3 ----------
   rallypoint: S('rallypoint', 'Rallypoint Delta', 3, 'Du drømmer om stille snøfall.', 'Restene av en provisorisk leir fra UES Contact Light, i tundraen.', {
     sky: '#7d90b8', fog: '#aab9d4', fogD: 0.0085, hemi: ['#d8e4ff', '#8a96b4', 1.2], sun: ['#e8f0ff', 2.6, [-16, 20, 18]],
@@ -152,7 +155,7 @@ export const STAGES = {
 // banepuljer per trinn (rekkefølgen i løkka). Trinn 6 er Commencement.
 export const STAGE_POOL = {
   1: ['titanic', 'roost', 'siphoned', 'verdant', 'viscous', 'shattered', 'disturbed', 'heath', 'fjord', 'birch'],
-  2: ['aqueduct', 'wetland', 'aphelian', 'reformed', 'stave', 'myr'],
+  2: ['aqueduct', 'wetland', 'aphelian', 'reformed', 'stave', 'myr', 'glimmer'],
   3: ['rallypoint', 'scorched', 'sulfur', 'treeborn', 'jotun', 'glacier'],
   4: ['abyssal', 'siren', 'sundered', 'helminth', 'muspel', 'helheim'],
   5: ['sky', 'bifrost'],

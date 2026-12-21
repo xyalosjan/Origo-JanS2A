@@ -3,7 +3,7 @@
 export const PROP_KINDS = {
   cactus: { h: 3.6, r: 0.7, m: 'tall', s: [0.8, 1.5] },
   deadtree: { h: 4.5, r: 0.6, m: 'tall', s: [0.8, 1.6] },
-  crystal: { h: 3.2, r: 1.1, m: 'tall', s: [0.7, 2.2] },
+  crystal: { h: 3.2, r: 1.1, m: 'tall', s: [0.7, 2.2], sink: 0.3 },
   icespire: { h: 5.5, r: 1.0, m: 'tall', s: [0.7, 1.8] },
   crates: { h: 1.7, r: 1.0, m: 'lav', s: [0.9, 1.5] },
   column: { h: 2.8, r: 1.4, m: 'lav', s: [0.9, 1.6] },
@@ -24,15 +24,15 @@ export const PROPSETS = {
   siphoned: { rock: 'ice', p: [['icespire', 18], ['deadtree', 12], ['bones', 4], ['monolith', 4], ['antenna', 3]] },
   verdant: { p: [['mushroom', 30], ['deadtree', 4], ['ancienttree', 10], ['glowplant', 16]] },
   viscous: { p: [['mushroom', 26], ['bones', 4], ['glowplant', 14], ['ancienttree', 4]] },
-  shattered: { rock: 'sand', p: [['column', 10], ['bones', 4], ['statue', 4], ['monolith', 4], ['robotwreck', 3]] },
+  shattered: { p: [['column', 10], ['bones', 4], ['statue', 4], ['monolith', 4], ['robotwreck', 3]] },
   disturbed: { p: [['crystal', 24], ['deadtree', 6], ['monolith', 4], ['glowplant', 8]] },
   aqueduct: { tm: 0.4, rock: 'sand', p: [['cactus', 26], ['column', 12], ['bones', 8], ['deadtree', 8], ['statue', 4], ['ancienttree', 3]] },
   wetland: { p: [['mushroom', 18], ['deadtree', 12], ['ancienttree', 8], ['glowplant', 12]] },
-  aphelian: { rock: 'sand', p: [['crystal', 10], ['column', 14], ['statue', 4], ['monolith', 5]] },
+  aphelian: { p: [['crystal', 10], ['column', 14], ['statue', 4], ['monolith', 5]] },
   reformed: { p: [['crystal', 16], ['column', 12], ['monolith', 4], ['robotwreck', 3]] },
   rallypoint: { rock: 'ice', p: [['icespire', 22], ['deadtree', 10], ['antenna', 4], ['container', 4], ['pod', 3]] },
   scorched: { tm: 0.4, rock: 'lava', p: [['deadtree', 22], ['bones', 8], ['robotwreck', 5], ['container', 3]] },
-  sulfur: { tm: 0.4, rock: 'sand', p: [['deadtree', 14], ['bones', 8], ['crystal', 4], ['robotwreck', 4], ['antenna', 3]] },
+  sulfur: { tm: 0.4, p: [['deadtree', 14], ['bones', 8], ['crystal', 4], ['robotwreck', 4], ['antenna', 3]] },
   treeborn: { p: [['mushroom', 26], ['bones', 4], ['ancienttree', 8], ['glowplant', 12]] },
   abyssal: { tm: 0.4, rock: 'lava', p: [['deadtree', 12], ['bones', 10], ['crystal', 6], ['statue', 3], ['monolith', 4]] },
   siren: { tm: 0.4, rock: 'sand', p: [['cactus', 14], ['bones', 8], ['column', 6], ['statue', 4], ['pod', 3]] },
@@ -48,7 +48,7 @@ export const PROPSETS = {
   heath: { p: [['bones', 4], ['monolith', 6], ['deadtree', 6], ['glowplant', 10]] },
   fjord: { rock: 'ice', p: [['column', 6], ['crates', 8], ['bones', 4], ['monolith', 5]] },
   birch: { p: [['mushroom', 24], ['monolith', 5], ['glowplant', 12], ['ancienttree', 4]] },
-  stave: { rock: 'sand', p: [['column', 18], ['statue', 5], ['bones', 6], ['deadtree', 10], ['monolith', 4]] },
+  stave: { p: [['column', 18], ['statue', 5], ['bones', 6], ['deadtree', 10], ['monolith', 4]] },
   myr: { p: [['mushroom', 20], ['deadtree', 20], ['bones', 12], ['glowplant', 16]] },
   jotun: { rock: 'ice', p: [['icespire', 30], ['monolith', 8], ['bones', 6], ['statue', 3]] },
   glacier: { rock: 'ice', p: [['icespire', 36], ['crystal', 10], ['bones', 4]] },
@@ -61,3 +61,6 @@ export const PROPSETS = {
   planetarium: { p: [['column', 8], ['crystal', 6], ['antenna', 5], ['statue', 3]] },
   bulwark: { tm: 0.4, rock: 'lava', p: [['column', 8], ['robotwreck', 5], ['container', 4]] },
 };
+
+// glimmer: hule-bane
+PROPSETS.glimmer = { p: [['crystal', 22], ['monolith', 6], ['bones', 6], ['mushroom', 14], ['glowplant', 14]] };

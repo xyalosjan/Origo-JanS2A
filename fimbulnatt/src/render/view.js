@@ -15,6 +15,7 @@ import { makeWeapon, makeGear, paintTexture } from './gear.js';
 import { ENEMIES, RARITY, SHRINES, AFFIXES } from '../data/defs.js';
 import { PROP_KINDS } from '../data/props.js';
 import { rockBlock, pillarGeo } from './rockgeo.js';
+import { crystalCluster, stalactiteGeo, ceilingGeo } from './caveGeo.js';
 import { makeTree, makeBush, makeTuft, treeMaterial, TREE_STYLES, GROUND_COVER } from './treegeo.js';
 import { SURVIVORS } from '../data/survivors.js';
 import { H, T as TERR, vnoise } from '../core/terrain.js';
@@ -35,7 +36,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=42', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=43', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -485,9 +486,10 @@ export function createView(canvas, models) {
   }
   const matMesa = stoneMat(true), matPillar = stoneMat(false), matMesaV = stoneMat(true, true), matStoneV = stoneMat(false, true);
   const boxG = new THREE.BoxGeometry(1, 1, 1), cylG = new THREE.CylinderGeometry(0.82, 1, 1, 10, 1);
-  let worldMeshes = [], tpGroup = null, lodMeshes = [];
+  let worldMeshes = [], tpGroup = null, lodMeshes = [], caveCeil = null; const caveGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), glowCache = {};
   const tpParts = {};
   function buildWorld(G) {
+    caveCeil = null;
     for (const m of worldMeshes) { scene.remove(m); if (m.dispose) m.dispose(); } worldMeshes = []; lodMeshes = [];
     for (const [, g] of chestObjs) scene.remove(g); chestObjs.clear();
     for (const [, g] of shrineObjs) scene.remove(g); shrineObjs.clear();
@@ -594,7 +596,7 @@ export function createView(canvas, models) {
       for (const [k, arr] of Object.entries(by)) {
         const pp = phPart('pr_' + k); if (!pp) continue;
         const im = new THREE.InstancedMesh(pp.geo, pp.mat, arr.length);
-        arr.forEach((o, i) => { const sc = o.s * PROP_KINDS[k].h / pp.h; dummy.position.set(o.x, o.y0, o.z); dummy.rotation.set(0, o.rot, 0); dummy.scale.setScalar(sc); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar(0.88 + rr() * 0.24); im.setColorAt(i, col); });
+        arr.forEach((o, i) => { const sc = o.s * PROP_KINDS[k].h / pp.h; dummy.position.set(o.x, o.y0 - (PROP_KINDS[k].sink || 0) * PROP_KINDS[k].h * o.s, o.z); dummy.rotation.set(0, o.rot, 0); dummy.scale.setScalar(sc); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar(0.88 + rr() * 0.24); im.setColorAt(i, col); });
         const lp = phPart('pr_' + k + '_lo'); add(im, lp && lp.geo);
       }
     }
@@ -610,9 +612,10 @@ export function createView(canvas, models) {
         const kk = key + cap; let e = byCell.get(kk); if (!e) byCell.set(kk, e = { cap: o.kind === 'mesa', geos: [] }); e.geos.push(geo);
       };
       boxes.forEach((o, n) => {
-        const h = o.top - o.y0, rot = o.rot || 0, k = o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
-        const g = rockBlock(o.hx * 2, h, o.hz * 2, n + 1 + G.stageNo * 3, o.kind === 'lintel' ? 'lintel' : o.kind); g.rotateY(-rot); g.translate(o.x, o.y0 + h / 2, o.z); put(o, g, k);
-        if (o.kind === 'mesa' || (o.kind === 'step' && h > 1.2)) {
+        if (o.cave) { const cnt = o.kind === 'lintel' ? Math.round(o.hx * o.hz / 9) : 2; for (let j = 0; j < cnt; j++) { const lx = (rr() * 2 - 1) * (o.hx - 0.8), lz = (rr() * 2 - 1) * (o.hz - 0.8), c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0); rubble.push({ x: o.x + lx * c - lz * sn, z: o.z + lx * sn + lz * c, w: 1.7 + rr() * 2.6, rot: rr() * TAU, y: o.top - 0.25, dark: true }); } }
+        const h = o.top - o.y0, rot = o.rot || 0, k = o.cave ? 0.5 + rr() * 0.14 : o.kind === 'mesa' ? 1.0 : 0.9 + rr() * 0.2;
+        const g = rockBlock(o.hx * 2, h, o.hz * 2, n + 1 + G.stageNo * 3, o.cave ? 'mesa' : o.kind === 'lintel' ? 'lintel' : o.kind); g.rotateY(-rot); g.translate(o.x, o.y0 + h / 2, o.z); put(o, g, k);
+        if (o.kind === 'mesa' || o.cave && o.kind === 'wall' || (o.kind === 'step' && h > 1.2)) {
           const cnt = Math.round(3 + (o.hx + o.hz) * 0.55);
           for (let j = 0; j < cnt; j++) { const a = rr() * TAU, ex = Math.cos(a) * (o.hx + 0.6 + rr() * 1.4), ez = Math.sin(a) * (o.hz + 0.6 + rr() * 1.4); rubble.push({ x: o.x + ex, z: o.z + ez, w: 0.9 + rr() * (o.kind === 'mesa' ? 2.2 : 1.1), rot: rr() * TAU }); }
         }
@@ -624,9 +627,43 @@ export function createView(canvas, models) {
       const rb = (G.rockSet ? phPart('pr_rock_' + G.rockSet) : null) || phRock;
       if (rb && rubble.length) {
         const im = new THREE.InstancedMesh(rb.geo, rb.mat, rubble.length);
-        rubble.forEach((q, i) => { dummy.position.set(q.x, H(q.x, q.z) - 0.18, q.z); dummy.rotation.set((rr() - 0.5) * 0.3, q.rot, (rr() - 0.5) * 0.3); dummy.scale.set(q.w / rb.size, q.w * 0.6 / rb.h, q.w / rb.size); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar(G.rockSet ? 0.85 + rr() * 0.3 : 0.5 + rr() * 0.35); col.multiply(G.rockSet ? new THREE.Color(1, 1, 1) : stoneC); im.setColorAt(i, col); });
+        rubble.forEach((q, i) => { dummy.position.set(q.x, q.y != null ? q.y : H(q.x, q.z) - 0.18, q.z); dummy.rotation.set((rr() - 0.5) * 0.3, q.rot, (rr() - 0.5) * 0.3); dummy.scale.set(q.w / rb.size, q.w * 0.6 / rb.h, q.w / rb.size); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.setScalar((G.rockSet ? 0.85 + rr() * 0.3 : 0.5 + rr() * 0.35) * (q.dark ? 0.6 : 1)); col.multiply(G.rockSet ? new THREE.Color(1, 1, 1) : stoneC); im.setColorAt(i, col); });
         const lo = phPart((G.rockSet ? 'pr_rock_' + G.rockSet : 'ph_boulder') + '_lo'); add(im, lo && lo.geo);
       }
+    }
+    // huler: glødende krystallklynger, hengende stein under takene og (i hule-banen) et stort tak av stein
+    if (G.glowX && G.glowX.length) {
+      const im = new THREE.InstancedMesh(crystalCluster(), caveGlowMat, G.glowX.length);
+      G.glowX.forEach((o, i) => { dummy.position.set(o.x, o.y, o.z); dummy.rotation.set((rr() - 0.5) * 0.2, o.rot, (rr() - 0.5) * 0.2); dummy.scale.setScalar(o.s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.set(o.col).multiplyScalar(1.0 + rr() * 0.5); im.setColorAt(i, col); });
+      add(im);
+    }
+    if (G.caves && G.caves.length) {
+      const pts = [];
+      for (const cv of G.caves) {
+        let made = 0;
+        for (let t = 0; t < 400 && made < 34; t++) {
+          const a = rr() * TAU, d = Math.sqrt(rr()) * (cv.rc - 0.6), x = cv.x + Math.cos(a) * d, z = cv.z + Math.sin(a) * d;
+          let rp = null; for (const q of cv.roof) { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.rot), sn = Math.sin(q.rot), lx = dx * c + dz * sn, lz = -dx * sn + dz * c; if (Math.abs(lx) < q.hx - 0.5 && Math.abs(lz) < q.hz - 0.5) { rp = q; break; } }
+          if (!rp) continue;
+          pts.push({ x, y: rp.y + 0.3, z, w: 0.35 + rr() * 0.5, h: 0.9 + rr() * rr() * 3.2 }); made++;
+        }
+      }
+      if (pts.length) {
+        const im = new THREE.InstancedMesh(stalactiteGeo(), matStoneV, pts.length);
+        pts.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.set(q.w, q.h, q.w); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(stoneC).multiplyScalar(0.55 + rr() * 0.2); im.setColorAt(i, col); });
+        add(im);
+      }
+    }
+    if (st.cavern) {
+      const cg = ceilingGeo(st.R); caveCeil = cg;
+      const g = cg.geo, c = g.attributes.color, tn = new THREE.Color(st.ground[2]).lerp(new THREE.Color(0x60606c), 0.5);
+      for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * tn.r * 1.5, c.getY(i) * tn.g * 1.5, c.getZ(i) * tn.b * 1.5);
+      const m = new THREE.InstancedMesh(g, matStoneV, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; scene.add(m); worldMeshes.push(m);
+      const hang = [], R2 = st.R * 1.04;
+      for (let i = 0; i < 260; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * R2, x = Math.cos(a) * d, z = Math.sin(a) * d; hang.push({ x, z, y: cg.ceilY(x, z) + 0.7, w: 0.7 + rr() * 1.6, h: 3 + rr() * rr() * 13 }); }
+      const im = new THREE.InstancedMesh(stalactiteGeo(), matStoneV, hang.length);
+      hang.forEach((q, i) => { dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, rr() * TAU, 0); dummy.scale.set(q.w, q.h, q.w); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); col.copy(tn).multiplyScalar(1.1 + rr() * 0.4); im.setColorAt(i, col); });
+      im.frustumCulled = false; im.castShadow = false; scene.add(im); worldMeshes.push(im);
     }
     // stubber og stammer (pynt)
     const scatter = (part, every, off, scl) => { if (!part || !G.trees.length) return; const pts = G.trees.filter((_, i) => i % every === off); if (!pts.length) return; const im = new THREE.InstancedMesh(part.geo, part.mat, pts.length);
@@ -735,7 +772,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=42', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=43', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -820,7 +857,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=42', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=43', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -1287,6 +1324,15 @@ export function createView(canvas, models) {
       tpParts.dome.visible = lit || rdy; tpParts.dome.material.uniforms.uCol.value.copy(cc); tpParts.dome.material.uniforms.uA.value = lit ? (tp.inside ? 0.45 : 0.3) : 0.18;
       if (lit || rdy) { vfx.sprite(tp.x, tp.y + 2.8, tp.z, 7 + Math.sin(time * 6), cc.r * 0.7, cc.g * 0.7, cc.b * 0.7); if (Math.random() < dt * 30) vfx.emit(tp.x + (Math.random() - 0.5) * 4, tp.y + 0.5, tp.z + (Math.random() - 0.5) * 4, 0, 3 + Math.random() * 3, 0, '#' + cc.getHexString(), 0.5, 1.4, -0.3, 0.2); }
       else vfx.sprite(tp.x, tp.y + 2.8, tp.z, 4, cc.r * 0.3, cc.g * 0.3, cc.b * 0.3);
+    }
+    // glød fra krystaller og hulene
+    if (G.glowX && G.glowX.length) {
+      const cx = camera.position.x, cz = camera.position.z;
+      for (const o of G.glowX) { const dx = o.x - cx, dz = o.z - cz; if (dx * dx + dz * dz > 3600) continue; const c = glowCache[o.col] || (glowCache[o.col] = new THREE.Color(o.col)), k = 0.42 + 0.1 * Math.sin(time * 1.7 + o.x * 0.7 + o.z); vfx.sprite(o.x, o.y + 0.9 * o.s + 0.4, o.z, 3.4 * o.s + 1.6, c.r * k, c.g * k, c.b * k); }
+    }
+    if (G.props && G.props.length) {
+      const cx = camera.position.x, cz = camera.position.z;
+      for (const o of G.props) { if (o.k !== 'crystal') continue; const dx = o.x - cx, dz = o.z - cz; if (dx * dx + dz * dz > 2500) continue; const cs = o.glow || '#b060ff', c = glowCache[cs] || (glowCache[cs] = new THREE.Color(cs)), k = 0.34 + 0.08 * Math.sin(time * 1.9 + o.x); vfx.sprite(o.x, o.y0 + o.hgt * 0.5, o.z, 2.6 + o.hgt * 0.7, c.r * k, c.g * k, c.b * k); }
     }
     // hoppeputer pulserer
     // avstandsdetalj: fjerne rute-grupper med steiner og rekvisitter bruker enklere geometri
