@@ -59,7 +59,7 @@ export function createUI(root, H) {
 
   // ---------- hovedmeny, valg av overlevende, flerspiller ----------
   const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=40" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
+  const portrait = (sv, locked) => locked ? `<div class="por lock">${LOCK}</div>` : `<img class="por-img" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=41" alt="" width="80" height="80" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'por',textContent:'${sv.name[0]}'}))">`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.round(n || 0).toLocaleString('nb-NO');
   const DIFF_ICON = { drizzle: 'feather', rainstorm: 'sverd', monsoon: 'helskalle' };
@@ -97,7 +97,7 @@ export function createUI(root, H) {
     const box = $('#mmLb'); if (!box) return;
     const tabs = [['kills', 'Flest drepte'], ['tot', 'Totalt'], ['endless', 'Endeløs'], ['time', 'Raskest'], ['wins', 'Seire']];
     const row = (r, i) => { const sv = r.hero && SURVIVORS[r.hero];
-      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=40" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([sv ? sv.name : '', r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
+      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=41" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([sv ? sv.name : '', r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
     const body = st.loading && !st.rows.length ? '<p class="ml-m">Henter ...</p>' : st.err && !st.rows.length ? `<p class="ml-m">${esc(st.err)}</p>` : st.rows.length ? st.rows.map(row).join('') : '<p class="ml-m">Ingen resultater ennå.</p>';
     box.innerHTML = `<div class="ml-h2">Topplister</div><div class="ml-tabs">${tabs.map(([k, n]) => `<button class="${k === st.tab ? 'on' : ''}" data-ml="${k}">${n}</button>`).join('')}</div><div class="ml-list">${body}</div><button class="ml-all" data-ml-all="1">Alle topplister</button>`;
     box.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => H.miniLb(b.dataset.ml));

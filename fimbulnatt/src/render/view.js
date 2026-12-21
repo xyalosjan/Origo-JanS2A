@@ -35,7 +35,7 @@ export async function loadModels(base, manifest) {
   const ids = Object.keys(manifest.models || {});
   await Promise.all(ids.map(id => new Promise(res => {
     const to = setTimeout(() => res(), 9000);
-    loader.load(base + manifest.models[id] + '?v=40', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
+    loader.load(base + manifest.models[id] + '?v=41', g => { clearTimeout(to); out[id] = g.scene; if (g.animations && g.animations.length) ANIMS[id] = g.animations; res(); }, undefined, () => { clearTimeout(to); res(); });
   })));
   return out;
 }
@@ -651,7 +651,7 @@ export function createView(canvas, models) {
     if (WPNS[id]) { const c = WPNS[id].clone(true); c.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); return c; }
     if (_loader && !WLOAD.has(id)) {
       WLOAD.add(id);
-      _loader.load(_base + f + '?v=40', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
+      _loader.load(_base + f + '?v=41', g => { WPNS[id] = g.scene; if (heroId === id) setHero(id); }, undefined, () => {});
     }
     return null;
   }
@@ -736,7 +736,7 @@ export function createView(canvas, models) {
     const want = sv.body, own = !!(_manifest.heroes && _manifest.heroes[want]);
     if (own && !models[want] && _loader && !_loading.has(want)) {
       _loading.add(want);
-      _loader.load(_base + _manifest.heroes[want] + '?v=40', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
+      _loader.load(_base + _manifest.heroes[want] + '?v=41', g => { models[want] = g.scene; if (g.animations && g.animations.length) ANIMS[want] = g.animations; _loading.delete(want); if (heroId === sv.id) setHero(sv.id); V.ghostDirty = true; }, undefined, () => { _loading.delete(want); });
     }
     const bodyId = models[want] ? want : (models.asa ? 'asa' : 'eirik'), src = models[bodyId], ownBody = own && bodyId === want;
     const animSrc = ANIMS[bodyId] || ANIMS.asa || ANIMS.eirik;
@@ -812,6 +812,7 @@ export function createView(canvas, models) {
   const V = { yaw: 0, pitch: -0.12, renderer, scene, camera, H, setHero, buildWorld, nums, shake: 0, shoot: 0, swing: 0, fovK: 0, camD: 6.5, models, menu: false, cam: { ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 1 } };
   V.look = (dx, dy, sens = 1, inv = false) => { V.yaw += dx * 0.0024 * sens; V.pitch = clamp(V.pitch - dy * 0.0024 * sens * (inv ? -1 : 1), -0.95, 0.55); };
   V.fwd = () => ({ x: -Math.sin(V.yaw), z: Math.cos(V.yaw) });
+  V.partBox = id => { const p = phPart(id); if (!p) return null; const b = p.geo.boundingBox; return { y0: b.min.y, y1: b.max.y, w: Math.max(b.max.x - b.min.x, b.max.z - b.min.z), h: p.h }; };
   V.project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; };
   V.menuShift = -3.0;
   // medspillere (flerspiller): egne heltemodeller som følger posisjonene som kommer over nettet

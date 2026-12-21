@@ -112,6 +112,19 @@ function addObj(G, o) { G.objs.push(o); if (!o.deco) addSolid(G, o); return o; }
 const liquidHere = (x, z) => liquidAt(x, z);
 function grad(x, z) { return Math.hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2; }
 
+// Hvor høyt og lavt bakken ligger under et fotavtrykk. Brukes til å sette ting ned i bakken i stedet for å la dem sveve.
+function span(x, z, r) {
+  let lo = H(x, z), hi = lo;
+  const ring = (rad, n, off) => { for (let i = 0; i < n; i++) { const a = off + i / n * TAU, h = H(x + Math.cos(a) * rad, z + Math.sin(a) * rad); if (h < lo) lo = h; if (h > hi) hi = h; } };
+  ring(r, 10, 0); if (r > 1.6) ring(r * 0.5, 6, 0.4);
+  return { lo, hi };
+}
+function spanBox(x, z, hx, hz) {
+  let lo = 1e9, hi = -1e9;
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const h = H(x + a * hx / 2, z + b * hz / 2); if (h < lo) lo = h; if (h > hi) hi = h; }
+  return { lo, hi };
+}
+
 function genStageWorld(G) {
   const r = G.rng, st = G.stage, R = st.R;
   const rnd = (a, b) => a + r() * (b - a);
@@ -119,76 +132,94 @@ function genStageWorld(G) {
   // trær
   const pset = PROPSETS[st.id] || null; G.rockSet = pset && pset.rock || null;
   for (let i = 0, tn = Math.round(st.trees.n * (pset && pset.tm || 1)); i < tn; i++) {
-    const [x, z] = place(9, R - 10); if (liquidHere(x, z) || grad(x, z) > 0.9) continue;
-    const s = (0.8 + r() * 0.9) * st.trees.s, y0 = H(x, z);
-    const t = { x, z, r: 0.35 + 0.18 * s, s, k: (r() * 3) | 0, y0, top: y0 + 90, land: false, kind: 'tree' };
-    G.trees.push(t); addSolid(G, t);
+    for (let tr = 0; tr < 4; tr++) {
+      const [x, z] = place(9, R - 10); if (liquidHere(x, z) || grad(x, z) > 0.9) continue;
+      const s = (0.8 + r() * 0.9) * st.trees.s, rt = 0.35 + 0.18 * s, sp = span(x, z, rt); if (sp.hi - sp.lo > 1.1) continue;
+      const y0 = sp.lo + 0.08;
+      const t = { x, z, r: rt, s, k: (r() * 3) | 0, y0, top: y0 + 90, land: false, kind: 'tree' };
+      G.trees.push(t); addSolid(G, t); break;
+    }
   }
   // steiner (kan stå på)
   for (let i = 0; i < st.rocks; i++) {
-    const [x, z] = place(8, R - 8); if (liquidHere(x, z)) continue;
-    const s = 0.9 + r() * r() * 3.2, rr = 0.9 * s, y0 = H(x, z) - 0.25;
-    const o = { x, z, r: rr, s, y0, hgt: 1.0 * s + 0.2, top: y0 + 1.0 * s + 0.2, land: true, kind: 'rock', rot: r() * TAU, lr: rr * 0.78 };
-    G.rocks.push(o); addSolid(G, o);
+    for (let tr = 0; tr < 5; tr++) {
+      const [x, z] = place(8, R - 8); if (liquidHere(x, z)) continue;
+      const s = 0.9 + r() * r() * 3.2, rr = 0.9 * s, sp = span(x, z, rr); if (sp.hi - sp.lo > 0.5 + 0.5 * rr) continue;
+      const y0 = Math.min(H(x, z), sp.lo + 0.3) - 0.25, hgt = 1.0 * s + 0.2 + (H(x, z) - 0.25 - y0) * 0.8;
+      const o = { x, z, r: rr, s, y0, hgt, top: y0 + hgt, land: true, kind: 'rock', rot: r() * TAU, lr: rr * 0.78 };
+      G.rocks.push(o); addSolid(G, o); break;
+    }
   }
   // miljørekvisitter (Hyper3D-modeller) etter banens tema
   if (pset) for (const [kind, n0] of pset.p) {
     const pk = PROP_KINDS[kind], cnt = Math.round(n0 * clamp(R * R / (190 * 190), 0.35, 1.4));
     for (let i = 0; i < cnt; i++) {
-      const [x, z] = place(7, R - 8); if (liquidHere(x, z) || grad(x, z) > 0.8 || nearSolid(G, x, z, pk.r + 1.2)) continue;
-      const s = pk.s[0] + r() * (pk.s[1] - pk.s[0]), y0 = H(x, z) - 0.05, rot = r() * TAU, rr = pk.r * s;
-      const o = { x, z, r: rr, s, y0, k: kind, rot, kind: 'prop', land: pk.m === 'lav', hgt: pk.h * s, top: pk.m === 'lav' ? y0 + pk.h * s * 0.8 : y0 + 90, lr: rr * 0.75 };
-      G.props.push(o); if (pk.m !== 'pynt') addSolid(G, o);
+      for (let tr = 0; tr < 4; tr++) {
+        const [x, z] = place(7, R - 8); if (liquidHere(x, z) || grad(x, z) > 0.8 || nearSolid(G, x, z, pk.r + 1.2)) continue;
+        const s = pk.s[0] + r() * (pk.s[1] - pk.s[0]), rr = pk.r * s, sp = span(x, z, rr * 1.15); if (sp.hi - sp.lo > Math.min(1.5, 0.35 + 0.45 * rr)) continue;
+        const y0 = sp.lo - 0.06, rot = r() * TAU;
+        const o = { x, z, r: rr, s, y0, k: kind, rot, kind: 'prop', land: pk.m === 'lav', hgt: pk.h * s, top: pk.m === 'lav' ? y0 + pk.h * s * 0.8 : y0 + 90, lr: rr * 0.75 };
+        G.props.push(o); if (pk.m !== 'pynt') addSolid(G, o); break;
+      }
     }
   }
   // mesaer med hoppeputer, trapper og kister på toppen
   for (let i = 0; i < st.mesas; i++) {
-    const [x, z] = place(22, R - 22); if (liquidHere(x, z)) continue;
-    const hx = rnd(4, 8), hz = rnd(4, 8), h = rnd(3.2, 7.5);
-    let lo = 1e9, hi = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const hh = H(x + a * hx, z + b * hz); lo = Math.min(lo, hh); hi = Math.max(hi, hh); }
+    let x = 0, z = 0, hx = 0, hz = 0, h = 0, lo = 0, hi = 0, okm = false;
+    for (let tr = 0; tr < 10 && !okm; tr++) {
+      [x, z] = place(22, R - 22); if (liquidHere(x, z)) continue;
+      hx = rnd(4, 8); hz = rnd(4, 8); h = rnd(3.2, 7.5);
+      const sp = spanBox(x, z, hx * 2, hz * 2); lo = sp.lo; hi = sp.hi; okm = hi - lo < 4.5;
+    }
+    if (!okm) continue;
     const top = hi + h;
-    addObj(G, { x, z, hx, hz, y0: lo - 1, top, land: true, kind: 'mesa', rot: 0 });
+    addObj(G, { x, z, hx, hz, y0: lo - 1.2, top, land: true, kind: 'mesa', rot: 0 });
     const toward = Math.atan2(-z, -x);
     const sx = x + Math.cos(toward) * (hx + 3.2), sz = z + Math.sin(toward) * (hz + 3.2);
     if (h > 4.4) { // for høy: hoppeplate foran
       G.pads.push({ x: sx, z: sz, r: 1.7, tx: x, tz: z, ty: top, y: H(sx, sz) });
     } else { // trapp
-      const hs = H(sx, sz); addObj(G, { x: sx, z: sz, hx: 1.8, hz: 1.8, y0: hs - 1, top: hs + h * 0.5, land: true, kind: 'step', rot: 0 });
+      const hs = H(sx, sz), sb = spanBox(sx, sz, 3.6, 3.6); addObj(G, { x: sx, z: sz, hx: 1.8, hz: 1.8, y0: Math.min(hs, sb.lo) - 1, top: hs + h * 0.5, land: true, kind: 'step', rot: 0 });
     }
     if (r() < 0.8) { const c = addChest(G, x + rnd(-hx * 0.5, hx * 0.5), z + rnd(-hz * 0.5, hz * 0.5), r() < 0.35 ? 1 : 0, false, top); if (c) c.top = true; }
   }
   // parkour-kjeder: runde steinsøyler som stiger ca. 1,7 m per hopp (≈ 6,6 m mellom midtpunktene), med kiste og hoppeplate tilbake på toppen
   const nCh = st.final ? 0 : Math.round(R / 45);
-  for (let c = 0; c < nCh; c++) {
+  for (let c = 0; c < nCh; c++) for (let tryC = 0; tryC < 4; tryC++) {
     const [sx, sz] = place(26, R - 40), a0 = r() * TAU, cnt = 5 + ((r() * 4) | 0);
     let x = sx, z = sz, ang = a0, top0 = null, last = null; const made = [];
     for (let i = 0; i < cnt; i++) {
       if (Math.hypot(x, z) > R - 16 || liquidHere(x, z) || nearSolid(G, x, z, 2.4)) break;
       const gy = H(x, z); if (top0 == null) top0 = gy + 2.2; const top = top0 + i * 1.7;
       if (top < gy + 1.2) break;
-      const last_i = i === cnt - 1, rr = last_i ? 3.0 : 1.9;
-      made.push({ x, z, r: rr, y0: gy - 1.5, top, land: true, kind: 'pillar', big: true, chain: true });
+      const last_i = i === cnt - 1, rr = last_i ? 3.0 : 1.9, sp = span(x, z, rr); if (sp.hi - sp.lo > 3.4) break;
+      made.push({ x, z, r: rr, y0: Math.min(gy, sp.lo) - 1.2, top, land: true, kind: 'pillar', big: true, chain: true });
       ang += (r() - 0.5) * 0.9; x += Math.cos(ang) * 6.6; z += Math.sin(ang) * 6.6;
     }
-    if (made.length >= 4) { for (const o of made) last = addObj(G, o); const ch = addChest(G, last.x, last.z, made.length >= 6 ? 1 : 0, false, last.top); if (ch) ch.top = true; }
+    if (made.length >= 4) { for (const o of made) last = addObj(G, o); const ch = addChest(G, last.x, last.z, made.length >= 6 ? 1 : 0, false, last.top); if (ch) ch.top = true; break; }
   }
   // ruiner: søyler, murer og trinn
   for (let i = 0; i < st.ruins; i++) {
     const [cx, cz] = place(14, R - 12); if (liquidHere(cx, cz)) continue;
     const n = 3 + ((r() * 4) | 0);
-    for (let k = 0; k < n; k++) {
-      const x = cx + rnd(-6, 6), z = cz + rnd(-6, 6), y0 = H(x, z) - 0.5, t = r();
-      if (t < 0.4) addObj(G, { x, z, r: rnd(0.6, 1.0), y0, top: y0 + rnd(2.5, 6.5), land: true, kind: 'pillar' });
-      else if (t < 0.75) { const wide = r() < 0.5; addObj(G, { x, z, hx: wide ? rnd(1.8, 3.2) : 0.5, hz: wide ? 0.5 : rnd(1.8, 3.2), y0, top: y0 + rnd(1.3, 3.4), land: true, kind: 'wall' }); }
-      else addObj(G, { x, z, hx: rnd(1.2, 2), hz: rnd(1.2, 2), y0, top: y0 + rnd(0.8, 2.0), land: true, kind: 'step' });
+    for (let k = 0; k < n; k++) for (let tr = 0; tr < 3; tr++) {
+      const x = cx + rnd(-6, 6), z = cz + rnd(-6, 6), yc = H(x, z), t = r();
+      if (t < 0.4) { const rp = rnd(0.6, 1.0), hh = rnd(2.5, 6.5), sp = span(x, z, rp); if (sp.hi - sp.lo > 1.8) continue; addObj(G, { x, z, r: rp, y0: Math.min(yc, sp.lo) - 0.5, top: yc - 0.5 + hh, land: true, kind: 'pillar' }); break; }
+      else if (t < 0.75) { const wide = r() < 0.5, hx = wide ? rnd(1.8, 3.2) : 0.5, hz = wide ? 0.5 : rnd(1.8, 3.2), hh = rnd(1.3, 3.4), sb = spanBox(x, z, hx * 2, hz * 2); if (sb.hi - sb.lo > 2.2) continue; addObj(G, { x, z, hx, hz, y0: Math.min(yc, sb.lo) - 0.5, top: yc - 0.5 + hh, land: true, kind: 'wall' }); break; }
+      else { const hx = rnd(1.2, 2), hz = rnd(1.2, 2), hh = rnd(0.8, 2.0), sb = spanBox(x, z, hx * 2, hz * 2); if (sb.hi - sb.lo > 1.6) continue; addObj(G, { x, z, hx, hz, y0: Math.min(yc, sb.lo) - 0.5, top: yc - 0.5 + hh, land: true, kind: 'step' }); break; }
     }
   }
   // buer: to høye søyler og en overligger (kan ikke nås)
   for (let i = 0; i < st.arches; i++) {
-    const [x, z] = place(18, R - 18); const a = r() * Math.PI, d = 7.5;
-    const x1 = x + Math.cos(a) * d, z1 = z + Math.sin(a) * d, x2 = x - Math.cos(a) * d, z2 = z - Math.sin(a) * d, hh = rnd(12, 17);
-    for (const [px, pz] of [[x1, z1], [x2, z2]]) { const y0 = H(px, pz) - 1; addObj(G, { x: px, z: pz, r: 1.6, y0, top: y0 + hh, land: true, kind: 'pillar', big: true }); }
-    const yb = Math.max(H(x1, z1), H(x2, z2)) + hh - 1;
+    let x = 0, z = 0, a = 0, x1 = 0, z1 = 0, x2 = 0, z2 = 0, s1 = null, s2 = null, oka = false; const d = 7.5;
+    for (let tr = 0; tr < 6 && !oka; tr++) {
+      [x, z] = place(18, R - 18); a = r() * Math.PI;
+      x1 = x + Math.cos(a) * d; z1 = z + Math.sin(a) * d; x2 = x - Math.cos(a) * d; z2 = z - Math.sin(a) * d;
+      s1 = span(x1, z1, 1.6); s2 = span(x2, z2, 1.6); oka = !liquidHere(x1, z1) && !liquidHere(x2, z2) && s1.hi - s1.lo < 2.6 && s2.hi - s2.lo < 2.6 && Math.abs(H(x1, z1) - H(x2, z2)) < 5;
+    }
+    if (!oka) continue;
+    const hh = rnd(12, 17), yb = Math.max(H(x1, z1), H(x2, z2)) + hh - 1;
+    for (const [px, pz, sp] of [[x1, z1, s1], [x2, z2, s2]]) addObj(G, { x: px, z: pz, r: 1.6, y0: sp.lo - 1, top: yb + 0.4, land: true, kind: 'pillar', big: true });
     addObj(G, { x, z, hx: d + 1.6, hz: 1.7, y0: yb, top: yb + 2.4, land: false, kind: 'lintel', rot: a, deco: true });
   }
   // kister
@@ -227,7 +258,8 @@ function freeSpot(G, d0, d1, cx, cz, sep, flat) {
   for (let k = 0; k < 60; k++) {
     const a = G.rng() * TAU, d = d0 + G.rng() * (d1 - d0);
     const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-    if (Math.hypot(x, z) > G.R - 8 || nearSolid(G, x, z, 2.4) || liquidHere(x, z) || grad(x, z) > (flat ? 0.12 : 0.35)) continue;
+    if (Math.hypot(x, z) > G.R - 8 || nearSolid(G, x, z, 2.4) || liquidHere(x, z) || grad(x, z) > (flat ? 0.12 : 0.3)) continue;
+    { const sp = span(x, z, 1.6); if (sp.hi - sp.lo > (flat ? 0.3 : 0.45)) continue; }
     let ok = true;
     if (flat) { const h0 = H(x, z); for (let q = 0; q < 8; q++) if (Math.abs(H(x + Math.cos(q * 0.785) * 16, z + Math.sin(q * 0.785) * 16) - h0) > 3.2) { ok = false; break; } }
     for (const c of G.chests) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 49) { ok = false; break; }
