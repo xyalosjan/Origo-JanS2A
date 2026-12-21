@@ -39,7 +39,7 @@ export function newRun(seed, heroId, meta, opts = {}) {
     stageNo: opts.stageNo || 1, stageBias: opts.stage ? Math.max(0, (opts.stageNo || 1) - 1) * 0.5 : 0, stagesDone: 0, tpRun: 0, credits: 0, goNext: false, pendingCases: 0, opened: 0, mountain: 0,
     mods: null, aim: { x: 0, z: 1 }, aim3: null, aimTick: -1, unstick: 0, stats: { dmgDealt: 0, hits: 0, maxCombo: 0 },
     items: {}, itemLog: [], chests: [], shrines: [], fights: [], prompt: null, lsAcc: 0, kc: 0, rk: 0, pred: 0, predT: 0, still: 0, medT: 0, sbCd: 0,
-    cards: null, cardMode: null, scrolls: {}, pendingScrolls: 0, diffPct: 0, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
+    cards: null, cardMode: null, scrolls: {}, banned: {}, scUsed: { re: 0, ban: 0, skip: 0 }, pendingScrolls: 0, diffPct: 0, cardTitle: '', infuse: 0, shield: 0, shMax: 0, shT: 0, denyT: 0, mjT: 0, newUnlocks: [], pacts: opts.pacts ? Object.assign({}, opts.pacts) : opts.noPacts ? {} : Object.assign({}, meta.pacts || {}), mates: [], revT: 0, revId: null,
     flagRealm: opts.stage || null, pick: opts.stage || null, solid: new Map(), spawnT: 0, bossCase: 0,
     net: opts.net || null, coop: null, tgt: null,
     equip: null, eqCd: 0, eqMax: 1, later: [], mv: {}, modId: null,
@@ -425,10 +425,33 @@ export function grantScroll(G, id) {
   G.scrolls[id] = (G.scrolls[id] || 0) + 1; recalc(G);
   ev(G, { k: 'sfx', n: 'level' }); ev(G, { k: 'banner', text: SCROLLS[id].name + ' nivå ' + G.scrolls[id], sub: SCROLLS[id].at(G.scrolls[id]) });
 }
-function rollScrolls(G, n) {
-  const pool = scrollCandidates(G.scrolls), out = [];
-  while (out.length < n && pool.length) out.push(pool.splice((G.rng() * pool.length) | 0, 1)[0]);
+function rollScrolls(G, n, avoid) {
+  const ok = k => !G.banned[k], pool = scrollCandidates(G.scrolls).filter(ok), out = [];
+  const fresh = pool.filter(k => !(avoid && avoid.includes(k))), rest = pool.filter(k => avoid && avoid.includes(k));
+  for (const src of [fresh, rest]) while (out.length < n && src.length) out.push(src.splice((G.rng() * src.length) | 0, 1)[0]);
   return out;
+}
+// Omkast, forby og hopp over: 3 av hver per runde (+1 per nivå av laboratorieoppgraderingen). Koder i opptaket: 200 omkast, 201 hopp over, 210+i forby kort i.
+export const SC_BASE = 3, A_REROLL = 200, A_SKIP = 201, A_BAN = 210;
+export const scLeft = (G, k) => Math.max(0, SC_BASE + ((G.mods && G.mods.rr) | 0) - (G.scUsed[k] | 0));
+function scrollAction(G, idx) {
+  if (G.cardMode !== 'scroll') return false;
+  const mk = ids => ids.map(id => ({ kind: 'scroll', id, lvl: G.scrolls[id] || 0 }));
+  if (idx === A_REROLL) {
+    if (scLeft(G, 're') <= 0) return false;
+    const ids = rollScrolls(G, 3, G.cards.map(c => c.id)); if (!ids.length) return false;
+    G.scUsed.re++; G.cards = mk(ids); return true;
+  }
+  if (idx === A_SKIP) {
+    if (scLeft(G, 'skip') <= 0) return false;
+    G.scUsed.skip++; G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6); return true;
+  }
+  const i = idx - A_BAN; if (i < 0 || i > 3 || !G.cards[i] || scLeft(G, 'ban') <= 0) return false;
+  G.banned[G.cards[i].id] = 1; G.scUsed.ban++;
+  const keep = G.cards.filter((c, j) => j !== i), more = rollScrolls(G, 1, G.cards.map(c => c.id));
+  G.cards = keep.concat(mk(more.slice(0, 1)));
+  if (!G.cards.length) { G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6); }
+  return true;
 }
 function autoScroll(G) { const o = rollScrolls(G, 1); if (o.length) grantScroll(G, o[0]); }
 function startScrolls(G) {
@@ -439,6 +462,7 @@ function startScrolls(G) {
 }
 export function pickCard(G, idx) {
   if (G.state !== 'levelup' || !G.cards) return false;
+  if (idx >= A_REROLL) return scrollAction(G, idx);
   const c = G.cards[idx]; if (!c) return false;
   if (c.kind === 'scroll') { grantScroll(G, c.id); G.cards = null; G.cardMode = null; G.state = 'play'; G.p.inv = Math.max(G.p.inv, 0.6); return true; }
   if (ITEMS[c.id].rar === 4) G.meta.stats.lunars = (G.meta.stats.lunars || 0) + 1;
@@ -449,7 +473,7 @@ export const skipCards = () => false; export const rerollCards = () => false; ex
 
 // ---------- mods ----------
 export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, regen: 0, magnet: 0, armor: 0, crit: 0, proj: 0, xp: 0, dodge: 0, revive: 0, silver: 0, critMul: 0, bossDmg: 0, dashCd: 0,
-  pierce: 0, tpT: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0 });
+  pierce: 0, tpT: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0, rr: 0 });
 export function recalc(G, init) {
   { const ns = buildSkills(G.hero, G.fair ? null : G.meta, G.items); if (!G.skills || G.skills.sig !== ns.sig) {
     if (G.skills && !init) for (let i = 0; i < 4; i++) if (ns[i].evo && !(G.skills[i] && G.skills[i].evo)) ev(G, { k: 'banner', text: 'Evolusjon: ' + ns[i].n, sub: ns[i].evo + ' forsterker ferdigheten din' });
@@ -466,7 +490,7 @@ export function recalc(G, init) {
     hp: 1 + m.hp, regen: m.regen + hero.regen + hero.regenL * L, magnet: 1 + m.magnet, armor: hero.armor + m.armor + (b ? b.armor || 0 : 0), crit: 0.01 + m.crit,
     proj: m.proj, xp: (1 + m.xp) * (1 + m.curse * 0.8), dodge: Math.min(0.6, m.dodge), revive: m.revive,
     silver: (1 + m.silver) * (1 + m.curse), critMul: 2 + m.critMul, bossDmg: m.bossDmg, dashCdM: 1 / (1 + m.dashCd),
-    pierce: m.pierce, tpT: m.tpT, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
+    pierce: m.pierce, tpT: m.tpT, rr: m.rr, pspd: 1 + m.pspd, dur: 1 + m.dur, skillCd: Math.min(0.6, m.skillCd), skillDmg: m.skillDmg, ls: m.ls, luck: m.luck, kb: m.kb, thorns: m.thorns,
     dr: Math.min(0.6, m.dr), hiHp: m.hiHp, close: m.close, low: m.low, curse: m.curse, chestDisc: Math.min(0.5, m.chestDisc), jumps: m.jumps, quail: m.quail, psize: 1 + m.psize,
   };
   if (G.items.transcend) G.mods.hp = Math.max(0.2, G.mods.hp - 0.5 * G.items.transcend);

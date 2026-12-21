@@ -8,7 +8,7 @@ import '../data/quests.js';
 import { ALTS, ALT_UNLOCK, altOpen } from '../data/alts.js';
 import { icon, skillIcon } from './icons.js';
 import { fmtTime, fmt } from '../core/util.js';
-import { coeff } from '../game/sim.js';
+import { coeff, scLeft, A_REROLL, A_SKIP, A_BAN } from '../game/sim.js';
 import { SCROLLS, SCROLL_SLOTS, SCROLL_MAX } from '../data/scrolls.js';
 import { breakdown, itemEffect } from '../game/stats.js';
 import { sfx } from '../core/audio.js';
@@ -243,6 +243,7 @@ export function createUI(root, H) {
       <label class="set"><input type="checkbox" id="sShake" ${st.shake ? 'checked' : ''}> Skjermristing</label>
       <label class="set"><input type="checkbox" id="sNums" ${st.dmgNums ? 'checked' : ''}> Skadetall</label>
       <label class="set"><input type="checkbox" id="sAutoChest" ${st.autoChest ? 'checked' : ''}> Åpne kister automatisk når du står ved dem og har råd</label>
+      <label class="set"><input type="checkbox" id="sAutoScroll" ${st.autoScroll ? 'checked' : ''}> Velg rulle automatisk når alle ${SCROLL_SLOTS} plassene er i bruk (styrker rullen med lavest nivå)</label>
       <label class="set"><input type="checkbox" id="sInstCase" ${st.instCase ? 'checked' : ''}> Åpne kister umiddelbart uten rulleanimasjon (kister med én gave tas imot med en gang)</label>
       <label class="set"><input type="checkbox" id="sPost" ${st.post !== false ? 'checked' : ''}> Glød og fargegradering (slå av hvis du ser svarte flekker)</label>
       <label class="set">Grafikk <select id="sGfx">${[['auto', 'Automatisk'], ['0', 'Høy'], ['1', 'Middels'], ['2', 'Lav'], ['3', 'Svært lav']].map(([v, n]) => `<option value="${v}" ${String(st.gfx == null ? 'auto' : st.gfx) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -255,7 +256,7 @@ export function createUI(root, H) {
     $('#sInv').onchange = e => H.setSetting('invertY', e.target.checked);
     $('#sFps').onchange = e => H.setSetting('fps', e.target.checked);
     $('#sShake').onchange = e => H.setSetting('shake', e.target.checked); $('#sNums').onchange = e => H.setSetting('dmgNums', e.target.checked);
-    $('#sAutoChest').onchange = e => H.setSetting('autoChest', e.target.checked); $('#sInstCase').onchange = e => H.setSetting('instCase', e.target.checked);
+    $('#sAutoChest').onchange = e => H.setSetting('autoChest', e.target.checked); $('#sAutoScroll').onchange = e => H.setSetting('autoScroll', e.target.checked); $('#sInstCase').onchange = e => H.setSetting('instCase', e.target.checked);
     $('#sPost').onchange = e => H.setSetting('post', e.target.checked);
     $('#sGfx').onchange = e => { H.setSetting('gfx', e.target.value); if (e.target.value === 'auto') try { localStorage.removeItem('fn_q'); } catch (x) { /* */ } };
     $('#sVol').oninput = e => H.setSetting('vol', e.target.value / 100);
@@ -381,19 +382,39 @@ export function createUI(root, H) {
     }
   }
   // ---------- gjenstandsvalg (kasseåpning) ----------
-  const scrIcon = (col, n = 44) => `<svg width="${n}" height="${n}" viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="8" width="30" height="32" rx="3" fill="#e9d9b0" stroke="${col}" stroke-width="2.5"/><rect x="6" y="5" width="36" height="7" rx="3.5" fill="${col}"/><rect x="6" y="36" width="36" height="7" rx="3.5" fill="${col}"/><path d="M15 18h18M15 24h18M15 30h11" stroke="#6b5a34" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const SG = {
+    proj: '<path d="M4 12h14M4 12l13-6M4 12l13 6" fill="none"/><circle cx="20" cy="12" r="1.7" fill="#fff"/><circle cx="19" cy="5.5" r="1.7" fill="#fff"/><circle cx="19" cy="18.5" r="1.7" fill="#fff"/>',
+    psize: '<circle cx="6" cy="18" r="2.2" fill="#fff"/><circle cx="10.500" cy="13.500" r="4" fill="none"/><circle cx="15.500" cy="8.500" r="6.800" fill="none"/>',
+    area: '<circle cx="12" cy="12" r="2.200" fill="#fff"/><circle cx="12" cy="12" r="6" fill="none"/><circle cx="12" cy="12" r="10" fill="none" stroke-dasharray="3 2.500"/>',
+    dmg: '<path d="M20.500 3.500l-.7 5.800L10 19l-5-5 9.700-9.800z" fill="#fff"/><path d="M3.500 15.500l5 5M2.500 21.500l3.500-3.500" fill="none"/>',
+    as: '<path d="M13.500 2L5 13.500h6L10 22l9-12.500h-6z" fill="#fff"/>',
+    crit: '<circle cx="12" cy="12" r="7" fill="none"/><circle cx="12" cy="12" r="1.800" fill="#fff"/><path d="M12 1.500v5M12 17.500v5M1.500 12h5M17.500 12h5" fill="none"/>',
+    pierce: '<path d="M3 12h17M15.500 7l5 5-5 5" fill="none"/><path d="M8.500 5.500v13M12 7.500v9" fill="none" stroke-width="2.600" opacity=".55"/>',
+    hp: '<path d="M12 21C5 15.500 2.500 12 2.500 8.500A4.800 4.800 0 0 1 12 6.600 4.800 4.800 0 0 1 21.500 8.500C21.500 12 19 15.500 12 21z" fill="#fff"/>',
+    regen: '<path d="M12 21C5 15.500 2.500 12 2.500 8.500A4.800 4.800 0 0 1 12 6.600 4.800 4.800 0 0 1 21.500 8.500C21.500 12 19 15.500 12 21z" fill="none"/><path d="M12 9v7M8.500 12.500h7" fill="none" stroke-width="2.600"/>',
+    dr: '<path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10.500-4.500-2-8-5.500-8-10.500v-6z" fill="#fff"/><path d="M12 6v13" stroke="#000" stroke-opacity=".35" fill="none"/>',
+    speed: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" fill="none"/>',
+    cd: '<path d="M6 3h12M6 21h12M7 3c0 6 5 6 5 9s-5 3-5 9M17 3c0 6-5 6-5 9s5 3 5 9" fill="none"/><path d="M9.500 19h5l-2.500-3z" fill="#fff" stroke="none"/>',
+    gold: '<circle cx="12" cy="12" r="9" fill="none"/><circle cx="12" cy="12" r="5.500" fill="none" opacity=".6"/><path d="M12 8v8M9.500 10.500c.5-1.200 4.500-1.300 5 .2.400 1.600-5.400 1.300-5 3.100.4 1.500 4.200 1.500 5 .2" fill="none" stroke-width="1.500"/>',
+    xp: '<path d="M12 2l2.600 6.400L21 11l-6.400 2.600L12 20l-2.600-6.400L3 11l6.400-2.600z" fill="#fff"/><circle cx="19" cy="19" r="2" fill="#fff"/><circle cx="5" cy="19.500" r="1.300" fill="#fff"/>',
+    magnet: '<path d="M5 3.500v8.500a7 7 0 0 0 14 0V3.500h-4.500V12a2.500 2.500 0 0 1-5 0V3.500z" fill="#fff"/><path d="M5 3.500h4.500M14.500 3.500H19" stroke="#ff5a4a" stroke-width="3.400" fill="none"/>',
+    ls: '<path d="M12 2.500C8 8 5.500 11 5.500 14.500a6.500 6.500 0 0 0 13 0C18.500 11 16 8 12 2.500z" fill="#fff"/><path d="M9 15.500a3 3 0 0 0 3 3" fill="none" stroke="#000" stroke-opacity=".35"/>',
+  };
+  const scrIcon = (col, n = 44, id) => { const u = 'sg_' + id + '_' + n; return `<svg width="${n}" height="${n}" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${u}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${col}" stop-opacity=".62"/><stop offset=".75" stop-color="#0d131c"/></radialGradient></defs><circle cx="24" cy="24" r="22" fill="url(#${u})" stroke="${col}" stroke-width="2.600"/><circle cx="24" cy="24" r="18.600" fill="none" stroke="#fff" stroke-opacity=".16"/><g transform="translate(9.600 9.600) scale(1.200)" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SG[id] || ''}</g></svg>`; };
   const scrollPips = l => Array.from({ length: SCROLL_MAX }, (_, i) => `<i class="${i < l ? 'on' : i === l ? 'nx' : ''}"></i>`).join('');
   R.scrolls = G => {
     const mine = Object.keys(G.scrolls).filter(k => G.scrolls[k] > 0);
-    const slots = Array.from({ length: SCROLL_SLOTS }, (_, i) => { const k = mine[i]; return k ? `<span class="sc own" style="--c:${SCROLLS[k].col}" title="${SCROLLS[k].name}: ${SCROLLS[k].at(G.scrolls[k])}">${scrIcon(SCROLLS[k].col, 18)}<b>${G.scrolls[k]}</b></span>` : '<span class="sc empty"></span>'; }).join('');
+    const slots = Array.from({ length: SCROLL_SLOTS }, (_, i) => { const k = mine[i]; return k ? `<span class="sc own" style="--c:${SCROLLS[k].col}" title="${SCROLLS[k].name}: ${SCROLLS[k].at(G.scrolls[k])}">${scrIcon(SCROLLS[k].col, 22, k)}<b>${G.scrolls[k]}</b></span>` : '<span class="sc empty"></span>'; }).join('');
     const sl = $('#slist'); if (sl && sl.dataset.k !== slots) { sl.innerHTML = slots; sl.dataset.k = slots; }
   };
   function scrollCards(G) {
     cs = null;
     const full = Object.keys(G.scrolls).filter(k => G.scrolls[k] > 0).length >= SCROLL_SLOTS;
-    const html = G.cards.map((c, i) => { const d = SCROLLS[c.id], n = c.lvl + 1; return `<div class="scard" style="--c:${d.col}"><div class="sic">${scrIcon(d.col, 54)}</div><div class="snm">${d.name}</div><div class="slv">${c.lvl ? 'Nivå ' + c.lvl + ' &rarr; ' + n : 'Ny rulle'}</div><div class="spips">${scrollPips(c.lvl)}</div><div class="sds">${d.desc}</div><div class="sat">Etter valget: ${d.at(n)}</div><button class="btn" data-i="${i}">Velg (${i + 1})</button></div>`; }).join('');
-    R.showScreen(`<div class="panel lv scrollmode"><h2>${G.cardTitle}</h2><div class="small">Du kan eie ${SCROLL_SLOTS} ulike ruller, og hver rulle kan oppgraderes til nivå ${SCROLL_MAX}. ${full ? 'Alle plassene er i bruk, så du kan bare styrke rullene du har.' : 'Ledige plasser: ' + (SCROLL_SLOTS - Object.keys(G.scrolls).filter(k => G.scrolls[k] > 0).length) + '.'}</div><div class="scards">${html}</div></div>`);
-    screen.querySelectorAll('.scard .btn').forEach(b => b.onclick = () => H.pick(+b.dataset.i));
+    const html = G.cards.map((c, i) => { const d = SCROLLS[c.id], n = c.lvl + 1; return `<div class="scard" style="--c:${d.col}"><div class="sic">${scrIcon(d.col, 64, c.id)}</div><div class="snm">${d.name}</div><div class="slv">${c.lvl ? 'Nivå ' + c.lvl + ' &rarr; ' + n : 'Ny rulle'}</div><div class="spips">${scrollPips(c.lvl)}</div><div class="sds">${d.desc}</div><div class="sat">Etter valget: ${d.at(n)}</div><button class="btn" data-i="${i}">Velg (${i + 1})</button><button class="btn ghost sact" data-a="${A_BAN + i}" ${scLeft(G, 'ban') ? '' : 'disabled'} title="Fjerner denne rullen fra resten av runden">Forby (${scLeft(G, 'ban')})</button></div>`; }).join('');
+    const tools = `<div class="stools"><button class="btn sact" data-a="${A_REROLL}" ${scLeft(G, 're') ? '' : 'disabled'}>Omkast (R) &middot; ${scLeft(G, 're')} igjen</button><button class="btn ghost sact" data-a="${A_SKIP}" ${scLeft(G, 'skip') ? '' : 'disabled'}>Hopp over &middot; ${scLeft(G, 'skip')} igjen</button></div>`;
+    R.showScreen(`<div class="panel lv scrollmode"><h2>${G.cardTitle}</h2><div class="small">Du kan eie ${SCROLL_SLOTS} ulike ruller, og hver rulle kan oppgraderes til nivå ${SCROLL_MAX}. ${full ? 'Alle plassene er i bruk, så du kan bare styrke rullene du har.' : 'Ledige plasser: ' + (SCROLL_SLOTS - Object.keys(G.scrolls).filter(k => G.scrolls[k] > 0).length) + '.'}</div><div class="scards">${html}</div>${tools}</div>`);
+    screen.querySelectorAll('.scard .btn[data-i]').forEach(b => b.onclick = () => H.pick(+b.dataset.i));
+    screen.querySelectorAll('.sact').forEach(b => b.onclick = () => H.pick(+b.dataset.a));
   }
   R.cards = G => {
     if (G.cardMode === 'scroll') return scrollCards(G);

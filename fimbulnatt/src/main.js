@@ -3,6 +3,7 @@ import { admAct, admOK } from './game/admin.js';
 import { initInput, In, consume, clearPressed } from './core/input.js';
 import { initAudio, setVol, setMix, setMusVol, setSfxVol, sfx, sfxAt, audioFrame } from './core/audio.js';
 import { load as loadMeta, save as saveMeta, M, defaultMeta } from './core/save.js';
+import { SCROLL_SLOTS } from './data/scrolls.js';
 import { newRun, step, pickCard, forfeit, DT, newRunSeed, recalc, grantItem, startCase, solidAt, spawnEnemy } from './game/sim.js';
 import { makeCoop } from './game/coop.js';
 import { createView, loadModels } from './render/view.js';
@@ -26,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=50')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=51')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -424,7 +425,13 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
     if (mode === 'pause' && document.querySelector('.panel.admin')) H.resume(); else H.admin();
   });
 
-  function afterCards() { if (G.state === 'levelup') ui.cards(G); else if (G.state === 'play') { mode = 'play'; ui.hideScreen(); lockOn(); } }
+  function autoScrollPick() { // innstilling: velg rulle automatisk når alle plassene er i bruk (laveste nivå først)
+    if (!G || G.state !== 'levelup' || G.cardMode !== 'scroll' || !G.cards || !G.cards.length || !meta().settings.autoScroll) return false;
+    if (Object.keys(G.scrolls).filter(k => G.scrolls[k] > 0).length < SCROLL_SLOTS) return false;
+    let bi = 0; G.cards.forEach((c, i) => { if (c.lvl < G.cards[bi].lvl) bi = i; });
+    if (pickCard(G, bi)) { if (REC) REC.pick(bi); sfx('ui'); return true; } return false;
+  }
+  function afterCards() { if (G.state === 'levelup' && autoScrollPick()) { mode = 'play'; ui.hideScreen(); lockOn(); return; } if (G.state === 'levelup') ui.cards(G); else if (G.state === 'play') { mode = 'play'; ui.hideScreen(); lockOn(); } }
 
   function toLobby() {
     lockOff(); menuWorld(); if (!MP) { showTitle(); return; }
@@ -571,6 +578,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
       else if (mode === 'play' && consume('sheet')) { mode = 'pause'; lockOff(); ui.sheet(G); }
       else if (mode === 'levelup') {
         for (let i = 0; i < 4; i++) if (consume('c' + (i + 1))) H.pick(i);
+        if (G.cardMode === 'scroll' && consume('r')) H.pick(200);
         if (consume('jump') && G.cardMode === 'item') { if (!ui.caseReady()) ui.caseSkip(); else if (G.cards && G.cards.length === 1) H.pick(0); }
         clearPressed();
         if (G.state === 'play') { mode = 'play'; ui.hideScreen(); }
@@ -585,7 +593,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
         }
         if (n >= 5) acc = 0;
         if (G.coop) G.coop.after(G);
-        if (G.state === 'levelup') { mode = 'levelup'; lockOff(); ui.cards(G); }
+        if (G.state === 'levelup') { if (!autoScrollPick()) { mode = 'levelup'; lockOff(); ui.cards(G); } }
         if ((G.state === 'win' || G.state === 'lose') && !ended) { endAt = now + 1600; ended = 'wait'; }
       }
       if (MP && (mode === 'play' || mode === 'levelup')) { posT += dt; if (posT >= 0.1) { posT = 0; sendPos(false); } }

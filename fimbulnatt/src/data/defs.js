@@ -63,6 +63,7 @@ export const SMIA = {
   dur: { adv: 1, name: 'Langvarig effekt', desc: '+10 % varighet på soner og kupler per nivå', max: 3, cost: gc(10000, 1.5), mod: (l, m) => { m.dur += 0.1 * l; } },
   proj: { adv: 1, name: 'Ekstra løp', desc: '+1 prosjektil på enkeltskudd', max: 1, cost: () => 30000, mod: (l, m) => { m.proj += l; } },
   tp: { name: 'Hurtigladning', desc: 'Teleporteren lader raskere: 90 s, 70 s, 52 s, 36 s, 22 s og på nivå 6 øyeblikkelig. Fiendene som ville kommet under ladingen kommer da samtidig (bosskampen må fortsatt vinnes).', max: 6, cost: gc(500, 1.75), mod: (l, m) => { m.tpT += l; } },
+  rr: { name: 'Skriftkyndig', desc: '+1 omkast, +1 forbud og +1 hopp over per nivå på rullevalgene (3 av hver i utgangspunktet)', max: 5, cost: gc(300, 1.7), mod: (l, m) => { m.rr += l; } },
   revive: { name: 'Nødreaktor', desc: 'Gjenreis deg én gang per runde', max: 1, cost: () => 1500, mod: (l, m) => { m.revive += l; } },
 };
 
