@@ -91,6 +91,7 @@ function startStage0(G, forced) {
     m.hp = m.max = BOSSES.mithrix.hp * (1 + 0.3 * (enemyLevel(G) - 1)); m.cd = 3; m.final = true; G.boss = m;
     ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
   } else if (st.final) ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
+  G.wv = null; G.waveSpd = 1;
   G.tp = G.tp0 = { x: 0, z: 0, y: 0, state: st.final ? 'none' : 'idle', charge: 0, inside: false, boss: null, bossDead: false, r: TP_R, t: 0 };
   if (!st.final) {
     const q = freeSpot(G, st.R * 0.5, st.R * 0.85, 0, 0, 40, true);
@@ -866,6 +867,7 @@ export function spawnEnemy(G, def, x, z, opt) {
     const A = AFFIXES[opt.affix]; e.affix = opt.affix; e.fight = opt.fight || 0; e.elite = true; e.scale *= 1.3; e.r *= 1.2; e.h *= 1.25; e.dmg *= 1.6; e.hp = e.max = e.hp * 4 * A.hp; e.big = true; e.fx = 1 + G.rng() * 2;
     if (opt.affix === 'jern') e.spd *= 0.85;
   }
+  if (G.waveSpd > 1 && !opt.boss) e.spd *= G.waveSpd;
   G.enemies.push(e);
   return e;
 }
@@ -893,7 +895,8 @@ function director(G, dt) {
   const st = G.stage, tp = G.tp;
   if (st.peaceful || st.id === 'bazaar') return;
   if (G.adm && G.adm.nospawn) return;
-  if (tp.state === 'ready' || tp.state === 'leaving') return;
+  if (tp.state === 'ready') { waveTick(G, dt); return; }
+  if (tp.state === 'leaving') return;
   const co = coeff(G), active = tp.state === 'charging';
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), ts = G.coop ? targets(G) : null;
   if (ts && !ts.length) return;
@@ -919,6 +922,48 @@ function director(G, dt) {
   }
 }
 
+// ---------- bølger etter bossen ----------
+// Når teleporteren er ladet og vokteren er død, kommer stadig større og raskere bølger, slik at man ikke får
+// vandre rolig rundt på kartet. Første bølge kommer etter en kort pause, så blir pausene kortere og bølgene større.
+export const WAVE_FIRST = 22;
+export function waveSize(k) { return 14 + 9 * k + 1.1 * k * k; }
+export function waveSpeed(k) { return 1 + Math.min(0.8, 0.05 * k); }
+function waveTick(G, dt) {
+  const w = G.wv; if (!w || G.net === 'guest') return;
+  if (G.adm && G.adm.nospawn) return;
+  const ts = G.coop ? targets(G) : null; if (ts && !ts.length) return;
+  w.t += dt;
+  if (w.t >= w.next) {
+    w.k++; const k = w.k;
+    w.next = w.t + Math.max(5, 15 - 0.9 * k);
+    const sp = waveSpeed(k), r = sp / (G.waveSpd || 1); G.waveSpd = sp;
+    for (const e of G.enemies) if (!e.boss) e.spd *= r;
+    const co = coeff(G), npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1);
+    const pm = (G.pacts.flokk ? 2 : 1) * (1 + G.mods.curse) * pf, DF = DIFFS[G.diffId] || DIFFS.rainstorm;
+    w.pend += (1.0 + 1.1 * co) * 1.76 * pm * ((G.mv && G.mv.cr) || 1) * DF.cr * waveSize(k);
+    w.cap = Math.round(Math.min(160, 34 + 12 * k) * Math.min(2, pf));
+    const big = k >= 8;
+    gban(G, big ? 'Kjempebølge ' + k : 'Bølge ' + k, big ? 'En enorm flokk kommer, og de er raskere enn før. Dra videre nå' : 'Fiendene kommer raskere og i større flokker. Dra videre før det blir verre', true);
+    ev(G, { k: 'sfx', n: 'varde' });
+  }
+  // fordel opprettingen over flere bilder så det ikke hakker
+  let guard = 0;
+  while (w.pend > 0 && guard++ < 3 && G.enemies.length < w.cap) {
+    const av = availableEnemies(G); if (!av.length) { w.pend = 0; break; }
+    const d = weighted(G.rng, av, d => d.w);
+    const grp = Math.min(d.grp + (G.rng() < 0.3 ? 1 : 0), Math.max(1, Math.floor(w.pend / d.cost)));
+    w.pend -= grp * d.cost;
+    const [x, z] = spawnPos(G, 24, 44, ts && ts.length ? ts[(G.rng() * ts.length) | 0] : null);
+    const el = clamp((coeff(G) - 2.0) * 0.07 + 0.02 * w.k, 0, 0.55) * ((G.mv && G.mv.el) || 1) * (DIFFS[G.diffId] || DIFFS.rainstorm).el;
+    for (let i = 0; i < grp; i++) {
+      const o = { force: false };
+      if (G.rng() < el && d.cost >= 8) { o.affix = pick(G.rng, Object.keys(AFFIXES)); w.pend -= d.cost * 2; }
+      spawnEnemy(G, d, x + (G.rng() - 0.5) * 5, z + (G.rng() - 0.5) * 5, o);
+    }
+  }
+  if (w.pend > 0 && G.enemies.length >= w.cap) w.pend = Math.min(w.pend, 2500);
+}
+
 // ---------- teleporteren ----------
 function updateTp(G, dt) {
   const tp = G.tp, p = G.p; if (tp.state === 'none') return;
@@ -927,7 +972,8 @@ function updateTp(G, dt) {
     if (tp.inside || (G.coop && targets(G).some(t => Math.hypot(t.x - tp.x, t.z - tp.z) < tp.r))) tp.charge = Math.min(1, tp.charge + dt / (tpDur(G) || 1));
     tp.boss = tp.boss && !tp.boss.dead ? tp.boss : null;
     if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
-      tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E for å dra videre'); ev(G, { k: 'sfx', n: 'varde' });
+      tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E. Om ' + WAVE_FIRST + ' s begynner bølgene'); ev(G, { k: 'sfx', n: 'varde' });
+      G.wv = { k: 0, t: 0, next: WAVE_FIRST, pend: 0, cap: 30 }; G.waveSpd = 1;
       for (const e of G.enemies) { e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
       G.tpRun++; bumpHero(G, 'heroTp'); G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
       const got = checkUnlock(G.meta, { tpRun: G.tpRun, alive: true }); for (const id of got) { G.newUnlocks.push(id); ev(G, { k: 'unlock', id }); }

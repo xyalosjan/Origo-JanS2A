@@ -590,7 +590,7 @@ export function createUI(root, H) {
     let obj = '';
     if (tp.state === 'idle') obj = 'Finn teleporteren';
     else if (tp.state === 'charging') obj = G.tp.boss ? 'Beseir vokteren (' + Math.floor(tp.charge * 100) + ' %)' : (tp.inside ? 'Lad teleporteren (' + Math.floor(tp.charge * 100) + ' %)' : 'Gå tilbake til teleporteren');
-    else if (tp.state === 'ready') obj = 'Gå til teleporteren og trykk E';
+    else if (tp.state === 'ready') obj = G.wv && G.wv.k > 0 ? 'Bølge ' + G.wv.k + ' pågår. Gå til teleporteren og trykk E (neste om ' + Math.max(0, Math.ceil(G.wv.next - G.wv.t)) + ' s)' : 'Gå til teleporteren og trykk E' + (G.wv ? '. Bølgene begynner om ' + Math.max(0, Math.ceil(G.wv.next - G.wv.t)) + ' s' : '');
     else if (G.boss && !G.boss.dead) obj = 'Beseir Mithrix';
     $('#obj').textContent = obj;
     // gjenstander
