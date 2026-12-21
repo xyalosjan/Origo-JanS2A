@@ -130,7 +130,7 @@ canvas#ov{pointer-events:none;z-index:2}
 .sheet{background:#0c121c}.cases.m3 .reel{height:92px}.cases.m3 .tile{gap:3px}.cases.m3 .cres{padding:6px 12px}.cases.m3 .cnm{font-size:20px}.cases.m3 .cds{font-size:12px}
 
 /* ===== Risk of Rain 2-oppsett: HUD ===== */
-#topr{position:fixed;top:14px;right:16px;text-align:right;text-shadow:0 2px 4px #000;min-width:190px}
+#topr{position:fixed;top:14px;right:16px;text-align:right;text-shadow:0 0 3px #000,0 1px 2px #000,0 2px 6px rgba(0,0,0,.9);min-width:190px}
 #dname{font:700 13px var(--font);letter-spacing:.12em;text-transform:uppercase;color:#ffd86a}
 #dbar{height:6px;margin:3px 0 4px auto;width:190px;background:rgba(0,0,0,.6);border:1px solid var(--line)}#dfill{height:100%;width:0;background:linear-gradient(90deg,#ffd86a,#e0483c)}
 #timer{font:700 30px/1 var(--font);font-variant-numeric:tabular-nums}#stg{font-size:12px;color:#c9d3de;margin-top:2px}#obj{font-size:14px;font-weight:600;color:#fff;margin-top:6px;max-width:260px;margin-left:auto}
@@ -351,7 +351,7 @@ select.sel option,select.sel optgroup{background:#0e141c;color:var(--ink)}
 .btn.adm u{text-decoration:none;color:#ffd86a;margin-left:4px}
 @media(max-width:700px){.arows,.ilist2{grid-template-columns:1fr}}
 
-#dpct{font-size:12px;color:#cfd8e6;text-align:right;text-shadow:0 1px 3px #000}#dpct b{color:#7ab8ff;font-weight:700}#dpct b.xb{color:#ffd86a}
+#dpct{font-size:12px;color:#cfd8e6;text-align:right;text-shadow:0 0 3px #000,0 1px 2px #000}#dpct b{color:#7ab8ff;font-weight:700}#dpct b.xb{color:#ffd86a}
 #slist{display:flex;gap:5px;margin:0 0 5px}#slist .sc{display:flex;align-items:center;gap:3px;min-width:44px;height:26px;padding:0 6px;border-radius:5px;background:rgba(8,12,20,.7);border:1px solid color-mix(in srgb,var(--c,#556) 70%,#000);font-size:13px;color:#fff}#slist .sc.empty{border:1px dashed rgba(255,255,255,.22);background:rgba(8,12,20,.35)}
 .scrollmode{max-width:900px}.scards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:14px}
 .scard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 14px;border-radius:8px;background:rgba(10,16,26,.9);border:1px solid var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 22px color-mix(in srgb,var(--c) 28%,transparent);text-align:center}
