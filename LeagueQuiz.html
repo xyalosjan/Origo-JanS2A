@@ -21,7 +21,7 @@ input.g{flex:1;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid
 .btn{padding:12px 18px;border:none;border-radius:12px;background:linear-gradient(135deg,#c8b273,#8ea3ff);color:#0a0c14;font-weight:700;font-size:.95rem;cursor:pointer;font-family:inherit}
 .btn.alt{background:#131730;color:#f5f5f5;border:1px solid rgba(90,105,190,.5)}
 .grid{overflow-x:auto}
-.hd,.gr{display:grid;grid-template-columns:54px repeat(6,minmax(62px,1fr));gap:4px;min-width:470px;margin-bottom:4px}
+.hd,.gr{display:grid;grid-template-columns:54px repeat(4,minmax(72px,1fr));gap:4px;min-width:400px;margin-bottom:4px}
 .hd div{font-size:.65rem;color:#767a9c;text-transform:uppercase;letter-spacing:.06em;text-align:center}
 .cell{display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:3px;border-radius:8px;font-size:.72rem;font-weight:600;line-height:1.15;background:#5c1d24;border:1px solid #ff5c6c;word-break:break-word}
 .cell.ok{background:#1d5c3a;border-color:#3ddc84}
@@ -60,6 +60,8 @@ a.back{display:block;text-align:center;margin-top:16px;color:#8ea3ff;text-decora
 const SB='https://hxhuyolaviqrfpherhtg.supabase.co',KEY='sb_publishable_DnFbeQnYffXsDXEGNNgybQ_T_-o9Kja',GAME='leaguequiz',DD='https://ddragon.leagueoflegends.com';
 const MODES={classic:'Klassisk',splash:'Splash',ability:'Evne',board:'Leaderboard'};
 const MAXG={classic:99,splash:8,ability:8};
+const RG={ 'Bandle City':'Corki,Lulu,Rumble,Teemo,Tristana,Veigar,Yuumi', Bilgewater:'Gangplank,Graves,Illaoi,MissFortune,Nautilus,Nilah,Pyke,TwistedFate', Demacia:'Fiora,Galio,Garen,JarvanIV,Kayle,Locke,Lux,Morgana,Poppy,Quinn,Shyvana,Sona,Sylas,Vayne,XinZhao', Freljord:'Anivia,Ashe,Aurora,Braum,Gnar,Gragas,Lissandra,Nunu,Olaf,Ornn,Sejuani,Trundle,Tryndamere,Udyr,Volibear', Ionia:'Ahri,Akali,Hwei,Irelia,Ivern,Jhin,Karma,Kayn,Kennen,LeeSin,Lillia,MasterYi,MonkeyKing,Rakan,Sett,Shen,Syndra,Varus,Xayah,Yasuo,Yone,Yunura,Zed', Ixtal:'Malphite,Milio,Neeko,Nidalee,Qiyana,Rengar,Skarner,Zyra', Noxus:'Ambessa,Briar,Cassiopeia,Darius,Draven,Katarina,Kled,Leblanc,Mel,Mordekaiser,Rell,Riven,Samira,Sion,Swain,Talon,Vladimir', Piltover:'Caitlyn,Camille,Ezreal,Heimerdinger,Jayce,Orianna,Seraphine,Vi', 'Shadow Isles':'Elise,Gwen,Hecarim,Kalista,Karthus,Maokai,Thresh,Vex,Viego,Yorick', Shurima:'Akshan,Amumu,Azir,KSante,Naafiri,Nasus,Rammus,Renekton,Sivir,Taliyah,Xerath', Targon:'Aphelios,Diana,Leona,Pantheon,Soraka,Taric,Zoe', Void:'Belveth,Chogath,Kaisa,Kassadin,Khazix,KogMaw,Malzahar,RekSai,Velkoz', Zaun:'Blitzcrank,DrMundo,Ekko,Janna,Jinx,Renata,Singed,Twitch,Urgot,Viktor,Warwick,Zac,Zeri,Ziggs', Runeterra:'Aatrox,Alistar,Annie,AurelionSol,Bard,Brand,Evelynn,FiddleSticks,Fizz,Jax,Kindred,Lucian,Nami,Nocturne,Ryze,Senna,Shaco,Smolder,TahmKench,Zaahen,Zilean' };
+const REG={};for(const r in RG)RG[r].split(',').forEach(id=>REG[id]=r);
 let VER='',CH=[],BYID={},mode='classic',daily=true,S={},cur=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -126,7 +128,7 @@ function draw(){
     h+='<div class="note" id="note"></div>';
   }
   if(cur.m==='classic'){
-    h+='<div class="grid"><div class="hd"><div></div><div>Roller</div><div>Ressurs</div><div>Type</div><div>Rekkevidde</div><div>HP</div><div>Fart</div></div>';
+    h+='<div class="grid"><div class="hd"><div></div><div>Roller</div><div>Ressurs</div><div>Type</div><div>Region</div></div>';
     cur.g.slice().reverse().forEach(id=>h+=classicRow(BYID[id]));
     h+='</div>';
   }else{
@@ -143,15 +145,12 @@ function classicRow(c){
   const tagEq=c.tags.slice().sort().join()===t.tags.slice().sort().join();
   const tagPart=c.tags.some(x=>t.tags.includes(x));
   const rt=x=>x.stats.attackrange>=300?'Ranged':'Melee';
-  const num=(a,b)=>a===b?'ok':'';
-  const ar=(a,b,u)=>'<div class="cell '+(a===b?'ok':'')+'">'+a+(u||'')+(a<b?' \u2191':a>b?' \u2193':'')+'</div>';
+  const reg=x=>REG[x.id]||'Runeterra';
   let h='<div class="gr"><div class="cell ic"><img src="'+DD+'/cdn/'+VER+'/img/champion/'+c.image.full+'" title="'+esc(c.name)+'"></div>';
   h+='<div class="cell '+(tagEq?'ok':tagPart?'part':'')+'">'+c.tags.join('<br>')+'</div>';
   h+='<div class="cell '+(c.partype===t.partype?'ok':'')+'">'+esc(c.partype||'Ingen')+'</div>';
   h+='<div class="cell '+(rt(c)===rt(t)?'ok':'')+'">'+rt(c)+'</div>';
-  h+=ar(c.stats.attackrange,t.stats.attackrange);
-  h+=ar(Math.round(c.stats.hp),Math.round(t.stats.hp));
-  h+=ar(c.stats.movespeed,t.stats.movespeed);
+  h+='<div class="cell '+(reg(c)===reg(t)?'ok':'')+'">'+esc(reg(c))+'</div>';
   return h+'</div>';
 }
 function guess(){
