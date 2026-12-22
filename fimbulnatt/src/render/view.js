@@ -1248,7 +1248,7 @@ export function createView(canvas, models) {
         const cur = K.act[K.cur]; if (cur) cur.timeScale = K.cur === 'Run' ? clamp(g.spd / 6.2, 0.6, 2.1) : 1;
         K.mixer.update(dt); headFix(K, o); shoulderFix(K, o); armIK(K, o, 0);
       }
-      labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.hp <= 0 ? g.name + ' (nede)' : g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
+      labels.push({ x: o.position.x, y: o.position.y + 2.5 * sv.scale, z: o.position.z, t: g.hp <= 0 ? g.name + ' (down)' : g.name, bar: Math.max(0, Math.min(1, g.hp)), col: '#9ad8ff' });
     }
     blob.visible = !hide; blob.position.set(p.x, Math.max(H(p.x, p.z), p.grounded ? p.y : H(p.x, p.z)) + 0.05, p.z); blob.scale.setScalar(clamp(1 - (p.y - H(p.x, p.z)) * 0.08, 0.3, 1));
     // ---------- fiender ----------
@@ -1331,7 +1331,7 @@ export function createView(canvas, models) {
         vfx.sprite(c.x, cy + 0.6, c.z, c.secret ? 2.4 : c.free ? 4.2 : 2.6 + c.tier, gl[0] * 0.45 * pulse, gl[1] * 0.45 * pulse, gl[2] * 0.45 * pulse);
         if ((c.tier >= 1 || c.free) && !c.secret) { const hgt = c.free ? 9 : c.tier >= 2 ? 7 : 4; for (let i = 0; i < hgt; i++) vfx.sprite(c.x, cy + 1 + i * 0.9, c.z, 1.5 - i * 0.07, gl[0] * 0.2, gl[1] * 0.2, gl[2] * 0.2); }
         if (c.tier >= 1 && Math.random() < dt * 3) vfx.emit(c.x + (Math.random() - 0.5) * 1.2, cy + 0.6, c.z + (Math.random() - 0.5) * 0.8, 0, 1.2, 0, c.tier >= 2 ? '#ffe9a0' : '#cfe8ff', 0.4, 1.1, -0.4, 0.3);
-        if (dd < 18) { const cost = chestCost(G, c); labels.push({ x: c.x, y: cy + 1.9, z: c.z, t: c.secret ? 'Skjult skatt' : ['Trekiste', 'Jernkiste', 'Gullkiste'][Math.min(2, c.tier)], s: cost ? cost + ' gull' : 'Gratis', col: G.silver >= cost ? '#ffe9a0' : '#ff7a6a' }); }
+        if (dd < 18) { const cost = chestCost(G, c); labels.push({ x: c.x, y: cy + 1.9, z: c.z, t: c.secret ? 'Hidden treasure' : ['Wooden chest', 'Iron chest', 'Gold chest'][Math.min(2, c.tier)], s: cost ? cost + ' gull' : 'Free', col: G.silver >= cost ? '#ffe9a0' : '#ff7a6a' }); }
       } else if (c.t < 1.1) { const f = 1 - c.t / 1.1; vfx.sprite(c.x, cy + 0.8, c.z, 5 * f, gl[0] * f, gl[1] * f, gl[2] * f); for (let i = 0; i < 8; i++) vfx.sprite(c.x, cy + 1 + i * 1.1 * (1 + c.t), c.z, 1.5 * f, gl[0] * 0.35 * f, gl[1] * 0.35 * f, gl[2] * 0.35 * f); }
     }
     for (const [id, g] of chestObjs) if (!seenC.has(id)) { scene.remove(g); chestObjs.delete(id); }
@@ -1350,7 +1350,7 @@ export function createView(canvas, models) {
         vfx.sprite(s.x, sy + 2.9, s.z, 3.4 + Math.sin(time * 3 + s.id) * 0.4, cc.r * 0.7, cc.g * 0.7, cc.b * 0.7); vfx.sprite(s.x, sy + 0.4, s.z, 4.5, cc.r * 0.18, cc.g * 0.18, cc.b * 0.18);
         if (Math.random() < dt * 8) vfx.emit(s.x + (Math.random() - 0.5) * 1.2, sy + 1.2, s.z + (Math.random() - 0.5) * 1.2, 0, 1.4, 0, '#' + cc.getHexString(), 0.45, 1.2, -0.3, 0.3);
         if (dd < nd) { nd = dd; nearS = s; }
-        if (dd < 20) { const cst = shrineCost(G, s); labels.push({ x: s.x, y: sy + 4.1, z: s.z, t: SHRINES[s.kind].name, s: cst ? cst + ' gull' : 'Gratis', col: G.silver >= cst ? '#' + cc.getHexString() : '#ff7a6a' }); }
+        if (dd < 20) { const cst = shrineCost(G, s); labels.push({ x: s.x, y: sy + 4.1, z: s.z, t: SHRINES[s.kind].name, s: cst ? cst + ' gull' : 'Free', col: G.silver >= cst ? '#' + cc.getHexString() : '#ff7a6a' }); }
       } else if (g.userData.gem) vfx.sprite(s.x, sy + 2.2, s.z, 1.2, cc.r * 0.1, cc.g * 0.1, cc.b * 0.1);
     }
     if (nearS && nd < 22) { const cc = shrineObjs.get(nearS.id).userData.col; shrineLight.color.copy(cc); shrineLight.position.set(nearS.x, nearS.y + 3, nearS.z); shrineLight.intensity = 26; } else shrineLight.intensity = 0;

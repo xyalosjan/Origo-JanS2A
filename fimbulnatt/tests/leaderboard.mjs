@@ -18,6 +18,6 @@ assert.equal(row('time').duration,'05:01');
 assert.equal(row('time').level,'29');
 assert.equal(row('kills').hero,'nun');
 delete m.lb.topKills.level;
-assert.equal(row('kills').level,'Ukjent');
+assert.equal(row('kills').level,'Unknown');
 for (const id of SURV_ORDER) assert.ok(existsSync(new URL('../assets/portraits/'+id+'.webp',import.meta.url)));
 console.log('OK leaderboard',SURV_ORDER.length);

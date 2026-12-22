@@ -93,8 +93,8 @@ function startStage0(G, forced) {
   if (st.final && G.net !== 'guest') { // Mithrix venter i arenaen
     const m = spawnEnemy(G, BOSSES.mithrix, 0, -26, { boss: true, force: true });
     m.hp = m.max = BOSSES.mithrix.hp * (1 + 0.3 * (enemyLevel(G) - 1)); m.cd = 3; m.final = true; G.boss = m;
-    ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
-  } else if (st.final) ev(G, { k: 'banner', text: 'Mithrix venter i arenaen' });
+    ev(G, { k: 'banner', text: 'Mithrix awaits in the arena' });
+  } else if (st.final) ev(G, { k: 'banner', text: 'Mithrix awaits in the arena' });
   G.wv = null; G.waveSpd = 1;
   G.tp = G.tp0 = { x: 0, z: 0, y: 0, state: st.final ? 'none' : 'idle', charge: 0, inside: false, boss: null, bossDead: false, r: TP_R, t: 0 };
   if (!st.final) {
@@ -103,7 +103,7 @@ function startStage0(G, forced) {
     G.tp.y = H(G.tp.x, G.tp.z); flattenCheck(G);
   }
   ev(G, { k: 'stage', id: st.id, no: G.stageNo });
-  ev(G, { k: 'banner', text: st.name, sub: G.modId ? st.quote + '  |  Baneendring: ' + MODIFIERS[G.modId].name + '. ' + MODIFIERS[G.modId].desc : st.quote });
+  ev(G, { k: 'banner', text: st.name, sub: G.modId ? st.quote + '  |  Stage change: ' + MODIFIERS[G.modId].name + '. ' + MODIFIERS[G.modId].desc : st.quote });
 }
 function flattenCheck() { /* teleporteren settes på flatt sted via freeSpot */ }
 
@@ -506,15 +506,15 @@ export function startCase(G, title, w, pk, lunar) {
 function openChest(G, c) {
   const Tt = CHEST_TIERS[c.tier]; c.open = true; c.t = 0; if (!c.free) G.opened++; bump(G, 'chests');
   ev(G, { k: 'chest', x: c.x, y: c.y, z: c.z, tier: c.tier });
-  if (c.secret) { G.meta.stats.secrets = (G.meta.stats.secrets || 0) + 1; ev(G, { k: 'banner', text: 'Skjult skatt funnet', sub: 'Totalt ' + G.meta.stats.secrets }); }
+  if (c.secret) { G.meta.stats.secrets = (G.meta.stats.secrets || 0) + 1; ev(G, { k: 'banner', text: 'Hidden treasure found', sub: 'Total ' + G.meta.stats.secrets }); }
   onOpen(G);
   const pk = G.pacts.kommando ? 3 : Tt.pick;
-  startCase(G, Tt.name + (pk > 1 ? ': velg en gave' : ''), Tt.w, pk);
+  startCase(G, Tt.name + (pk > 1 ? ': choose a gift' : ''), Tt.w, pk);
 }
 // ---------- skriftruller (valg ved hvert nivå) ----------
 export function grantScroll(G, id) {
   G.scrolls[id] = (G.scrolls[id] || 0) + 1; recalc(G);
-  ev(G, { k: 'sfx', n: 'level' }); ev(G, { k: 'banner', text: SCROLLS[id].name + ' nivå ' + G.scrolls[id], sub: SCROLLS[id].at(G.scrolls[id]) });
+  ev(G, { k: 'sfx', n: 'level' }); ev(G, { k: 'banner', text: SCROLLS[id].name + ' level ' + G.scrolls[id], sub: SCROLLS[id].at(G.scrolls[id]) });
 }
 function rollScrolls(G, n, avoid) {
   const ok = k => !G.banned[k], pool = scrollCandidates(G.scrolls).filter(ok), out = [];
@@ -547,8 +547,8 @@ function scrollAction(G, idx) {
 function autoScroll(G) { const o = rollScrolls(G, 1); if (o.length) grantScroll(G, o[0]); }
 function startScrolls(G) {
   const ids = rollScrolls(G, 3);
-  if (!ids.length) { const g = 20 + G.level * 6; G.silver += g; ev(G, { k: 'banner', text: 'Alle rullene er på topp', sub: '+' + g + ' gull' }); return false; }
-  G.cards = ids.map(id => ({ kind: 'scroll', id, lvl: G.scrolls[id] || 0 })); G.cardMode = 'scroll'; G.cardTitle = 'Nivå ' + G.level + ': velg en skriftrull'; G.state = 'levelup';
+  if (!ids.length) { const g = 20 + G.level * 6; G.silver += g; ev(G, { k: 'banner', text: 'All rolls are maxed out', sub: '+' + g + ' gull' }); return false; }
+  G.cards = ids.map(id => ({ kind: 'scroll', id, lvl: G.scrolls[id] || 0 })); G.cardMode = 'scroll'; G.cardTitle = 'Level ' + G.level + ': choose a scroll'; G.state = 'levelup';
   return true;
 }
 export function pickCard(G, idx) {
@@ -567,7 +567,7 @@ export const modDefaults = () => ({ dmg: 0, as: 0, area: 0, speed: 0, hp: 0, reg
   pierce: 0, tpT: 0, pspd: 0, dur: 0, skillCd: 0, skillDmg: 0, ls: 0, luck: 0, kb: 0, thorns: 0, dr: 0, hiHp: 0, close: 0, low: 0, curse: 0, chestDisc: 0, jumps: 0, quail: 0, psize: 0, rr: 0 });
 export function recalc(G, init) {
   { const ns = buildSkills(G.hero, G.fair ? null : G.meta, G.items); if (!G.skills || G.skills.sig !== ns.sig) {
-    if (G.skills && !init) for (let i = 0; i < 4; i++) if (ns[i].evo && !(G.skills[i] && G.skills[i].evo)) ev(G, { k: 'banner', text: 'Evolusjon: ' + ns[i].n, sub: ns[i].evo + ' forsterker ferdigheten din' });
+    if (G.skills && !init) for (let i = 0; i < 4; i++) if (ns[i].evo && !(G.skills[i] && G.skills[i].evo)) ev(G, { k: 'banner', text: 'Evolution: ' + ns[i].n, sub: ns[i].evo + ' enhances your skill' });
     G.skills = ns; } }
   const m = modDefaults();
   const sm = G.fair ? {} : (G.meta.smia || {});
@@ -754,7 +754,7 @@ export function remoteHit(G, e, m, by) {
 function fightDone(G, e) {
   if (!e.affix || G.net === 'guest' || !e.fight) return;
   const f = G.fights.find(f => f.id === e.fight);
-  if (f && --f.left <= 0) { const nc = addChest(G, f.x, f.z, 1, true); if (G.coop) G.coop.chest(nc); gban(G, 'Kampskrinet er stilnet. En kiste venter'); G.fights.splice(G.fights.indexOf(f), 1); }
+  if (f && --f.left <= 0) { const nc = addChest(G, f.x, f.z, 1, true); if (G.coop) G.coop.chest(nc); gban(G, 'The battle chest has been silenced. A chest awaits'); G.fights.splice(G.fights.indexOf(f), 1); }
 }
 export function killEnemy(G, e, o) {
   if (e.dead) return; e.dead = true;
@@ -778,7 +778,7 @@ export function killEnemy(G, e, o) {
     if (G.pacts.fattig && G.rng() < 0.02 * lk) addChest(G, e.x, e.z, G.rng() < 0.3 ? 1 : 0, true);
   };
   if (G.coop) G.coop.killed(G, e, xpv, rem ? o.by : null);
-  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret'); } if (e.final) { G.bossDead = true; finalWin(G); } return; }
+  if (rem) { pactDrops(); fightDone(G, e); ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type }); if (e.tpBoss) { G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' is defeated'); } if (e.final) { G.bossDead = true; finalWin(G); } return; }
   fightDone(G, e);
   if (IT.valhallkalk && ++G.kc % 4 === 0 && G.infuse < 100 * IT.valhallkalk) { G.infuse += IT.valhallkalk; recalc(G); G.p.hp = Math.min(G.p.max, G.p.hp + IT.valhallkalk); }
   if (IT.surtsflaske && G.rng() < 0.30) {
@@ -800,7 +800,7 @@ export function killEnemy(G, e, o) {
   if (!e.boss && G.rng() < 0.012 * lk) G.pickups.push({ kind: 'heal', x: e.x, z: e.z, y: e.y, v: 0.12, life: 40 });
   ev(G, { k: 'kill', x: e.x, y: e.y, z: e.z, big: !!(e.elite || e.boss), t: e.type });
   if (e.tpBoss && !gst) {
-    G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' er beseiret');
+    G.tp.bossDead = true; G.bossCase += 1 + G.mountain + (e.def.loot || 0) + ((G.diffPct || 0) >= 30 ? 1 : 0); gban(G, e.name + ' is defeated');
   }
   if (e.final && !gst) { G.bossDead = true; finalWin(G); }
 }
@@ -839,13 +839,13 @@ export function hurtPlayer(G, dmg, kind) {
 
 function downPlayer(G) {
   const p = G.p; p.dead = true; p.hp = 0; p.vx = p.vz = 0; p.dash = null; p.hook = null; p.chan = null; p.rush = null;
-  ev(G, { k: 'down' }); ev(G, { k: 'banner', text: 'Du falt', sub: 'Lagkameratene kan fortsatt klare det. Du står opp igjen på neste bane' });
+  ev(G, { k: 'down' }); ev(G, { k: 'banner', text: 'You fell', sub: 'Your teammates can still make it. You\'ll get back up on the next stage' });
   if (G.coop) G.coop.down(G);
 }
 export function revivePlayer(G, frac) {
   const p = G.p; if (!p.dead) return false;
   p.dead = false; p.hp = Math.max(1, p.max * (frac || 0.5)); p.inv = Math.max(p.inv, 3); p.vx = p.vz = 0;
-  ev(G, { k: 'banner', text: 'Du er oppe igjen', sub: 'En lagkamerat hjalp deg på beina' }); ev(G, { k: 'sfx', n: 'chest' });
+  ev(G, { k: 'banner', text: 'You\'re back up', sub: 'A teammate helped you back to your feet' }); ev(G, { k: 'sfx', n: 'chest' });
   return true;
 }
 export const netEnd = (G, res) => endRun(G, res === 'win' ? 'win' : 'lose');
@@ -882,7 +882,7 @@ export function victoryContinue(G) {
   winLb(G.meta, G);
   G.cwin = true; G.endless = true; G.state = 'play'; G.bossDead = false; G.p.inv = Math.max(G.p.inv, 3);
   advanceStage(G);
-  ev(G, { k: 'banner', text: 'Endeløs modus', sub: 'Ingen siste boss. Baner gjentas og blir stadig vanskeligere' });
+  ev(G, { k: 'banner', text: 'Endless Mode', sub: 'No final boss. Stages repeat and grow increasingly difficult' });
 }
 function loseRun(G) { endRun(G, 'lose'); }
 
@@ -989,7 +989,7 @@ function waveTick(G, dt) {
     w.pend += (1.0 + 1.1 * co) * 1.76 * pm * ((G.mv && G.mv.cr) || 1) * DF.cr * waveSize(k);
     w.cap = Math.round(((DIFFS[G.diffId] || {}).nocap ? 34 + 14 * k : Math.min(160, 34 + 12 * k)) * Math.min(2, pf));
     const big = k >= 8;
-    gban(G, big ? 'Kjempebølge ' + k : 'Bølge ' + k, big ? 'En enorm flokk kommer, og de er raskere enn før. Dra videre nå' : 'Fiendene kommer raskere og i større flokker. Dra videre før det blir verre', true);
+    gban(G, big ? 'Massive Wave ' + k : 'Wave ' + k, big ? 'A huge horde is coming, and they\'re faster than before. Move on now' : 'Enemies are coming faster and in larger hordes. Move on before it gets worse', true);
     ev(G, { k: 'sfx', n: 'varde' });
   }
   // fordel opprettingen over flere bilder så det ikke hakker
@@ -1016,8 +1016,8 @@ export function streamRate(t) { const x = Math.max(0, t - STREAM_FIRST); return 
 function streamTick(G, w, dt, ts) {
   let ng = 0, nf = 0; for (const e of G.enemies) { if (e.def.stream) nf++; else ng++; } w.ng = ng; w.nf = nf;
   if (w.t < STREAM_FIRST) return;
-  if (!w.sOn) { w.sOn = 1; w.sAcc = 0; gban(G, 'Nattsvermen kommer', 'Flygende skrekk strømmer inn og blir bare flere. Dra videre', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
-  for (const [tt, tx] of [[50, 'Svermen blir tettere'], [100, 'Svermen er uten ende'], [150, 'Himmelen er svart av dem']]) if (w.t >= tt && (w.sMs || 0) < tt) { w.sMs = tt; gban(G, tx, 'Dra videre nå', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
+  if (!w.sOn) { w.sOn = 1; w.sAcc = 0; gban(G, 'The Night Swarm is coming', 'Flying horrors are pouring in and growing in number. Move on', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
+  for (const [tt, tx] of [[50, 'The swarm is growing denser'], [100, 'The swarm is endless'], [150, 'The sky is black with them']]) if (w.t >= tt && (w.sMs || 0) < tt) { w.sMs = tt; gban(G, tx, 'Move on now', true); ev(G, { k: 'sfx', n: 'bossroar' }); }
   const npl = G.coop ? Math.max(1, G.coop.nPlayers) : 1, pf = 1 + 0.8 * (npl - 1), DF = DIFFS[G.diffId] || DIFFS.rainstorm;
   w.sAcc += streamRate(w.t) * pf * Math.min(1.6, DF.cr || 1) * dt;
   const nocap = !!DF.nocap, cap = nocap ? 20 + 3.5 * (w.t - STREAM_FIRST) : Math.min(STREAM_CAP * Math.min(2, pf), 20 + 2.2 * (w.t - STREAM_FIRST));
@@ -1042,7 +1042,7 @@ function updateTp(G, dt) {
     if (tp.inside || (G.coop && targets(G).some(t => Math.hypot(t.x - tp.x, t.z - tp.z) < tp.r))) tp.charge = Math.min(1, tp.charge + dt / (tpDur(G) || 1));
     tp.boss = tp.boss && !tp.boss.dead ? tp.boss : null;
     if (tp.charge >= 1 && !tp.boss && tp.bossDead) {
-      tp.state = 'ready'; gban(G, 'Teleporteren er ladet', 'Gå til teleporteren og trykk E. Om ' + WAVE_FIRST + ' s begynner bølgene'); ev(G, { k: 'sfx', n: 'varde' });
+      tp.state = 'ready'; gban(G, 'The teleporter is charged', 'Go to the teleporter and press E. Waves start in ' + WAVE_FIRST + ' s'); ev(G, { k: 'sfx', n: 'varde' });
       G.wv = { k: 0, t: 0, next: WAVE_FIRST, pend: 0, cap: 30, ng: 0, nf: 0 }; G.waveSpd = 1;
       for (const e of G.enemies) { e.dead = true; } G.enemies.length = 0; G.tele.length = 0; G.eprojs.length = 0;
       G.tpRun++; bumpHero(G, 'heroTp'); G.meta.stats.tpDone = (G.meta.stats.tpDone || 0) + 1; G.meta.stats.cleared = G.meta.stats.cleared || {}; G.meta.stats.cleared[G.stage.id] = true;
@@ -1097,10 +1097,10 @@ export function activateTp(G) {
   const dur = tpDur(G);
   if (dur < 90) {
     const n = tpBurst(G, 90 - dur);
-    if (dur <= 0) { tp.charge = 1; gban(G, 'Hurtigladning: teleporteren er ladet', def.name + ' og ' + n + ' fiender kommer samtidig', true); return; }
-    gban(G, 'Teleporteren er aktivert', def.name + ' kommer, og ' + n + ' fiender kommer med en gang (ladetid ' + dur + ' s)', true); return;
+    if (dur <= 0) { tp.charge = 1; gban(G, 'Quick charge: the teleporter is charged', def.name + ' and ' + n + ' enemies arrive at once', true); return; }
+    gban(G, 'The teleporter has been activated', def.name + ' is approaching. ' + n + ' enemies arrive immediately (charge time ' + dur + ' s)', true); return;
   }
-  gban(G, 'Teleporteren er aktivert', def.name + ' kommer. Hold deg innenfor kuppelen', true);
+  gban(G, 'The teleporter has been activated', def.name + ' has arrived. Stay inside the dome', true);
 }
 
 // ---------- fiender ----------
@@ -1326,7 +1326,7 @@ function queenAI(G, e, dt, nx, nz, dist) {
 
 function bossAI(G, e, dt, nx, nz, dist) {
   const p2 = e.hp < e.max * 0.5;
-  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; gban(G, e.name + ' brøler', undefined, true); for (let k = 0; k < 6; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.05) * 6, e.z + Math.sin(k * 1.05) * 6, { force: true }); }
+  if (p2 && !e.p2) { e.p2 = true; e.cd = 0.8; gban(G, e.name + ' roars', undefined, true); for (let k = 0; k < 6; k++) spawnEnemy(G, e.final ? ENEMIES.lemurian : ENEMIES.beetle, e.x + Math.cos(k * 1.05) * 6, e.z + Math.sin(k * 1.05) * 6, { force: true }); }
   e.cd2 = (e.cd2 || 0) - dt;
   e.bvx = 0; e.bvz = 0;
   if (e.stun > 0 && !e.boss) return;
@@ -1818,7 +1818,7 @@ function doSkill(G, slot, sk, mult) {
     }
     case 'beacon': {
       const x = p.x + G.aim.x * 3, z = p.z + G.aim.z * 3; const bc = addChest(G, x, z, 0, true, surfaceAt(G, x, z, p.y + 2)); bc.drop = 2.2; bc.flare = 9;
-      ev(G, { k: 'banner', text: 'Forsyningsdrop: en gratis kiste landet' }); ev(G, { k: 'ring', x, y: p.y, z, r: 3, col: '#a0c8ff', life: 0.5 });
+      ev(G, { k: 'banner', text: 'Supply drop: a free chest has landed' }); ev(G, { k: 'ring', x, y: p.y, z, r: 3, col: '#a0c8ff', life: 0.5 });
       break;
     }
     case 'snipe': {
@@ -1997,11 +1997,11 @@ function updateWorld(G, inp, dt) {
   // finn nærmeste interaktive objekt
   let best = null, bd = 1e9;
   const cand = (kind, o, rr, label, cost, extra) => { const d = Math.hypot(p.x - o.x, p.z - o.z), dy = Math.abs((o.y || 0) - p.y); if (d < rr && dy < 3 && d < bd) { bd = d; best = Object.assign({ kind, o, x: o.x, y: o.y || 0, z: o.z, label, cost }, extra); } };
-  for (const m of G.mates) if (m.dead) cand('revive', m, 3.4, 'Hold E for å gjenopplive ' + m.name, 0);
+  for (const m of G.mates) if (m.dead) cand('revive', m, 3.4, 'Hold E to revive ' + m.name, 0);
   for (const c of G.chests) if (!c.open && !(c.drop > 0)) cand('chest', c, 3.4, CHEST_TIERS[c.tier].name, chestCost(G, c));
-  for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name + (SHRINES[s.kind].pct ? ' (+' + SHRINES[s.kind].pct + ' % vanskelighet)' : ''), shrineCost(G, s));
+  for (const s of G.shrines) if (!s.used) cand('shrine', s, 3.4, SHRINES[s.kind].name + (SHRINES[s.kind].pct ? ' (+' + SHRINES[s.kind].pct + ' % difficulty)' : ''), shrineCost(G, s));
   const tp = G.tp;
-  if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, (G.stageNo === 5 && !G.endless) ? 'Gå inn i portalen til Commencement' : G.stage.hidden ? 'Forlat riket' : 'Neste bane', 0);
+  if (tp.state === 'idle') cand('tp', tp, 5, 'Teleporter', 0); else if (tp.state === 'ready') cand('exit', tp, 5, (G.stageNo === 5 && !G.endless) ? 'Enter the portal to Commencement' : G.stage.hidden ? 'Leave the realm' : 'Next stage', 0);
   if (best) best.afford = G.silver >= best.cost;
   G.prompt = best;
   if (best && best.kind === 'revive') {
@@ -2019,18 +2019,18 @@ function updateWorld(G, inp, dt) {
   else if (best.kind === 'shrine') {
     const s = o;
     if (SHRINES[s.kind].drone) {
-      if (G.drones.filter(d => d.type !== 'turret').length >= 6) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'Maks 6 droner' }); return; }
+      if (G.drones.filter(d => d.type !== 'turret').length >= 6) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'Max 6 drones' }); return; }
       const cost = best.cost; if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); return; }
       G.silver -= cost; s.used = true; G.drones.push({ id: G.nextId++, type: SHRINES[s.kind].drone, x: s.x, z: s.z, y: p.y, cd: 1, ang: G.drones.length * 1.7 });
-      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: SHRINES[s.kind].name + ' tilhører deg nå' });
+      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: SHRINES[s.kind].name + ' belongs to you now' });
     } else if (s.kind === 'blod') {
-      if (p.hp < p.max * 0.5) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'For lite liv' }); return; }
+      if (p.hp < p.max * 0.5) { ev(G, { k: 'deny', x: s.x, z: s.z, cost: 0, text: 'Not enough health' }); return; }
       p.hp -= p.max * 0.3; s.used = true; const v = Math.round(25 * costMul(G) * 0.5 * 2); G.silver += v;
-      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Blodet ble godtatt: +' + v + ' gull' });
+      ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); ev(G, { k: 'banner', text: 'Blood accepted: +' + v + ' gull' });
     } else if (s.kind === 'lykke') {
       const cost = best.cost; if (G.silver < cost) { ev(G, { k: 'deny', x: s.x, z: s.z, cost }); return; }
       G.silver -= cost; s.uses++; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind });
-      if (G.rng() < 0.45) { startCase(G, 'Sjanseskrinet smiler', [0.6, 0.3, 0.1, 0], 1); } else ev(G, { k: 'banner', text: 'Lykken snudde seg bort' });
+      if (G.rng() < 0.45) { startCase(G, 'The Shrine of Chance rewards you', [0.6, 0.3, 0.1, 0], 1); } else ev(G, { k: 'banner', text: 'Fortune turned away' });
       if (s.uses >= 3) s.used = true;
     } else if (useExtraShrine(G, s, best.cost)) { /* håndtert i extras.js */
     } else if (s.kind === 'kamp' || SHRINES[s.kind].pct) {
@@ -2057,13 +2057,13 @@ export function shrineGlobal(G, s) {
   s.used = true;
   if (s.kind === 'kamp') {
     const f = { id: s.id, left: 4, x: s.x, z: s.z }; G.fights.push(f);
-    gban(G, 'Kampskrinet kaller på fire eliter', undefined, true);
+    gban(G, 'The Shrine of Combat summons four elites', undefined, true);
     const kinds = Object.keys(AFFIXES);
     for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; spawnEnemy(G, k % 2 ? ENEMIES.lemurian : ENEMIES.beetle, s.x + Math.cos(a) * 9, s.z + Math.sin(a) * 9, { affix: kinds[k], fight: s.id, force: true }); }
   } else if (SHRINES[s.kind] && SHRINES[s.kind].pct) {
     const d = SHRINES[s.kind], was = G.diffPct || 0; G.diffPct = was + d.pct; if (d.mount) G.mountain++;
-    gban(G, d.name + ': +' + d.pct + ' % vanskelighet (' + G.diffPct + ' % totalt)', d.mount ? 'Bossen gir en ekstra gjenstand' : undefined);
-    if (was < 30 && G.diffPct >= 30) gban(G, 'Over 30 % vanskelighet: teleporterbossen gir en ekstra kiste');
+    gban(G, d.name + ': +' + d.pct + ' % difficulty (' + G.diffPct + ' % total)', d.mount ? 'The boss gives an extra item' : undefined);
+    if (was < 30 && G.diffPct >= 30) gban(G, 'Above 30 % difficulty: the teleporter boss gives an extra chest');
   }
 }
 
@@ -2080,7 +2080,7 @@ export function step(G, inp, dt = DT) {
   const lv = G.state === 'levelup';
   if (lv && !G.net) return;
   if (G.pendingScrolls > 0 && !G.cards && !lv && !G.p.dead) { G.pendingScrolls--; if (startScrolls(G)) return; }
-  if (G.pendingCases > 0 && !G.cards && !lv) { G.pendingCases--; startCase(G, 'Skattekiste: velg din belønning', [0, 0.25, 0.55, 0.2], 1); return; }
+  if (G.pendingCases > 0 && !G.cards && !lv) { G.pendingCases--; startCase(G, 'Treasure chest: choose your reward', [0, 0.25, 0.55, 0.2], 1); return; }
   if (lv) { inp = { mx: 0, mz: 0, ax: G.aim.x, az: G.aim.z, cam: null }; G.p.inv = Math.max(G.p.inv, 0.4); }
   G.tick++; G.t += dt; G.stageT += dt;
   buildHash(G);

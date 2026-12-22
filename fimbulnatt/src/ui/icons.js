@@ -161,7 +161,7 @@ const P = {
   kroneblad: '<path d="M3 20l3-12 4 5 2-9 2 9 4-5 3 12z"/><path d="M4 22h16" stroke="currentColor" stroke-width="2"/>',
   kiste: '<path d="M3 9a9 4 0 0 1 18 0v2H3z"/><path d="M3 12h18v8H3z"/><rect x="10.500" y="10" width="3" height="4.500" fill="#0009"/>',
 };
-const ALIAS = { skjoldsmell: 'skjoldsmell', 'Skjoldsmell': 'skjoldsmell' };
+const ALIAS = { skjoldsmell: 'skjoldsmell', 'Skjoldsmell': 'skjoldsmell', 'Shield bash': 'skjoldsmell' };
 export function icon(id, col, size) {
   const d = P[id]; if (!d) return `<span style="color:${col || '#fff'}">${String(id).slice(0, 1).toUpperCase()}</span>`;
   const s = size || 26;

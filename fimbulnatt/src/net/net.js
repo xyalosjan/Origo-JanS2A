@@ -5,7 +5,7 @@ export const NET_VERSION = 1, MAX_PLAYERS = 4;
 const LOBBY_ID = 'jans2a-fn-lobby-v1', ROOM_TTL = 25000, ROOM_PREFIX = 'jans2a-fn-r-';
 export const roomCode = id => String(id || '').startsWith(ROOM_PREFIX) ? id.slice(ROOM_PREFIX.length) : String(id || '');
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)]; return c; };
-export const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Spiller';
+export const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
 const validId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(s);
 
 export function createNet() {
@@ -70,9 +70,9 @@ export function createNet() {
   // ---------- rom: vert og gjest ----------
   function makePeer(token, onFail, id) {
     const p = id ? new Peer(id, opts()) : new Peer(opts());
-    const t = setTimeout(() => { if (token === epoch && !p.open) onFail('Signalserveren svarer ikke. Prøv igjen.'); }, 15000);
+    const t = setTimeout(() => { if (token === epoch && !p.open) onFail('The signaling server isn\'t responding. Try again.'); }, 15000);
     p.on('open', () => clearTimeout(t));
-    p.on('error', e => { if (token === epoch) { if (N.rehoming && e.type === 'peer-unavailable') return N.rehoming(); onFail('Nettverksfeil (' + e.type + ')'); } });
+    p.on('error', e => { if (token === epoch) { if (N.rehoming && e.type === 'peer-unavailable') return N.rehoming(); onFail('Network error (' + e.type + ')'); } });
     p.on('disconnected', () => { if (token === epoch && !p.destroyed) p.reconnect(); });
     return p;
   }
@@ -93,8 +93,8 @@ export function createNet() {
       if (token !== epoch || !d || typeof d !== 'object') return;
       if (!ok) {
         if (d.k !== 'hello') return;
-        if (d.v !== NET_VERSION) { c.send({ k: 'deny', why: 'Ulik spillversjon. Last siden på nytt.' }); setTimeout(() => c.close(), 300); return; }
-        if (N.conns.size >= MAX_PLAYERS - 1 || (N.locked && !(N.allow && N.allow.has(c.peer)))) { c.send({ k: 'deny', why: N.locked && !(N.allow && N.allow.has(c.peer)) ? 'Spillet har allerede startet.' : 'Lobbyen er full.' }); setTimeout(() => c.close(), 300); return; }
+        if (d.v !== NET_VERSION) { c.send({ k: 'deny', why: 'Different game version. Reload the page.' }); setTimeout(() => c.close(), 300); return; }
+        if (N.conns.size >= MAX_PLAYERS - 1 || (N.locked && !(N.allow && N.allow.has(c.peer)))) { c.send({ k: 'deny', why: N.locked && !(N.allow && N.allow.has(c.peer)) ? 'The game has already started.' : 'The lobby is full.' }); setTimeout(() => c.close(), 300); return; }
         ok = true; clearTimeout(tm); N.conns.set(c.peer, c); emit('join', c.peer, cleanName(d.name)); return;
       }
       emit('msg', d, c.peer);
@@ -103,7 +103,7 @@ export function createNet() {
     c.on('error', () => { /* lukkes av close */ });
   }
   N.host = (name, info) => {
-    N.reset(); if (!N.supported) return emit('error', 'Flerspiller er ikke tilgjengelig (PeerJS kunne ikke lastes).');
+    N.reset(); if (!N.supported) return emit('error', 'Multiplayer is unavailable (PeerJS could not be loaded).');
     N.role = 'host'; const token = epoch;
     let tries = 0;
     const mkHost = () => {
@@ -123,19 +123,19 @@ export function createNet() {
   };
   // gjesten
   N.join = (roomId, name) => {
-    N.reset(); if (!N.supported) return emit('error', 'Flerspiller er ikke tilgjengelig (PeerJS kunne ikke lastes).');
+    N.reset(); if (!N.supported) return emit('error', 'Multiplayer is unavailable (PeerJS could not be loaded).');
     roomId = String(roomId || '').trim(); if (!roomId.startsWith(ROOM_PREFIX) && /^[A-Za-z0-9]{4,8}$/.test(roomId)) roomId = ROOM_PREFIX + roomId.toUpperCase();
-    if (!validId(roomId)) return emit('error', 'Ugyldig romkode.');
+    if (!validId(roomId)) return emit('error', 'Invalid room code.');
     N.role = 'guest'; const token = epoch; let connected = false;
     try { peer = makePeer(token, m => emit('error', m)); } catch (e) { return emit('error', e.message); }
     peer.on('open', id => {
       if (token !== epoch) return; N.id = id;
       const c = peer.connect(roomId, { reliable: true }); N.hostConn = c;
-      const tm = setTimeout(() => { if (token === epoch && !connected) { emit('error', 'Tilkoblingen tok for lang tid. Sjekk romkoden.'); } }, 20000);
+      const tm = setTimeout(() => { if (token === epoch && !connected) { emit('error', 'Connection timed out. Check the room code.'); } }, 20000);
       c.on('open', () => { if (token !== epoch) return; connected = true; clearTimeout(tm); c.send({ k: 'hello', v: NET_VERSION, name: cleanName(name) }); emit('open', id); });
       c.on('data', d => { if (token === epoch && d && typeof d === 'object') emit('msg', d, roomId); });
       c.on('close', () => { if (token === epoch && N.hostConn === c) emit('closed'); });
-      c.on('error', () => { if (token === epoch) emit('error', 'Forbindelsen feilet.'); });
+      c.on('error', () => { if (token === epoch) emit('error', 'Connection failed.'); });
     });
     return N;
   };

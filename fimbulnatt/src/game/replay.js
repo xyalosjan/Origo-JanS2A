@@ -36,9 +36,9 @@ export function createRecorder() {
 }
 export function decodeBytes(u) {
   let p = 0; const get = () => { let r = 0, m = 1, b; do { b = u[p++]; r += (b & 127) * m; m *= 128; } while (b & 128); return r; };
-  if (u[p++] !== 1) throw new Error('ukjent format');
+  if (u[p++] !== 1) throw new Error('unknown format');
   const n = get(), np = get(), ff = u[p++], picks = []; for (let i = 0; i < np; i++) picks.push(u[p++]);
-  if (n > 60 * 60 * 40) throw new Error('for langt');
+  if (n > 60 * 60 * 40) throw new Error('too long');
   const inputs = [], pv = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   for (let k = 0; k < n; k++) {
     const f = get(), o = {}; FL.forEach((nm, i) => { o[nm] = !!(f & (1 << i)); });

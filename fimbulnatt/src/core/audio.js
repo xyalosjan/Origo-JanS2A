@@ -197,7 +197,7 @@ function ambTick(key, particles) {
 
 // ---------- per ramme ----------
 // S = { x,y,z, fx,fz (lytterposisjon og blikkretning), mode: 'title'|'play'|'pause'|'end'|..., stage, particles, inten, boss, tele, hp (0..1), win, lose }
-export function audioFrame(S) { try { audioFrame2(S); } catch (e) { if (!audioFrame.err) { audioFrame.err = 1; console.warn('lyd:', e); } } }
+export function audioFrame(S) { try { audioFrame2(S); } catch (e) { if (!audioFrame.err) { audioFrame.err = 1; console.warn('sound:', e); } } }
 function audioFrame2(S) {
   if (!A.ac || !vis) return; L.on = S.mode === 'play' || S.mode === 'levelup' || S.mode === 'pause'; L.x = S.x || 0; L.y = S.y || 0; L.z = S.z || 0; L.fx = S.fx || 0; L.fz = S.fz == null ? 1 : S.fz;
   let m = 'menu';

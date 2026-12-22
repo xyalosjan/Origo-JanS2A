@@ -14,7 +14,7 @@ export const eqCdOf = (G, id) => EQUIP[id].cd / (1 + 0.5 * (G.items.gesture || 0
 export function giveEquip(G, id, quiet) {
   const old = G.equip; G.equip = id; G.eqCd = 0; G.eqMax = eqCdOf(G, id);
   ev(G, { k: 'sfx', n: 'level' });
-  if (!quiet) ev(G, { k: 'banner', text: EQUIP[id].name, sub: EQUIP[id].desc + (old && old !== id ? ' (byttet ut ' + EQUIP[old].name + ')' : '') + ' [Q]' });
+  if (!quiet) ev(G, { k: 'banner', text: EQUIP[id].name, sub: EQUIP[id].desc + (old && old !== id ? ' (replaced ' + EQUIP[old].name + ')' : '') + ' [Q]' });
 }
 export const randomEquip = G => pickOf(G, Object.keys(EQUIP).filter(k => k !== G.equip));
 function setFlag(G, k, v) { G[k] = v; recalc(G); }
@@ -171,11 +171,11 @@ export function onKill(G, e) {
 }
 export function onHurt(G) {
   const IT = G.items, p = G.p;
-  if (IT.delicate && !G.wBroke) { G.wBroke = true; recalc(G); ev(G, { k: 'banner', text: 'Klokka knuste', sub: 'Den repareres på neste bane' }); }
+  if (IT.delicate && !G.wBroke) { G.wBroke = true; recalc(G); ev(G, { k: 'banner', text: 'The clock broke', sub: 'It will be repaired on the next stage' }); }
   if (IT.brittle) G.silver = Math.floor(G.silver * 0.9);
   if (IT.adrenalin) { const w = G.adrT > 0; G.adrT = 3; if (!w) recalc(G); }
   if (IT.dommedagsur) { G.calmT = 0; if (G.calm) { G.calm = false; recalc(G); } }
-  if (IT.elixir && p.hp > 0 && p.hp < p.max * 0.25 && (G.elx || 0) < IT.elixir) { G.elx = (G.elx || 0) + 1; p.hp = Math.min(p.max, p.hp + p.max * 0.75); ev(G, { k: 'heal', x: p.x, z: p.z }); ev(G, { k: 'banner', text: 'Eliksiren ble drukket', sub: '+75 % liv' }); }
+  if (IT.elixir && p.hp > 0 && p.hp < p.max * 0.25 && (G.elx || 0) < IT.elixir) { G.elx = (G.elx || 0) + 1; p.hp = Math.min(p.max, p.hp + p.max * 0.75); ev(G, { k: 'heal', x: p.x, z: p.z }); ev(G, { k: 'banner', text: 'The elixir was consumed', sub: '+75 % health' }); }
 }
 export function onOpen(G) {
   const sp = G.items.gnisteslipp;
@@ -200,7 +200,7 @@ export function pickModifier(G, st) {
 }
 
 // ---------- interaktive objekter ----------
-const TIER_NAME = ['vanlige', 'uvanlige', 'legendariske'];
+const TIER_NAME = ['common', 'uncommon', 'legendary'];
 function ownedList(G, t) { const a = []; for (const [id, n] of Object.entries(G.items)) if (ITEMS[id] && ITEMS[id].rar === t && !ITEMS[id].uniq) for (let i = 0; i < n; i++) a.push(id); return a; }
 function removeItem(G, id) { G.items[id]--; if (G.items[id] <= 0) delete G.items[id]; }
 function tierPool(G, t, not) { return Object.keys(ITEMS).filter(id => ITEMS[id].rar === t && id !== not && !(ITEMS[id].uniq && G.items[id])); }
@@ -217,20 +217,20 @@ export function useExtraShrine(G, s, cost) {
   if (s.kind === 'maane') {
     if (G.silver < cost) return lack();
     G.silver -= cost; s.used = true; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); onOpen(G);
-    startCase(G, 'Månekapsel: ' + (G.pacts.kommando ? 'velg en gave' : 'en gave med en pris'), [0, 0, 0, 0], G.pacts.kommando ? 3 : 1, true); return true;
+    startCase(G, 'Lunar Pod: ' + (G.pacts.kommando ? 'choose a gift' : 'a gift with a price'), [0, 0, 0, 0], G.pacts.kommando ? 3 : 1, true); return true;
   }
   if (d.tier != null && d.shape === 'printer') {
-    const a = ownedList(G, d.tier); if (!a.length) return deny('Du har ingen ' + TIER_NAME[d.tier] + ' gjenstander å bytte');
-    const old = pickOf(G, a), pool = tierPool(G, d.tier, old); if (!pool.length) return deny('Ingenting å bytte til');
+    const a = ownedList(G, d.tier); if (!a.length) return deny('You have no ' + TIER_NAME[d.tier] + ' items to trade');
+    const old = pickOf(G, a), pool = tierPool(G, d.tier, old); if (!pool.length) return deny('Nothing to trade for');
     const nw = pickOf(G, pool); removeItem(G, old); s.used = true; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); grantItem(G, nw);
-    ev(G, { k: 'banner', text: 'Printeren byttet ' + ITEMS[old].name, sub: 'Du fikk ' + ITEMS[nw].name }); onOpen(G); return true;
+    ev(G, { k: 'banner', text: 'The printer traded ' + ITEMS[old].name, sub: 'You got ' + ITEMS[nw].name }); onOpen(G); return true;
   }
   if (d.tier != null && d.shape === 'cauldron') {
-    const a = ownedList(G, d.tier); if (a.length < 3) return deny('Trenger 3 ' + TIER_NAME[d.tier] + ' gjenstander (du har ' + a.length + ')');
+    const a = ownedList(G, d.tier); if (a.length < 3) return deny('Need 3 ' + TIER_NAME[d.tier] + ' items (you have ' + a.length + ')');
     const used = []; for (let i = 0; i < 3; i++) { const id = pickOf(G, a); a.splice(a.indexOf(id), 1); used.push(id); }
-    const pool = tierPool(G, d.tier + 1); if (!pool.length) return deny('Ingenting å lage');
+    const pool = tierPool(G, d.tier + 1); if (!pool.length) return deny('Nothing to craft');
     for (const id of used) removeItem(G, id); const nw = pickOf(G, pool); s.used = true; ev(G, { k: 'altar', x: s.x, z: s.z, kind: s.kind }); grantItem(G, nw);
-    ev(G, { k: 'banner', text: 'Kjelen laget ' + ITEMS[nw].name, sub: 'Tre ' + TIER_NAME[d.tier] + ' ble til én' }); return true;
+    ev(G, { k: 'banner', text: 'The cauldron crafted ' + ITEMS[nw].name, sub: 'Wood ' + TIER_NAME[d.tier] + ' became one' }); return true;
   }
   void p; void gban; return false;
 }
