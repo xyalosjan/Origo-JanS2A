@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoL Champion Quiz - JanS2A</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,#1a2540 0,#050608 55%,#000 100%);color:#f5f5f5;display:flex;align-items:flex-start;justify-content:center;padding:24px}
+.wrap{width:100%;max-width:640px}
+h1{text-align:center;font-size:1.6rem;margin-bottom:4px;color:#c8b273;letter-spacing:.02em}
+.sub{text-align:center;color:#9da3d6;font-size:.85rem;margin-bottom:22px}
+.panel{background:rgba(17,20,35,.92);border:1px solid rgba(90,105,190,.35);border-radius:16px;padding:22px}
+.hud{display:flex;justify-content:space-between;font-size:.85rem;color:#b3b6d8;margin-bottom:14px}
+.hud b{color:#ffd86a}
+.progress{height:6px;background:#1c2138;border-radius:99px;overflow:hidden;margin-bottom:20px}
+.progress > div{height:100%;width:0;background:linear-gradient(90deg,#c8b273,#8ea3ff);transition:width .3s}
+.q{font-size:1.15rem;font-weight:600;margin-bottom:18px;line-height:1.4;min-height:56px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{padding:14px 16px;border-radius:12px;background:#131730;border:1px solid rgba(90,105,190,.35);color:#f5f5f5;font-size:1rem;text-align:left;cursor:pointer;transition:.15s;font-family:inherit}
+.opt:hover:not(:disabled){border-color:rgba(142,163,255,.9);background:#1a2040}
+.opt.correct{background:#1d5c3a;border-color:#3ddc84}
+.opt.wrong{background:#5c1d24;border-color:#ff5c6c}
+.opt:disabled{cursor:default;opacity:.85}
+.center{text-align:center}
+.btn{display:inline-block;margin-top:20px;padding:14px 28px;border:none;border-radius:12px;background:linear-gradient(135deg,#c8b273,#8ea3ff);color:#0a0c14;font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit}
+.btn:hover{filter:brightness(1.1)}
+input.name{width:100%;padding:14px 16px;border-radius:12px;border:1px solid rgba(90,105,190,.5);background:#0d1020;color:#f5f5f5;font-size:1rem;margin-top:8px;font-family:inherit}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;padding:10px 8px;font-size:.9rem;border-bottom:1px solid rgba(90,105,190,.2)}
+th{color:#767a9c;font-weight:500;text-transform:uppercase;font-size:.7rem;letter-spacing:.1em}
+td.rank{color:#ffd86a;font-weight:700;width:36px}
+td.score{text-align:right;color:#8ea3ff;font-weight:700}
+.empty{color:#767a9c;text-align:center;padding:20px;font-size:.9rem}
+.big{font-size:2.4rem;font-weight:800;color:#ffd86a;text-align:center;margin:10px 0}
+a.back{display:block;text-align:center;margin-top:18px;color:#8ea3ff;text-decoration:none;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>LoL Champion Quiz</h1>
+  <p class="sub">Gjett championen - og kjempe om plassen på leaderboarden</p>
+  <div class="panel" id="app"></div>
+  <a href="index.html" class="back">&larr; Tilbake til Game Hub</a>
+</div>
+
+<script>
+const QUESTIONS = [
+  {q:"Hvilken champion bruker evnen «Wind Wall»?",o:["Yasuo","Yone","Zed","Master Yi"],a:0},
+  {q:"Hvilken rolle spiller Thresh vanligvis?",o:["Mid","Support","Jungle","Top"],a:1},
+  {q:"Hvem sier «I will show you true fear»?",o:["Fiddlesticks","Nocturne","Hecarim","Shaco"],a:1},
+  {q:"Hvilken champion er kjent som «The Terror of the Void»?",o:["Kha'Zix","Cho'Gath","Vel'Koz","Rek'Sai"],a:1},
+  {q:"Hvilken champion har ultimate «Final Spark»?",o:["Lux","Ahri","Syndra","Orianna"],a:0},
+  {q:"Hvilken champion kan bli usynlig med «Twilight Shroud»?",o:["Akali","Talon","Kassadin","Katarina"],a:0},
+  {q:"Hva heter LoL-kartet de fleste spiller på?",o:["Summoner's Rift","Twisted Treeline","Howling Abyss","Crystal Scar"],a:0},
+  {q:"Hvilken champion sier «Demacia!»?",o:["Garen","Jarvan IV","Lux","Fiora"],a:0},
+  {q:"Hvilken champion er en «World Ender»?",o:["Aatrox","Rhaast","Kayn","Sett"],a:0},
+  {q:"Hvor mange spillere er det på hvert lag i standard LoL?",o:["3","4","5","6"],a:2},
+  {q:"Hvilken champion bruker «Requiem» som ultimate?",o:["Karthus","Sona","Nami","Seraphine"],a:0},
+  {q:"Hvilken rolle går vanligvis i midtbanen?",o:["Mage/Assassin","Support","Marksman","Tank"],a:0},
+  {q:"Hvilken champion har evnen «Barrel Roll»?",o:["Gragas","Rumble","Zac","Olaf"],a:0},
+  {q:"Hva kalles den største monster-bossen i elven?",o:["Baron Nashor","Dragon","Rift Herald","Elder Dragon"],a:0},
+  {q:"Hvilken champion sier «It's only a scratch»?",o:["Graves","Twitch","Jinx","Caitlyn"],a:1},
+  {q:"Hvilken champion kan reise med «Grand Skyfall»?",o:["Pantheon","Taric","Leona","Diana"],a:0},
+  {q:"Hvilken champion er kjent som «The Loose Cannon»?",o:["Jinx","Vi","Caitlyn","Ezreal"],a:0},
+  {q:"Hvilken summoner spell gjør deg udødelig kort?",o:["Heal","Barrier","Flash","Ignite"],a:1},
+  {q:"Hvilken champion bruker «Death Mark»?",o:["Zed","Talon","Katarina","Kayn"],a:0},
+  {q:"Hvor mange baroner/dragons finnes det ikke - hva heter den eldste dragonen?",o:["Elder Dragon","Infernal","Ocean","Mountain"],a:0}
+];
+
+const app = document.getElementById('app');
+let deck = [], idx = 0, score = 0, answered = false;
+
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function startGame(){
+  deck = shuffle(QUESTIONS).slice(0,10);
+  idx = 0; score = 0;
+  renderQuestion();
+}
+
+function renderQuestion(){
+  if(idx >= deck.length){ return renderResult(); }
+  answered = false;
+  const q = deck[idx];
+  const pct = (idx/deck.length)*100;
+  app.innerHTML = `
+    <div class="hud"><span>Spørsmål <b>${idx+1}</b>/${deck.length}</span><span>Poeng: <b>${score}</b></span></div>
+    <div class="progress"><div style="width:${pct}%"></div></div>
+    <div class="q">${q.q}</div>
+    <div class="opts" id="opts"></div>`;
+  const opts = document.getElementById('opts');
+  q.o.forEach((text, i)=>{
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = text;
+    b.onclick = ()=>answer(i, b);
+    opts.appendChild(b);
+  });
+}
+
+function answer(i, btn){
+  if(answered) return;
+  answered = true;
+  const q = deck[idx];
+  const buttons = document.querySelectorAll('.opt');
+  buttons.forEach(b=>b.disabled = true);
+  if(i === q.a){ score++; btn.classList.add('correct'); }
+  else { btn.classList.add('wrong'); buttons[q.a].classList.add('correct'); }
+  setTimeout(()=>{ idx++; renderQuestion(); }, 900);
+}
+
+function renderResult(){
+  app.innerHTML = `
+    <div class="center">
+      <div style="color:#9da3d6;font-size:.85rem">Din poengsum</div>
+      <div class="big">${score} / ${deck.length}</div>
+      <div style="color:#b3b6d8;font-size:.9rem;margin-bottom:8px">Skriv navnet ditt for leaderboarden:</div>
+      <input class="name" id="pname" maxlength="16" placeholder="Ditt navn" value="${localStorage.getItem('lol_lastname')||''}">
+      <button class="btn" onclick="saveScore()">Lagre poeng</button>
+    </div>`;
+  document.getElementById('pname').focus();
+  document.getElementById('pname').addEventListener('keydown', e=>{ if(e.key==='Enter') saveScore(); });
+}
+
+function saveScore(){
+  const name = (document.getElementById('pname').value.trim() || 'Anonym').slice(0,16);
+  localStorage.setItem('lol_lastname', name);
+  let board = JSON.parse(localStorage.getItem('lol_board')||'[]');
+  board.push({name, score, total:deck.length, date:Date.now()});
+  board.sort((a,b)=> b.score - a.score || a.date - b.date);
+  board = board.slice(0,20);
+  localStorage.setItem('lol_board', JSON.stringify(board));
+  renderBoard();
+}
+
+function renderBoard(){
+  const board = JSON.parse(localStorage.getItem('lol_board')||'[]');
+  let rows = '';
+  if(board.length === 0){
+    rows = `<tr><td colspan="3" class="empty">Ingen poeng ennå - bli den første!</td></tr>`;
+  } else {
+    board.forEach((r,i)=>{
+      rows += `<tr><td class="rank">${i+1}</td><td>${escapeHtml(r.name)}</td><td class="score">${r.score}/${r.total}</td></tr>`;
+    });
+  }
+  app.innerHTML = `
+    <div class="center" style="margin-bottom:6px"><b style="color:#c8b273">Leaderboard - Topp 20</b></div>
+    <table>
+      <tr><th>#</th><th>Spiller</th><th style="text-align:right">Poeng</th></tr>
+      ${rows}
+    </table>
+    <div class="center">
+      <button class="btn" onclick="startGame()">Spill igjen</button>
+      <button class="btn" style="background:#131730;color:#f5f5f5;border:1px solid rgba(90,105,190,.5)" onclick="clearBoard()">Nullstill</button>
+    </div>`;
+}
+
+function clearBoard(){
+  if(confirm('Slette hele leaderboarden?')){
+    localStorage.removeItem('lol_board');
+    renderBoard();
+  }
+}
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+startGame();
+</script>
+</body>
+</html>
