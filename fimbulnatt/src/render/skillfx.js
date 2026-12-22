@@ -542,7 +542,7 @@ export function createSkillFx({ scene, camera, vfx, H }) {
       }
       case 'nova': {
         const R = e.r;
-        if (e.whirl) { for (let i = 0; i < 16; i++) { const a = i * TAU / 16 + rnd() * 0.3; puff(e.x + Math.cos(a) * 1, e.y + 0.4, e.z + Math.sin(a) * 1, 0.8, 2.6, 0.8, 0.62, 0.58, 0.5, 0.4, Math.cos(a) * R * 1.8, 0.5, Math.sin(a) * R * 1.8, 2.4); } for (let i = 0; i < 20; i++) { const a = rnd() * TAU, s = R * (0.6 + rnd() * 1.2); vfx.emit(e.x, e.y + 1, e.z, Math.cos(a) * s, rnd() * 2, Math.sin(a) * s, i % 2 ? '#cfe8ff' : '#ffffff', 0.35, 0.4, 0, 1.4); } }
+        if (e.whirl) { for (let k = 0; k < 3; k++) vfx.ring(e.x, e.z, R * (0.5 + k * 0.25), '#cfe8ff', 0.25 + k * 0.08, { y: e.y + 0.6 + k * 0.5 }); for (let i = 0; i < 24; i++) { const a = i * TAU / 24 + rnd() * 0.3; puff(e.x + Math.cos(a) * 1, e.y + 0.4, e.z + Math.sin(a) * 1, 1.2, 3.6, 0.9, 0.7, 0.64, 0.54, 0.7, Math.cos(a) * R * 1.8, 0.5, Math.sin(a) * R * 1.8, 2.4); } for (let i = 0; i < 20; i++) { const a = rnd() * TAU, s = R * (0.6 + rnd() * 1.2); vfx.emit(e.x, e.y + 1, e.z, Math.cos(a) * s, rnd() * 2, Math.sin(a) * s, i % 2 ? '#cfe8ff' : '#ffffff', 0.35, 0.4, 0, 1.4); } }
         else {
           colFx.push({ x: e.x, y: e.y, z: e.z, rad: 1.1, life: 0.55, t: 0, hex: '#ffe9a0', core: '#ffffff', h: 16 }); flash(e.x, e.y + 1, e.z, R * 1.6, 0.3, 1.3, 1.1, 0.7);
           for (let i = 0; i < 18; i++) { const a = i * TAU / 18, s = R * 1.7; vfx.emit(e.x, e.y + 0.9, e.z, Math.cos(a) * s, 0.5, Math.sin(a) * s, i % 2 ? '#fff0c0' : '#ffd070', 0.5, 0.45, 0, 2); }
