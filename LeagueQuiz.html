@@ -3,168 +3,201 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LoL Champion Quiz - JanS2A</title>
+<title>Champion Gjett - JanS2A</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100vh;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,#1a2540 0,#050608 55%,#000 100%);color:#f5f5f5;display:flex;align-items:flex-start;justify-content:center;padding:24px}
-.wrap{width:100%;max-width:640px}
-h1{text-align:center;font-size:1.6rem;margin-bottom:4px;color:#c8b273;letter-spacing:.02em}
-.sub{text-align:center;color:#9da3d6;font-size:.85rem;margin-bottom:22px}
-.panel{background:rgba(17,20,35,.92);border:1px solid rgba(90,105,190,.35);border-radius:16px;padding:22px}
-.hud{display:flex;justify-content:space-between;font-size:.85rem;color:#b3b6d8;margin-bottom:14px}
-.hud b{color:#ffd86a}
-.progress{height:6px;background:#1c2138;border-radius:99px;overflow:hidden;margin-bottom:20px}
-.progress > div{height:100%;width:0;background:linear-gradient(90deg,#c8b273,#8ea3ff);transition:width .3s}
-.q{font-size:1.15rem;font-weight:600;margin-bottom:18px;line-height:1.4;min-height:56px}
-.opts{display:flex;flex-direction:column;gap:10px}
-.opt{padding:14px 16px;border-radius:12px;background:#131730;border:1px solid rgba(90,105,190,.35);color:#f5f5f5;font-size:1rem;text-align:left;cursor:pointer;transition:.15s;font-family:inherit}
-.opt:hover:not(:disabled){border-color:rgba(142,163,255,.9);background:#1a2040}
-.opt.correct{background:#1d5c3a;border-color:#3ddc84}
-.opt.wrong{background:#5c1d24;border-color:#ff5c6c}
-.opt:disabled{cursor:default;opacity:.85}
-.center{text-align:center}
-.btn{display:inline-block;margin-top:20px;padding:14px 28px;border:none;border-radius:12px;background:linear-gradient(135deg,#c8b273,#8ea3ff);color:#0a0c14;font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit}
-.btn:hover{filter:brightness(1.1)}
-input.name{width:100%;padding:14px 16px;border-radius:12px;border:1px solid rgba(90,105,190,.5);background:#0d1020;color:#f5f5f5;font-size:1rem;margin-top:8px;font-family:inherit}
-table{width:100%;border-collapse:collapse;margin-top:8px}
-th,td{text-align:left;padding:10px 8px;font-size:.9rem;border-bottom:1px solid rgba(90,105,190,.2)}
-th{color:#767a9c;font-weight:500;text-transform:uppercase;font-size:.7rem;letter-spacing:.1em}
-td.rank{color:#ffd86a;font-weight:700;width:36px}
-td.score{text-align:right;color:#8ea3ff;font-weight:700}
-.empty{color:#767a9c;text-align:center;padding:20px;font-size:.9rem}
-.big{font-size:2.4rem;font-weight:800;color:#ffd86a;text-align:center;margin:10px 0}
-a.back{display:block;text-align:center;margin-top:18px;color:#8ea3ff;text-decoration:none;font-size:.9rem}
+body{min-height:100vh;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,#1a2540 0,#050608 55%,#000 100%);color:#f5f5f5;display:flex;justify-content:center;padding:56px 12px 24px}
+.wrap{width:100%;max-width:760px}
+h1{text-align:center;font-size:1.6rem;color:#c8b273;letter-spacing:.02em}
+.sub{text-align:center;color:#9da3d6;font-size:.85rem;margin:4px 0 16px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;justify-content:center}
+.tab{padding:9px 14px;border-radius:10px;background:#131730;border:1px solid rgba(90,105,190,.35);color:#f5f5f5;cursor:pointer;font:600 .9rem system-ui}
+.tab.on{background:linear-gradient(135deg,#c8b273,#8ea3ff);color:#0a0c14;border-color:transparent}
+.panel{background:rgba(17,20,35,.92);border:1px solid rgba(90,105,190,.35);border-radius:16px;padding:16px}
+.info{color:#b3b6d8;font-size:.85rem;text-align:center;margin-bottom:10px}
+.row{display:flex;gap:8px;margin-bottom:12px}
+input.g{flex:1;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid rgba(90,105,190,.5);background:#0d1020;color:#f5f5f5;font-size:1rem;font-family:inherit}
+.btn{padding:12px 18px;border:none;border-radius:12px;background:linear-gradient(135deg,#c8b273,#8ea3ff);color:#0a0c14;font-weight:700;font-size:.95rem;cursor:pointer;font-family:inherit}
+.btn.alt{background:#131730;color:#f5f5f5;border:1px solid rgba(90,105,190,.5)}
+.grid{overflow-x:auto}
+.hd,.gr{display:grid;grid-template-columns:54px repeat(6,minmax(62px,1fr));gap:4px;min-width:470px;margin-bottom:4px}
+.hd div{font-size:.65rem;color:#767a9c;text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.cell{display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;padding:3px;border-radius:8px;font-size:.72rem;font-weight:600;line-height:1.15;background:#5c1d24;border:1px solid #ff5c6c;word-break:break-word}
+.cell.ok{background:#1d5c3a;border-color:#3ddc84}
+.cell.part{background:#6b5a1c;border-color:#ffd86a}
+.cell img{width:48px;height:48px;border-radius:8px}
+.cell.ic{background:none;border:none}
+.splash{width:100%;aspect-ratio:1215/717;border-radius:12px;background-color:#000;background-repeat:no-repeat;margin-bottom:10px;border:1px solid rgba(90,105,190,.5)}
+.abil{display:flex;justify-content:center;margin:6px 0 12px}
+.abil div{width:150px;height:150px;overflow:hidden;border-radius:14px;border:1px solid rgba(90,105,190,.5)}
+.abil img{width:100%;height:100%;transition:filter .3s}
+.hint{text-align:center;color:#ffd86a;font-size:.85rem;margin-bottom:8px;min-height:1.2em}
+.gl{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.gi{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:#5c1d24;border:1px solid #ff5c6c;font-size:.9rem}
+.gi.w{background:#1d5c3a;border-color:#3ddc84}
+.gi img{width:36px;height:36px;border-radius:8px}
+.msg{text-align:center;font-weight:700;margin:10px 0;color:#ffd86a}
+.note{color:#9da3d6;font-size:.8rem;text-align:center;margin-top:8px;min-height:1.1em}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 6px;font-size:.9rem;border-bottom:1px solid rgba(90,105,190,.2)}
+th{color:#767a9c;font-weight:500;text-transform:uppercase;font-size:.7rem}
+td.r{color:#ffd86a;font-weight:700;width:34px}td.p{text-align:right;color:#8ea3ff;font-weight:700}td.me{color:#ffd86a;font-weight:700}
+a.back{display:block;text-align:center;margin-top:16px;color:#8ea3ff;text-decoration:none;font-size:.9rem}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>LoL Champion Quiz</h1>
-  <p class="sub">Gjett championen - og kjempe om plassen på leaderboarden</p>
-  <div class="panel" id="app"></div>
+  <h1>Champion Gjett</h1>
+  <p class="sub">Daglig LoL-gjettespill &mdash; samme champion for alle i dag</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="panel" id="app">Laster champions ...</div>
   <a href="index.html" class="back">&larr; Tilbake til Game Hub</a>
 </div>
-
+<datalist id="names"></datalist>
+<script src="auth.js"></script>
 <script>
-const QUESTIONS = [
-  {q:"Hvilken champion bruker evnen «Wind Wall»?",o:["Yasuo","Yone","Zed","Master Yi"],a:0},
-  {q:"Hvilken rolle spiller Thresh vanligvis?",o:["Mid","Support","Jungle","Top"],a:1},
-  {q:"Hvem sier «I will show you true fear»?",o:["Fiddlesticks","Nocturne","Hecarim","Shaco"],a:1},
-  {q:"Hvilken champion er kjent som «The Terror of the Void»?",o:["Kha'Zix","Cho'Gath","Vel'Koz","Rek'Sai"],a:1},
-  {q:"Hvilken champion har ultimate «Final Spark»?",o:["Lux","Ahri","Syndra","Orianna"],a:0},
-  {q:"Hvilken champion kan bli usynlig med «Twilight Shroud»?",o:["Akali","Talon","Kassadin","Katarina"],a:0},
-  {q:"Hva heter LoL-kartet de fleste spiller på?",o:["Summoner's Rift","Twisted Treeline","Howling Abyss","Crystal Scar"],a:0},
-  {q:"Hvilken champion sier «Demacia!»?",o:["Garen","Jarvan IV","Lux","Fiora"],a:0},
-  {q:"Hvilken champion er en «World Ender»?",o:["Aatrox","Rhaast","Kayn","Sett"],a:0},
-  {q:"Hvor mange spillere er det på hvert lag i standard LoL?",o:["3","4","5","6"],a:2},
-  {q:"Hvilken champion bruker «Requiem» som ultimate?",o:["Karthus","Sona","Nami","Seraphine"],a:0},
-  {q:"Hvilken rolle går vanligvis i midtbanen?",o:["Mage/Assassin","Support","Marksman","Tank"],a:0},
-  {q:"Hvilken champion har evnen «Barrel Roll»?",o:["Gragas","Rumble","Zac","Olaf"],a:0},
-  {q:"Hva kalles den største monster-bossen i elven?",o:["Baron Nashor","Dragon","Rift Herald","Elder Dragon"],a:0},
-  {q:"Hvilken champion sier «It's only a scratch»?",o:["Graves","Twitch","Jinx","Caitlyn"],a:1},
-  {q:"Hvilken champion kan reise med «Grand Skyfall»?",o:["Pantheon","Taric","Leona","Diana"],a:0},
-  {q:"Hvilken champion er kjent som «The Loose Cannon»?",o:["Jinx","Vi","Caitlyn","Ezreal"],a:0},
-  {q:"Hvilken summoner spell gjør deg udødelig kort?",o:["Heal","Barrier","Flash","Ignite"],a:1},
-  {q:"Hvilken champion bruker «Death Mark»?",o:["Zed","Talon","Katarina","Kayn"],a:0},
-  {q:"Hvor mange baroner/dragons finnes det ikke - hva heter den eldste dragonen?",o:["Elder Dragon","Infernal","Ocean","Mountain"],a:0}
-];
-
-const app = document.getElementById('app');
-let deck = [], idx = 0, score = 0, answered = false;
-
-function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-
-function startGame(){
-  deck = shuffle(QUESTIONS).slice(0,10);
-  idx = 0; score = 0;
-  renderQuestion();
+const SB='https://hxhuyolaviqrfpherhtg.supabase.co',KEY='sb_publishable_DnFbeQnYffXsDXEGNNgybQ_T_-o9Kja',GAME='leaguequiz',DD='https://ddragon.leagueoflegends.com';
+const MODES={classic:'Klassisk',splash:'Splash',ability:'Evne',board:'Leaderboard'};
+const MAXG={classic:99,splash:8,ability:8};
+let VER='',CH=[],BYID={},mode='classic',daily=true,S={},cur=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const dkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rng(seed){let a=hash(seed);return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const LS='lq_local_v2';
+function loadLocal(){try{return JSON.parse(localStorage.getItem(LS))||{};}catch(e){return{};}}
+function saveLocal(L){try{localStorage.setItem(LS,JSON.stringify(L));}catch(e){}}
+let L=loadLocal();L.days=L.days||{};L.prog=L.prog||{};
+function targetFor(m,date){const r=rng(date+':'+m+':v2');return CH[Math.floor(r()*CH.length)];}
+async function init(){
+  try{
+    VER=(await (await fetch(DD+'/api/versions.json')).json())[0];
+    const j=await (await fetch(DD+'/cdn/'+VER+'/data/en_US/champion.json')).json();
+    CH=Object.values(j.data).sort((a,b)=>a.id<b.id?-1:1);
+    CH.forEach(c=>BYID[c.id]=c);
+  }catch(e){$('app').textContent='Kunne ikke hente champion-data fra Riot (Data Dragon). Sjekk nettet og last siden på nytt.';return;}
+  $('names').innerHTML=CH.map(c=>'<option value="'+esc(c.name)+'">').join('');
+  drawTabs();go('classic');
+  if(window.S2A&&S2A.onChange)S2A.onChange(()=>{syncUp(true);});
 }
-
-function renderQuestion(){
-  if(idx >= deck.length){ return renderResult(); }
-  answered = false;
-  const q = deck[idx];
-  const pct = (idx/deck.length)*100;
-  app.innerHTML = `
-    <div class="hud"><span>Spørsmål <b>${idx+1}</b>/${deck.length}</span><span>Poeng: <b>${score}</b></span></div>
-    <div class="progress"><div style="width:${pct}%"></div></div>
-    <div class="q">${q.q}</div>
-    <div class="opts" id="opts"></div>`;
-  const opts = document.getElementById('opts');
-  q.o.forEach((text, i)=>{
-    const b = document.createElement('button');
-    b.className = 'opt'; b.textContent = text;
-    b.onclick = ()=>answer(i, b);
-    opts.appendChild(b);
-  });
+function drawTabs(){$('tabs').innerHTML=Object.keys(MODES).map(k=>'<button class="tab'+(k===mode?' on':'')+'" onclick="go(\''+k+'\')">'+MODES[k]+'</button>').join('');}
+function go(m,free){
+  mode=m;drawTabs();
+  if(m==='board'){board();return;}
+  daily=!free;const date=dkey();
+  const t=daily?targetFor(m,date):CH[Math.floor(Math.random()*CH.length)];
+  const key=date+':'+m;
+  let g=[];
+  if(daily&&L.prog[key])g=L.prog[key].slice();
+  cur={m,t,g,seed:daily?date+':'+m:String(Math.random()),spell:null,key};
+  const need=m==='ability'?fetch(DD+'/cdn/'+VER+'/data/en_US/champion/'+t.id+'.json').then(r=>r.json()).then(j=>{cur.spells=j.data[t.id].spells;cur.spell=Math.floor(rng(cur.seed+'s')()*cur.spells.length);}).catch(()=>{cur.spells=null;}):Promise.resolve();
+  need.then(draw);
 }
-
-function answer(i, btn){
-  if(answered) return;
-  answered = true;
-  const q = deck[idx];
-  const buttons = document.querySelectorAll('.opt');
-  buttons.forEach(b=>b.disabled = true);
-  if(i === q.a){ score++; btn.classList.add('correct'); }
-  else { btn.classList.add('wrong'); buttons[q.a].classList.add('correct'); }
-  setTimeout(()=>{ idx++; renderQuestion(); }, 900);
+function status(){
+  const w=cur.g.includes(cur.t.id);
+  const over=w||(cur.m!=='classic'&&cur.g.length>=MAXG[cur.m]);
+  return{w,over};
 }
-
-function renderResult(){
-  app.innerHTML = `
-    <div class="center">
-      <div style="color:#9da3d6;font-size:.85rem">Din poengsum</div>
-      <div class="big">${score} / ${deck.length}</div>
-      <div style="color:#b3b6d8;font-size:.9rem;margin-bottom:8px">Skriv navnet ditt for leaderboarden:</div>
-      <input class="name" id="pname" maxlength="16" placeholder="Ditt navn" value="${localStorage.getItem('lol_lastname')||''}">
-      <button class="btn" onclick="saveScore()">Lagre poeng</button>
-    </div>`;
-  document.getElementById('pname').focus();
-  document.getElementById('pname').addEventListener('keydown', e=>{ if(e.key==='Enter') saveScore(); });
-}
-
-function saveScore(){
-  const name = (document.getElementById('pname').value.trim() || 'Anonym').slice(0,16);
-  localStorage.setItem('lol_lastname', name);
-  let board = JSON.parse(localStorage.getItem('lol_board')||'[]');
-  board.push({name, score, total:deck.length, date:Date.now()});
-  board.sort((a,b)=> b.score - a.score || a.date - b.date);
-  board = board.slice(0,20);
-  localStorage.setItem('lol_board', JSON.stringify(board));
-  renderBoard();
-}
-
-function renderBoard(){
-  const board = JSON.parse(localStorage.getItem('lol_board')||'[]');
-  let rows = '';
-  if(board.length === 0){
-    rows = `<tr><td colspan="3" class="empty">Ingen poeng ennå - bli den første!</td></tr>`;
-  } else {
-    board.forEach((r,i)=>{
-      rows += `<tr><td class="rank">${i+1}</td><td>${escapeHtml(r.name)}</td><td class="score">${r.score}/${r.total}</td></tr>`;
-    });
+function draw(){
+  const {w,over}=status();let h='';
+  const dn=daily&&L.days[dkey()]&&L.days[dkey()][cur.m];
+  h+='<div class="info">'+(daily?'Dagens champion ('+dkey()+')':'Fri trening (gir ikke poeng)')+' &middot; '+cur.g.length+' gjett'+(cur.m!=='classic'?' av '+MAXG[cur.m]:'')+'</div>';
+  if(cur.m==='splash'){
+    const r=rng(cur.seed+'p'),z=[600,450,350,260,200,150,120,100][over?7:Math.min(cur.g.length,7)];
+    const x=20+r()*60,y=20+r()*60;
+    h+='<div class="splash" style="background-image:url('+DD+'/cdn/img/champion/splash/'+cur.t.id+'_0.jpg);background-size:'+z+'%;background-position:'+x+'% '+y+'%"></div>';
   }
-  app.innerHTML = `
-    <div class="center" style="margin-bottom:6px"><b style="color:#c8b273">Leaderboard - Topp 20</b></div>
-    <table>
-      <tr><th>#</th><th>Spiller</th><th style="text-align:right">Poeng</th></tr>
-      ${rows}
-    </table>
-    <div class="center">
-      <button class="btn" onclick="startGame()">Spill igjen</button>
-      <button class="btn" style="background:#131730;color:#f5f5f5;border:1px solid rgba(90,105,190,.5)" onclick="clearBoard()">Nullstill</button>
-    </div>`;
-}
-
-function clearBoard(){
-  if(confirm('Slette hele leaderboarden?')){
-    localStorage.removeItem('lol_board');
-    renderBoard();
+  if(cur.m==='ability'){
+    if(!cur.spells){h+='<div class="msg">Kunne ikke hente evner.</div>';}
+    else{
+      const sp=cur.spells[cur.spell],bl=over?0:[14,11,8,6,4,2,1,0][Math.min(cur.g.length,7)];
+      h+='<div class="abil"><div><img src="'+DD+'/cdn/'+VER+'/img/spell/'+sp.image.full+'" style="filter:blur('+bl+'px);transform:scale(1.0)"></div></div>';
+      let hint='';if(cur.g.length>=2)hint+='Evne: '+'QWER'[cur.spell];if(cur.g.length>=4)hint+=' &middot; Roller: '+cur.t.tags.join('/');
+      h+='<div class="hint">'+hint+'</div>';
+    }
   }
+  if(!over){
+    h+='<div class="row"><input class="g" id="gin" list="names" placeholder="Skriv champion ..." autocomplete="off" onkeydown="if(event.key===\'Enter\')guess()"><button class="btn" onclick="guess()">Gjett</button></div>';
+  }else{
+    h+='<div class="msg">'+(w?'Riktig! Det var '+esc(cur.t.name)+' p\u00e5 '+cur.g.length+' gjett.':'Det var '+esc(cur.t.name)+'.')+'</div>';
+    h+='<div class="note" id="note"></div>';
+  }
+  if(cur.m==='classic'){
+    h+='<div class="grid"><div class="hd"><div></div><div>Roller</div><div>Ressurs</div><div>Type</div><div>Rekkevidde</div><div>HP</div><div>Fart</div></div>';
+    cur.g.slice().reverse().forEach(id=>h+=classicRow(BYID[id]));
+    h+='</div>';
+  }else{
+    h+='<div class="gl">'+cur.g.slice().reverse().map(id=>{const c=BYID[id];return'<div class="gi'+(id===cur.t.id?' w':'')+'"><img src="'+DD+'/cdn/'+VER+'/img/champion/'+c.image.full+'">'+esc(c.name)+'</div>';}).join('')+'</div>';
+  }
+  h+='<div class="row" style="margin-top:14px">'+(daily?'<button class="btn alt" onclick="go(\''+cur.m+'\',true)">Fri trening</button>':'<button class="btn alt" onclick="go(\''+cur.m+'\')">Dagens</button><button class="btn alt" onclick="go(\''+cur.m+'\',true)">Ny champion</button>')+'</div>';
+  $('app').innerHTML=h;
+  if(!over){const i=$('gin');if(i&&!/Mobi|Android/i.test(navigator.userAgent))i.focus();}
+  else if(daily&&!dn)finish(w);
+  else if(daily&&dn&&$('note'))$('note').textContent='Poeng for denne modusen er allerede lagret i dag.';
 }
-
-function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-
-startGame();
+function classicRow(c){
+  const t=cur.t;
+  const tagEq=c.tags.slice().sort().join()===t.tags.slice().sort().join();
+  const tagPart=c.tags.some(x=>t.tags.includes(x));
+  const rt=x=>x.stats.attackrange>=300?'Ranged':'Melee';
+  const num=(a,b)=>a===b?'ok':'';
+  const ar=(a,b,u)=>'<div class="cell '+(a===b?'ok':'')+'">'+a+(u||'')+(a<b?' \u2191':a>b?' \u2193':'')+'</div>';
+  let h='<div class="gr"><div class="cell ic"><img src="'+DD+'/cdn/'+VER+'/img/champion/'+c.image.full+'" title="'+esc(c.name)+'"></div>';
+  h+='<div class="cell '+(tagEq?'ok':tagPart?'part':'')+'">'+c.tags.join('<br>')+'</div>';
+  h+='<div class="cell '+(c.partype===t.partype?'ok':'')+'">'+esc(c.partype||'Ingen')+'</div>';
+  h+='<div class="cell '+(rt(c)===rt(t)?'ok':'')+'">'+rt(c)+'</div>';
+  h+=ar(c.stats.attackrange,t.stats.attackrange);
+  h+=ar(Math.round(c.stats.hp),Math.round(t.stats.hp));
+  h+=ar(c.stats.movespeed,t.stats.movespeed);
+  return h+'</div>';
+}
+function guess(){
+  const v=norm($('gin').value),c=CH.find(x=>norm(x.name)===v||norm(x.id)===v);
+  if(!c||cur.g.includes(c.id)){$('gin').value='';return;}
+  cur.g.push(c.id);
+  if(daily){L.prog[cur.key]=cur.g.slice();saveLocal(L);}
+  draw();
+}
+function pts(g){return Math.max(1,11-g);}
+async function finish(w){
+  const d=dkey();L.days[d]=L.days[d]||{};
+  L.days[d][cur.m]={w:w?1:0,g:cur.g.length};
+  saveLocal(L);
+  const n=$('note');
+  if(n)n.textContent=w?'+'+pts(cur.g.length)+' poeng!':'Ingen poeng denne gangen.';
+  await syncUp(false);
+}
+function totals(days){let p=0,wn=0;for(const d in days)for(const m in days[d]){const x=days[d][m];if(x&&x.w){p+=pts(x.g);wn++;}}return{p,wn};}
+async function syncUp(quiet){
+  if(!(window.S2A&&S2A.user))return;
+  try{
+    const rem=await S2A.load(GAME);
+    const days=Object.assign({},rem&&rem.days||{});
+    for(const d in L.days){days[d]=Object.assign({},days[d]||{},L.days[d]);}
+    const keys=Object.keys(days).sort().slice(-60),keep={};keys.forEach(k=>keep[k]=days[k]);
+    const t=totals(keep);
+    await S2A.save(GAME,{pts:t.p,wins:t.wn,days:keep});
+    const n=$('note');if(n&&!quiet)n.textContent+=' Lagret online som '+S2A.username+'.';
+  }catch(e){}
+}
+async function board(){
+  $('app').innerHTML='<div class="info">Laster leaderboard ...</div>';
+  try{
+    const r=await fetch(SB+'/rest/v1/saves?select=username,lq:'+GAME+'&limit=1000',{headers:{apikey:KEY}});
+    if(!r.ok)throw new Error(r.status);
+    const rows=(await r.json()).filter(o=>o&&o.lq&&typeof o.lq.pts==='number').map(o=>({n:o.username,p:o.lq.pts,w:o.lq.wins||0})).sort((a,b)=>b.p-a.p||b.w-a.w).slice(0,20);
+    const me=window.S2A&&S2A.username||'';
+    let h='<div class="info">Poeng: 10 for 1 gjett, ned til 1 for 10+ gjett. Tre daglige modi.</div>';
+    if(!(window.S2A&&S2A.user))h+='<div class="note">Logg inn (knappen \u00f8verst til h\u00f8yre) for \u00e5 komme med p\u00e5 listen.</div>';
+    h+='<table><tr><th>#</th><th>Spiller</th><th style="text-align:right">Seiere</th><th style="text-align:right">Poeng</th></tr>';
+    h+=rows.length?rows.map((x,i)=>'<tr><td class="r">'+(i+1)+'</td><td class="'+(x.n===me?'me':'')+'">'+esc(x.n)+'</td><td class="p">'+x.w+'</td><td class="p">'+x.p+'</td></tr>').join(''):'<tr><td colspan="4" style="text-align:center;color:#767a9c;padding:18px">Ingen poeng enn\u00e5 - bli den f\u00f8rste!</td></tr>';
+    $('app').innerHTML=h+'</table>';
+  }catch(e){$('app').innerHTML='<div class="msg">Kunne ikke koble til leaderboarden.</div>';}
+}
+init();
 </script>
 </body>
 </html>
