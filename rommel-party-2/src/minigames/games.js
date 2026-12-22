@@ -70,7 +70,7 @@ class Hammerloypa extends MiniGame{
     // wait for the hammer to swing clear
     for(const h of this.hammers){
       const dz=a.pos.z-h.z;
-      if(dz>.9&&dz<2.4){const later=Math.sin((this.t+.3)*h.sp+h.ph)*1.15;if(Math.abs(Math.sin(later)*2.95-a.pos.x)<1.7&&this.rand()<this.skill+.2)go=false}
+      if(dz>.9&&dz<2.4){const later=Math.sin((this.t+.3)*h.sp+h.ph)*1.15;if(Math.abs(Math.sin(later)*2.95-a.pos.x)<1.7&&Math.random()<this.skill+.2)go=false}
     }
     if(!a.grounded)go=true;
     const dx=tx-a.pos.x,len=Math.hypot(dx,2);a.wish.x=go?dx/len:dx*.3;a.wish.z=go?-2/len:0;
@@ -126,7 +126,7 @@ class Snoballkrigen extends MiniGame{
     const d=a.pos.distanceTo(t.pos);
     if(d>6)this.steer(a,t.pos.x,t.pos.z);
     else{const side=Math.sin(this.t*1.7+a.i*2);a.wish.x=-(t.pos.z-a.pos.z)/d*side;a.wish.z=(t.pos.x-a.pos.x)/d*side}
-    if(d<9&&a.cool<=0&&this.rand()<.25+this.skill*.45){a.yaw=Math.atan2(t.pos.x-a.pos.x,t.pos.z-a.pos.z)+a.noise*.4;a.stillAim=true;a.wish.x*=.01;a.wish.z*=.01;a.wish.act=true}
+    if(d<9&&a.cool<=0&&Math.random()<.25+this.skill*.45){a.yaw=Math.atan2(t.pos.x-a.pos.x,t.pos.z-a.pos.z)+a.noise*.4;a.stillAim=true;a.wish.x*=.01;a.wish.z*=.01;a.wish.act=true}
   }
   isOver(){return this.lastStanding(60)}
   describe(a){return `${a.alive?'Overlevde':'Ute'} · ${a.score} treff`}
@@ -171,12 +171,12 @@ class Flisminnet extends MiniGame{
     let P=this.bots.get(a);
     if(!P){
       const good=this.tiles.filter(t=>t.col===this.target);
-      const forget=this.rand()<(1-this.skill)*.3+Math.min(.25,this.round*.03);
-      P=forget?this.tiles[Math.floor(this.rand()*25)]:good.reduce((m,t)=>(t.x-a.pos.x)**2+(t.z-a.pos.z)**2<(m.x-a.pos.x)**2+(m.z-a.pos.z)**2?t:m);
+      const forget=Math.random()<(1-this.skill)*.3+Math.min(.25,this.round*.03);
+      P=forget?this.tiles[Math.floor(Math.random()*25)]:good.reduce((m,t)=>(t.x-a.pos.x)**2+(t.z-a.pos.z)**2<(m.x-a.pos.x)**2+(m.z-a.pos.z)**2?t:m);
       this.bots.set(a,P);
     }
     this.steer(a,P.x+(a.i%2-.5)*.7,P.z+(a.i%3-1)*.6);
-    if(this.rand()<this.skill*.04)a.wish.act=true;
+    if(Math.random()<this.skill*.04)a.wish.act=true;
   }
   isOver(){return this.lastStanding(75)}
   camTarget(){return{at:new V(0,0,0),off:new V(0,17,11)}}
@@ -226,7 +226,7 @@ class Nokkelregnet extends MiniGame{
     for(const k of this.items){const p=k.m.position;if(Math.hypot(p.x,p.z)>8.6)continue;const d=Math.hypot(p.x-a.pos.x,p.z-a.pos.z)/(k.value>1?4:1);if(d<bd){bd=d;best=p}}
     if(best)this.steer(a,best.x,best.z);else this.steer(a,0,2);
     const rich=this.alive.find(o=>o!==a&&o.score>0&&a.pos.distanceTo(o.pos)<1.9);
-    if(rich&&this.rand()<this.skill*.4){a.yaw=Math.atan2(rich.pos.x-a.pos.x,rich.pos.z-a.pos.z);a.wish.act=true}
+    if(rich&&Math.random()<this.skill*.4){a.yaw=Math.atan2(rich.pos.x-a.pos.x,rich.pos.z-a.pos.z);a.wish.act=true}
   }
   camTarget(){return{at:new V(0,0,0),off:new V(0,17,12.5)}}
   rank(a){return a.score}
@@ -272,13 +272,13 @@ class Trollbomba extends MiniGame{
     if(!h){this.steer(a,Math.cos(a.i)*5,Math.sin(a.i)*5);return}
     if(h===a){
       const t=this.alive.filter(o=>o!==a).reduce((m,o)=>!m||a.pos.distanceToSquared(o.pos)<a.pos.distanceToSquared(m.pos)?o:m,null);
-      if(t){this.steer(a,t.pos.x,t.pos.z,0);if(t.pos.y>.5&&this.rand()<this.skill)a.wish.jump=true}return;
+      if(t){this.steer(a,t.pos.x,t.pos.z,0);if(t.pos.y>.5&&Math.random()<this.skill)a.wish.jump=true}return;
     }
     let x=a.pos.x-h.pos.x,z=a.pos.z-h.pos.z;const d=Math.hypot(x,z)||1,r=Math.hypot(a.pos.x,a.pos.z);
     x/=d;z/=d;
     if(r>5.5){const tx=-a.pos.z/r,tz=a.pos.x/r,s=Math.sign(x*tx+z*tz)||1;x=tx*s-a.pos.x/r*.5;z=tz*s-a.pos.z/r*.5}
     const l=Math.hypot(x,z);a.wish.x=x/l;a.wish.z=z/l;
-    if(d<1.8&&this.rand()<this.skill*.6)a.wish.jump=true;
+    if(d<1.8&&Math.random()<this.skill*.6)a.wish.jump=true;
   }
   camTarget(){return{at:new V(0,0,0),off:new V(0,15,12)}}
   isOver(){return this.lastStanding(80)}

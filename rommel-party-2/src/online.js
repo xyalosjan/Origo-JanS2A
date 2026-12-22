@@ -1,0 +1,191 @@
+// Online play: "Opprett spill" / "Finn spill". The host runs the rules; guests mirror events
+// on the board and replay the host's inputs in the minigames.
+import {createNet,roomCode,cleanName} from './net.js';
+import * as ui from './ui.js';
+import {sfx} from './audio.js';
+import {state,persist} from './save.js';
+import {BY} from './items.js';
+import {CHARS,CHAR} from './chars.js';
+import {COLORS,onFrame,loadChars} from './gfx.js';
+import {read} from './input.js';
+import {GAMES} from './minigames/games.js';
+
+export function createOnline(app){
+  const net=createNet(),esc=ui.esc;
+  let members=[],me='host',inGame=false,count=4,rounds=8,pending=new Map(),askNo=0,mgNo=0,game=null,netIn={};
+  // guest side
+  let seen={},queue=Promise.resolve(),frames=new Map(),ends=new Map(),endWait=new Map();
+  const isHost=()=>net.role==='host';
+  const myName=()=>cleanName(state.settings.name||'Spiller');
+
+  function leave(){if(!net.role&&!inGame){net.browse(false);return}net.browse(false);net.reset();members=[];inGame=false;game=null;pending.clear()}
+  function fail(msg){net.browse(false);net.reset();ui.closeAsk();ui.error('Nettspill',esc(msg))}
+
+  /* ---- start screen and room list ---- */
+  function open(){
+    leave();
+    const s=ui.screen(`<h2>Spill på nett</h2><div class="form"><label><span>Navnet ditt</span><input id="nm" maxlength="12" value="${esc(state.settings.name||'')}" placeholder="Spiller"></label></div>
+      <div class="menu"><button class="btn big" id="mk">Opprett spill</button><button class="btn big" id="find">Finn spill</button><button class="btn" id="back">Tilbake</button></div>`);
+    const name=()=>{state.settings.name=s.querySelector('#nm').value.trim();persist();sfx('click')};
+    s.querySelector('#mk').onclick=()=>{name();create()};
+    s.querySelector('#find').onclick=()=>{name();find()};
+    s.querySelector('#back').onclick=()=>app.toMenu();
+  }
+  function find(){
+    const s=ui.screen(`<h2>Finn spill</h2><div id="rooms" class="res"><p class="sub">Søker …</p></div>
+      <div class="row"><input id="code" maxlength="5" placeholder="Romkode" size="8"><button class="btn" id="go">Bli med</button></div>
+      <button class="btn" id="back">Tilbake</button>`);
+    s.querySelector('#back').onclick=()=>{net.browse(false);open()};
+    s.querySelector('#go').onclick=()=>{const c=s.querySelector('#code').value.trim();if(c)join(c)};
+    net.browse(true,list=>{
+      const box=s.querySelector('#rooms');if(!box?.isConnected)return;
+      box.innerHTML=list.length?list.map(r=>`<div class="rr"><span><b>${esc(r.name)}</b> · ${r.n}/${r.max}</span><button class="btn" data-r="${r.id}" ${r.full?'disabled':''}>${r.full?'I gang':'Bli med'}</button></div>`).join(''):'<p class="sub">Ingen åpne spill ennå. Listen oppdateres av seg selv.</p>';
+      box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>join(b.dataset.r));
+    });
+  }
+
+  /* ---- room ---- */
+  const freeChar=(want,skip)=>{const used=new Set(members.filter(m=>m!==skip).map(m=>m.char));return CHAR[want]&&!used.has(want)?want:CHARS.find(c=>!used.has(c.id)).id};
+  function create(){
+    ui.screen('<h2>Oppretter spill …</h2>');
+    net.on=(k,a,b)=>{
+      if(k==='open')lobby();
+      else if(k==='join'){members.push({id:a,name:b,char:freeChar()});sfx('reveal');sync()}
+      else if(k==='leave')gone(a);
+      else if(k==='msg')hostMsg(a,b);
+      else if(k==='error')fail(a);
+    };
+    members=[{id:'host',name:myName(),char:CHAR[state.settings.chars?.[0]]?state.settings.chars[0]:'engi'}];me='host';
+    net.host(myName(),{max:8});
+  }
+  function join(room){
+    net.browse(false);ui.screen('<h2>Kobler til …</h2>');
+    net.on=(k,a)=>{
+      if(k==='open')me=a;
+      else if(k==='msg')guestMsg(a);
+      else if(k==='closed')fail('Verten forlot spillet.');
+      else if(k==='error')fail(a);
+    };
+    net.join(room,myName());
+  }
+  function sync(){
+    net.send({k:'lobby',members,count,rounds,code:roomCode(net.id)});
+    net.announce({n:members.length,full:inGame});
+    if(!inGame&&!ui.$('screen').hidden)draw(members,count,rounds,roomCode(net.id));
+  }
+  function lobby(){if(!isHost())return;inGame=false;net.locked=false;count=Math.max(count,members.length,2);app.showMenuScene();sync();draw(members,count,rounds,roomCode(net.id))}
+  function draw(list,n,r,code){
+    const host=isHost(),slots=list.map((m,i)=>({...m,color:COLORS[i]})),mine=slots.findIndex(m=>m.id===me);
+    const s=ui.screen(`<h2>Rom ${esc(code)}</h2><p class="sub">${host?'Andre velger «Finn spill» og blir med. Trykk start når alle er inne.':'Venter på at verten starter …'}</p>
+      <div class="res">${slots.map(m=>`<div class="rr"><span><span style="color:${m.color}">●</span> ${esc(m.name)}${m.id===me?' (deg)':''}</span><small>${CHAR[m.char]?.name}</small></div>`).join('')}</div>
+      <div class="row"><button class="btn" id="fig">Velg figur</button>${host?`<label>Spillere <select id="n">${[2,3,4,5,6,7,8].filter(v=>v>=list.length).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
+      <label>Runder <select id="r">${[3,6,8,10,12].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
+      <p class="sub">Ledige plasser fylles med roboter.</p>
+      <div class="row"><button class="btn" id="back">Forlat</button>${host?'<button class="btn" id="mini">Start minispill</button><button class="btn big" id="go">Start brettspill</button>':''}</div>`,'wide');
+    s.querySelector('#back').onclick=()=>app.toMenu();
+    s.querySelector('#fig').onclick=()=>ui.pickChar(slots,slots.length,mine,()=>{
+      const c=slots[mine].char;
+      if(host){members[0].char=freeChar(c,members[0]);sync()}else{net.send({k:'char',char:c});draw(list,n,r,code)}
+    });
+    if(!host)return;
+    s.querySelector('#n').onchange=e=>{count=+e.target.value;sync()};
+    s.querySelector('#r').onchange=e=>{rounds=+e.target.value;sync()};
+    s.querySelector('#go').onclick=()=>{begin();app.startBoard({players:roster(),rounds})};
+    s.querySelector('#mini').onclick=async()=>{begin();const pl=roster().map((p,i)=>({...p,id:i}));await app.runMinigame(pl);if(isHost())lobby()};
+  }
+  function begin(){inGame=true;net.locked=true;net.announce({full:true})}
+  function roster(){
+    const list=members.map(m=>({name:m.name,kind:'human',char:m.char,net:m.id}));
+    const used=new Set(list.map(p=>p.char));
+    while(list.length<Math.max(2,count)){const c=CHARS.find(x=>!used.has(x.id));used.add(c.id);list.push({name:ui.NAMES[list.length]+' (robot)',kind:'bot',char:c.id,net:null})}
+    return list.map((p,i)=>({...p,color:COLORS[i]}));
+  }
+
+  /* ---- host ---- */
+  function hostMsg(d,from){
+    const m=members.find(x=>x.id===from);if(!m)return;
+    if(d.k==='char'){m.char=freeChar(String(d.char),m);sync()}
+    else if(d.k==='ans'){const p=pending.get(d.n);if(p&&p.from===from){pending.delete(d.n);p.res(p.options[d.i]??p.options[0])}}
+    else if(d.k==='in'){const r=netIn[from]||(netIn[from]={});r.x=Math.max(-1,Math.min(1,+d.x||0));r.z=Math.max(-1,Math.min(1,+d.z||0));r.jump=!!d.j;r.act=!!d.a;if(d.j)r.jl=true;if(d.a)r.al=true}
+  }
+  function gone(id){
+    members=members.filter(m=>m.id!==id);delete netIn[id];
+    // their seat is taken over by a robot
+    const p=app.getG()?.players.find(x=>x.net===id);if(p){p.kind='bot';p.net=null}
+    for(const [n,q] of pending)if(q.from===id){pending.delete(n);q.res(q.options[0])}
+    sync();
+  }
+  function ask(p,title,options){
+    const n=++askNo;
+    return new Promise(res=>{
+      pending.set(n,{from:p.net,options,res:o=>res(o.value)});
+      net.send({k:'ask',n,pid:p.id,title,options:options.map(o=>({label:o.label,desc:o.desc}))},{to:p.net});
+      ui.log(`Venter på ${p.name} …`);
+    });
+  }
+  // players and items travel as ids
+  const pack=v=>Array.isArray(v)?v.map(pack):v&&typeof v==='object'?(v.stats&&'node' in v?{$p:v.id}:BY[v.id]===v?{$i:v.id}:Object.getPrototypeOf(v)===Object.prototype?Object.fromEntries(Object.entries(v).filter(([k])=>k!=='actor').map(([k,x])=>[k,pack(x)])):null):v;
+  const unpack=(v,G)=>Array.isArray(v)?v.map(x=>unpack(x,G)):v&&typeof v==='object'?('$p' in v?G.players[v.$p]:'$i' in v?BY[v.$i]:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,unpack(x,G)]))):v;
+  const snap=G=>({round:G.round,rounds:G.rounds,finalRound:G.finalRound,currentId:G.currentId,goblet:pack(G.goblet),traps:pack(G.traps),monsters:pack(G.monsters),
+    players:G.players.map(p=>({hp:p.hp,keys:p.keys,goblets:p.goblets,node:p.node,items:p.items,cactus:p.cactus,waste:p.waste,kind:p.kind,stats:p.stats}))});
+  const hostBoard=(G,cfg)=>{if(isHost())net.send({k:'board',cfg})};
+  function hostFx(type,d){
+    if(!isHost()||type==='think')return;const G=app.getG();
+    // 'turn' sets currentId inside the handler, so send it ahead
+    const s=snap(G);if(type==='turn')s.currentId=d.p.id;
+    net.send({k:'fx',type,d:pack(d),s});
+  }
+  const hostOver=res=>{if(isHost())net.send({k:'over',res:pack(res)})};
+  function hostMinigame(players,id){
+    const pool=GAMES.map(g=>g.id),msg={k:'mg',n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
+      players:players.map(p=>({id:p.id,name:p.name,color:p.color,char:p.char,kind:p.kind,net:p.net}))};
+    netIn={};net.send(msg);
+    let batch=[],total=0;
+    const flush=()=>{if(batch.length){net.send({k:'f',n:msg.n,f:batch});batch=[]}};
+    return{id:msg.id,seed:msg.seed,skill:msg.skill,
+      attach(g){game=g;g.netIn=netIn;g.record=[];g.onStep=dt=>{
+        const f={d:dt,i:g.actors.map((a,i)=>g.record[i]||[0,0,0,0,a.yaw])};
+        if(++total%30===0)f.c=g.actors.map(a=>[a.pos.x,a.pos.y,a.pos.z,a.score,+a.alive]);
+        batch.push(f);if(batch.length>=2)flush();
+      }},
+      finish(out){flush();net.send({k:'mgEnd',n:msg.n,rank:out.map(o=>({id:o.actor.p.id,score:o.score}))})},
+      detach(){game=null}
+    };
+  }
+
+  /* ---- guest ---- */
+  const later=f=>queue=queue.then(f).catch(e=>console.error(e));
+  function guestMsg(d){
+    if(d.k==='f'){let q=frames.get(d.n);if(!q)frames.set(d.n,q=[]);q.push(...d.f);return}
+    if(d.k==='mgEnd'){ends.set(d.n,d.rank);endWait.get(d.n)?.();return}
+    if(d.k==='deny')return fail(d.why);
+    if(d.k==='lobby')return later(()=>{inGame=false;app.showMenuScene();draw(d.members,d.count,d.rounds,d.code)});
+    if(d.k==='board')return later(async()=>{inGame=true;seen={};await loadChars(d.cfg.players.map(p=>p.char));app.mirror(d.cfg)});
+    if(d.k==='fx')return later(async()=>{
+      const G=app.getG();if(!G)return;
+      const {players,...rest}=d.s;
+      // keep object identity while unchanged: the board view keys its meshes on it
+      for(const [k,v] of Object.entries(rest)){const j=JSON.stringify(v);if(seen[k]!==j){seen[k]=j;G[k]=unpack(v,G)}}players.forEach((p,i)=>Object.assign(G.players[i],p));
+      await app.FX[d.type]?.(unpack(d.d,G));ui.hud(G);
+    });
+    if(d.k==='ask')return later(async()=>{
+      const G=app.getG(),p=G.players[d.pid];
+      const i=await ui.choose(p,d.title,d.options.map((o,i)=>({...o,value:i})));
+      net.send({k:'ans',n:d.n,i});
+    });
+    if(d.k==='over')return later(()=>{const res=unpack(d.res,app.getG());app.finish(res);ui.results(res,{onAgain:()=>ui.screen('<h2>Venter på verten …</h2>'),onMenu:app.toMenu})});
+    if(d.k==='mg')return later(async()=>{
+      inGame=true;ui.hideScreen();
+      let q=frames.get(d.n);if(!q)frames.set(d.n,q=[]);
+      let off=null,last='';
+      await app.runMinigame(d.players,d.id,{guest:true,id:d.id,seed:d.seed,skill:d.skill,
+        attach(g){g.replay=q;game=g;const i={};
+          off=onFrame(()=>{read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
+        result(list){return new Promise(res=>{const done=()=>res(ends.get(d.n).map(r=>{const actor=game.actors.find(a=>a.p.id===r.id);return{actor,player:actor.p.ref,score:r.score}}));ends.has(d.n)?done():endWait.set(d.n,done)})},
+        detach(){off?.();game=null;frames.delete(d.n)}
+      });
+      if(!app.getG())ui.screen('<h2>Venter på verten …</h2>');
+    });
+  }
+  return{open,lobby,leave,isHost,myId:()=>me,ask,hostBoard,hostFx,hostOver,hostMinigame};
+}

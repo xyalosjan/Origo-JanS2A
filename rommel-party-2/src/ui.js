@@ -15,6 +15,7 @@ function bind(root,map){root.querySelectorAll('[data-a]').forEach(b=>b.onclick=(
 
 export function menu(h){
   const s=screen(`<h1>Rømmel<br>Party 2</h1><p class="sub">Norsk partykaos for 2–8 spillere</p><div class="menu">
+    <button class="btn big" data-a="online">Spill på nett</button>
     <button class="btn big" data-a="board">Brettspill</button>
     <button class="btn big" data-a="minigame">Minispill</button>
     <button class="btn" data-a="settings">Innstillinger</button>
@@ -51,7 +52,7 @@ export function settings(state,persist,onChange,back){
 }
 
 /** Character picker: every player gets their own figure. */
-function pickChar(slots,n,i,done){
+export function pickChar(slots,n,i,done){
   const taken=new Map(slots.slice(0,n).map((p,j)=>[p.char,j]));taken.delete(slots[i].char);
   const card=c=>`<button class="btn ${slots[i].char===c.id?'on':''}" data-c="${c.id}" style="--c:${COLORS[i]}" ${taken.has(c.id)?'disabled':''}><img src="${faces.get(c.id)}" alt=""><span>${c.name}</span>${taken.has(c.id)?`<small>${esc(slots[taken.get(c.id)].name)}</small>`:''}</button>`;
   const s=screen(`<h2>${esc(slots[i].name)}: velg figur</h2>
@@ -124,20 +125,20 @@ export function choose(p,title,options){
 }
 export function closeAsk(){const a=$('ask');a.hidden=true;a.innerHTML=''}
 
-export function mgIntro(G,players,keys,auto){
+export function mgIntro(G,players,keys,auto,delay=1500){
   return new Promise(res=>{
     const s=screen(`<p class="sub">MINISPILL</p><h2>${esc(G.title)}</h2><p><b>${esc(G.goal)}</b><br>${esc(G.controls)}</p>
       <div class="res">${players.map((p,i)=>`<div class="rr"><span>${face(p)}${esc(p.name)}</span><small>${esc(keys[i])}</small></div>`).join('')}</div>
       ${auto?'':'<button class="btn big" data-a="go">Klar</button>'}`);
-    if(auto)return setTimeout(res,1500);
+    if(auto)return setTimeout(res,delay);
     const go=()=>{removeEventListener('keydown',kd);res()},kd=e=>{if(e.code==='Enter'&&!e.repeat){e.preventDefault();sfx('click');go()}};
     addEventListener('keydown',kd);bind(s,{go});
   });
 }
-export function mgResults(G,out,auto){
+export function mgResults(G,out,auto,delay=2200){
   return new Promise(res=>{
     const s=screen(`<h2>${esc(G.title)}: resultat</h2><div class="res">${out.map((o,i)=>`<div class="rr ${i?'':'f'}"><span>${i+1}. ${face(o.player)}${esc(o.player.name)}</span><span>${esc(o.score)}</span></div>`).join('')}</div>${auto?'':'<button class="btn big" data-a="go">Fortsett</button>'}`);
-    if(auto)return setTimeout(res,2200);
+    if(auto)return setTimeout(res,delay);
     bind(s,{go:res});
   });
 }

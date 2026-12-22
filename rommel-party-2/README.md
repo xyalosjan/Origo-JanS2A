@@ -27,7 +27,12 @@ Håndkontroller støttes, og første spiller får styrespak på berøringsskjerm
 
 ## Begrensninger
 - 5 av planlagte 48 minispill.
-- Ingen nettspill; alle spiller på samme enhet.
 
 ## Ressurser
 Three.js (MIT), himmel fra Poly Haven (CC0), lekefigurer og kulisser laget i Blender (`tools/blender_kit.py`), Hyper3D-figurer og -kulisser laget av eieren, figuranimasjoner fra CC0-skjelett (Quaternius).
+
+## Spill på nett
+
+Velg **Spill på nett → Opprett spill**. De andre velger **Finn spill** (eller skriver romkoden). Inntil 8 spillere, ledige plasser fylles med roboter.
+Verten kjører spillet og må holde fanen synlig. Forbindelsen er PeerJS (WebRTC, MIT-lisens, ligger i `vendor/peerjs`).
+Testet med to nettleservinduer og simulert forbindelse; ikke testet mellom to fysiske enheter ennå.
