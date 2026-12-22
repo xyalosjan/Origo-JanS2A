@@ -76,24 +76,57 @@ export function createVfx(scene, camera, H) {
   const spriteC = (x, y, z, size, c, k = 1) => sprite(x, y, z, size, c.r * k, c.g * k, c.b * k);
 
   // ---------- partikler ----------
-  const parts = [];
+  // Aktivt prefiks. Ved utløp bytter vi med siste aktive plass, uten å miste objektet.
+  const parts = Array.from({length: 1100}, () => ({
+    x:0, y:0, z:0, vx:0, vy:0, vz:0, t:0, life:0, size:0, c:new THREE.Color(), g:0, drag:0
+  }));
+  let active = 0;
+  const burstColor = new THREE.Color();
+  function particle(x,y,z,vx,vy,vz,hex,size,life,g,drag) {
+    const q = parts[active++];
+    q.x=x; q.y=y; q.z=z; q.vx=vx; q.vy=vy; q.vz=vz;
+    q.t=0; q.life=life; q.size=size; q.g=g; q.drag=drag;
+    q.c.set(0xffffff).set(hex);
+  }
   function burst(x, y, z, n, hex, spd = 4, size = 0.12, life = 0.5, up = 3) {
-    const c = new THREE.Color(hex);
-    for (let i = 0; i < n && parts.length < 1100; i++) {
+    const c = burstColor.set(0xffffff).set(hex);
+    for (let i = 0; i < n && active < parts.length; i++) {
       const a = Math.random() * TAU, s = spd * (0.35 + Math.random());
-      parts.push({ x, y, z, vx: Math.cos(a) * s, vy: up * (0.3 + Math.random()), vz: Math.sin(a) * s, t: 0, life: life * (0.6 + Math.random() * 0.8), size: size * 3.2, c, g: 12, drag: 1.2 });
+      particle(x,y,z,Math.cos(a)*s,up*(0.3+Math.random()),Math.sin(a)*s,c,size*3.2,life*(0.6+Math.random()*0.8),12,1.2);
     }
   }
   function emit(x, y, z, vx, vy, vz, hex, size, life, g = 0, drag = 0.5) {
-    if (parts.length >= 1100 || !Number.isFinite(x + y + z + vx + vy + vz + size + life)) return; parts.push({ x, y, z, vx, vy, vz, t: 0, life, size, c: new THREE.Color(hex), g, drag });
+    if (active >= parts.length || !Number.isFinite(x+y+z+vx+vy+vz+size+life)) return;
+    particle(x,y,z,vx,vy,vz,hex,size,life,g,drag);
   }
 
   // ---------- bakkeringer ----------
   const ringGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const fx = [];
-  function ring(x, z, r, hex, life = 0.4, o = {}) {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: o.disc ? tex.disc : tex.ring, color: new THREE.Color(hex), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, fog: false, opacity: 0.9 }));
-    m.renderOrder = 8; scene.add(m); fx.push({ kind: 'ring', m, x, z, r, t: 0, life, y: o.y, grow: o.grow == null ? 1 : o.grow });
+  function newRing() {
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: tex.ring, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
+    m.renderOrder = 8;
+    return {kind:'ring', m, x:0, z:0, r:0, t:0, life:0, y:undefined, grow:1};
+  }
+  const freeRings = Array.from({length:32}, newRing);
+  function ring(x, z, r, hex, life = 0.4, o) {
+    const f = freeRings.pop() || newRing(), m = f.m;
+    f.x=x; f.z=z; f.r=r; f.t=0; f.life=life; f.y=o?.y; f.grow=o?.grow ?? 1;
+    m.material.map = o?.disc ? tex.disc : tex.ring;
+    m.material.color.set(0xffffff).set(hex); m.material.opacity=0.9;
+    m.position.set(0,0,0); m.scale.setScalar(1);
+    scene.add(m); fx.push(f);
+  }
+  function release(f) {
+    scene.remove(f.m);
+    // Bare ledige ringer har tak. Behold alle aktive faresignaler.
+    if (f.kind === 'ring' && freeRings.length < 128) freeRings.push(f);
+    else f.m.traverse(o => { o.material?.dispose(); if (f.kind === 'bolt') o.geometry?.dispose(); });
+  }
+  function reset() {
+    while (fx.length) release(fx.pop());
+    active = sn = sMesh.count = flashT = flashI = flash.intensity = 0;
+    swingDir = 1;
   }
 
   // ---------- sveipehugg ----------
@@ -169,7 +202,7 @@ export function createVfx(scene, camera, H) {
     // fx
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.t += dt; const k = f.t / f.life;
-      if (k >= 1) { scene.remove(f.m); f.m.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry && (f.kind === 'bolt')) o.geometry.dispose(); }); fx.splice(i, 1); continue; }
+      if (k >= 1) { release(f); fx.splice(i, 1); continue; }
       if (f.kind === 'ring') {
         const y = (f.y == null ? H(f.x, f.z) : f.y) + 0.18, e = 1 - Math.pow(1 - k, 2.4), s = f.r * (f.grow ? 0.25 + 0.75 * e : 1);
         f.m.position.set(f.x, y, f.z); f.m.scale.set(s, 1, s); f.m.material.opacity = 0.95 * (1 - k) * (1 - k * 0.3);
@@ -182,8 +215,8 @@ export function createVfx(scene, camera, H) {
     }
     if (flashT > 0) { flashT -= dt; flash.intensity = flashI * Math.max(0, flashT / 0.25); } else flash.intensity = 0;
     // partikler
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const q = parts[i]; q.t += dt; if (q.t >= q.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+    for (let i = active - 1; i >= 0; i--) {
+      const q = parts[i]; q.t += dt; if (q.t >= q.life) { parts[i] = parts[--active]; parts[active] = q; continue; }
       q.vy -= q.g * dt; const dr = Math.max(0, 1 - q.drag * dt); q.vx *= dr; q.vz *= dr; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
       const gy = H(q.x, q.z) + 0.05; if (q.y < gy) { q.y = gy; q.vy *= -0.25; q.vx *= 0.6; q.vz *= 0.6; }
       const k = q.t / q.life, a = Math.pow(1 - k, 0.8); spriteC(q.x, q.y, q.z, q.size * (0.35 + 0.65 * (1 - k)), q.c, a);
@@ -205,5 +238,5 @@ export function createVfx(scene, camera, H) {
   function begin() { sn = 0; }
   function end() { sMesh.count = sn; sMesh.instanceMatrix.needsUpdate = true; sMesh.instanceColor.needsUpdate = true; }
 
-  return { setWeather, tex, sprite, spriteC, burst, emit, ring, slash, bolt, boom, update, begin, end, crescentGeo, arcOf };
+  return { reset, setWeather, tex, sprite, spriteC, burst, emit, ring, slash, bolt, boom, update, begin, end, crescentGeo, arcOf };
 }

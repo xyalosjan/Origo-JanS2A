@@ -508,6 +508,8 @@ export function createView(canvas, models) {
   let worldMeshes = [], tpGroup = null, lodMeshes = [], caveCeil = null; const caveGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), glowCache = {};
   const tpParts = {};
   function buildWorld(G) {
+    vfx.reset();
+    while (nums.length) freeNums.push(nums.pop());
     caveCeil = null;
     for (const m of worldMeshes) { scene.remove(m); if (m.dispose) m.dispose(); } worldMeshes = []; lodMeshes = [];
     for (const [, g] of chestObjs) scene.remove(g); chestObjs.clear();
@@ -982,7 +984,9 @@ export function createView(canvas, models) {
 
   // ---------- 2D-lag ----------
   const ov = document.getElementById('ov'), octx = ov.getContext('2d');
-  const nums = [];
+  const nums = [], freeNums = Array.from({length:70}, () => ({
+    x:0, y:0, z:0, v:0, crit:false, color:null, t:0, ox:0
+  }));
   const V = { yaw: 0, pitch: -0.12, renderer, scene, camera, H, setHero, buildWorld, nums, shake: 0, shoot: 0, swing: 0, fovK: 0, camD: 6.5, models, menu: false, cam: { ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 1 } };
   V.look = (dx, dy, sens = 1, inv = false) => { V.yaw += dx * 0.0024 * sens; V.pitch = clamp(V.pitch - dy * 0.0024 * sens * (inv ? -1 : 1), -0.95, 0.55); };
   V.fwd = () => ({ x: -Math.sin(V.yaw), z: Math.cos(V.yaw) });
@@ -1110,7 +1114,13 @@ export function createView(canvas, models) {
 
   const gemCol = v => v >= 10 ? [1, 0.82, 0.3] : [0.35, 0.65, 1];
   let time = 0;
-  const popNum = (x, y, z, v, crit, color) => { if (nums.length < 70) nums.push({ x, y, z, v, crit, color, t: 0, ox: (Math.random() - 0.5) * 0.8 }); };
+  const popNum = (x, y, z, v, crit, color) => {
+    const d = freeNums.pop();
+    if (!d) return;
+    d.x=x; d.y=y; d.z=z; d.v=v; d.crit=crit; d.color=color;
+    d.t=0; d.ox=(Math.random()-0.5)*0.8;
+    nums.push(d);
+  };
   const _v = new THREE.Vector3(), _c = new THREE.Color();
   const ehl = {}; // enemy tint cache
   const tintFor = e => { const k = e.type; if (!ehl[k]) { const d = ENEMIES[k]; ehl[k] = d ? new THREE.Color(1, 1, 1).lerp(new THREE.Color(d.col), 0.55).multiplyScalar(1.5) : new THREE.Color(1, 1, 1); } return ehl[k]; };
@@ -1400,7 +1410,7 @@ export function createView(canvas, models) {
     octx.clearRect(0, 0, innerWidth, innerHeight);
     octx.textAlign = 'center'; octx.lineJoin = 'round';
     for (let i = nums.length - 1; i >= 0; i--) {
-      const d = nums[i]; d.t += dt; if (d.t > 0.85) { nums.splice(i, 1); continue; }
+      const d = nums[i]; d.t += dt; if (d.t > 0.85) { nums.splice(i, 1); freeNums.push(d); continue; }
       const s = V.project(d.x + d.ox, d.y + d.t * 1.5, d.z); if (s.behind) continue;
       octx.globalAlpha = 1 - d.t / 0.85; octx.font = (d.crit ? '800 ' + 26 : '700 ' + 17) + 'px Inter, sans-serif'; octx.lineWidth = 4; octx.strokeStyle = 'rgba(0,0,0,.85)'; octx.fillStyle = d.color || (d.crit ? '#ffe066' : '#ffffff');
       octx.strokeText(d.v, s.x, s.y); octx.fillText(d.v, s.x, s.y);
