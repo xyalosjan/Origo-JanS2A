@@ -10,7 +10,7 @@ import { createView, loadModels } from './render/view.js';
 import { createUI } from './ui/ui.js';
 import { SMIA, PRESTIGE, pactOpen, PACTS, SHRINES, ENEMIES, BOSSES } from './data/defs.js';
 import { SURVIVORS } from './data/survivors.js';
-import { dateKey, dailyHero, dailySeed } from './game/meta2.js';
+import { lbRows, dateKey, dailyHero, dailySeed } from './game/meta2.js';
 import { unlockedChapters } from './data/story.js';
 import { createRecorder, qin, pack, canPack, dailyOpts, replayDaily } from './game/replay.js';
 import { STAGES, DIFFS } from './data/stages.js';
@@ -27,7 +27,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const meta = () => M(); // lagringen kan byttes ut når skyen svarer, så alltid hent på nytt
   initInput();
   let manifest = { models: {} };
-  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=92')).json(); } catch (e) { console.warn('manifest mangler'); }
+  try { manifest = await (await fetch('fimbulnatt/assets/manifest.json?v=93')).json(); } catch (e) { console.warn('manifest mangler'); }
   const models = await loadModels('fimbulnatt/assets/', manifest).catch(() => ({}));
   const view = createView(document.getElementById('gl'), models);
   addEventListener('resize', () => view.resize());
@@ -53,21 +53,7 @@ addEventListener('unhandledrejection', e => fail(e.reason && e.reason.message ||
   const myPid = () => net.isHost() ? 'host' : net.id;
   const pname = () => { try { return localStorage.getItem('fn_pname') || ''; } catch (e) { return ''; } };
   // felles radbygger for topplistene (full visning og miniliste på startskjermen)
-  function lbRows(all, tab, me, key) {
-    const fm = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), rows = [];
-    // kills og spilletid (minutter) vises ved siden av resultatet; eldre rader uten kills viser bare minutter
-    const ex = (k, t, tot) => { const p = []; if (k > 0) p.push(k.toLocaleString('nb-NO') + (tot ? ' drepte totalt' : ' drepte')); if (t > 0) p.push(Math.max(1, Math.round(t / 60)).toLocaleString('nb-NO') + ' min' + (tot ? ' spilt' : '')); return p.join(' · '); };
-    for (const o of all) {
-      const l = o.lb, self = !!me && o.username === me || o.username === 'Du';
-      if (tab === 'daily' && l.daily && l.daily.date === key) rows.push({ name: o.username, hero: l.daily.hero, n: l.daily.score, v: l.daily.score.toLocaleString('nb-NO') + ' p', x: ex(l.daily.kills, l.daily.t), me: self });
-      else if (tab === 'endless' && l.endless && l.endless.score > 0) rows.push({ name: o.username, hero: l.endless.hero, n: l.endless.score, v: l.endless.score.toLocaleString('nb-NO') + ' p', x: ex(l.endless.kills, l.endless.t), me: self });
-      else if (tab === 'time' && l.bestTime > 0) rows.push({ name: o.username, hero: l.bestHero || '', n: -l.bestTime, v: fm(l.bestTime), x: ex(l.bestKills, 0), me: self });
-      else if (tab === 'kills' && l.topKills && l.topKills.kills > 0) rows.push({ name: o.username, hero: l.topKills.hero, n: l.topKills.kills, v: l.topKills.kills.toLocaleString('nb-NO') + ' drepte', x: ex(0, l.topKills.t), me: self });
-      else if (tab === 'tot' && l.totKills > 0) rows.push({ name: o.username, hero: '', n: l.totKills, v: l.totKills.toLocaleString('nb-NO') + ' drepte', x: l.totTime > 0 ? ex(0, l.totTime, true) : '', me: self });
-      else if (tab === 'wins' && l.wins > 0) rows.push({ name: o.username, hero: '', n: l.wins, v: l.wins + ' seire', x: ex(l.totKills, l.totTime, true), me: self });
-    }
-    return rows.sort((a, b) => b.n - a.n);
-  }
+
   const MINI = { tab: 'kills', all: null, at: 0, loading: false, err: '' };
   function miniLb(tab) {
     if (tab) MINI.tab = tab;

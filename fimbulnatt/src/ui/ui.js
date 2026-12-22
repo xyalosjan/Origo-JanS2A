@@ -98,7 +98,7 @@ export function createUI(root, H) {
     const box = $('#mmLb'); if (!box) return;
     const tabs = [['kills', 'Flest drepte'], ['tot', 'Totalt'], ['endless', 'Endeløs'], ['time', 'Raskest'], ['wins', 'Seire']];
     const row = (r, i) => { const sv = r.hero && SURVIVORS[r.hero];
-      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=49" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([sv ? sv.name : '', r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
+      return `<div class="ml-r ${r.me ? 'me' : ''}"><span class="ml-n">#${i + 1}</span>${sv ? `<img class="ml-h" src="fimbulnatt/assets/portraits/${sv.id}.webp?v=49" alt="${esc(sv.name)}" title="${esc(sv.name)}" width="28" height="28" onerror="this.style.visibility='hidden'">` : '<i class="ml-h"></i>'}<span class="ml-p"><b>${esc(r.name)}</b><small>${esc([r.x || ''].filter(Boolean).join(' · '))}</small></span><strong>${esc(r.v)}</strong></div>`; };
     const body = st.loading && !st.rows.length ? '<p class="ml-m">Henter ...</p>' : st.err && !st.rows.length ? `<p class="ml-m">${esc(st.err)}</p>` : st.rows.length ? st.rows.map(row).join('') : '<p class="ml-m">Ingen resultater ennå.</p>';
     box.innerHTML = `<div class="ml-h2">Topplister</div><div class="ml-tabs">${tabs.map(([k, n]) => `<button class="${k === st.tab ? 'on' : ''}" data-ml="${k}">${n}</button>`).join('')}</div><div class="ml-list">${body}</div><button class="ml-all" data-ml-all="1">Alle topplister</button>`;
     box.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => H.miniLb(b.dataset.ml));
@@ -329,7 +329,11 @@ export function createUI(root, H) {
   R.lb = (meta, st) => {
     const tab = st.tab, rows = st.rows, mine = st.me, key = dateKey();
     const tabs = [['kills', 'Flest drepte i ett løp'], ['tot', 'Totalt drepte'], ['daily', 'Daglig ' + dailyLabel(key)], ['endless', 'Endeløs'], ['time', 'Raskeste seier'], ['wins', 'Flest seire']];
-    const fmtRow = (r, i) => `<div class="lb-r ${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><em>${r.hero && SURVIVORS[r.hero] ? SURVIVORS[r.hero].name : ''}</em><strong>${r.v}</strong><i class="lb-x">${r.x ? esc(r.x) : ''}</i>${r.ver ? verBadge(r) : ''}</div>`;
+    const fmtRow = (r, i) => {
+      const sv = SURV_ORDER.includes(r.hero) && SURVIVORS[r.hero];
+      const image = sv ? `<img src="fimbulnatt/assets/portraits/${sv.id}.webp?v=49" width="46" height="46" alt="" loading="lazy">` : '';
+      return `<div class="score-row ${r.me ? 'me' : ''}"><span>#${i+1}</span>${image}<div class="score-person"><b>${esc(r.name)}</b><small>${sv ? esc(sv.name) : r.level ? 'Ukjent karakter' : 'Alle karakterer'}</small></div><div class="score-stats">${r.level ? '<span>Nivå <b>'+esc(r.level)+'</b></span><span>Drepte <b>'+esc(r.count)+'</b></span><span>Tid <b>'+esc(r.duration)+'</b></span>' : esc(r.x)}</div><strong>${r.level && (tab === 'kills' || tab === 'time') ? '' : esc(r.v)}${r.ver ? verBadge(r) : ''}</strong></div>`;
+    };
     const body = st.loading ? '<p class="small">Henter topplisten ...</p>' : st.err ? `<p class="small">${esc(st.err)}</p>` : rows.length ? rows.map(fmtRow).join('') : '<p class="small">Ingen resultater ennå. Spill en runde og bli den første.</p>';
     R.showScreen(`<div class="panel"><h2>Topplister</h2><div class="lg-tabs">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-lb="${k}">${n}</button>`).join('')}</div>
       <div class="lb-list">${body}</div>
