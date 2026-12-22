@@ -2,7 +2,7 @@
 <script src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'></script><script src='auth.js'></script>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#080e18;color:#d9e7ef;font:14px system-ui}#bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 150px 8px 12px;min-height:56px;background:#0d1826;border-bottom:1px solid #39536d}a{color:#86c9ee}#lv{font-weight:bold}#xpw{flex:1;min-width:120px;max-width:300px;height:10px;background:#ffffff25;border-radius:6px;overflow:hidden}#xpb{height:100%;width:0;background:linear-gradient(90deg,#50e5ba,#ffde80)}select{font:inherit;color:inherit;background:#182a3b;border:1px solid #39536d;border-radius:6px;padding:6px}#fr{display:block;width:100%;height:calc(100% - 56px);border:0}#note{font-size:12px;color:#99adbf}</style></head><body>
 <div id='bar'><a href='index.html'>Tilbake</a><span id='lv'>Level 1</span><div id='xpw'><div id='xpb'></div></div><span id='xpt'></span><label>Tema <select id='theme'></select></label><span id='note'></span></div>
-<iframe id='fr' src='Bordtennis.html' allow='fullscreen; autoplay'></iframe>
+<iframe id='fr' src='Bordtennis.html?v=2' allow='fullscreen; autoplay'></iframe>
 <script>
 var THEMES=[{id:'std',n:'Standard',l:1,f:'none'},{id:'natt',n:'Natt',l:2,f:'brightness(.8) contrast(1.1)'},{id:'retro',n:'Retro',l:3,f:'sepia(.6) contrast(1.1)'},{id:'neon',n:'Neon',l:5,f:'hue-rotate(60deg) saturate(1.6)'},{id:'gull',n:'Gull',l:7,f:'sepia(1) saturate(1.8)'},{id:'is',n:'Is',l:10,f:'hue-rotate(180deg) saturate(1.2)'}];
 var KEY='s2a_pp';

@@ -54,13 +54,43 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Cour
 <p>WASD = gå &middot; Shift = løp &middot; Mus = se &middot; E = bruk &middot; Esc = lukk meny</p>
 <p>Spinn automaten, betal gjelden i minibanken før fristen går ut, og kjøp sjarmer i butikken.</p>
 <p><b id="startTxt">Klikk for å starte</b></p></div>
+<script>
+function installReelDisplay(){
+ const paint=drawScreen, reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const last=[false,false,false], stopped=[-Infinity,-Infinity,-Infinity];
+ drawScreen=function(){
+  paint();
+  const ctx=sc.getContext('2d'),now=performance.now();
+  ctx.save();
+  ctx.fillStyle='#050404';ctx.fillRect(0,0,256,29);
+  ctx.font='bold 16px monospace';ctx.textBaseline='middle';
+  ctx.textAlign='left';ctx.fillStyle='#ffaf52';ctx.fillText('RUNDE '+Math.min(st.round,3)+'/3',8,13);
+  ctx.textAlign='right';ctx.fillStyle='#ffefcf';ctx.fillText('SPINN '+st.spinsLeft,248,13);
+  for(let i=0;i<3;i++){
+   const x=85*i+13,moving=spinning[i]&&st.busy;
+   if(last[i]&&!moving)stopped[i]=now;
+   last[i]=moving;
+   ctx.fillStyle='#583524';ctx.fillRect(x,30,60,5);
+   if(moving){
+    ctx.fillStyle='#ffbb66';
+    ctx.fillRect(x+(reduced.matches?19:Math.round(19+19*Math.sin(now/115+i))),30,22,5);
+   }else{
+    ctx.fillStyle=now-stopped[i]<170&&!reduced.matches?'#fff2c9':'#f39637';
+    ctx.fillRect(x,30,60,5);
+   }
+  }
+  ctx.restore();stex.needsUpdate=true;
+ };
+ drawScreen();
+}
+</script>
 <script type="module">
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 window.THREE=T;window.GLTFLoader=GLTFLoader;
 const parts=['rl3d/1.js','rl3d/2.js','rl3d/3.js','rl3d/4.js','rl3d/5.js','rl3d/6.js','rl3d/7.js','rl3d/8.js','rl3d/9.js','rl3d/10.js','rl3d/11.js','rl3d/12.js'];
 (function load(i){
- if(i>=parts.length)return;
+ if(i>=parts.length){installReelDisplay();return;}
  const s=document.createElement('script');s.src=parts[i]+'?v='+Date.now();
  s.onload=()=>load(i+1);
  s.onerror=()=>{document.body.insertAdjacentHTML('beforeend','<p style="position:fixed;top:40%;width:100%;text-align:center;color:#ff6b5a;z-index:99">Kunne ikke laste '+parts[i]+'</p>');};

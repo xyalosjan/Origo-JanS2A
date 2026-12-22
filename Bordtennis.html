@@ -80,7 +80,7 @@ g.pl.forEach((pl,p)=>cancelInput(g,p));g.srv=serverOf(s);g.ph='serve';g.h=-1;g.s
 }
 function startMatch(g){g.match++;g.pl=[mkPl(),mkPl()];g.score=[0,0];g.win=-1;g.srv=0;g.ph='serve';g.h=-1;g.stage=0;g.aiT=g.time+1.3;}
 function onBounce(g,side){
-g.ev.push(['bounce']);
+g.ev.push(['bounce',g.b.x,g.b.z]);
 const h=g.h;if(h<0)return;
 if(g.ph!=='rally')return;
 if(g.stage===0){if(side===h)g.stage=1;else endPoint(g,1-h);}
@@ -267,8 +267,43 @@ for(const [file,height] of [['logo.svg',1.8],['logo2.svg',.55]])logo(file).then(
  if(file==='logo.svg'){for(const s of[-1,1]){box(0,2,s*5.97,4.4,2.1,.05,dark);add(0,2,s*5.93,s>0?Math.PI:0);}}
  else for(const s of[-1,1])for(const z of[-3,0,3])add(s*3.47,.43,z,-s*Math.PI/2);
 }).catch(()=>{$('error').textContent='En logo kunne ikke lastes. Kontroller logo.svg og logo2.svg.';});
+const reducedFX=matchMedia('(prefers-reduced-motion: reduce)');
+const traces=Array.from({length:7},()=>{
+ const dot=new T.Mesh(ball.geometry,new T.MeshBasicMaterial({color:0xffae48,transparent:true,depthWrite:false}));
+ dot.visible=false; scene.add(dot);return dot;
+});
+const landing=new T.Mesh(new T.RingGeometry(.82,1,40),new T.MeshBasicMaterial({color:0xffda83,transparent:true,depthWrite:false,side:T.DoubleSide}));
+landing.rotation.x=-Math.PI/2;landing.visible=false;scene.add(landing);
+let bounceAt=-Infinity,hitAt=-Infinity,hitStrength=0;
+function feedback(ev){
+ sound(ev);
+ if(ev[0]==='bounce'&&Number.isFinite(ev[1])&&Number.isFinite(ev[2])){
+  bounceAt=performance.now();landing.position.set(ev[1],TY+.004,ev[2]);
+ }else if(ev[0]==='hit'){
+  hitAt=performance.now();hitStrength=ev[2]?1:.25+.4*clamp(+ev[1]||0,0,1);
+ }
+}
+function courtFX(now){
+ const active=g?.ph==='rally'&&!reducedFX.matches,b=g?.b;
+ const age=(now-bounceAt)/210;
+ landing.visible=!!g&&age>=0&&age<1&&g.ph!=='serve';
+ if(landing.visible){
+  landing.scale.setScalar(reducedFX.matches?.055:.027+.068*(1-(1-age)**2));
+  landing.material.opacity=.85*(1-age);
+ }
+ ball.material.emissiveIntensity=1.6+(active?hitStrength*1.6*clamp(1-(now-hitAt)/110,0,1):0);
+ const speed=active?Math.hypot(b.vx,b.vy,b.vz):0;
+ for(let i=0;i<traces.length;i++){
+  const dot=traces[i],u=(i+1)/traces.length;
+  const t=u*Math.min(.029,.24/Math.max(1,speed));
+  dot.visible=speed>2.5&&now-Math.max(hitAt,bounceAt)>=t*1000;
+  if(!dot.visible)continue;
+  dot.position.set(b.x-b.vx*t,b.y-b.vy*t,b.z-b.vz*t);
+  dot.scale.setScalar(1-.75*u);dot.material.opacity=(.37-.32*u)*Math.min(1,speed/6);
+ }
+}
 let audioContext=null;
-function sound(ev){try{if(!audioContext)return;const ac=audioContext,o=ac.createOscillator(),v=ac.createGain();o.type='triangle';o.frequency.value=ev[0]==='hit'?880:ev[0]==='bounce'?1450:ev[0]==='point'?440:220;const dur=ev[0]==='point'?.2:.045;v.gain.setValueAtTime(.08,ac.currentTime);v.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}}
+function sound(ev){try{if(!audioContext)return;const ac=audioContext,o=ac.createOscillator(),v=ac.createGain();o.type='triangle';o.frequency.value=ev[0]==='hit'?(ev[2]?1180:690+310*clamp(+ev[1]||0,0,1)):ev[0]==='bounce'?1450:ev[0]==='point'?440:220;const dur=ev[0]==='point'?.2:.045;v.gain.setValueAtTime(ev[0]==='hit'&&ev[2]?.105:.08,ac.currentTime);v.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}}
 let lastPacket=0,sendAt=0,outEv=[],netReady=false,netTimer=null,signalTimer=null;
 function peerOptions(){const iceServers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],url=$('turnurl').value.trim();if(url){if(!/^turns?:[^\s]+$/.test(url))throw Error('Ugyldig TURN-adresse');iceServers.push({urls:url,username:$('turnuser').value,credential:$('turnpass').value});}return {debug:1,config:{iceServers}};}
 function setupPeer(token){const p=new Peer(peerOptions());signalTimer=setTimeout(()=>{if(token===epoch&&!p.open)fail('Signalserveren svarer ikke. Prøv å opprette/bli med på nytt.');},15000);p.on('open',()=>clearTimeout(signalTimer));p.on('error',e=>{if(token===epoch)fail('Nettverksfeil ('+e.type+'): '+(e.message||'Prøv nytt rom.'));});p.on('disconnected',()=>{if(token!==epoch||p.destroyed)return;if(!netReady)fail('Signalserver frakoblet. Forsøker å koble til igjen.');p.reconnect();});return p;}
@@ -301,7 +336,7 @@ function connection(c,token){
  if(d.k==='hello'){if(d.v!==6){clearTimeout(netTimer);conn=null;fail('Ulik spillversjon. Begge må laste siden på nytt.');c.close();return;}if(!netReady){netReady=true;clearTimeout(netTimer);fail('Online: begge spillere tilkoblet (v6).');if(mode==='host'){startMatch(g);roomFull(true)}}return;}if(!netReady)return;
  if(mode==='guest'&&d.k==='state'){
   if(!d.b||!['x','y','z','vx','vy','vz','wx','wy','wz'].every(k=>Number.isFinite(d.b[k]))||!Array.isArray(d.pl)||d.pl.length!==2)return;
-  if(d.match!==g.match){g.match=d.match;g.pl[1]={...d.pl[1]};bodyVx=bodyVz=0;}Object.assign(g.b,d.b);g.pl[0]={...d.pl[0]};let p=g.pl[1],remote=d.pl[1];for(const k of ['sw','swPow','btn','ch','pw','done','half','mask'])p[k]=remote[k];g.score=d.score;g.ph=d.ph;g.srv=d.srv;g.win=d.win;g.last=d.last;g.h=d.h;g.stage=d.stage;lastPacket=performance.now();if(Array.isArray(d.ev))d.ev.slice(0,30).forEach(sound);
+  if(d.match!==g.match){g.match=d.match;g.pl[1]={...d.pl[1]};bodyVx=bodyVz=0;}Object.assign(g.b,d.b);g.pl[0]={...d.pl[0]};let p=g.pl[1],remote=d.pl[1];for(const k of ['sw','swPow','btn','ch','pw','done','half','mask'])p[k]=remote[k];g.score=d.score;g.ph=d.ph;g.srv=d.srv;g.win=d.win;g.last=d.last;g.h=d.h;g.stage=d.stage;lastPacket=performance.now();if(Array.isArray(d.ev))d.ev.slice(0,30).forEach(feedback);
  }else if(mode==='host'){
   if(d.k==='in'&&validInput(d)){let p=g.pl[1];const safe=moveBody(p.x,p.d,clamp(d.x,-2.4,2.4)-p.x,clamp(d.d,-1.12,2.4)-p.d);p.x=safe.x;p.d=safe.d;p.y=clamp(d.y,.8,1.6);p.rx=clamp(d.rx,-.65,.65);p.rz=clamp(d.rz,.15,1.3);p.ax=clamp(d.ax,-.77,.77);p.az=clamp(d.az,.14,1.32);p.mvx=clamp(d.mvx,-5,5);p.mvy=clamp(d.mvy,-5,5)}
   else if(d.k==='cancel')cancelInput(g,1);
@@ -350,7 +385,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;l
   g.pl.forEach(p=>p.sw=Math.max(0,p.sw-dt));
  }else{
   acc+=dt;let count=0;while(acc>=1/240&&count++<14){if(mode==='ai')aiAct(g,1,1/240,{v:1.9,p0:.2,p1:.42});stepGame(g,1/240);acc-=1/240}if(count>=14)acc=0;
-  for(const ev of g.ev){sound(ev);outEv.push(ev)}g.ev.length=0;
+  for(const ev of g.ev){feedback(ev);outEv.push(ev)}g.ev.length=0;
   if(mode==='host'&&netReady&&conn?.open&&now-sendAt>50){sendAt=now;send({k:'state',match:g.match,b:g.b,pl:g.pl,score:g.score,ph:g.ph,srv:g.srv,win:g.win,last:g.last,h:g.h,stage:g.stage,ev:outEv.splice(0,30)})}else if(mode!=='host'||!conn?.open)outEv.length=0;
  }
  ball.position.set(g.b.x,g.b.y,g.b.z);pose(0,dt);pose(1,dt);
@@ -362,6 +397,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;l
  $('bar').style.width=Math.round((p.mask===3?.5:p.mask===2?motionPower(p):p.pw)*100)+'%';
  }else{camera.position.set(Math.sin(now*.00008)*.3,1.65,3.2);camera.lookAt(0,1,-.4);mark.visible=false;ball.position.set(0,TY+R,.3)}
  if(now-statsAt>400){statsAt=now;$('stats').textContent=resW+' × '+resH+' render · '+Math.round(fps)+' FPS · '+(mode==='guest'?'online gjest':mode==='host'?'online vert':mode==='ai'?'1 mot bot':'forhåndsvisning')}
+ courtFX(now);
  renderer.render(scene,camera);
 }
 window.addEventListener('error',e=>{$('error').textContent='Spillfeil: '+e.message});resize();requestAnimationFrame(frame);
