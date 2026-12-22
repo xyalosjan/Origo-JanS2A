@@ -1440,10 +1440,12 @@ function updatePlayer(G, inp, dt) {
 
   // hopp / klatring
   if (p.grounded) { p.coyote = 0.1; p.jumps = 0; p.wj = 0; } else p.coyote -= dt;
-  const wantJump = inp.jumpP || (inp.jump && p.grounded);
+  // hoppbuffer: et trykk like før landing teller (0,1 s), brukes opp når hoppet skjer
+  p.jbuf = inp.jumpP ? 0.1 : Math.max(0, (p.jbuf || 0) - dt);
+  const wantJump = inp.jumpP || (inp.jump && p.grounded) || (p.jbuf > 0 && p.grounded);
   if (p.wall) { p.wall.t -= dt; if (p.wall.t <= 0) p.wall = null; }
   if (wantJump && (p.grounded || p.coyote > 0) && !p.hook) {
-    p.vy = JUMP_V * (p.liquid === 'tar' ? 0.75 : 1); p.grounded = false; p.coyote = 0; p.airT = 0;
+    p.vy = JUMP_V * (p.liquid === 'tar' ? 0.75 : 1); p.grounded = false; p.coyote = 0; p.airT = 0; p.jbuf = 0;
     if (p.sprint && M.quail) { const d = hs > 1 ? [p.vx / hs, p.vz / hs] : [wx, wz]; p.vx += d[0] * 10 * M.quail; p.vz += d[1] * 10 * M.quail; ev(G, { k: 'sfx', n: 'dash' }); }
     if (p.slide) { p.slide = 0; p.slideCd = 0.3; }
     ev(G, { k: 'jump', x: p.x, y: p.y, z: p.z });

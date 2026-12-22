@@ -298,12 +298,13 @@ export function createSkillFx({ scene, camera, vfx, H }) {
     } else if (fx === 'vines') {
       for (const v of st.items) {
         const g = ease((z.t - v.delay) / 0.5) * clamp(left / 0.5, 0, 1); if (g <= 0.001) continue;
+        const nv = clamp((Math.hypot(camera.position.x - v.x, camera.position.z - v.z) - 1.5) / 4.5, 0.2, 1); // ranker tett på kameraet krymper
         if (!v.dust && z.t > v.delay) { v.dust = true; puff(v.x, v.y + 0.1, v.z, 0.5, 1.6, 0.6, 0.38, 0.32, 0.22, 0.55, 0, 0.6, 0); }
-        const sway = Math.sin(time * 1.8 + v.ph) * 0.1; let px = v.x, py = v.y - 0.05, pz = v.z; const segL = v.h * g / 4;
+        const sway = Math.sin(time * 1.8 + v.ph) * 0.1; let px = v.x, py = v.y - 0.05, pz = v.z; const segL = v.h * g * (0.3 + 0.7 * nv) / 4;
         for (let s = 0; s < 4; s++) {
           const lean = 0.05 + s * 0.3 + sway * (s + 1) * 0.35, dx = v.lx * lean, dz = v.lz * lean, dy = 1;
-          dir(dx, dy, dz); dummy.position.set(px, py, pz); dummy.scale.set(v.w * (1 - s * 0.2), segL, v.w * (1 - s * 0.2)); vineP.put();
-          if (s === 1 || s === 3) { dummy.scale.setScalar(v.w * 0.9); for (let q = 0; q < 2; q++) { dummy.rotation.set(0, v.ph + q * Math.PI, 0); dummy.quaternion.setFromEuler(dummy.rotation); dummy.position.set(px + dx * segL * 0.3, py + segL * 0.55, pz + dz * segL * 0.3); thornP.put(); } }
+          dir(dx, dy, dz); dummy.position.set(px, py, pz); dummy.scale.set((v.w * nv) * (1 - s * 0.2), segL, (v.w * nv) * (1 - s * 0.2)); vineP.put();
+          if (s === 1 || s === 3) { dummy.scale.setScalar((v.w * nv) * 0.9); for (let q = 0; q < 2; q++) { dummy.rotation.set(0, v.ph + q * Math.PI, 0); dummy.quaternion.setFromEuler(dummy.rotation); dummy.position.set(px + dx * segL * 0.3, py + segL * 0.55, pz + dz * segL * 0.3); thornP.put(); } }
           const L = Math.hypot(dx, dy, dz); px += dx / L * segL; py += dy / L * segL; pz += dz / L * segL;
         }
         if (v.bulb && g > 0.6) { dummy.quaternion.identity(); dummy.scale.setScalar(g * (0.9 + Math.sin(time * 3 + v.ph) * 0.12)); dummy.position.set(px, py + 0.1, pz); bulbP.put(); vfx.sprite(px, py + 0.1, pz, 1.0, 0.5, 0.2, 0.8); }
@@ -312,7 +313,8 @@ export function createSkillFx({ scene, camera, vfx, H }) {
     } else if (fx === 'frost') {
       for (const c of st.items) {
         const g = ease((z.t - c.delay) / 0.28) * (z.dur - z.t > 0.45 ? 1 : clamp((z.dur - z.t) / 0.45, 0, 1)); if (g <= 0.001) continue;
-        dir(c.tx, 1, c.tz); dummy.position.set(c.x, c.y - 0.1, c.z); dummy.scale.set(c.w * (0.4 + 0.6 * g), c.h * g, c.w * (0.4 + 0.6 * g)); crystalP.put();
+        const nr = clamp((Math.hypot(camera.position.x - c.x, camera.position.z - c.z) - 1.5) / 4.5, 0.18, 1); // krystaller tett på kameraet krymper så de ikke blokkerer sikten
+        dir(c.tx, 1, c.tz); dummy.position.set(c.x, c.y - 0.1, c.z); dummy.scale.set(c.w * nr * (0.4 + 0.6 * g), c.h * g * (0.3 + 0.7 * nr), c.w * nr * (0.4 + 0.6 * g)); crystalP.put();
         if (g > 0.5 && ((c.ph * 7) | 0) % 4 === 0) vfx.sprite(c.x, c.y + c.h * 0.6 * g, c.z, 1.6, 0.1 + Math.sin(time * 4 + c.ph) * 0.04, 0.22, 0.3);
       }
       st.mistAcc += dt * 14 * clamp(1 - k * 0.5, 0.3, 1);
@@ -398,7 +400,8 @@ export function createSkillFx({ scene, camera, vfx, H }) {
   function domeUpd(st, d, dt, time, G) {
     const grow = ease((d.max - d.t) / 0.4), fade = clamp(d.t / 0.6, 0, 1), blinkOut = d.t < 1.5 ? 0.6 + 0.4 * Math.sin(time * 18) : 1, A = fade * blinkOut * grow;
     const gy = d.y + 0.05;
-    st.mesh.position.set(d.x, gy, d.z); st.mesh.scale.setScalar(Math.max(0.01, d.r * (0.2 + 0.8 * grow))); st.mesh.material.uniforms.uA.value = (st.holy ? 0.7 : 1.1) * A; st.mesh.material.uniforms.uT.value = time;
+    st.mesh.position.set(d.x, gy, d.z); st.mesh.scale.setScalar(Math.max(0.01, d.r * (0.2 + 0.8 * grow))); const insd = 1 - 0.5 * clamp((d.r - Math.hypot(camera.position.x - d.x, camera.position.z - d.z)) / (d.r * 0.3), 0, 1); // kameraet inne i kuppelen: dempet mønster
+    st.mesh.material.uniforms.uA.value = (st.holy ? 0.7 : 1.1) * A * insd; st.mesh.material.uniforms.uT.value = time;
     st.disc.position.set(d.x, gy + 0.15, d.z); st.disc.scale.setScalar(d.r); st.disc.material.opacity = 0.13 * A;
     st.sig.position.set(d.x, gy + 0.18, d.z); st.sig.scale.setScalar(d.r * 0.98); st.sig.rotation.y = time * (st.holy ? 0.25 : -0.2); st.sig.material.opacity = 0.5 * A;
     if (st.holy) {

@@ -1165,7 +1165,9 @@ export function createView(canvas, models) {
     }
     // ---------- kamera ----------
     const shk = settings.shake ? V.shake : 0; V.shake = Math.max(0, V.shake - dt * 1.6);
-    camera.position.set(cam.ox + (Math.random() - 0.5) * shk, cam.oy + (Math.random() - 0.5) * shk, cam.oz + (Math.random() - 0.5) * shk);
+    // traumabasert risting: forskyvning = maks * trauma^2 * jevn støy (ikke ny tilfeldighet hver ramme)
+    const tr2 = Math.min(1, shk) ** 2 * 1.1, tn = performance.now() * 0.001;
+    camera.position.set(cam.ox + Math.sin(tn * 37.1) * Math.sin(tn * 11.3 + 1.7) * tr2, cam.oy + Math.sin(tn * 41.7 + 2.1) * Math.sin(tn * 9.7) * tr2, cam.oz + Math.sin(tn * 33.9 + 4.2) * Math.sin(tn * 13.1 + 0.6) * tr2);
     _v.set(cam.ox + cam.dx * 10, cam.oy + cam.dy * 10, cam.oz + cam.dz * 10); camera.lookAt(_v);
     const spr = p.sprint && p.moving ? 1 : 0; V.fovK += (spr * 7 + (p.slide > 0 ? 4 : 0) - V.fovK) * Math.min(1, dt * 5);
     const aspect = innerWidth / innerHeight, base = (settings.fov || 75) * 0.82 * (aspect < 0.9 ? 1.25 : 1);
