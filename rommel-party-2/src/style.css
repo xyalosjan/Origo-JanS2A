@@ -70,3 +70,10 @@ input,select{background:#fff;border:2px solid var(--ink);color:var(--ink);border
 .sc img{grid-row:span 2;width:42px;height:42px;border-radius:6px;background:var(--c)}.sc b{font-size:17px;line-height:1.1}.sc small{font-size:11px;opacity:.75;max-width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .sc.out{opacity:.45;filter:grayscale(1)}
 @media(max-width:700px){#mgbar{gap:4px}.sc img{width:28px;height:28px}.sc small{display:none}.sc{padding:2px 4px}#mgkeys{display:none}}
+#xh{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:5}
+#xh i{position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#xh i:nth-child(1){left:-1px;top:-14px;width:2px;height:8px}#xh i:nth-child(2){left:-1px;top:6px;width:2px;height:8px}
+#xh i:nth-child(3){left:-14px;top:-1px;width:8px;height:2px}#xh i:nth-child(4){left:6px;top:-1px;width:8px;height:2px}
+#xh.hit i{background:#ff4f4f}
+#xh span{position:absolute;top:26px;left:-150px;width:300px;text-align:center;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}
+#xh[hidden]{display:none}

@@ -106,7 +106,7 @@ export function createOnline(app){
     const m=members.find(x=>x.id===from);if(!m)return;
     if(d.k==='char'){m.char=freeChar(String(d.char),m);sync()}
     else if(d.k==='ans'){const p=pending.get(d.n);if(p&&p.from===from){pending.delete(d.n);p.res(p.options[d.i]??p.options[0])}}
-    else if(d.k==='in'){const r=netIn[from]||(netIn[from]={});r.x=Math.max(-1,Math.min(1,+d.x||0));r.z=Math.max(-1,Math.min(1,+d.z||0));r.jump=!!d.j;r.act=!!d.a;if(d.j)r.jl=true;if(d.a)r.al=true}
+    else if(d.k==='in'){const r=netIn[from]||(netIn[from]={});r.x=Math.max(-1,Math.min(1,+d.x||0));r.z=Math.max(-1,Math.min(1,+d.z||0));r.jump=!!d.j;r.act=!!d.a;r.aim=Array.isArray(d.aim)&&d.aim.every(Number.isFinite)?d.aim.slice(0,2):null;if(d.j)r.jl=true;if(d.a)r.al=true}
   }
   function gone(id){
     members=members.filter(m=>m.id!==id);delete netIn[id];
@@ -180,7 +180,7 @@ export function createOnline(app){
       let off=null,last='';
       await app.runMinigame(d.players,d.id,{guest:true,id:d.id,seed:d.seed,skill:d.skill,
         attach(g){g.replay=q;game=g;const i={};
-          off=onFrame(()=>{read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
+          off=onFrame(()=>{read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act,aim:i.aim},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
         result(list){return new Promise(res=>{const done=()=>res(ends.get(d.n).map(r=>{const actor=game.actors.find(a=>a.p.id===r.id);return{actor,player:actor.p.ref,score:r.score}}));ends.has(d.n)?done():endWait.set(d.n,done)})},
         detach(){off?.();game=null;frames.delete(d.n)}
       });

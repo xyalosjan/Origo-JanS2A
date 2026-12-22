@@ -40,4 +40,4 @@ Velg **Spill på nett → Opprett spill**. De andre velger **Finn spill** (eller
 Verten kjører spillet og må holde fanen synlig. Forbindelsen er PeerJS (WebRTC, MIT-lisens, ligger i `vendor/peerjs`).
 Testet med to nettleservinduer og simulert forbindelse; ikke testet mellom to fysiske enheter ennå.
 
-Mus i minispillene (spiller 1 og nettspillere): venstreklikk = handling, høyreklikk = hopp. I Skytestuen styrer musen også retningen.
+Mus i minispillene (spiller 1 og nettspillere): venstreklikk = handling, høyreklikk = hopp. I Neonslangen spurter du med Shift, og lyssporene forsvinner etter 4,5 sekunder. I Skytestuen klikker du for å låse musen: mus sikter, hold venstre for å skyte, WASD går og tar sidesteg, mellomrom hopper, Esc frigjør musen.

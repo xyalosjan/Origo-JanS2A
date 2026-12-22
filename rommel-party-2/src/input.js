@@ -21,10 +21,34 @@ addEventListener('mousedown',e=>{
 });
 addEventListener('mouseup',e=>{if(e.button===0)mouse.act=false;if(e.button===2)mouse.jump=false});
 addEventListener('contextmenu',e=>{if(capture)e.preventDefault()});
-// shooter: moving the mouse left/right of the middle turns seat 0
-let aim=false,mx=0;
-export const setAim=v=>{aim=v;mx=0};
-addEventListener('mousemove',e=>{if(aim){const k=(e.clientX/innerWidth-.5)*2;mx=Math.abs(k)<.07?0:Math.max(-1,Math.min(1,(k-Math.sign(k)*.07)*2.2))}});
+// shooter: third-person mouse aim for seat 0 (pointer lock, like a PC shooter)
+let aim=false,lockFailed=false,skip=0;
+export const look={yaw:0,pitch:0};
+const canvas=()=>document.getElementById('gl');
+export const locked=()=>document.pointerLockElement===canvas();
+export function setAim(v,yaw){
+  aim=v;
+  if(v)setLook(yaw??0);else if(locked())document.exitPointerLock();
+}
+export const setLook=(yaw,pitch=-.12)=>{look.yaw=yaw;look.pitch=pitch};
+const turn=(dx,dy)=>{look.yaw=Math.atan2(Math.sin(look.yaw-dx),Math.cos(look.yaw-dx));look.pitch=Math.max(-.6,Math.min(.45,look.pitch-dy))};
+document.addEventListener('pointerlockchange',()=>{skip=2;if(locked())lockFailed=false});
+document.addEventListener('pointerlockerror',()=>{lockFailed=true});
+addEventListener('mousedown',()=>{
+  if(!aim||!capture||locked())return;
+  try{canvas().requestPointerLock()?.catch?.(()=>{lockFailed=true})}catch(e){lockFailed=true}
+});
+addEventListener('mousemove',e=>{
+  if(!aim||!(locked()||lockFailed))return;
+  const dx=e.movementX||0,dy=e.movementY||0;
+  if(skip>0){skip--;return}
+  if(Math.abs(dx)>380||Math.abs(dy)>380)return;   // browsers sometimes report one huge bogus jump
+  turn(dx*.0024,dy*.0022);
+});
+// games that sprint: left Shift counts as the action button for seat 0
+let shiftRuns=false;
+export const setShiftRuns=v=>{shiftRuns=v};
+used.add('ShiftLeft');
 export const setCapture=v=>{capture=v;held.clear();release();touch.x=touch.z=0;touch.jump=touch.act=false};
 export const touch={x:0,z:0,jump:false,act:false};
 const pads=()=>[...(navigator.getGamepads?.()||[])].filter(Boolean);
@@ -33,10 +57,15 @@ export function read(seat,out){
   const s=SEATS[seat];let x=0,z=0,jump=false,act=false;
   if(s){x=(held.has(s.right)?1:0)-(held.has(s.left)?1:0);z=(held.has(s.down)?1:0)-(held.has(s.up)?1:0);jump=held.has(s.jump);act=held.has(s.act)}
   const g=pads()[seat];
+  if(seat===0&&shiftRuns)act=act||held.has('ShiftLeft');
   if(g){const ax=g.axes[0]||0,az=g.axes[1]||0;if(Math.hypot(ax,az)>.25){x=ax;z=az}jump=jump||g.buttons[0]?.pressed;act=act||g.buttons[2]?.pressed||g.buttons[1]?.pressed}
   if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump;act=act||touch.act}
   if(seat===0){act=act||mouse.act||mouse.al;jump=jump||mouse.jump||mouse.jl;mouse.al=mouse.jl=false}
-  if(seat===0&&aim&&capture&&!x)x=mx;
+  out.aim=null;
+  if(seat===0&&aim){
+    if(g){const rx=g.axes[2]||0,ry=g.axes[3]||0;if(Math.hypot(rx,ry)>.2)turn(rx*.045,ry*.03)}
+    out.aim=[Math.round(look.yaw*1000)/1000,Math.round(look.pitch*1000)/1000];
+  }
   out.x=x;out.z=z;out.jump=jump;out.act=act;return out;
 }
 export function initTouch(root){

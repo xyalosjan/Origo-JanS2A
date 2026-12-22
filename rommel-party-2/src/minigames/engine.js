@@ -93,11 +93,11 @@ export class MiniGame{
     if(this.done){this.finishT+=dt}
     for(const a of this.actors){
       if(!a.alive){a.toon.update(dt);continue}
-      if(this.replay){const r=this.frame.i[a.i];a.input.x=r[0];a.input.z=r[1];a.input.jump=!!r[2];a.input.act=!!r[3];a.yaw=r[4];this.physics(a,dt);continue}
+      if(this.replay){const r=this.frame.i[a.i];a.input.x=r[0];a.input.z=r[1];a.input.jump=!!r[2];a.input.act=!!r[3];a.yaw=r[4];a.input.aim=r[5]||null;this.physics(a,dt);continue}
       const net=a.p.net&&a.p.net!=='host'&&this.netIn;
       const human=a.p.kind==='human'&&a.p.seat!=null;
       if(this.done){a.input.x=a.input.z=0;a.input.jump=a.input.act=false}
-      else if(net){const r=this.netIn[a.p.net]||{};a.input.x=r.x||0;a.input.z=r.z||0;a.input.jump=!!(r.jump||r.jl);a.input.act=!!(r.act||r.al);r.jl=r.al=false}
+      else if(net){const r=this.netIn[a.p.net]||{};a.input.aim=r.aim||null;a.input.x=r.x||0;a.input.z=r.z||0;a.input.jump=!!(r.jump||r.jl);a.input.act=!!(r.act||r.al);r.jl=r.al=false}
       else if(human)read(a.p.seat,a.input);
       else{
         a.think-=dt;
@@ -108,7 +108,7 @@ export class MiniGame{
         const c=Math.cos(a.noise),s=Math.sin(a.noise),w=a.wish;
         a.input.x=w.x*c-w.z*s;a.input.z=w.x*s+w.z*c;a.input.jump=w.jump;a.input.act=w.act;
       }
-      if(this.record)this.record[a.i]=[a.input.x,a.input.z,+a.input.jump,+a.input.act,a.yaw];
+      if(this.record)this.record[a.i]=[a.input.x,a.input.z,+a.input.jump,+a.input.act,a.yaw,a.input.aim||null];
       this.physics(a,dt);
     }
     // bodies push each other

@@ -1,14 +1,15 @@
+import {setShiftRuns} from '../input.js';
 // Light trails and the lava ring. All game randomness uses this.rand so online replays match.
 import {MiniGame,V,clamp} from './engine.js';
 import {THREE,prim} from '../gfx.js';
 import {sfx} from '../audio.js';
 
 
-const RAD=13,STEP=.34,MAX=700;
+const RAD=13,STEP=.34,MAX=700,LIFE=4.5,RUN=1.05,SPRINT=1.45,TURN=8;
 
 /* 6 · Never stop moving; the glowing trail behind everyone is deadly. */
 export class Lysormene extends MiniGame{
-  static id='trail';static title='Neonslangen';static goal='Vær sistemann i live – hold avstand til lyssporene!';static controls='Du løper av deg selv – styr unna. Hopp over spor, handling gir turbo.';static time=60;
+  static id='trail';static title='Neonslangen';static goal='Vær sistemann i live – hold avstand til lyssporene!';static controls='Du løper av deg selv – styr med WASD. Hold Shift (eller venstreklikk) for å spurte, mellomrom hopper over spor. Sporene forsvinner etter noen sekunder.';static time=60;
   build(){
     this.arena('cave',{floor:-5,r:18});
     this.platform(0,0,0,RAD*2+1,RAD*2+1,'#1d2b33',{round:true,h:1,trim:'#4fd9ff'});this.skirt(RAD+.5,5);
@@ -21,16 +22,34 @@ export class Lysormene extends MiniGame{
       const g=i/n*6.283;a.pos.set(Math.cos(g)*7.5,0,Math.sin(g)*7.5);
       a.head=g+Math.PI/2;a.head=Math.atan2(-Math.sin(g),Math.cos(g));a.yaw=a.head;a.toon.root.rotation.y=a.head;
       const m=new THREE.InstancedMesh(seg,new THREE.MeshBasicMaterial({color:new THREE.Color(a.p.color).multiplyScalar(2.6),toneMapped:false}),MAX);m.count=0;m.frustumCulled=false;this.scene.add(m);
-      a.trail=m;a.drop=a.pos.clone();a.made=0;
+      a.trail=m;a.drop=a.pos.clone();a.made=0;a.points=[];
     });
-    this.dummy=new THREE.Object3D();
+    this.dummy=new THREE.Object3D();setShiftRuns(true);
   }
   control(a,x,z,dt){
     if(this.stage0==='intro'||this.done)return[0,0];
-    if(Math.hypot(x,z)>.2){let d=Math.atan2(x,z)-a.head;d=Math.atan2(Math.sin(d),Math.cos(d));a.head+=clamp(d,-3.6*dt,3.6*dt)}
-    return[Math.sin(a.head)*.82,Math.cos(a.head)*.82];
+    if(Math.hypot(x,z)>.2){let d=Math.atan2(x,z)-a.head;d=Math.atan2(Math.sin(d),Math.cos(d));a.head+=clamp(d,-TURN*dt,TURN*dt)}
+    const v=a.input.act?SPRINT:RUN;a.boost=0;a.face=a.head;
+    // the engine clamps input to length 1, so extra speed goes through boost
+    if(v>1){a.boost=dt*2;return[Math.sin(a.head)*v/1.8,Math.cos(a.head)*v/1.8]}
+    return[Math.sin(a.head)*v,Math.cos(a.head)*v];
   }
-  onAction(a){a.cool=3;a.boost=.6;sfx('rocket')}
+  onAction(a){sfx('whoosh')}
+  place(a,q){
+    const o=this.dummy,left=clamp(LIFE-(this.t-q.t),0,1);
+    o.position.set(q.mx,.2*left,q.mz);o.rotation.set(0,q.r,0);o.scale.set(left,left,left?q.len:0);o.updateMatrix();
+    a.trail.setMatrixAt(q.n%MAX,o.matrix);a.trail.instanceMatrix.needsUpdate=true;
+  }
+  /** Old light walls sink and vanish, so the arena opens up again. */
+  fade(a){
+    for(const q of a.points){
+      if(this.t-q.t<LIFE-1)break;
+      this.place(a,q);
+    }
+    while(a.points.length&&this.t-a.points[0].t>=LIFE){
+      const q=a.points.shift(),l=this.grid.get(q.k);if(l){const i=l.indexOf(q);if(i>=0)l.splice(i,1)}
+    }
+  }
   near(x,z,a,skip){
     const cx=Math.floor(x),cz=Math.floor(z);
     for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++)for(const q of this.grid.get(i+','+j)||[])
@@ -38,6 +57,7 @@ export class Lysormene extends MiniGame{
     return null;
   }
   rules(){
+    for(const a of this.actors)this.fade(a);
     for(const a of this.alive){
       if(a.pos.y<.55){
         if(Math.hypot(a.pos.x,a.pos.z)>RAD-.25){this.eliminate(a,'KRÆSJ!');continue}
@@ -46,11 +66,11 @@ export class Lysormene extends MiniGame{
       }
       const d=Math.hypot(a.pos.x-a.drop.x,a.pos.z-a.drop.z);
       if(d>=STEP){
-        const o=this.dummy;o.position.set((a.pos.x+a.drop.x)/2,.2,(a.pos.z+a.drop.z)/2);o.rotation.set(0,Math.atan2(a.pos.x-a.drop.x,a.pos.z-a.drop.z),0);o.updateMatrix();
-        a.trail.setMatrixAt(a.made%MAX,o.matrix);a.trail.count=Math.min(MAX,a.made+1);a.trail.instanceMatrix.needsUpdate=true;
         // lay the deadly point just behind the runner
-        const q={x:a.drop.x,z:a.drop.z,o:a,n:a.made++},k=Math.floor(q.x)+','+Math.floor(q.z);
-        if(a.pos.y<.55){let l=this.grid.get(k);if(!l)this.grid.set(k,l=[]);l.push(q)}
+        const q={x:a.drop.x,z:a.drop.z,o:a,n:a.made++,t:this.t,mx:(a.pos.x+a.drop.x)/2,mz:(a.pos.z+a.drop.z)/2,r:Math.atan2(a.pos.x-a.drop.x,a.pos.z-a.drop.z),len:Math.max(1,d/STEP)};
+        q.k=Math.floor(q.x)+','+Math.floor(q.z);
+        this.place(a,q);a.trail.count=Math.min(MAX,a.made);a.points.push(q);
+        if(a.pos.y<.55){let l=this.grid.get(q.k);if(!l)this.grid.set(q.k,l=[]);l.push(q)}
         a.drop.copy(a.pos);
       }
     }
@@ -64,12 +84,13 @@ export class Lysormene extends MiniGame{
       const s=k-Math.abs(turn)*.4+Math.random()*(1-this.skill)*4;
       if(s>score){score=s;best=h}
     }
-    a.noise=0;a.think=Math.min(a.think,.1);a.wish.x=Math.sin(best);a.wish.z=Math.cos(best);
+    a.noise=0;a.think=Math.min(a.think,.08);a.wish.x=Math.sin(best);a.wish.z=Math.cos(best);
+    a.wish.act=score>11&&Math.random()<this.skill*.25;
   }
   isOver(){return this.lastStanding(60)}
   camTarget(){return{at:new V(0,0,.5),off:new V(0,24,13)}}
   describe(a){return `${a.alive?'Overlevde':`Ute etter ${a.out.toFixed(1)} s`} · ${a.score} fanget`}
-  dispose(){for(const a of this.actors)a.trail.material.dispose();super.dispose()}
+  dispose(){setShiftRuns(false);for(const a of this.actors)a.trail.material.dispose();super.dispose()}
 }
 
 /* 7 · A cracked rock in a sea of lava: dodge the flame balls and do not get knocked in. */

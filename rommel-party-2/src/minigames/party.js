@@ -3,7 +3,7 @@
 import {MiniGame,V,clamp} from './engine.js';
 import {THREE,prim,textSprite,disposeSprite} from '../gfx.js';
 import {sfx} from '../audio.js';
-import {setAim} from '../input.js';
+import {setAim,setLook,look,locked} from '../input.js';
 import {props,ring} from '../scenery.js';
 
 const wrap=d=>Math.atan2(Math.sin(d),Math.cos(d));
@@ -11,7 +11,7 @@ const wrap=d=>Math.atan2(Math.sin(d),Math.cos(d));
 /* Third-person shooter in an old barn. */
 const HALF=12,COVER=[[-5,-4],[-5,-2.8],[5,3],[5,4.2],[-6,6],[6,-6],[0,0],[0,-7.5],[1.2,-7.5],[-1,7.5],[8,0],[-8.5,-1]];
 export class Skytestuen extends MiniGame{
-  static id='shooter';static title='Skytestuen';static goal='Flest treff vinner!';static controls='Mus eller A/D snur, W/S går. Venstreklikk skyter.';static time=50;
+  static id='shooter';static title='Skytestuen';static goal='Flest treff vinner!';static controls='Klikk for å låse musen: mus sikter, hold venstre for å skyte, WASD går, mellomrom hopper.';static time=50;
   build(){
     this.arena('barn',{floor:-.6,r:26});
     this.platform(0,0,0,HALF*2+1,HALF*2+1,'#8a6440',{h:.6});
@@ -28,13 +28,32 @@ export class Skytestuen extends MiniGame{
     this.actors.forEach((a,i)=>{this.spawn(a,i/this.actors.length);a.kills=0});
     const me=this.actors.filter(a=>a.p.kind==='human'&&a.p.seat!=null);
     this.me=me.length===1?me[0]:null;
-    if(this.me){setAim(true);this.cross=textSprite('+','#ffffff',.6);this.scene.add(this.cross)}
+    if(this.me&&!matchMedia('(pointer:coarse)').matches){
+      setAim(true,this.me.head);
+      this.xh=document.createElement('div');this.xh.id='xh';this.xh.innerHTML='<i></i><i></i><i></i><i></i><span></span>';document.body.appendChild(this.xh);
+    }
   }
-  spawn(a,k){const g=k*6.283;a.pos.set(Math.cos(g)*9.5,0,Math.sin(g)*9.5);a.vel.set(0,0,0);a.head=Math.atan2(-a.pos.x,-a.pos.z);a.yaw=a.head;a.toon.root.rotation.y=a.head;a.hp=100;a.invul=1.2;a.down=0}
+  spawn(a,k){const g=k*6.283+.5;a.pos.set(Math.cos(g)*7.5,0,Math.sin(g)*7.5);a.vel.set(0,0,0);a.head=Math.atan2(-a.pos.x,-a.pos.z);a.yaw=a.head;a.toon.root.rotation.y=a.head;a.hp=100;a.invul=1.2;a.down=0;if(a===this.me&&this.xh)setLook(a.head)}
   control(a,x,z,dt){
+    const aim=a.input.aim;
     if(this.stage0==='intro'||this.done||a.down>0){a.face=a.head;return[0,0]}
-    a.head=wrap(a.head-x*2.8*dt);a.face=a.head;
+    if(aim){ // mouse aim: the body follows the crosshair, WASD walks and strafes
+      a.head=aim[0];a.pitch=aim[1];a.face=a.head;a.actHeld=false; // hold to fire
+      const fx=Math.sin(a.head),fz=Math.cos(a.head);return[-fx*z-fz*x,-fz*z+fx*x];
+    }
+    a.pitch=null;a.head=wrap(a.head-x*2.8*dt);a.face=a.head;
     const f=-z*(z>0?.6:.9);return[Math.sin(a.head)*f,Math.cos(a.head)*f];
+  }
+  /** Over-the-shoulder camera for a given aim; the crosshair ray is this camera's centre. */
+  aimRay(a,yaw,pitch){
+    const d=new V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+    // near a wall the camera moves in; shoulder offset and height shrink with it so you stay in frame
+    let back=4.4;
+    for(const [p,v] of [[a.pos.x,d.x],[a.pos.z,d.z]])if(Math.abs(v)>.01)back=Math.min(back,(HALF+.2+p*Math.sign(v))/Math.abs(v));
+    back=Math.max(1.8,back);const k=back/4.4,side=.95*(.35+.65*k);
+    const o=new V(a.pos.x-Math.cos(yaw)*side-d.x*back,a.pos.y+1.35+.65*k-d.y*back,a.pos.z+Math.sin(yaw)*side-d.z*back);
+    o.y=Math.max(.45,o.y);
+    return{o,d};
   }
   blocked(x0,z0,x1,z1){
     for(const s of this.solids){const dx=x1-x0,dz=z1-z0,k=clamp(((s.x-x0)*dx+(s.z-z0)*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(x0+dx*k-s.x,z0+dz*k-s.z)<s.r*.85)return k}
@@ -42,18 +61,39 @@ export class Skytestuen extends MiniGame{
   }
   onAction(a){
     if(a.down>0)return;
-    a.cool=.45;a.toon.squash(-1.5);sfx('whoosh');
-    const fx=Math.sin(a.head),fz=Math.cos(a.head);
-    let hit=null,best=1e9;
-    for(const o of this.alive){
-      if(o===a||o.down>0)continue;
-      const dx=o.pos.x-a.pos.x,dz=o.pos.z-a.pos.z,d=Math.hypot(dx,dz),along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);
-      if(along>0&&side<.7+d*.04&&d<best&&this.blocked(a.pos.x,a.pos.z,o.pos.x,o.pos.z)==null){best=d;hit=o}
+    a.cool=.32;a.toon.squash(-1.2);sfx('whoosh');
+    const fx=Math.sin(a.head),fz=Math.cos(a.head),muzzle=new V(a.pos.x+fx*.6,a.pos.y+1.2,a.pos.z+fz*.6);
+    let hit=null,best=1e9,end=null;
+    if(a.pitch!=null){
+      // mouse aim: first enemy the crosshair ray passes through
+      const {o,d}=this.aimRay(a,a.head,a.pitch),h2=d.x*d.x+d.z*d.z;
+      for(const t of this.alive){
+        if(t===a||t.down>0)continue;
+        const k=((t.pos.x-o.x)*d.x+(t.pos.z-o.z)*d.z)/h2,y=o.y+d.y*k;
+        if(k<=0||k>=best||(t.pos.x-a.pos.x)*fx+(t.pos.z-a.pos.z)*fz<.3)continue;
+        if(Math.hypot(o.x+d.x*k-t.pos.x,o.z+d.z*k-t.pos.z)>.75||y<t.pos.y-.1||y>t.pos.y+2.4)continue;
+        if(this.blocked(a.pos.x,a.pos.z,t.pos.x,t.pos.z)!=null)continue;
+        best=k;hit=t;end=new V(o.x+d.x*k,y,o.z+d.z*k);
+      }
+      if(!end){
+        // miss: stop at the floor, a wall or cover
+        let k=4;for(;k<40;k+=.5){const x=o.x+d.x*k,y=o.y+d.y*k,z=o.z+d.z*k;
+          if(y<0||Math.abs(x)>HALF+.4||Math.abs(z)>HALF+.4||(y<1.6&&this.solids.some(s=>Math.hypot(x-s.x,z-s.z)<s.r*.85)))break}
+        end=o.clone().addScaledVector(d,k);
+      }
+    }else{
+      // keyboard, gamepad-less seats and bots: flat shot straight ahead
+      for(const t of this.alive){
+        if(t===a||t.down>0)continue;
+        const dx=t.pos.x-a.pos.x,dz=t.pos.z-a.pos.z,d=Math.hypot(dx,dz),along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);
+        if(along>0&&side<.7+d*.04&&d<best&&this.blocked(a.pos.x,a.pos.z,t.pos.x,t.pos.z)==null){best=d;hit=t}
+      }
+      if(hit)end=hit.pos.clone().setY(1.15);
+      else{let len=22;const k=this.blocked(a.pos.x,a.pos.z,a.pos.x+fx*len,a.pos.z+fz*len);if(k!=null)len*=k;end=new V(a.pos.x+fx*len,1.2,a.pos.z+fz*len)}
     }
-    let len=hit?best:22;if(!hit){const k=this.blocked(a.pos.x,a.pos.z,a.pos.x+fx*len,a.pos.z+fz*len);if(k!=null)len*=k}
-    const tx=hit?hit.pos.x:a.pos.x+fx*len,tz=hit?hit.pos.z:a.pos.z+fz*len,l=Math.hypot(tx-a.pos.x,tz-a.pos.z);
-    const m=prim(new THREE.BoxGeometry(.07,.07,l),a.p.color,{emissive:3,shadow:false});m.position.set((a.pos.x+tx)/2,1.1,(a.pos.z+tz)/2);m.rotation.y=Math.atan2(tx-a.pos.x,tz-a.pos.z);this.scene.add(m);this.tracers.push({m,t:.09});
-    this.fx.burst(new V(a.pos.x+fx*.8,1.2,a.pos.z+fz*.8),['#ffe9a0'],5,2,2,.5);
+    const m=prim(new THREE.BoxGeometry(.06,.06,muzzle.distanceTo(end)),a.p.color,{emissive:3,shadow:false});m.position.copy(muzzle).add(end).multiplyScalar(.5);m.lookAt(end);this.scene.add(m);this.tracers.push({m,t:.07});
+    this.fx.burst(muzzle,['#ffe9a0'],5,2,2,.4);
+    if(a===this.me&&this.xh&&hit&&hit.invul<=0){this.xh.classList.add('hit');this.hitT=.15}
     if(!hit||hit.invul>0)return;
     hit.hp-=34;hit.toon.hit();this.fx.burst(hit.pos.clone().setY(1.2),['#ff3b3b','#ffd0d0'],14,4,4,.8);sfx('hit');
     if(hit.hp<=0){
@@ -81,17 +121,21 @@ export class Skytestuen extends MiniGame{
   }
   view(dt){
     const a=this.me;
-    if(!a||this.done||this.camera.aspect<.7)return super.view(dt);
-    const fx=Math.sin(a.head),fz=Math.cos(a.head),rx=-fz,rz=fx,k=1-Math.exp(-9*dt);
-    this.camPos.lerp(new V(a.pos.x-fx*4.6+rx*1.1,3.4,a.pos.z-fz*4.6+rz*1.1),k);
-    this.camAt.lerp(new V(a.pos.x+fx*6+rx*.5,1,a.pos.z+fz*6+rz*.5),k);
-    this.camera.position.copy(this.camPos);this.camera.lookAt(this.camAt);this.shake.apply(this.camera,dt);this.st.follow(a.pos);
-    this.cross.position.set(a.pos.x+fx*7,1.15,a.pos.z+fz*7);a.tag.visible=false;
+    if(!a||this.done||this.camera.aspect<.7){if(this.xh)this.xh.hidden=true;return super.view(dt)}
+    // aimed with the mouse: use the local look directly so it never lags, also for online guests
+    const yaw=this.xh?look.yaw:a.head,pitch=this.xh?look.pitch:-.2,{o,d}=this.aimRay(a,yaw,pitch);
+    this.camPos.copy(o);this.camAt.copy(o).addScaledVector(d,10);
+    this.camera.position.copy(o);this.camera.lookAt(this.camAt);this.shake.apply(this.camera,dt);this.st.follow(a.pos);a.tag.visible=false;
+    if(this.xh){
+      this.xh.hidden=this.stage0==='intro'||a.down>0;
+      this.xh.lastChild.textContent=locked()?'':'Klikk for å sikte med musen';
+      if((this.hitT-=dt)<=0)this.xh.classList.remove('hit');
+    }
   }
   camTarget(){return{at:new V(0,0,0),off:new V(0,23,15)}}
   rank(a){return a.score}
   describe(a){return `${a.score} poeng`}
-  dispose(){setAim(false);if(this.cross)disposeSprite(this.cross);super.dispose()}
+  dispose(){setAim(false);this.xh?.remove();super.dispose()}
 }
 
 /* Paint battle on a floating stone square. */
