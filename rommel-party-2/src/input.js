@@ -1,6 +1,6 @@
 // Keyboard (4 seats), gamepads and touch for the live minigames.
 export const SEATS=[
-  {name:'WASD · Mellomrom hopp · F handling',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',act:'KeyF'},
+  {name:'WASD · Venstreklikk handling · Høyreklikk hopp',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',act:'KeyF'},
   {name:'Piltaster · Enter hopp · Høyre Shift handling',up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',jump:'Enter',act:'ShiftRight'},
   {name:'IJKL · U hopp · O handling',up:'KeyI',down:'KeyK',left:'KeyJ',right:'KeyL',jump:'KeyU',act:'KeyO'},
   {name:'Num 8456 · Num 0 hopp · Num 9 handling',up:'Numpad8',down:'Numpad5',left:'Numpad4',right:'Numpad6',jump:'Numpad0',act:'Numpad9'}
@@ -10,8 +10,18 @@ const used=new Set(SEATS.flatMap(s=>[s.up,s.down,s.left,s.right,s.jump,s.act]));
 let capture=false;
 addEventListener('keydown',e=>{held.add(e.code);if(capture&&used.has(e.code))e.preventDefault()});
 addEventListener('keyup',e=>held.delete(e.code));
-addEventListener('blur',()=>held.clear());
-export const setCapture=v=>{capture=v;held.clear();touch.x=touch.z=0;touch.jump=touch.act=false};
+addEventListener('blur',()=>{held.clear();release()});
+// mouse (seat 0): left click = action, right click = jump; a quick click still counts for one frame
+const mouse={act:false,jump:false,al:false,jl:false};
+const release=()=>{mouse.act=mouse.jump=mouse.al=mouse.jl=false};
+addEventListener('mousedown',e=>{
+  if(!capture||e.target.closest?.('button,input,select,#touch'))return;
+  if(e.button===0)mouse.act=mouse.al=true;else if(e.button===2)mouse.jump=mouse.jl=true;else return;
+  e.preventDefault();
+});
+addEventListener('mouseup',e=>{if(e.button===0)mouse.act=false;if(e.button===2)mouse.jump=false});
+addEventListener('contextmenu',e=>{if(capture)e.preventDefault()});
+export const setCapture=v=>{capture=v;held.clear();release();touch.x=touch.z=0;touch.jump=touch.act=false};
 export const touch={x:0,z:0,jump:false,act:false};
 const pads=()=>[...(navigator.getGamepads?.()||[])].filter(Boolean);
 export const seatCount=()=>Math.min(8,Math.max(4,pads().length));
@@ -21,6 +31,7 @@ export function read(seat,out){
   const g=pads()[seat];
   if(g){const ax=g.axes[0]||0,az=g.axes[1]||0;if(Math.hypot(ax,az)>.25){x=ax;z=az}jump=jump||g.buttons[0]?.pressed;act=act||g.buttons[2]?.pressed||g.buttons[1]?.pressed}
   if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump;act=act||touch.act}
+  if(seat===0){act=act||mouse.act||mouse.al;jump=jump||mouse.jump||mouse.jl;mouse.al=mouse.jl=false}
   out.x=x;out.z=z;out.jump=jump;out.act=act;return out;
 }
 export function initTouch(root){

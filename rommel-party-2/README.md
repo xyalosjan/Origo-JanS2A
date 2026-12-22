@@ -36,3 +36,5 @@ Three.js (MIT), himmel fra Poly Haven (CC0), lekefigurer og kulisser laget i Ble
 Velg **Spill på nett → Opprett spill**. De andre velger **Finn spill** (eller skriver romkoden). Inntil 8 spillere, ledige plasser fylles med roboter.
 Verten kjører spillet og må holde fanen synlig. Forbindelsen er PeerJS (WebRTC, MIT-lisens, ligger i `vendor/peerjs`).
 Testet med to nettleservinduer og simulert forbindelse; ikke testet mellom to fysiske enheter ennå.
+
+Mus i minispillene (spiller 1 og nettspillere): venstreklikk = handling, høyreklikk = hopp.
