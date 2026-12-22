@@ -1,6 +1,6 @@
 # Rømmel Party 2
 
-Et originalt norsk 3D-partyspill i nettleseren for 2–8 spillere: brettspill med kamera bak skulderen, 15 gjenstander og 5 minispill. Ingen navn, modeller, lyd eller brett er kopiert fra andre partyspill.
+Et originalt norsk 3D-partyspill i nettleseren for 2–8 spillere: brettspill med kamera bak skulderen, 15 gjenstander og 10 minispill. Ingen navn, modeller, lyd eller brett er kopiert fra andre partyspill.
 
 ## Kjør spillet
 Statisk side uten byggesteg. Lokalt: `python -m http.server 8000`, åpne `http://localhost:8000`. Kan også publiseres med GitHub Pages.
@@ -8,7 +8,9 @@ Statisk side uten byggesteg. Lokalt: `python -m http.server 8000`, åpne `http:/
 ## Innhold
 - **Figurvalg:** hver spiller velger sin egen av 16 figurer (8 Hyper3D-figurer og 8 lekefigurer), brukt både på brettet og i minispillene.
 - **Brettspill:** 2–8 spillere (mennesker og roboter), terning, veiskiller, butikk, kister, feller og pokaler.
-- **Minispill:** Hammerløypa, Snøballkrigen, Flisminnet, Nøkkelregnet og Trollbomba.
+- **Brett:** solnedgangsørken med ruiner, rør og utskårne steinfliser.
+- **Minispill i brettrunden:** Skytestuen (tredjeperson skyting), Snøkulerull, Flammekulene (lava), Neonslangen (lysspor), Malekampen og Bombekrigen (kasser og bombekrefter).
+- **Øvrige minispill (kan velges i menyen):** Hammerløypa, Flisminnet, Nøkkelregnet og Trollbomba.
 - **Robotnivå:** Lett, Normal, Vanskelig, Nådeløs.
 
 ## Kontroller
@@ -22,11 +24,12 @@ Statisk side uten byggesteg. Lokalt: `python -m http.server 8000`, åpne `http:/
 Håndkontroller støttes, og første spiller får styrespak på berøringsskjerm. Brettet: klikk eller tast 1–9, C for oversikt.
 
 ## Testet / ikke testet
-- Testet i programvaregjengitt Chrome: oppstart, figurvalg, en full kamp med 8 roboter over 8 runder, og hvert minispill med roboter, uten konsollfeil.
+- Testet i programvaregjengitt Chrome: oppstart, figurvalg, en full kamp med 8 roboter over 8 runder, og de seks brettspill-minispillene med roboter til slutt, uten konsollfeil.
 - Ikke testet: menneskelig styring i minispill, håndkontroller, berøring/mobil, lyd og ytelse på ekte skjermkort.
 
 ## Begrensninger
-- 5 av planlagte 48 minispill.
+- 10 av planlagte 48 minispill.
+- Kulissene i brettet og de nye banene er laget i kode (`src/scenery.js`), ikke i Blender.
 
 ## Ressurser
 Three.js (MIT), himmel fra Poly Haven (CC0), lekefigurer og kulisser laget i Blender (`tools/blender_kit.py`), Hyper3D-figurer og -kulisser laget av eieren, figuranimasjoner fra CC0-skjelett (Quaternius).
@@ -37,4 +40,4 @@ Velg **Spill på nett → Opprett spill**. De andre velger **Finn spill** (eller
 Verten kjører spillet og må holde fanen synlig. Forbindelsen er PeerJS (WebRTC, MIT-lisens, ligger i `vendor/peerjs`).
 Testet med to nettleservinduer og simulert forbindelse; ikke testet mellom to fysiske enheter ennå.
 
-Mus i minispillene (spiller 1 og nettspillere): venstreklikk = handling, høyreklikk = hopp.
+Mus i minispillene (spiller 1 og nettspillere): venstreklikk = handling, høyreklikk = hopp. I Skytestuen styrer musen også retningen.

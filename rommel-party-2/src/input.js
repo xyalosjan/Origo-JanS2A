@@ -21,6 +21,10 @@ addEventListener('mousedown',e=>{
 });
 addEventListener('mouseup',e=>{if(e.button===0)mouse.act=false;if(e.button===2)mouse.jump=false});
 addEventListener('contextmenu',e=>{if(capture)e.preventDefault()});
+// shooter: moving the mouse left/right of the middle turns seat 0
+let aim=false,mx=0;
+export const setAim=v=>{aim=v;mx=0};
+addEventListener('mousemove',e=>{if(aim){const k=(e.clientX/innerWidth-.5)*2;mx=Math.abs(k)<.07?0:Math.max(-1,Math.min(1,(k-Math.sign(k)*.07)*2.2))}});
 export const setCapture=v=>{capture=v;held.clear();release();touch.x=touch.z=0;touch.jump=touch.act=false};
 export const touch={x:0,z:0,jump:false,act:false};
 const pads=()=>[...(navigator.getGamepads?.()||[])].filter(Boolean);
@@ -32,6 +36,7 @@ export function read(seat,out){
   if(g){const ax=g.axes[0]||0,az=g.axes[1]||0;if(Math.hypot(ax,az)>.25){x=ax;z=az}jump=jump||g.buttons[0]?.pressed;act=act||g.buttons[2]?.pressed||g.buttons[1]?.pressed}
   if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump;act=act||touch.act}
   if(seat===0){act=act||mouse.act||mouse.al;jump=jump||mouse.jump||mouse.jl;mouse.al=mouse.jl=false}
+  if(seat===0&&aim&&capture&&!x)x=mx;
   out.x=x;out.z=z;out.jump=jump;out.act=act;return out;
 }
 export function initTouch(root){

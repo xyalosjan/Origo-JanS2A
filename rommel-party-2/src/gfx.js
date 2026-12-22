@@ -14,6 +14,7 @@ import {state} from './save.js';
 import {CHARS,CHAR} from './chars.js';
 
 export {THREE};
+
 export const COLORS=['#ff4f6d','#3fa9f5','#5fd35f','#ffb02e','#b77bff','#ffe24a','#2dd4bf','#ff7ac6'];
 let frozen=false;
 /** Test hook: render one frame and stop the loop so a slow (software) browser can take a screenshot. */

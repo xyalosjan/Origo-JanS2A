@@ -59,3 +59,14 @@ input,select{background:#fff;border:2px solid var(--ink);color:var(--ink);border
   .panel.menu-p{justify-self:center;margin:0}#mgtitle{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.panel,.pop{animation:none}}
+
+/* wasteland look: dark cards, score bar */
+#round,#mgtitle,#mgtime{background:#1d1210d9;color:#ffe9c4;border-color:#e3a45c;box-shadow:0 3px 0 #0007}
+.pc{background:#1d1210d9;color:#fff3dc;border:2px solid #0008;border-left:10px solid var(--c);border-radius:6px}
+.pc.on{box-shadow:0 0 0 3px #ffc65c}.pn em{font-style:normal;color:#ffc65c}.hp{background:#ffffff26}
+#mgkeys{bottom:auto;top:52px;font-size:12px}
+#mgbar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;justify-content:center;width:max-content;max-width:98vw}
+.sc{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:6px;background:#1d1210d9;border:3px solid var(--c);border-radius:8px;padding:3px 8px;color:#fff;min-width:0}
+.sc img{grid-row:span 2;width:42px;height:42px;border-radius:6px;background:var(--c)}.sc b{font-size:17px;line-height:1.1}.sc small{font-size:11px;opacity:.75;max-width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sc.out{opacity:.45;filter:grayscale(1)}
+@media(max-width:700px){#mgbar{gap:4px}.sc img{width:28px;height:28px}.sc small{display:none}.sc{padding:2px 4px}#mgkeys{display:none}}

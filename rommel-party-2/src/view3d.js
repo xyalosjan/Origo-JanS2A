@@ -1,5 +1,6 @@
 // 3D board: meadow island, tiles, players, goblet, traps, troll and item effects.
 import {THREE,makeStage,model,hero,scatter,outline,Toon,Particles,textSprite,disposeSprite,popText,Shake,prim,tween,wait,aberrate,slowmo} from './gfx.js';
+import {props,mood,ring,tileTexture,flat} from './scenery.js';
 
 const V=THREE.Vector3;
 const TILE={start:['#8fd14f','p_flag'],plain:['#d9c9a3',null],key:['#ffcc33','p_key'],item:['#ff8a3d','p_gift'],chest:['#b77a45','p_chest'],
@@ -26,52 +27,67 @@ export class BoardView{
   }
   place(x,y){return new V((x-5.5)*3.3+Math.sin(y*1.1)*.9,.25,(y-4)*3.3+Math.sin(x*.9)*1.1)}
   buildWorld(){
-    const s=this.scene;
-    const geo=new THREE.PlaneGeometry(170,150,150,130);geo.rotateX(-Math.PI/2);
-    const P=geo.attributes.position,col=new Float32Array(P.count*3),c=new THREE.Color(),g1=new THREE.Color('#69b84a'),g2=new THREE.Color('#9fd65a'),sand=new THREE.Color('#ecd48f'),dirt=new THREE.Color('#c9a262');
+    const s=this.scene;mood(this.st,'canyon',[55,190]);
+    const geo=new THREE.PlaneGeometry(190,170,120,108);geo.rotateX(-Math.PI/2);
+    const P=geo.attributes.position,col=new Float32Array(P.count*3),c=new THREE.Color();
+    const sand=new THREE.Color('#d9a262'),light=new THREE.Color('#eabb78'),path=new THREE.Color('#a86f45'),cliff=new THREE.Color('#9a5533'),crack=new THREE.Color('#6d3b28');
     const pts=[...this.pos.values()];
-    const height=(x,z)=>{const e=Math.hypot(x/29,z/22);if(e>1)return -Math.min(2.2,(e-1)*7);const n=Math.sin(x*.21)*Math.cos(z*.17)+Math.sin(x*.07+z*.11);return Math.max(0,e-.82)*-.5+n*.06};
-    this.height=height;
+    // canyon floor around the board, stepped cliffs further out, one dry ravine
+    const height=(x,z)=>{const e=Math.hypot(x/30,z/23),n=Math.sin(x*.21)*Math.cos(z*.17)+Math.sin(x*.07+z*.11);
+      if(e>1.12)return Math.min(10,Math.floor((e-1.12)*14)*1.5)+n*.25;return n*.06};
     for(let i=0;i<P.count;i++){
       const x=P.getX(i),z=P.getZ(i),h=height(x,z);P.setY(i,h);
       let d=1e9;for(const p of pts)d=Math.min(d,(p.x-x)**2+(p.z-z)**2);
-      c.copy(g1).lerp(g2,.5+.5*Math.sin(x*.33+Math.sin(z*.27)*2)*Math.cos(z*.21));
-      if(d<5.5)c.lerp(dirt,.55*(1-d/5.5)+.2);
-      if(h<-.3)c.lerp(sand,Math.min(1,(-h-.3)*2));
+      c.copy(sand).lerp(light,.5+.5*Math.sin(x*.33+Math.sin(z*.27)*2)*Math.cos(z*.21));
+      if(d<6)c.lerp(path,.6*(1-d/6)+.15);
+      else if(Math.abs(Math.sin(x*.16+Math.sin(z*.23)*2.2))<.05)c.lerp(crack,.45);
+      if(h>.8)c.copy(cliff).lerp(Math.floor(h/1.5)%2?light:crack,.28);
       col.set([c.r,c.g,c.b],i*3);
     }
-    geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
-    const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,envMapIntensity:.25}));ground.receiveShadow=true;ground.userData.own=true;s.add(ground);
-    this.water=prim(new THREE.PlaneGeometry(600,600),'#2fa8e0',{rough:.15,shadow:false});this.water.rotation.x=-Math.PI/2;this.water.position.y=-.9;s.add(this.water);
-    this.foam=prim(new THREE.RingGeometry(1,1.035,96),'#ffffff',{emissive:.25,shadow:false});this.foam.rotation.x=-Math.PI/2;this.foam.scale.set(31.6,24,1);this.foam.position.y=-.86;s.add(this.foam);
-    const free=(x,z,r)=>pts.every(p=>(p.x-x)**2+(p.z-z)**2>r*r);
-    const spread=(n,r,min,max,edge=false)=>{const out=[];let guard=0;while(out.length<n&&guard++<6000){const x=(rnd()-.5)*56,z=(rnd()-.5)*42,e=Math.hypot(x/29,z/22);if(e>.95||(edge&&e<.7)||!free(x,z,r))continue;out.push({p:[x,height(x,z),z],r:rnd()*6.3,s:min+rnd()*(max-min)})}return out};
-    scatter(s,'p_tuft',spread(520,1.7,.7,1.4),false);
-    scatter(s,'p_flower',spread(90,1.7,.8,1.3),false);scatter(s,'p_flower2',spread(90,1.7,.8,1.3),false);
-    scatter(s,'p_pine',spread(55,3,.8,1.6,true));scatter(s,'p_birch',spread(22,3,.7,1.15,true));
-    scatter(s,'p_rock',spread(30,2.4,.4,1.2));scatter(s,'p_mushroom',spread(14,2.2,.5,1));
-    for(const [n,x,z,r,sc] of [['p_cabin',-8,-5,.5,1.4],['p_stabbur',8,7,-.6,1.3],['p_cabin',9,-7,-.4,1.1],['p_troll',-9,7,.7,1.5],['p_sheep',-6,6,2,1],['p_sheep',-7.5,4.5,-1,1],['p_sheep',8,3,.3,1],['p_lantern',-3,-9,0,1.3],['p_lantern',3,9,3,1.3],['p_fence',-9,8.8,0,1.3],['p_fence',-6.4,8.8,0,1.3]]){
-      const m=model(n,sc);m.position.set(x,height(x,z),z);m.rotation.y=r;s.add(m);
-    }
-    for(const [n,h,x,z,r] of [['statue',5,-10.5,1.5,1],['chance',4,10.5,-1.5,-1.2],['cauldron',2.2,-2.5,6.5,.4],['crystal',3,12.5,9,0],['crystal',2.2,-17,-6,2],['mushroom',3,-13,11,1],['mushroom',2.4,14,-10,0],['column',3,-18,3,.6],['column',2.6,19,4,2],['crates',2,6.5,-6.5,.3],['glowplant',2,2.5,-7,0],['glowplant',1.8,-3,-5.5,1]]){
+    geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+    const g=geo.toNonIndexed();g.computeVertexNormals();geo.dispose();
+    const ground=new THREE.Mesh(g,flat.clone());ground.receiveShadow=true;ground.userData.own=true;s.add(ground);
+    const free=(x,z,rad)=>pts.every(p=>(p.x-x)**2+(p.z-z)**2>rad*rad);
+    const spread=(n,rad,min,max,edge=0)=>{const out=[];let guard=0;while(out.length<n&&guard++<6000){const x=(rnd()-.5)*66,z=(rnd()-.5)*52,e=Math.hypot(x/30,z/23);if(e>1.12||e<edge||!free(x,z,rad))continue;out.push([x,height(x,z),z,min+rnd()*(max-min),rnd()*6.3])}return out};
+    props(s,'canyon','pebble',spread(420,1.7,.6,1.6),false);
+    props(s,'canyon','grass',spread(190,1.9,.7,1.4),false);
+    props(s,'canyon','rock',spread(70,2.6,.4,1.3));
+    props(s,'canyon','deadTree',spread(28,2.8,.7,1.3,.45));
+    props(s,'canyon','cactus',spread(22,2.4,.7,1.25,.55));
+    props(s,'canyon','bones',spread(14,2.2,.8,1.4));
+    props(s,'canyon','spikes',spread(18,2.8,.8,1.2,.6));
+    props(s,'canyon','fence',spread(20,2.8,.8,1.1,.3));
+    props(s,'canyon','wheel',spread(5,2.6,.8,1.4));
+    props(s,'canyon','crate',spread(16,2.2,.5,1));
+    ring(s,'canyon','mesa',26,42,62,0,1,2.4);ring(s,'canyon','spire',22,34,50,1,.8,2);
+    ring(s,'canyon','mesa',20,70,90,4,2,3.4);
+    // landmarks: ruined towers, pipeline and a bridge of loose planks
+    props(s,'canyon','ruin',[[-30,0,-19,1.3,.5],[29,0,-21,1.6,-.6],[33,0,14,1.1,-1.9],[-33,0,16,.9,1.4]]);
+    props(s,'canyon','pipe',[[-19,0,-24,1.5,.25],[-8.5,0,-26.5,1.5,.25],[22,0,22,1.2,-.5]]);
+    props(s,'canyon','planks',spread(5,2.6,.9,1.3));
+    const big=spread(1,3.4,2.6,2.6).concat(spread(2,3,1.8,2.2));props(s,'canyon','deadTree',big);
+    for(const [n,h,x,z,a] of [['statue',6,-10.5,1.5,1],['column',3.4,-18,3,.6],['column',3,19,4,2],['crates',2.2,6.5,-6.5,.3],['cauldron',2,-2.5,6.5,.4],['chance',3.4,10.5,-1.5,-1.2]]){
       if(!free(x,z,2))continue;
-      const m=hero(n,h);m.position.set(x,height(x,z),z);m.rotation.y=r;s.add(m);
+      const m=hero(n,h);m.position.set(x,height(x,z),z);m.rotation.y=a;s.add(m);
     }
-    for(let i=0;i<14;i++){const a=i/14*6.283+.2,m=model('p_peak',2.4+rnd()*3);m.position.set(Math.cos(a)*(75+rnd()*20),-2,Math.sin(a)*(68+rnd()*18));m.rotation.y=rnd()*6;m.traverse(o=>o.castShadow=false);s.add(m)}
-    this.clouds=[];for(let i=0;i<10;i++){const m=model('p_cloud',1.5+rnd()*2);m.position.set((rnd()-.5)*140,16+rnd()*10,-30-rnd()*45);m.traverse(o=>o.castShadow=false);s.add(m);this.clouds.push(m)}
+    this.height=height;
+    // drifting dust
+    this.dustT=0;
   }
   buildBoard(){
     const s=this.scene,B=this.G.board;
-    const rim=new THREE.CylinderGeometry(1.2,1.34,.3,32),top=new THREE.CylinderGeometry(1,1.02,.1,32),dot=new THREE.CylinderGeometry(.19,.21,.14,12);
-    this.icons=[];
+    const rim=new THREE.CylinderGeometry(1.24,1.42,.3,8),top=new THREE.CircleGeometry(1.12,8),dot=new THREE.CircleGeometry(.17,6);
+    rim.rotateY(Math.PI/8);top.rotateZ(Math.PI/8);top.rotateX(-Math.PI/2);dot.rotateX(-Math.PI/2);
+    this.icons=[];const tex={};
     for(const n of B.nodes){
-      const p=this.pos.get(n.id),[color,icon]=TILE[n.t];
-      const a=prim(rim,'#e6d3a6',{rough:.45});a.position.set(p.x,.05,p.z);s.add(a);
-      const b=prim(top,color,{rough:.35});b.position.set(p.x,.22,p.z);s.add(b);
-      if(icon){const m=outline(model(icon,n.t==='shop'?.85:.8));m.position.set(p.x-.0,.3,p.z-.72);m.scale.multiplyScalar(.82);s.add(m);this.icons.push(m)}
+      const p=this.pos.get(n.id),[color]=TILE[n.t];
+      const a=prim(rim,'#8d7357',{rough:.9,flat:true});a.position.set(p.x,.05,p.z);s.add(a);
+      tex[n.t]||=tileTexture(n.t,color);
+      const b=new THREE.Mesh(top,new THREE.MeshStandardMaterial({map:tex[n.t],roughness:.8,envMapIntensity:.25}));b.userData.own=true;b.receiveShadow=true;b.position.set(p.x,.21,p.z);s.add(b);
+      if(n.t==='shop'){const m=outline(model('p_shop',.9));m.position.set(p.x,.2,p.z-1.7);s.add(m);this.icons.push(m)}
       for(const nx of n.next){
-        const q=this.pos.get(nx),d=q.clone().sub(p),len=d.length(),count=Math.max(1,Math.round((len-2.4)/.55));
-        for(let i=0;i<count;i++){const k=(1.25+(len-2.5)*(i+.5)/count)/len;const m=prim(dot,'#fff1c9');m.position.copy(p).lerp(q,k);m.position.y=.08;s.add(m)}
+        const q=this.pos.get(nx),d=q.clone().sub(p),len=d.length(),count=Math.max(2,Math.round((len-2.2)/.48));
+        for(let i=0;i<count;i++){const k=(1.3+(len-2.6)*(i+.5)/count)/len;const m=prim(dot,'#fff4d6',{emissive:.35,shadow:false});m.position.copy(p).lerp(q,k);m.position.y=.13;s.add(m)}
       }
     }
   }
@@ -195,8 +211,8 @@ export class BoardView{
     this.goblet.position.set(gp.x,1.55+Math.sin(t*2)*.18,gp.z-.6);this.goblet.rotation.y=t;
     this.halo.position.set(gp.x,.36,gp.z);this.halo.scale.setScalar(1+Math.sin(t*4)*.05);
     for(const m of this.icons)m.rotation.y=Math.sin(t*1.5+m.position.x)*.25;
-    for(const c of this.clouds){c.position.x+=dt*.6;if(c.position.x>80)c.position.x=-80}
-    this.water.position.y=-.9+Math.sin(t*.8)*.05;this.foam.scale.set(31.6+Math.sin(t*1.2)*.3,24+Math.sin(t*1.2)*.25,1);
+    this.dustT-=dt;
+    if(this.dustT<=0){this.dustT=.12;this.fx.burst(new V(this.camAt.x+(Math.random()-.5)*30,.4,this.camAt.z+(Math.random()-.5)*24),['#f4cf95'],1,1.5,.6,.55)}
     this.arrow.position.copy(this.head(G.currentId??0)).y+=.75+Math.sin(t*5)*.14;this.arrow.rotation.y=t*3;
     this.fx.update(dt);this.updateCamera(dt);
   }
@@ -211,8 +227,8 @@ export class BoardView{
       const r=this.toons[id].root.position,p=G.players[id],n1=this.pos.get(G.board.next(p.node)[0]);
       const n2=this.pos.get(G.board.next(G.board.next(p.node)[0])[0]);
       const dir=n1.clone().add(n2).multiplyScalar(.5).sub(this.pos.get(p.node)).setY(0).normalize();
-      pos=r.clone().addScaledVector(dir,-6.6*portrait);pos.y=r.y+5*portrait;
-      at=r.clone().addScaledVector(dir,3.2);at.y=r.y+.7;
+      pos=r.clone().addScaledVector(dir,-7.4*portrait);pos.y=r.y+8*portrait;pos.z+=2.2;
+      at=r.clone().addScaledVector(dir,2.6);at.y=r.y+.4;
     }
     const k=1-Math.exp(-3.2*dt);this.camPos.lerp(pos,k);this.camAt.lerp(at,1-Math.exp(-5*dt));
     this.camera.position.copy(this.camPos);this.camera.lookAt(this.camAt);this.shake.apply(this.camera,dt);

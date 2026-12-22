@@ -5,7 +5,7 @@ import {Game} from './game.js';
 import {setItems} from './items.js';
 import {BoardView} from './view3d.js';
 import {initGfx,setStage,onFrame,wait,speed,mobile,loadChars,portraits,freeze,COLORS} from './gfx.js';
-import {GAMES} from './minigames/games.js';
+import {GAMES,ROTATION} from './minigames/games.js';
 import {SEATS,seatCount,setCapture,initTouch} from './input.js';
 import {CHARS} from './chars.js';
 import {createOnline} from './online.js';
@@ -25,7 +25,7 @@ async function runMinigame(players,id,net){
   if(online?.isHost()&&!net)net=online.hostMinigame(players,id);
   await loadChars(players.map(p=>p.char));
   let Cls=GAMES.find(g=>g.id===id);
-  if(!Cls){const pool=GAMES.filter(g=>g!==lastMg);Cls=pool[Math.floor(Math.random()*pool.length)]}
+  if(!Cls){const pool=ROTATION.filter(g=>g!==lastMg);Cls=pool[Math.floor(Math.random()*pool.length)]}
   lastMg=Cls;
   if(net?.id)Cls=GAMES.find(g=>g.id===net.id);
   const seats=net?players.map(p=>p.net===online.myId()?0:null):seatsFor(players),auto=!!net||seats.every(s=>s==null);
@@ -38,6 +38,7 @@ async function runMinigame(players,id,net){
   await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?SEATS[p.seat]?.name||'Håndkontroll':p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
   ui.hideScreen();
   $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+Cls.controls;
+  const bar=onFrame(()=>ui.mgBar(game.actors,game));
   for(const n of [3,2,1]){ui.count(n);sfx('countdown');await wait(.6)}
   ui.count('KJØR!');sfx('go');
   game.stage0='play';game.start();setCapture(true);$('touch').hidden=!(mobile&&list.some(p=>p.seat===0));
@@ -45,7 +46,7 @@ async function runMinigame(players,id,net){
   let out;
   if(net?.guest){out=await net.result(list);await wait(1.5)}
   else{await new Promise(res=>{const stop=onFrame(()=>{if(game.done&&game.finishT>2.6){stop();res()}})});out=game.getResults();net?.finish(out)}
-  off();setCapture(false);$('touch').hidden=true;net?.detach();
+  off();bar();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
   await ui.mgResults(Cls,out,auto,net?3500:2200);
   ui.hideScreen();$('mghud').hidden=true;
   setStage(view||menuView);game.dispose();mg=null;

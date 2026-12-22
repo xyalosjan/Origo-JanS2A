@@ -95,12 +95,19 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
   render();
 }
 
+/** Bottom score cards during a minigame. */
+export function mgBar(actors,game){
+  const el=$('mgbar');if(!actors){el.innerHTML='';el.dataset.last='';return}
+  const html=actors.map(a=>`<div class="sc ${a.alive?'':'out'}" style="--c:${a.p.color}">${face(a.p.ref||a.p)}<b>${esc(String(game.tally(a)))}</b><small>${esc(a.p.name)}</small></div>`).join('');
+  if(html!==el.dataset.last){el.innerHTML=html;el.dataset.last=html}
+}
 export function hud(G){
   const h=$('hud');if(!G){h.hidden=true;$('log').innerHTML='';return}
   h.hidden=false;
   $('round').textContent=G.finalRound?'SISTE RUNDE':`Runde ${Math.max(1,G.round)}/${G.rounds}`;
+  const worth=p=>p.goblets*1000+p.keys,place=p=>1+G.players.filter(q=>worth(q)>worth(p)).length;
   const html=G.players.map(p=>`<div class="pc ${p.id===G.currentId?'on':''}" style="--c:${p.color}">${face(p)}
-    <div class="pn">${esc(p.name)}${p.cactus?' 🫎':''}${p.waste?' 🐟':''}</div>
+    <div class="pn"><em>${place(p)}.</em> ${esc(p.name)}${p.cactus?' 🫎':''}${p.waste?' 🐟':''}</div>
     <div class="hp"><i style="width:${Math.max(0,p.hp)/p.maxHp*100}%"></i></div>
     <div class="st">🔑 ${p.keys} · 🏆 ${p.goblets} · 🎒 ${p.items.length}</div></div>`).join('');
   if(html!==h.dataset.last){$('players').innerHTML=html;h.dataset.last=html}

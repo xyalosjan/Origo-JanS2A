@@ -8,7 +8,7 @@ import {BY} from './items.js';
 import {CHARS,CHAR} from './chars.js';
 import {COLORS,onFrame,loadChars} from './gfx.js';
 import {read} from './input.js';
-import {GAMES} from './minigames/games.js';
+import {GAMES,ROTATION} from './minigames/games.js';
 
 export function createOnline(app){
   const net=createNet(),esc=ui.esc;
@@ -137,7 +137,7 @@ export function createOnline(app){
   }
   const hostOver=res=>{if(isHost())net.send({k:'over',res:pack(res)})};
   function hostMinigame(players,id){
-    const pool=GAMES.map(g=>g.id),msg={k:'mg',n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
+    const pool=ROTATION.map(g=>g.id),msg={k:'mg',n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
       players:players.map(p=>({id:p.id,name:p.name,color:p.color,char:p.char,kind:p.kind,net:p.net}))};
     netIn={};net.send(msg);
     let batch=[],total=0;
