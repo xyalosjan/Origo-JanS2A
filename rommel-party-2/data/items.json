@@ -1,0 +1,220 @@
+{
+ "items": [
+  {
+   "id": "sprut",
+   "name": "Rømmesprøyta",
+   "icon": "🥛",
+   "desc": "Sprøyter en rømmeklatt fremover eller bakover og treffer første spiller innen 6 ruter.",
+   "target": "direction",
+   "weight": 10,
+   "damage": 25,
+   "range": 6,
+   "anim": "projectile",
+   "sfx": "sprut",
+   "bot": {
+    "use": "enemy_in_line"
+   }
+  },
+  {
+   "id": "kjevle",
+   "name": "Lefsekjevla",
+   "icon": "🥖",
+   "desc": "Et skikkelig kjevleslag mot en spiller innen 3 ruter.",
+   "target": "player",
+   "weight": 8,
+   "damage": 45,
+   "range": 3,
+   "anim": "projectile",
+   "sfx": "kjevle",
+   "bot": {
+    "use": "enemy_in_range",
+    "range": 3
+   }
+  },
+  {
+   "id": "matpakke",
+   "name": "Matpakka",
+   "icon": "🥪",
+   "desc": "Spis opp og få tilbake 50 liv.",
+   "target": "self",
+   "weight": 10,
+   "heal": 50,
+   "anim": "heal",
+   "sfx": "matpakke",
+   "bot": {
+    "use": "low_hp",
+    "below": 55
+   }
+  },
+  {
+   "id": "musefelle",
+   "name": "Musefella",
+   "icon": "🪤",
+   "desc": "Legger en felle på ruta di. Andre som passerer eller lander der smeller i den (3 runder).",
+   "target": "self",
+   "weight": 8,
+   "damage": 15,
+   "rounds": 3,
+   "anim": "trap",
+   "sfx": "musefelle",
+   "bot": {
+    "use": "enemy_near",
+    "range": 8
+   }
+  },
+  {
+   "id": "laneklo",
+   "name": "Låneklo",
+   "icon": "🦞",
+   "desc": "«Låner» en nøkkel (eller et item) fra en annen spiller.",
+   "target": "player",
+   "weight": 8,
+   "anim": "beam",
+   "sfx": "laneklo",
+   "bot": {
+    "use": "enemy_has_loot"
+   }
+  },
+  {
+   "id": "gammelost",
+   "name": "Radiostyrt gammelost",
+   "icon": "🧀",
+   "desc": "Trill osten opptil 6 steg og sprekk den. 40 skade i radius 1.",
+   "target": "steer",
+   "weight": 6,
+   "damage": 40,
+   "radius": 1,
+   "steps": 6,
+   "anim": "egg",
+   "sfx": "gammelost",
+   "bot": {
+    "use": "enemy_in_range",
+    "range": 6
+   }
+  },
+  {
+   "id": "virvel",
+   "name": "Virvelbøtta",
+   "icon": "🌀",
+   "desc": "Bytter plass med en spiller. Du kan ikke kaste terningen etterpå.",
+   "target": "player",
+   "weight": 7,
+   "anim": "portal",
+   "sfx": "virvel",
+   "bot": {
+    "use": "portal_gain"
+   }
+  },
+  {
+   "id": "bjelle",
+   "name": "Himmelbjella",
+   "icon": "🔔",
+   "desc": "En diger kubjelle faller fra himmelen på valgfri spiller.",
+   "target": "player",
+   "weight": 5,
+   "damage": 55,
+   "anim": "drop",
+   "sfx": "bjelle",
+   "bot": {
+    "use": "leader_or_weak"
+   }
+  },
+  {
+   "id": "akebrett",
+   "name": "Rakettakebrett",
+   "icon": "🛷",
+   "desc": "Aker nøyaktig 10 ruter fremover og meier ned alle i veien (20 skade).",
+   "target": "self",
+   "weight": 5,
+   "distance": 10,
+   "damage": 20,
+   "anim": "rocket",
+   "sfx": "akebrett",
+   "bot": {
+    "use": "rocket"
+   }
+  },
+  {
+   "id": "elgdrakt",
+   "name": "Elgdrakta",
+   "icon": "🫎",
+   "desc": "Stopper neste skade og Virvelbøtta. Ingen items mens drakta er på.",
+   "target": "self",
+   "weight": 8,
+   "anim": "shield",
+   "sfx": "elgdrakt",
+   "bot": {
+    "use": "defend"
+   }
+  },
+  {
+   "id": "luke",
+   "name": "Julekalenderluka",
+   "icon": "🚪",
+   "desc": "Åpne luka: tilfeldig premie eller nedtur.",
+   "target": "self",
+   "weight": 9,
+   "anim": "reveal",
+   "sfx": "luke",
+   "bot": {
+    "use": "gamble"
+   }
+  },
+  {
+   "id": "floyte",
+   "name": "Trollfløyta",
+   "icon": "🪈",
+   "desc": "Kaller på et troll som jakter motstanderne i 3 runder.",
+   "target": "self",
+   "weight": 4,
+   "damage": 25,
+   "rounds": 3,
+   "anim": "summon",
+   "sfx": "floyte",
+   "bot": {
+    "use": "summon"
+   }
+  },
+  {
+   "id": "nordlys",
+   "name": "Nordlyskanonen",
+   "icon": "🌌",
+   "desc": "Sjelden. Lader med varsel og slår ut valgt spiller ved rundens slutt.",
+   "target": "player",
+   "weight": 1,
+   "anim": "laser",
+   "sfx": "nordlys",
+   "bot": {
+    "use": "leader"
+   }
+  },
+  {
+   "id": "rakfisk",
+   "name": "Rakfisktønna",
+   "icon": "🐟",
+   "desc": "Målet stinker: ingen items og 8 skade i 3 turer.",
+   "target": "player",
+   "weight": 5,
+   "turns": 3,
+   "damage": 8,
+   "anim": "goo",
+   "sfx": "rakfisk",
+   "bot": {
+    "use": "enemy_has_items"
+   }
+  },
+  {
+   "id": "tommel",
+   "name": "Tommelkrigen",
+   "icon": "🕹️",
+   "desc": "Utfordre en spiller til minispill. Vinneren tar en pokal fra taperen (eller 2 nøkler).",
+   "target": "player",
+   "weight": 4,
+   "anim": "arcade",
+   "sfx": "tommel",
+   "bot": {
+    "use": "challenge"
+   }
+  }
+ ]
+}

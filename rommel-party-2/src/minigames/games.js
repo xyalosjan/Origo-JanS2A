@@ -1,0 +1,287 @@
+// The first five Rømmel Party 2 minigames.
+import {MiniGame,V,clamp} from './engine.js';
+import {THREE,outline,model,hero,prim,popText,disposeSprite,textSprite} from '../gfx.js';
+import {sfx} from '../audio.js';
+
+/* 1 · Racing: sprint over gaps, moving rafts, boost pads and swinging hammers. */
+class Hammerloypa extends MiniGame{
+  static id='hammer';static title='Hammerløypa';static goal='Førstemann i mål!';static controls='Hopp over hullene og vent ut hamrene.';static time=75;
+  build(){
+    this.water('#2a93d8',-4);this.backdrop();
+    const cols=['#ffb02e','#ff7ac6','#5fd35f','#3fa9f5','#b77bff'];
+    const P=(z,d,c,w=7,x=0,o)=>this.platform(x,0,z,w,d,cols[c%5],o);
+    P(3,9,0);P(-6,7,1);                                  // start, hammer 1
+    P(-13.5,5,2,3.2,0,{move:(q,t)=>q.x=Math.sin(t*1.1)*2.1});   // raft
+    P(-21,7,3);                                           // hammer 2
+    P(-28.4,5,4,2.2,-2.2);P(-28.4,5,4,2.2,2.2);           // split lanes
+    P(-36,7,0);                                           // hammer 3
+    P(-43.2,4.6,2,3,0,{move:(q,t)=>q.x=Math.sin(t*1.4+2)*2.3});
+    P(-51,8,1);P(-62,11,3);                               // goal
+    this.pads=[[0,-2.9],[-1.8,-33.2],[1.8,-48]];
+    for(const [x,z] of this.pads){const m=prim(new THREE.BoxGeometry(1.6,.08,1.2),'#6ffff0',{emissive:1.4,shadow:false});m.position.set(x,.05,z);this.scene.add(m)}
+    this.hammers=[[-6,0,1.7],[-21,2,2],[-36,4,2.3],[-51,1,2.1]].map(([z,ph,sp])=>{
+      const g=new THREE.Group();g.position.set(0,3.6,z);const m=outline(model('p_hammer',1.25));g.add(m);this.scene.add(g);
+      for(const s of [-4.6,4.6]){const post=prim(new THREE.CylinderGeometry(.22,.3,8,10),'#8a5a34');post.position.set(s,0,z);this.scene.add(post)}
+      const bar=prim(new THREE.BoxGeometry(9.6,.35,.35),'#8a5a34');bar.position.set(0,3.9,z);this.scene.add(bar);
+      return{g,z,ph,sp,x:0,y:0};
+    });
+    this.checks=[3,-21,-36,-51];
+    for(const z of this.checks.slice(1))this.prop('p_flag',-3.2,0,z+2.6,1.4);
+    for(const x of [-3,-1.5,0,1.5,3])this.prop('p_flag',x,0,-64,1.6);
+    this.prop('p_goblet',0,0,-66,1.6);
+    this.goal=-60;
+    this.actors.forEach((a,i)=>{a.pos.set((i%4-1.5)*1.3,0,3+Math.floor(i/4)*1.6);a.check=0;a.yaw=Math.PI;a.toon.root.rotation.y=Math.PI});
+  }
+  onFall(a){const z=this.checks[a.check];a.pos.set((this.rand()-.5)*3,3,z);a.vel.set(0,0,0);a.invul=1.4;sfx('die');this.say('PLASK!','#8fe3ff',new V(a.pos.x,1,z),.8)}
+  rules(){
+    for(const h of this.hammers){
+      const ang=Math.sin(this.t*h.sp+h.ph)*1.15;h.g.rotation.z=ang;
+      h.x=Math.sin(ang)*2.95;h.y=3.6-Math.cos(ang)*2.95;
+      for(const a of this.alive){
+        if(a.finished||a.invul>0||a.stun>0)continue;
+        if(Math.abs(a.pos.z-h.z)<.85&&Math.abs(a.pos.x-h.x)<1.05&&Math.abs(a.pos.y+.7-h.y)<1.3){
+          const dir=Math.sign(Math.cos(this.t*h.sp+h.ph))||1;this.knock(a,dir*11,2,7,.7);
+        }
+      }
+    }
+    for(const a of this.alive){
+      for(let i=a.check+1;i<this.checks.length;i++)if(a.pos.z<this.checks[i]+2&&a.grounded)a.check=i;
+      for(const [x,z] of this.pads)if(a.grounded&&Math.abs(a.pos.x-x)<1&&Math.abs(a.pos.z-z)<.9&&!a.boost){a.boost=1.1;sfx('rocket')}
+      if(!a.finished&&a.pos.z<this.goal&&a.grounded){a.finished=this.t;this.firstAt??=this.t;a.toon.mode='victory';sfx('key');this.say(`${a.p.name} I MÅL!`,a.p.color,a.pos.clone().setY(2.6),.8)}
+    }
+  }
+  bot(a){
+    if(a.finished){a.wish.x=a.wish.z=0;return}
+    let tx=clamp(a.pos.x,-2,2)*.6,go=true;
+    const next=this.platforms.filter(p=>p.z<a.pos.z-1&&p.z+p.d/2<=a.pos.z+.2).sort((p,q)=>q.z-p.z)[0];
+    const here=a.standing;
+    if(next){
+      tx=next.w<3.5?next.x:clamp(a.pos.x,next.x-2,next.x+2);
+      if(next.w<2.5){const lanes=this.platforms.filter(p=>p.z===next.z);tx=(lanes[a.i%lanes.length]||next).x}
+    }
+    if(here){
+      const edge=here.z-here.d/2;
+      if(a.pos.z-edge<1.3&&next&&edge-(next.z+next.d/2)>.4){
+        const ahead=Math.abs(next.x-a.pos.x)<next.w/2+(next.move?-.25:.4);
+        if(!ahead&&next.move){go=a.pos.z-edge>1;tx=next.x}
+        else if(a.pos.z-edge<.55)a.wish.jump=true;
+      }
+    }
+    // wait for the hammer to swing clear
+    for(const h of this.hammers){
+      const dz=a.pos.z-h.z;
+      if(dz>.9&&dz<2.4){const later=Math.sin((this.t+.3)*h.sp+h.ph)*1.15;if(Math.abs(Math.sin(later)*2.95-a.pos.x)<1.7&&this.rand()<this.skill+.2)go=false}
+    }
+    if(!a.grounded)go=true;
+    const dx=tx-a.pos.x,len=Math.hypot(dx,2);a.wish.x=go?dx/len:dx*.3;a.wish.z=go?-2/len:0;
+  }
+  camTarget(){
+    const racing=this.alive.filter(a=>!a.finished),humans=racing.filter(a=>a.p.kind==='human'),list=humans.length?humans:racing;
+    let front=1e9,back=-1e9;for(const a of list){front=Math.min(front,a.pos.z);back=Math.max(back,a.pos.z)}
+    if(!list.length){front=back=this.goal}
+    const z=(front+back)/2,span=clamp(back-front,0,24);
+    return{at:new V(0,0,z-4),off:new V(0,10+span*.55,12+span*.45)};
+  }
+  isOver(){
+    const humans=this.actors.filter(a=>a.p.kind==='human');
+    return this.t>=75||this.actors.every(a=>a.finished)||(this.firstAt&&this.t-this.firstAt>10)||(humans.length>0&&humans.every(a=>a.finished));
+  }
+  rank(a){return a.finished?1e6-a.finished:-a.pos.z}
+  describe(a){return a.finished?`${a.finished.toFixed(1)} s`:`${Math.max(0,Math.round(a.pos.z-this.goal))} m igjen`}
+}
+
+/* 2 · Arena: snowball fight on a shrinking ice floe. */
+class Snoballkrigen extends MiniGame{
+  static id='snow';static title='Snøballkrigen';static goal='Bli sist igjen på isflaket!';static controls='Handling kaster snøball. Kassene gir dekning.';static time=60;
+  build(){
+    this.water('#1f6fb8',-2.4);this.backdrop();this.friction=7;
+    this.floe=this.platform(0,0,0,21,21,'#a9d2ea',{round:true,h:1.2});
+    for(let i=0;i<5;i++){const a=i/5*6.283+.6,x=Math.cos(a)*4.6,z=Math.sin(a)*4.6;const m=outline(model('p_crate',1.35));m.position.set(x,0,z);m.rotation.y=this.rand()*3;this.scene.add(m);this.solid(x,z,.62,m)}
+    const c=hero('crystal',2.6);this.scene.add(c);this.solid(0,0,1,c).hp=99;
+    this.balls=[];
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*6.8,0,Math.sin(g)*6.8);a.yaw=Math.atan2(-a.pos.x,-a.pos.z);a.toon.root.rotation.y=a.yaw;a.hits=0});
+  }
+  onAction(a){
+    a.cool=.6;let dx=Math.sin(a.yaw),dz=Math.cos(a.yaw),best=.82,aim=null;
+    for(const o of this.alive){if(o===a)continue;const x=o.pos.x-a.pos.x,z=o.pos.z-a.pos.z,d=Math.hypot(x,z),dot=(x*dx+z*dz)/(d||1);if(dot>best){best=dot;aim=[x/d,z/d]}}
+    if(aim)[dx,dz]=aim;
+    const m=outline(model('p_snowball'));m.position.set(a.pos.x+dx*.6,a.pos.y+.8,a.pos.z+dz*.6);this.scene.add(m);
+    this.balls.push({m,vx:dx*15,vz:dz*15,vy:1.6,from:a,t:0});a.toon.squash(-3);sfx('whoosh');
+  }
+  rules(dt){
+    const shrink=clamp((this.t-10)/45,0,1),d=21-shrink*13;this.floe.w=this.floe.d=d;this.floe.mesh.scale.set(d/21,1,d/21);
+    for(const s of this.solids)if(s.on&&Math.hypot(s.x,s.z)>d/2){s.on=false;s.obj.visible=false;this.fx.burst(s.obj.position,['#8fe3ff','#fff'],20,4,5)}
+    for(let i=this.balls.length-1;i>=0;i--){
+      const b=this.balls[i];b.t+=dt;b.vy-=5*dt;const p=b.m.position;p.x+=b.vx*dt;p.y+=b.vy*dt;p.z+=b.vz*dt;let gone=b.t>1.3||p.y<0;
+      for(const s of this.solids)if(s.on&&!gone&&Math.hypot(p.x-s.x,p.z-s.z)<s.r+.2&&p.y<1.6){gone=true;if(--s.hp<=0){s.on=false;s.obj.visible=false;this.fx.burst(s.obj.position,['#b5703c','#fff'],36,6,7,1.4);sfx('crash')}}
+      for(const o of this.alive)if(!gone&&o!==b.from&&o.invul<=0&&Math.hypot(p.x-o.pos.x,p.z-o.pos.z)<.65&&Math.abs(p.y-o.pos.y-.8)<.9){gone=true;o.hits++;const power=5.5+o.hits*1.6;this.knock(o,b.vx/15*power,b.vz/15*power,4.5,.35);b.from.score++}
+      if(gone){this.fx.burst(p,['#fff','#cdefff'],12,3,3,.8);b.m.removeFromParent();this.balls.splice(i,1)}
+    }
+  }
+  bot(a){
+    const foes=this.alive.filter(o=>o!==a);if(!foes.length)return;
+    const t=foes.reduce((m,o)=>a.pos.distanceToSquared(o.pos)<a.pos.distanceToSquared(m.pos)?o:m);
+    const r=Math.hypot(a.pos.x,a.pos.z),safe=this.floe.w/2-3;
+    if(r>safe){this.steer(a,0,0);return}
+    const d=a.pos.distanceTo(t.pos);
+    if(d>6)this.steer(a,t.pos.x,t.pos.z);
+    else{const side=Math.sin(this.t*1.7+a.i*2);a.wish.x=-(t.pos.z-a.pos.z)/d*side;a.wish.z=(t.pos.x-a.pos.x)/d*side}
+    if(d<9&&a.cool<=0&&this.rand()<.25+this.skill*.45){a.yaw=Math.atan2(t.pos.x-a.pos.x,t.pos.z-a.pos.z)+a.noise*.4;a.stillAim=true;a.wish.x*=.01;a.wish.z*=.01;a.wish.act=true}
+  }
+  isOver(){return this.lastStanding(60)}
+  describe(a){return `${a.alive?'Overlevde':'Ute'} · ${a.score} treff`}
+}
+
+/* 3 · Memory: remember where the colours are before they vanish. */
+const SYMBOLS=[['#e8274a','RØD','♥'],['#1f7fe0','BLÅ','◆'],['#2fae3a','GRØNN','♣'],['#f5bd00','GUL','★']];
+class Flisminnet extends MiniGame{
+  static id='memory';static title='Flisminnet';static goal='Husk fargene – stå riktig når gulvet faller!';static controls='Feil flis faller ned. Dytt med handling.';static time=75;
+  build(){
+    this.water('#3a2a6a',-5);this.backdrop();
+    this.tiles=[];for(let i=0;i<5;i++)for(let j=0;j<5;j++){const P=this.platform((i-2)*2.7,0,(j-2)*2.7,2.5,2.5,'#cbbd9c');P.col=0;this.tiles.push(P)}
+    this.actors.forEach((a,i)=>a.pos.set((i%4-1.5)*2.4,0,i<4?-1.3:1.4));
+    this.round=0;this.phase='wait';this.left=1;
+  }
+  paint(show){
+    for(const P of this.tiles){const s=SYMBOLS[P.col];P.mesh.material.color.set(show?s[0]:'#cbbd9c');P.mesh.material.emissive.set(show?s[0]:'#000');P.mesh.material.emissiveIntensity=show?.03:0}
+  }
+  rules(dt){
+    this.left-=dt;if(this.left>0)return;
+    const speed=Math.max(.55,1-this.round*.08);
+    if(this.phase==='wait'){
+      this.round++;for(const P of this.tiles){P.on=true;P.mesh.visible=true;P.mesh.position.y=-.3;P.col=Math.floor(this.rand()*4)}
+      this.paint(true);this.phase='show';this.left=3.6*speed;this.say('HUSK!','#fff');sfx('reveal');
+    }else if(this.phase==='show'){
+      this.paint(false);this.phase='hide';this.target=this.tiles[Math.floor(this.rand()*25)].col;this.left=3.4*speed;
+      const s=SYMBOLS[this.target];this.say(`${s[2]} ${s[1]}!`,s[0],null,2);sfx('countdown');
+      this.bots=new Map();
+    }else if(this.phase==='hide'){
+      this.paint(true);this.phase='drop';this.left=1.6;sfx('crash');this.shake.add(.5);
+      for(const P of this.tiles)if(P.col!==this.target)P.on=false;
+      for(const a of this.alive)if(a.standing&&!a.standing.on)a.grounded=false;
+    }else{this.phase='wait';this.left=.7}
+  }
+  update(dt){super.update(dt);if(this.phase==='drop')for(const P of this.tiles)if(!P.on){P.fall+=dt;P.mesh.position.y-=P.fall*14*dt}else P.fall=0;else for(const P of this.tiles)P.fall=0}
+  onAction(a){
+    a.cool=1;a.toon.squash(-3);sfx('whoosh');
+    for(const o of this.alive)if(o!==a&&a.pos.distanceTo(o.pos)<1.6){const d=o.pos.clone().sub(a.pos).normalize();this.knock(o,d.x*8,d.z*8,3,.25)}
+  }
+  bot(a){
+    if(this.phase!=='hide'&&this.phase!=='drop'){const P=this.tiles[(a.i*7+this.round*3)%25];this.steer(a,P.x,P.z);return}
+    let P=this.bots.get(a);
+    if(!P){
+      const good=this.tiles.filter(t=>t.col===this.target);
+      const forget=this.rand()<(1-this.skill)*.3+Math.min(.25,this.round*.03);
+      P=forget?this.tiles[Math.floor(this.rand()*25)]:good.reduce((m,t)=>(t.x-a.pos.x)**2+(t.z-a.pos.z)**2<(m.x-a.pos.x)**2+(m.z-a.pos.z)**2?t:m);
+      this.bots.set(a,P);
+    }
+    this.steer(a,P.x+(a.i%2-.5)*.7,P.z+(a.i%3-1)*.6);
+    if(this.rand()<this.skill*.04)a.wish.act=true;
+  }
+  isOver(){return this.lastStanding(75)}
+  camTarget(){return{at:new V(0,0,0),off:new V(0,17,11)}}
+}
+
+/* 4 · Collection: grab the falling keys and shove them out of rivals. */
+class Nokkelregnet extends MiniGame{
+  static id='keys';static title='Nøkkelregnet';static goal='Samle flest nøkler på 40 sekunder!';static controls='Handling takler – offeret mister nøkler.';static time=40;
+  build(){
+    this.water('#2fa8e0',-4);this.backdrop();
+    this.platform(0,0,0,18,18,'#74b83e',{round:true,h:1.4});
+    for(const [x,z] of [[-4,-3],[4.5,2],[-2,5]]){const m=hero('mushroom',2.2);m.position.set(x,0,z);this.scene.add(m);this.solid(x,z,.8,m)}
+    for(let i=0;i<22;i++){const a=i/22*6.283;this.prop(i%2?'p_flower':'p_tuft',Math.cos(a)*8.3,0,Math.sin(a)*8.3,1.4)}
+    this.items=[];this.next=0;this.labels=[];
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*6,0,Math.sin(g)*6)});
+  }
+  drop(x,z,y=9,vx=0,vz=0,gold=false){
+    const m=outline(model(gold?'p_goblet':'p_key',gold?.8:1));m.position.set(x,y,z);this.scene.add(m);
+    this.items.push({m,vx,vz,vy:vx||vz?6:0,value:gold?5:1,lock:vx||vz?.6:0});
+  }
+  onFall(a){this.lose(a,2);a.pos.set((this.rand()-.5)*6,6,(this.rand()-.5)*6);a.vel.set(0,0,0);a.invul=1.2}
+  lose(a,n){const k=Math.min(n,a.score);a.score-=k;for(let i=0;i<k;i++){const g=this.rand()*6.283;this.drop(a.pos.x,a.pos.z,1,Math.cos(g)*4,Math.sin(g)*4)}}
+  onAction(a){
+    a.cool=1.1;a.vel.x+=Math.sin(a.yaw)*9;a.vel.z+=Math.cos(a.yaw)*9;a.stun=.18;a.toon.squash(-4);sfx('whoosh');
+    for(const o of this.alive)if(o!==a&&o.invul<=0){
+      const dx=o.pos.x-a.pos.x,dz=o.pos.z-a.pos.z,d=Math.hypot(dx,dz);
+      if(d<2.1&&(dx*Math.sin(a.yaw)+dz*Math.cos(a.yaw))/(d||1)>.4){this.knock(o,dx/d*9,dz/d*9,5,.5);this.lose(o,2);o.invul=.9}
+    }
+  }
+  rules(dt){
+    this.next-=dt;
+    if(this.next<=0){this.next=Math.max(.3,1.1-this.t*.02)*(8/(4+this.actors.length));const g=this.rand()*6.283,r=Math.sqrt(this.rand())*7.5;this.drop(Math.cos(g)*r,Math.sin(g)*r)}
+    if(!this.cup&&this.t>24){this.cup=true;this.drop(0,0,14,0,0,true);this.say('GULLPOKAL +5!','#ffe24a',null,1.6);sfx('goblet')}
+    for(let i=this.items.length-1;i>=0;i--){
+      const k=this.items[i],p=k.m.position;k.lock-=dt;k.vy-=18*dt;p.x+=k.vx*dt;p.z+=k.vz*dt;p.y+=k.vy*dt;
+      const over=Math.hypot(p.x,p.z)<9;
+      if(p.y<.1&&over){p.y=.1;k.vy=k.vy<-4?-k.vy*.35:0;k.vx*=.9;k.vz*=.9}
+      k.m.rotation.y+=dt*4;
+      let gone=p.y<-5;
+      if(k.lock<=0)for(const a of this.alive)if(!gone&&a.stun<=0&&Math.hypot(p.x-a.pos.x,p.z-a.pos.z)<.8&&p.y<a.pos.y+1.6){gone=true;a.score+=k.value;sfx('key');this.say(`+${k.value}`,a.p.color,a.pos.clone().setY(2.2),.7);this.fx.burst(p,['#ffe24a'],10,2,4,.7)}
+      if(gone){k.m.removeFromParent();this.items.splice(i,1)}
+    }
+    for(const a of this.actors){if(a.shown!==a.score){a.shown=a.score;a.tag.removeFromParent();disposeSprite(a.tag);a.tag=textSprite(`${a.p.name} ${a.score}`,a.p.color,.66);this.scene.add(a.tag)}}
+  }
+  bot(a){
+    let best=null,bd=1e9;
+    for(const k of this.items){const p=k.m.position;if(Math.hypot(p.x,p.z)>8.6)continue;const d=Math.hypot(p.x-a.pos.x,p.z-a.pos.z)/(k.value>1?4:1);if(d<bd){bd=d;best=p}}
+    if(best)this.steer(a,best.x,best.z);else this.steer(a,0,2);
+    const rich=this.alive.find(o=>o!==a&&o.score>0&&a.pos.distanceTo(o.pos)<1.9);
+    if(rich&&this.rand()<this.skill*.4){a.yaw=Math.atan2(rich.pos.x-a.pos.x,rich.pos.z-a.pos.z);a.wish.act=true}
+  }
+  camTarget(){return{at:new V(0,0,0),off:new V(0,17,12.5)}}
+  rank(a){return a.score}
+  describe(a){return `${a.score} nøkler`}
+}
+
+/* 5 · Survival: pass the sputtering troll bomb before it blows. */
+class Trollbomba extends MiniGame{
+  static id='bomb';static title='Trollbomba';static goal='Bli kvitt bomba før den smeller!';static controls='Løp borti noen for å gi den videre. Hopp unna!';static time=80;
+  build(){
+    this.water('#e0522a',-4);this.backdrop();
+    this.platform(0,0,0,16,16,'#8b80a8',{round:true,h:1.6});
+    for(let i=0;i<4;i++){const a=i/4*6.283+.8,x=Math.cos(a)*4,z=Math.sin(a)*4,m=hero('column',2.2);m.position.set(x,0,z);this.scene.add(m);this.solid(x,z,.55,m)}
+    const t=model('p_troll',2.6);t.position.set(0,-1.5,-10.5);this.scene.add(t);
+    this.bomb=outline(model('p_bomb',1));this.bomb.visible=false;this.scene.add(this.bomb);
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*5.8,0,Math.sin(g)*5.8)});
+    this.holder=null;this.delay=1;
+  }
+  arm(){
+    const L=this.alive;this.holder=L[Math.floor(this.rand()*L.length)];this.fuse=8+this.rand()*6;this.lock=1;
+    this.say(`${this.holder.p.name} har bomba!`,this.holder.p.color,null,1.2);sfx('summon');
+  }
+  onTouch(a,b){
+    if(this.lock>0||this.done)return;
+    const to=a===this.holder?b:b===this.holder?a:null;if(!to)return;
+    this.holder=to;this.lock=.8;to.toon.hit();to.stun=.5;to.vel.set(0,3,0);sfx('zap');this.say('DIN TUR!',to.p.color,to.pos.clone().setY(2.6),.8);
+  }
+  rules(dt){
+    if(!this.holder){this.delay-=dt;if(this.delay<=0&&this.alive.length>1)this.arm();this.bomb.visible=false;return}
+    this.lock-=dt;this.fuse-=dt;
+    const h=this.holder;h.boost=.05;
+    const urgency=clamp(1-this.fuse/8,0,1);
+    this.bomb.visible=true;this.bomb.position.set(h.pos.x,h.pos.y+2.15,h.pos.z);this.bomb.scale.setScalar(1+Math.sin(this.t*(6+urgency*24))*.14*(.4+urgency));
+    this.tick=(this.tick||0)-dt;if(this.tick<=0){this.tick=.9-urgency*.75;sfx('click');this.fx.burst(this.bomb.position.clone().setY(this.bomb.position.y+1),['#ffe24a','#ff8a3d'],5,1.5,2,.6)}
+    if(this.fuse<=0){
+      this.shake.add(.9);sfx('boom');this.fx.burst(h.pos.clone().setY(1),['#ffb02e','#ff4f4f','#55505f'],120,10,11,2);
+      for(const o of this.alive)if(o!==h&&o.pos.distanceTo(h.pos)<3.2){const d=o.pos.clone().sub(h.pos).normalize();this.knock(o,d.x*9,d.z*9,6,.4)}
+      this.eliminate(h,'BOOM!');this.holder=null;this.delay=1.6;
+    }
+  }
+  bot(a){
+    const h=this.holder;
+    if(!h){this.steer(a,Math.cos(a.i)*5,Math.sin(a.i)*5);return}
+    if(h===a){
+      const t=this.alive.filter(o=>o!==a).reduce((m,o)=>!m||a.pos.distanceToSquared(o.pos)<a.pos.distanceToSquared(m.pos)?o:m,null);
+      if(t){this.steer(a,t.pos.x,t.pos.z,0);if(t.pos.y>.5&&this.rand()<this.skill)a.wish.jump=true}return;
+    }
+    let x=a.pos.x-h.pos.x,z=a.pos.z-h.pos.z;const d=Math.hypot(x,z)||1,r=Math.hypot(a.pos.x,a.pos.z);
+    x/=d;z/=d;
+    if(r>5.5){const tx=-a.pos.z/r,tz=a.pos.x/r,s=Math.sign(x*tx+z*tz)||1;x=tx*s-a.pos.x/r*.5;z=tz*s-a.pos.z/r*.5}
+    const l=Math.hypot(x,z);a.wish.x=x/l;a.wish.z=z/l;
+    if(d<1.8&&this.rand()<this.skill*.6)a.wish.jump=true;
+  }
+  camTarget(){return{at:new V(0,0,0),off:new V(0,15,12)}}
+  isOver(){return this.lastStanding(80)}
+}
+
+export const GAMES=[Hammerloypa,Snoballkrigen,Flisminnet,Nokkelregnet,Trollbomba];

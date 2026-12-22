@@ -1,0 +1,37 @@
+// Keyboard (4 seats), gamepads and touch for the live minigames.
+export const SEATS=[
+  {name:'WASD · Mellomrom hopp · F handling',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',act:'KeyF'},
+  {name:'Piltaster · Enter hopp · Høyre Shift handling',up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',jump:'Enter',act:'ShiftRight'},
+  {name:'IJKL · U hopp · O handling',up:'KeyI',down:'KeyK',left:'KeyJ',right:'KeyL',jump:'KeyU',act:'KeyO'},
+  {name:'Num 8456 · Num 0 hopp · Num 9 handling',up:'Numpad8',down:'Numpad5',left:'Numpad4',right:'Numpad6',jump:'Numpad0',act:'Numpad9'}
+];
+const held=new Set();
+const used=new Set(SEATS.flatMap(s=>[s.up,s.down,s.left,s.right,s.jump,s.act]));
+let capture=false;
+addEventListener('keydown',e=>{held.add(e.code);if(capture&&used.has(e.code))e.preventDefault()});
+addEventListener('keyup',e=>held.delete(e.code));
+addEventListener('blur',()=>held.clear());
+export const setCapture=v=>{capture=v;held.clear();touch.x=touch.z=0;touch.jump=touch.act=false};
+export const touch={x:0,z:0,jump:false,act:false};
+const pads=()=>[...(navigator.getGamepads?.()||[])].filter(Boolean);
+export const seatCount=()=>Math.min(8,Math.max(4,pads().length));
+export function read(seat,out){
+  const s=SEATS[seat];let x=0,z=0,jump=false,act=false;
+  if(s){x=(held.has(s.right)?1:0)-(held.has(s.left)?1:0);z=(held.has(s.down)?1:0)-(held.has(s.up)?1:0);jump=held.has(s.jump);act=held.has(s.act)}
+  const g=pads()[seat];
+  if(g){const ax=g.axes[0]||0,az=g.axes[1]||0;if(Math.hypot(ax,az)>.25){x=ax;z=az}jump=jump||g.buttons[0]?.pressed;act=act||g.buttons[2]?.pressed||g.buttons[1]?.pressed}
+  if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump;act=act||touch.act}
+  out.x=x;out.z=z;out.jump=jump;out.act=act;return out;
+}
+export function initTouch(root){
+  const stick=root.querySelector('#stick'),knob=stick.firstElementChild;let id=null;
+  const move=e=>{const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),z=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}touch.x=x;touch.z=z;knob.style.transform=`translate(${x*36}px,${z*36}px)`};
+  const end=()=>{id=null;touch.x=touch.z=0;knob.style.transform=''};
+  stick.onpointerdown=e=>{id=e.pointerId;stick.setPointerCapture(id);move(e)};
+  stick.onpointermove=e=>{if(e.pointerId===id)move(e)};
+  stick.onpointerup=stick.onpointercancel=end;
+  for(const [sel,key] of [['#tjump','jump'],['#tact','act']]){
+    const b=root.querySelector(sel);
+    b.onpointerdown=e=>{e.preventDefault();touch[key]=true};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>touch[key]=false;
+  }
+}

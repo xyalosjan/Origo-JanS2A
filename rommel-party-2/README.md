@@ -1,34 +1,33 @@
-# Rømmel Party 2 – 3D LIVE
+# Rømmel Party 2
 
-Et norsk 3D-partyspill for 2–8 spillere på samme skjerm. Inspirert av Pummel Party, men med egne regler og norsk rømmel-humor.
+Et originalt norsk 3D-partyspill i nettleseren for 2–8 spillere: brettspill med kamera bak skulderen, 15 gjenstander og 5 minispill. Ingen navn, modeller, lyd eller brett er kopiert fra andre partyspill.
 
-## Spill
+## Kjør spillet
+Statisk side uten byggesteg. Lokalt: `python -m http.server 8000`, åpne `http://localhost:8000`. Kan også publiseres med GitHub Pages.
 
-Åpne `/rommel-party-2/` på GitHub Pages. Spillet laster Three.js fra CDN, så det trenger internett.
+## Innhold
+- **Figurvalg:** hver spiller velger sin egen av 16 figurer (8 Hyper3D-figurer og 8 lekefigurer), brukt både på brettet og i minispillene.
+- **Brettspill:** 2–8 spillere (mennesker og roboter), terning, veiskiller, butikk, kister, feller og pokaler.
+- **Minispill:** Hammerløypa, Snøballkrigen, Flisminnet, Nøkkelregnet og Trollbomba.
+- **Robotnivå:** Lett, Normal, Vanskelig, Nådeløs.
 
-- Velg 2–8 spillere og antall runder.
-- CPU fyller ledige plasser (spiller 1 er alltid menneske).
-- Kameraet følger brikken din bak skulderen. Trykk 🎥 eller `V` for oversikt, `Mellomrom` for å kaste.
+## Kontroller
+| Spiller | Bevege | Hopp | Handling |
+|---|---|---|---|
+| 1 | WASD | Mellomrom | F |
+| 2 | Piltaster | Enter | Høyre Shift |
+| 3 | IJKL | U | O |
+| 4 | Num 8456 | Num 0 | Num 9 |
 
-## Regler
+Håndkontroller støttes, og første spiller får styrespak på berøringsskjerm. Brettet: klikk eller tast 1–9, C for oversikt.
 
-- Kast terningen og gå rundt det 36 ruter lange ørkenbrettet.
-- Samle 10 poeng og gå forbi pokalen for å kjøpe den. Pokalen flytter seg etterpå.
-- Etter hver runde spilles en live-konkurranse: 5 poeng til vinneren, 2 til nummer to.
-- Flest pokaler etter siste runde vinner (poeng avgjør ved likt).
+## Testet / ikke testet
+- Testet i programvaregjengitt Chrome: oppstart, figurvalg, en full kamp med 8 roboter over 8 runder, og hvert minispill med roboter, uten konsollfeil.
+- Ikke testet: menneskelig styring i minispill, håndkontroller, berøring/mobil, lyd og ytelse på ekte skjermkort.
 
-## Ruter
+## Begrensninger
+- 5 av planlagte 48 minispill.
+- Ingen nettspill; alle spiller på samme enhet.
 
-➕ poeng · 🎁 item · 💀 bakover · ❓ rømmel · ⚔️ live-duell · 🌀 teleport
-
-## Items (14)
-
-Boksehanske, Hagle, Fiskekake, Vepsereir, Magnet, Aubergine, Måka, Rakett, Giga Laser, Atomavfall, Presang, Arkade-duell, Rømmel-tyveri og Pizza. Klikk på et item i hurtigbaren før du kaster.
-
-## Live-konkurranser
-
-Pizzakast, Rømmel-reaksjon, Knappekrig, Minne-meny og Skattesøk.
-
-## Teknisk
-
-Én selvstendig HTML-fil med Three.js (via importmap) og lowpoly-geometri i kode. Ingen byggesteg.
+## Ressurser
+Three.js (MIT), himmel fra Poly Haven (CC0), lekefigurer og kulisser laget i Blender (`tools/blender_kit.py`), Hyper3D-figurer og -kulisser laget av eieren, figuranimasjoner fra CC0-skjelett (Quaternius).
