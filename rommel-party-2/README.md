@@ -1,53 +1,34 @@
-# Rømmel Party 2 – 2.5D LIVE
+# Rømmel Party 2 – 3D LIVE
 
-Et norsk partyspill for 2–4 spillere, bygget som et live 2.5D-brett med konkurranser, items og kaos. Inspirert av Pummel Party, men med egne regler og norsk rømmel-humor.
-
-**Mål:** Først til 15 Rømmelpoeng vinner.
+Et norsk 3D-partyspill for 2–8 spillere på samme skjerm. Inspirert av Pummel Party, men med egne regler og norsk rømmel-humor.
 
 ## Spill
 
-Åpne `index.html`, eller gå til `/rommel-party-2/` på GitHub Pages.
+Åpne `/rommel-party-2/` på GitHub Pages. Spillet laster Three.js fra CDN, så det trenger internett.
 
-- Velg 2–4 spillere.
-- Slå på CPU for å fylle ledige plasser.
-- Kast terningen og flytt rundt det perspektivte 2.5D-brettet.
-- Bruk items, trigge dueller og vinn live-konkurranser.
+- Velg 2–8 spillere og antall runder.
+- CPU fyller ledige plasser (spiller 1 er alltid menneske).
+- Kameraet følger brikken din bak skulderen. Trykk 🎥 eller `V` for oversikt, `Mellomrom` for å kaste.
 
-## 2.5D-brettet
+## Regler
 
-Brettet bruker CSS-perspektiv med hevede ruter og 3D-brikker. Brettet vrir seg svakt når du holder over det, og brikkene løfter seg over rutenettet.
+- Kast terningen og gå rundt det 36 ruter lange ørkenbrettet.
+- Samle 10 poeng og gå forbi pokalen for å kjøpe den. Pokalen flytter seg etterpå.
+- Etter hver runde spilles en live-konkurranse: 5 poeng til vinneren, 2 til nummer to.
+- Flest pokaler etter siste runde vinner (poeng avgjør ved likt).
+
+## Ruter
+
+➕ poeng · 🎁 item · 💀 bakover · ❓ rømmel · ⚔️ live-duell · 🌀 teleport
+
+## Items (14)
+
+Boksehanske, Hagle, Fiskekake, Vepsereir, Magnet, Aubergine, Måka, Rakett, Giga Laser, Atomavfall, Presang, Arkade-duell, Rømmel-tyveri og Pizza. Klikk på et item i hurtigbaren før du kaster.
 
 ## Live-konkurranser
 
-Etter hver fulle runde starter en av tre konkurranser. Alle spillerne gjennomfører den samme utfordringen, og poengene deles ut slik:
-
-- 1. plass: 5 Rømmelpoeng
-- 2. plass: 2 Rømmelpoeng
-
-Konkurransene er:
-
-1. **Pizzakast** – stopp markøren nær midten av den grønne sonen.
-2. **Rømmel-reaksjon** – vent på grønt lys og trykk fortest mulig.
-3. **Knappekrig** – hamre løs i fire sekunder; flest trykk vinner.
-
-## Live-duell
-
-Land på en duellrute for å utfordre en tilfeldig motspiller. Begge venter på signalet, og den første som trykker vinner 3 poeng. Trykker du for tidlig, går seieren til motstanderen.
-
-## Items
-
-| Item | Effekt |
-|---|---|
-| 🥊 Punching Glove | Slår en motspiller 3 ruter tilbake |
-| 🥛 Surmelk | Motspilleren mister neste tur |
-| 🐟 Fiskekake | Blokkerer neste negative effekt |
-| 🫳 Rømmel-tyveri | Stjeler opptil 3 poeng |
-| 🍕 Pizza | Spis og få 2 poeng |
-
-## CPU
-
-Spiller 1 er alltid menneskelig. Spiller 2–4 kan styres av CPU. CPU kaster terningen automatisk, deltar i konkurranser og duellerer med realistiske resultater.
+Pizzakast, Rømmel-reaksjon, Knappekrig, Minne-meny og Skattesøk.
 
 ## Teknisk
 
-Selvstendig HTML-fil med innebygd CSS og JavaScript. Ingen rammeverk, byggesteg eller eksterne avhengigheter. Fungerer på desktop og mobil.
+Én selvstendig HTML-fil med Three.js (via importmap) og lowpoly-geometri i kode. Ingen byggesteg.
