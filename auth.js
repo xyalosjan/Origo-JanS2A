@@ -64,7 +64,7 @@ var r=await sb.auth.linkIdentity({provider:'google',options:{redirectTo:location
 if(r.error)throw new Error(msg(r.error));
 };
 S2A.logout=async function(){
-if(au&&au.is_anonymous&&!confirm('Du er gjest. Logger du ut mister du tilgang til brukernavnet og lagringen din, med mindre du har koblet til Google. Logge ut?'))return;
+if(au&&au.is_anonymous&&!confirm('Du er gjest. Logger du ut mister du tilgang til navnet og lagringen din, med mindre du har koblet til Google. Logge ut?'))return;
 await sb.auth.signOut();
 au=null;
 await resolve();
@@ -89,12 +89,16 @@ btn.style.cssText='position:fixed;top:8px;right:8px;z-index:9999;padding:6px 12p
 var box=document.createElement('div');
 box.style.cssText='position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.7)';
 var IS="padding:8px;border-radius:6px;border:1px solid #39536d;background:#182a3b;color:#fff";
-box.innerHTML="<div style='background:#10232f;color:#fff;padding:18px;border-radius:10px;width:min(90vw,320px);font:14px system-ui;display:flex;flex-direction:column;gap:8px'><b id='s2aT'>Logg inn</b><p id='s2aI' style='margin:0;color:#9da3d6;font-size:12px'></p><div id='s2aNm' style='display:flex;flex-direction:column;gap:8px'><input id='s2aU' placeholder='Brukernavn' autocomplete='username' maxlength='20' style='"+IS+"'><button id='s2aGo' style='padding:8px'>Fortsett</button></div><button id='s2aG' style='padding:8px'>Fortsett med Google</button><div id='s2aAc' style='display:none;flex-direction:column;gap:8px'><button id='s2aL' style='padding:8px'>Koble til Google</button><button id='s2aOut' style='padding:8px'>Logg ut</button></div><button id='s2aClose' style='padding:6px'>Lukk</button><p id='s2aErr' style='color:#ffb6ad;margin:0;min-height:1.2em'></p></div>";
+box.innerHTML="<div style='background:#10232f;color:#fff;padding:18px;border-radius:10px;width:min(90vw,320px);font:14px system-ui;display:flex;flex-direction:column;gap:8px'><b id='s2aT'>Logg inn</b><p id='s2aI' style='margin:0;color:#9da3d6;font-size:12px'></p><div id='s2aNm' style='display:flex;flex-direction:column;gap:8px'><input id='s2aU' placeholder='Navn' autocomplete='username' maxlength='20' style='"+IS+"'><button id='s2aGo' style='padding:8px'>Fortsett</button></div><button id='s2aG' style='padding:8px'>Fortsett med Google</button><div id='s2aAc' style='display:none;flex-direction:column;gap:8px'><button id='s2aL' style='padding:8px'>Koble til Google</button><button id='s2aOut' style='padding:8px'>Logg ut</button></div><button id='s2aClose' style='padding:6px'>Lukk</button><p id='s2aErr' style='color:#ffb6ad;margin:0;min-height:1.2em'></p></div>";
+var wb=document.createElement('div');
+wb.style.cssText='position:fixed;inset:0;z-index:10001;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.75)';
+wb.innerHTML="<div style='background:#10232f;color:#fff;padding:22px;border-radius:12px;width:min(92vw,340px);font:14px system-ui;display:flex;flex-direction:column;gap:10px;text-align:center'><b style='font-size:18px'>Velkommen til JanS2A</b><p style='margin:0;color:#9da3d6;font-size:13px'>Logg inn med Google for å lagre overalt, eller fortsett som gjest med bare et navn.</p><button id='s2aWG' style='padding:10px'>Logg inn med Google</button><button id='s2aWN' style='padding:10px'>Fortsett som gjest (bare navn)</button><button id='s2aWX' style='padding:8px;background:none;color:#8ea3ff;border:none;cursor:pointer'>Spill uten å lagre</button><p id='s2aWE' style='color:#ffb6ad;margin:0;min-height:1.2em;font-size:12px'></p></div>";
+function seenGuest(){try{return localStorage.getItem('s2aGuest')==='1';}catch(e){return false;}}
 function render(){btn.textContent=S2A.user?S2A.username+(S2A.isGuest()?' (gjest)':'')+' ▾':needName?'Velg navn':'Logg inn';}
 function view(v){
-var acc=v==='acc',pick=v==='pick';
-$('s2aT').textContent=acc?(S2A.username||'Konto'):pick?'Velg brukernavn':'Logg inn';
-$('s2aI').textContent=acc?(S2A.isGuest()?'Gjest: lagres bare i denne nettleseren. Koble til Google for å beholde den.':'Koblet til Google.'):pick?'Brukernavnet vises på leaderboard.':'Brukernavnet lagres i denne nettleseren. Bruk Google for å logge inn overalt.';
+var acc=v==='acc',pick=v==='pick'||v==='new';
+$('s2aT').textContent=acc?(S2A.username||'Konto'):v==='new'?'Fortsett som gjest':pick?'Velg brukernavn':'Logg inn';
+$('s2aI').textContent=acc?(S2A.isGuest()?'Gjest: lagres bare i denne nettleseren. Koble til Google for å beholde den.':'Koblet til Google.'):v==='new'?'Skriv bare et navn. Det lagres i denne nettleseren og vises på leaderboard.':pick?'Velg et brukernavn som vises på leaderboard.':'Skriv et navn som gjest, eller bruk Google for å logge inn overalt.';
 $('s2aNm').style.display=acc?'none':'flex';
 $('s2aG').style.display=v==='login'?'block':'none';
 $('s2aAc').style.display=acc?'flex':'none';
@@ -116,15 +120,19 @@ await resolve();
 }catch(e){console.error(e);}
 fire();
 if(needName)view('pick');
+else if(!S2A.user&&window.top===window.self&&!seenGuest())wb.style.display='flex';
 }
 function init(){
-document.body.appendChild(btn);document.body.appendChild(box);render();
+document.body.appendChild(btn);document.body.appendChild(box);document.body.appendChild(wb);render();
 $('s2aGo').onclick=go;
 $('s2aG').onclick=function(){S2A.google().catch(fail);};
 $('s2aL').onclick=function(){S2A.linkGoogle().catch(fail);};
 $('s2aOut').onclick=function(){S2A.logout().then(function(){box.style.display='none';}).catch(fail);};
 $('s2aClose').onclick=function(){box.style.display='none';};
 $('s2aU').addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter')go();},true);
+$('s2aWG').onclick=function(){S2A.google().catch(function(e){$('s2aWE').textContent=(e&&e.message)||'Noe gikk galt';});};
+$('s2aWN').onclick=function(){wb.style.display='none';view('new');};
+$('s2aWX').onclick=function(){try{localStorage.setItem('s2aGuest','1');}catch(e){}wb.style.display='none';};
 boot();
 }
 if(document.body)init();else document.addEventListener('DOMContentLoaded',init);
