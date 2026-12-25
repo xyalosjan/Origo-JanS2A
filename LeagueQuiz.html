@@ -124,7 +124,7 @@ function draw(){
   if(!over){
     h+='<div class="row"><input class="g" id="gin" list="names" placeholder="Skriv champion ..." autocomplete="off" onkeydown="if(event.key===\'Enter\')guess()"><button class="btn" onclick="guess()">Gjett</button></div>';
   }else{
-    h+='<div class="msg">'+(w?'Riktig! Det var '+esc(cur.t.name)+' p\u00e5 '+cur.g.length+' gjett.':'Det var '+esc(cur.t.name)+'.')+'</div>';
+    h+='<div class="msg">'+(w?'Riktig! Det var '+esc(cur.t.name)+' på '+cur.g.length+' gjett.':'Det var '+esc(cur.t.name)+'.')+'</div>';
     h+='<div class="note" id="note"></div>';
   }
   if(cur.m==='classic'){
@@ -180,19 +180,19 @@ async function syncUp(quiet){
     const t=totals(keep);
     await S2A.save(GAME,{pts:t.p,wins:t.wn,days:keep});
     const n=$('note');if(n&&!quiet)n.textContent+=' Lagret online som '+S2A.username+'.';
-  }catch(e){}
+  }catch(e){console.error('Synk feilet',e);}
 }
 async function board(){
   $('app').innerHTML='<div class="info">Laster leaderboard ...</div>';
   try{
-    const r=await fetch(SB+'/rest/v1/saves?select=username,lq:'+GAME+'&limit=1000',{headers:{apikey:KEY}});
+    const r=await fetch(SB+'/rest/v1/leaderboard?select=username,pts,wins&order=pts.desc,wins.desc&limit=20',{headers:{apikey:KEY}});
     if(!r.ok)throw new Error(r.status);
-    const rows=(await r.json()).filter(o=>o&&o.lq&&typeof o.lq.pts==='number').map(o=>({n:o.username,p:o.lq.pts,w:o.lq.wins||0})).sort((a,b)=>b.p-a.p||b.w-a.w).slice(0,20);
+    const rows=(await r.json()).filter(o=>o&&typeof o.pts==='number').map(o=>({n:o.username,p:o.pts,w:o.wins||0}));
     const me=window.S2A&&S2A.username||'';
     let h='<div class="info">Poeng: 10 for 1 gjett, ned til 1 for 10+ gjett. Tre daglige modi.</div>';
-    if(!(window.S2A&&S2A.user))h+='<div class="note">Logg inn (knappen \u00f8verst til h\u00f8yre) for \u00e5 komme med p\u00e5 listen.</div>';
+    if(!(window.S2A&&S2A.user))h+='<div class="note">Logg inn (knappen øverst til høyre) for å komme med på listen.</div>';
     h+='<table><tr><th>#</th><th>Spiller</th><th style="text-align:right">Seiere</th><th style="text-align:right">Poeng</th></tr>';
-    h+=rows.length?rows.map((x,i)=>'<tr><td class="r">'+(i+1)+'</td><td class="'+(x.n===me?'me':'')+'">'+esc(x.n)+'</td><td class="p">'+x.w+'</td><td class="p">'+x.p+'</td></tr>').join(''):'<tr><td colspan="4" style="text-align:center;color:#767a9c;padding:18px">Ingen poeng enn\u00e5 - bli den f\u00f8rste!</td></tr>';
+    h+=rows.length?rows.map((x,i)=>'<tr><td class="r">'+(i+1)+'</td><td class="'+(x.n===me?'me':'')+'">'+esc(x.n)+'</td><td class="p">'+x.w+'</td><td class="p">'+x.p+'</td></tr>').join(''):'<tr><td colspan="4" style="text-align:center;color:#767a9c;padding:18px">Ingen poeng ennå - bli den første!</td></tr>';
     $('app').innerHTML=h+'</table>';
   }catch(e){$('app').innerHTML='<div class="msg">Kunne ikke koble til leaderboarden.</div>';}
 }
