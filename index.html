@@ -45,6 +45,14 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 .hub-auth-modal button{min-height:44px;border-radius:10px;border:1px solid #56618d;background:#293353;color:#fff;font:600 14px system-ui;cursor:pointer;padding:11px!important}
 .hub-auth-modal input{min-height:46px;font:16px system-ui;width:100%}.hub-auth-modal button[data-google]{display:flex!important;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#747775}
 .hub-auth-modal button[data-google] img{width:20px;height:20px}.hub-auth-modal #s2aClose,.hub-auth-modal #s2aSw,.hub-auth-modal #s2aWX{background:transparent!important;border-color:transparent!important;color:#bec7e8!important}
+.pt{margin-top:22px;padding-top:18px;border-top:1px solid #3c4263}
+.pt h2{font-size:.95rem;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pt .total{font-size:1.35rem;font-weight:700;color:#c9d4ff;margin-bottom:14px;letter-spacing:-.01em}
+.pt ol{list-style:none;display:flex;flex-direction:column;gap:6px}
+.pt li{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:#c3c9e6;padding:5px 0;border-bottom:1px solid #2b3049}
+.pt li:last-child{border-bottom:0}.pt li b{color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pt .rank{color:#8f96bc;width:14px;display:inline-block}
+.pt .empty{font-size:.78rem;color:#8f96bc;line-height:1.5}
 @media(min-width:620px){.cards{grid-template-columns:repeat(2,1fr);gap:16px}.card-art{height:160px}.lbl{grid-column:1/-1}}
 @media(min-width:900px){body{padding-left:300px;padding-top:6vh}.account{position:fixed;top:0;left:0;bottom:0;width:300px;margin:0;border-radius:0;border-width:0 1px 0 0;overflow-y:auto;padding:32px 20px;z-index:20;box-shadow:8px 0 40px #0005}}
 @media(max-width:480px){body{padding-top:30px}.wrapper{padding:16px}.account{padding:20px}.row{flex-direction:column}.row .auth-action{width:100%}.card-art{height:150px}}
@@ -74,6 +82,13 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 <button class="auth-action google" id="hubLink" hidden><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Koble til Google</button>
 <button class="auth-action quiet" id="hubLogout">Logg ut</button>
 </div>
+<section class="pt" id="ptBox" hidden aria-labelledby="ptTitle">
+<h2 id="ptTitle">Spilletid <span class="tag" id="ptTotalTop"></span></h2>
+<div class="total" id="ptTotal">–</div>
+<div class="lbl" style="font-size:.68rem;letter-spacing:.14em;margin-bottom:8px">Topp 5</div>
+<ol id="ptList"><li class="empty">Henter ...</li></ol>
+<p class="empty" id="ptNote" hidden>Ingen spilletid registrert ennå.</p>
+</section>
 <p id="hubError" role="alert"></p><p id="hubOk" role="status"></p>
 </aside>
 <div class="lbl">Selvlagde sider</div>
@@ -82,7 +97,7 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 <a href="roguelike3d.html" class="card"><img class="card-art" src="img/S2A%20Casino.png" alt="S2A Casino 3D" loading="lazy"><div class="card-body"><div class="t">S2A Casino 3D</div><div class="s">Roguelike-spilleautomat: betal gjelden, kj&oslash;p sjarmer.</div></div></a>
 <a href="fimbulnatt.html" class="card"><img class="card-art" src="img/Fimbulnatt.png" alt="Fimbulnatt" loading="lazy"><div class="card-body"><div class="t">Fimbulnatt <span class="tag">Rougelike</span></div><div class="s">3D-overlevelse i Jernskogen: niv&aring; opp, bygg v&aring;pen, tenn varden og beseir Angerboda.</div></div></a>
 <a href="LeagueQuiz.html" class="card"><img class="card-art" src="img/Champion%20Gjett.png" alt="Champion Gjett" loading="lazy"><div class="card-body"><div class="t">Champion Gjett <span class="tag">Leaderboard</span></div><div class="s">Daglig LoL-gjettespill: klassisk, splash og evne. Online leaderboard.</div></div></a>
-<a href="rommel-party-2/" class="card"><img class="card-art" src="img/R%C3%B8mmel%20Party%202.png" alt="Rømmel Party 2" loading="lazy"><div class="card-body"><div class="t">Rømmel Party 2 <span class="tag">2.5D LIVE</span></div><div class="s">Norsk partychaos for 2–4 spillere: 2.5D-brett, items, dueller og live-konkurranser. Først til 15 poeng vinner.</div></div></a>
+<a href="rommel-party-2/" class="card"><img class="card-art" src="img/R%C3%B8mmel%20Party%202.png" alt="Rømmel Party 2" loading="lazy"><div class="card-body"><div class="t">Rømmel Party 2 <span class="tag">2.5D LIVE</span></div><div class="s">Norsk partychaos for 2–4 spillere: 2.5D-brett, items, dueller og live-konkurranser. Frontkrig til 15 poeng vinner.</div></div></a>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -118,6 +133,29 @@ el('hubRename').onsubmit=function(e){
 e.preventDefault();clear();var b=el('hubRenameBtn');b.disabled=true;
 rename(el('hubName').value).then(function(){location.reload();}).catch(error).finally(function(){b.disabled=false;});
 };
+function fmt(s){
+s=Math.max(0,Math.round(s));if(s<60)return s+' sek';
+var m=Math.floor(s/60);if(m<60)return m+' min';
+var h=Math.floor(m/60),rm=m%60;return h+' t'+(rm?' '+rm+' min':'');
+}
+function loadPlaytime(){
+var box=el('ptBox');if(!box)return;
+if(!S2A.user){box.hidden=true;return;}
+box.hidden=false;
+S2A.sb.from('playtime').select('seconds').then(function(r){
+var t=0;if(r.data)r.data.forEach(function(x){t+=(x.seconds||0);});
+el('ptTotal').textContent=fmt(t);el('ptTotalTop').textContent=t>0?'':'ny';
+});
+S2A.sb.rpc('playtime_top',{p_limit:5}).then(function(r){
+var list=el('ptList'),note=el('ptNote');
+if(r.error||!r.data){list.innerHTML='<li class="empty">Kunne ikke hente listen.</li>';return;}
+if(!r.data.length){list.innerHTML='';note.hidden=false;return;}
+note.hidden=true;
+list.innerHTML=r.data.map(function(row,i){
+return '<li><span><span class="rank">'+(i+1)+'.</span>'+String(row.username||'S2A-spiller')+'</span><b>'+fmt(row.total)+'</b></li>';
+}).join('');
+});
+}
 S2A.onChange(function(){
 var signed=!!S2A.user,guest=signed&&S2A.isGuest();
 ['hubGoogle','hubLogin','hubSignup','hubGuest'].forEach(function(id){el(id).disabled=false;});
@@ -129,6 +167,7 @@ var prov=signed&&S2A.user.app_metadata&&S2A.user.app_metadata.provider;
 el('hubBadge').hidden=!signed;el('hubBadge').textContent=guest?'Gjest':prov==='google'?'Google':'S2A';
 el('accountTitle').textContent=signed?'Velkommen, '+S2A.username:'Din spillerprofil';
 if(signed&&document.activeElement!==el('hubName'))el('hubName').value=S2A.username;
+loadPlaytime();
 });
 var active=null,previous=null;
 ['s2aT','s2aWG'].forEach(function(id){
