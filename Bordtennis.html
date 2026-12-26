@@ -401,6 +401,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;l
  renderer.render(scene,camera);
 }
 window.addEventListener('error',e=>{$('error').textContent='Spillfeil: '+e.message});resize();requestAnimationFrame(frame);
+ 
 </script>
 <script src="playtime.js" data-game="Bordtennis" defer></script>
 </body>
