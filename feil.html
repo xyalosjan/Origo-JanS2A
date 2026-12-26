@@ -1,0 +1,39 @@
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JanS2A feillogg</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<style>body{margin:0;background:#080e18;color:#d9e7ef;font:14px system-ui;padding:16px}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:6px;border-bottom:1px solid #24384a;vertical-align:top}th{color:#9da3d6;font-weight:600}tr:hover td{background:#0f1b28}code{color:#ffd68a;white-space:pre-wrap}.feil{color:#ffb6ad}.merke{background:#182a3b;border:1px solid #39536d;border-radius:5px;padding:1px 6px;font-size:11px}button{font:inherit;color:inherit;background:#182a3b;border:1px solid #39536d;border-radius:6px;padding:7px 12px;cursor:pointer}</style></head><body>
+<h1>Feillogg</h1>
+<div id="topp"><p>Logger inn for å se feil som spillere har fått.</p><button id="inn">Logg inn</button></div>
+<div id="liste"></div>
+<script src="errorlog.js"></script>
+<script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+const sb=createClient('https://hxhuyolaviqrfpherhtg.supabase.co','sb_publishable_DnFbeQnYffXsDXEGNNgybQ_T_-o9Kja');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('inn').onclick=async()=>{
+await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href}});
+};
+async function load(){
+const u=await sb.auth.getUser();
+if(!u.data.user){$('topp').innerHTML='<p>Du er ikke logget inn. <button id="inn">Logg inn med Google</button></p>';$('inn').onclick=()=>sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href}});return;}
+const r=await sb.from('error_logs').select('*').order('created_at',{ascending:false}).limit(500);
+if(r.error){$('liste').innerHTML='<p class="feil">Kunne ikke hente loggen: '+esc(r.error.message)+'</p>';return;}
+if(!r.data.length){$('liste').innerHTML='<p>Ingen feil logget ennå.</p>';return;}
+const grupper={};
+for(const e of r.data){
+const k=(e.message||'')+'@'+e.page;
+grupper[k]=grupper[k]||{...e,antall:0};
+grupper[k].antall++;
+if(e.created_at>grupper[k].created_at)grupper[k].created_at=e.created_at;
+}
+const rader=Object.values(grupper).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+$('liste').innerHTML='<table><thead><tr><th>Tid</th><th>Side</th><th>Type</th><th>Melding</th><th>Antall</th></tr></thead><tbody>'+
+rader.map(g=>'<tr><td>'+esc(new Date(g.created_at).toLocaleString('nb-NO'))+'</td><td>'+esc(g.page)+
+'</td><td><span class="merke">'+esc(g.kind)+'</span></td><td><b>'+esc(g.message)+'</b>'+
+(g.source?'<br><code>'+esc(g.source)+':'+esc(g.line)+'</code>':'')+
+(g.stack?'<details><summary>Stabel</summary><code>'+esc(g.stack)+'</code></details>':'')+
+(g.username?'<br><span style="color:#9da3d6">'+esc(g.username)+'</span>':'')+
+'</td><td>'+g.antall+'</td></tr>').join('')+'</tbody></table>';
+}
+load();
+</script></body></html>
