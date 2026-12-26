@@ -1,21 +1,4 @@
-<!doctype html><html lang="nb"><head>
-<script>
-window.addEventListener('error',function(e){
-  var el=document.getElementById('error');
-  if(el)el.textContent='FEIL: '+(e.message||e.type)+' ('+(e.filename||'')+':'+e.lineno+')';
-});
-window.addEventListener('unhandledrejection',function(e){
-  var el=document.getElementById('error');
-  if(el)el.textContent='FEIL: '+(e.reason&&e.reason.message||e.reason);
-});
-document.addEventListener('webglcontextlost',function(e){
-  var el=document.getElementById('error');
-  if(el)el.textContent='GPU-konteksten ble mistet. Last siden på nytt, eller velg Lav / 720p.';
-  e.preventDefault();
-},true);
-</script>
-<script src="errorlog.js"></script>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JanS2A Table Tennis</title>
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JanS2A Table Tennis</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <style>*{box-sizing:border-box}body{margin:0;background:#080e18;color:#d9e7ef;font:14px system-ui}header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 2vw}h1{font-size:18px;margin:0 auto 0 0}a{color:#86c9ee}button,input,select{font:inherit;color:inherit;background:#182a3b;border:1px solid #39536d;border-radius:6px;padding:8px;max-width:180px}button{cursor:pointer}#wrap{width:min(96vw,1600px);aspect-ratio:16/9;position:relative;margin:8px auto;background:#050a10;overflow:hidden;border-radius:8px}#wrap:fullscreen{width:100vw;height:100vh;margin:0}canvas{display:block;width:100%;height:100%;object-fit:contain}#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 6px #000}#score,#msg{text-align:center;margin:14px}#score{font-size:25px}#msg{color:#ffdc88}#stats{position:absolute;bottom:10px;left:12px;font-size:12px}#power{position:absolute;bottom:24px;left:38%;width:24%;height:9px;background:#ffffff30;border-radius:8px;overflow:hidden}#bar{height:100%;width:0;background:linear-gradient(90deg,#50e5ba,#ffde80,#f26463)}#lock{position:absolute;inset:0;display:grid;place-items:center;background:#02071080;pointer-events:none;text-align:center}#status,#help,details{margin:8px auto;max-width:1100px;padding:0 16px;text-align:center;line-height:1.6}#help,details{font-size:12px;color:#99adbf}pre{white-space:pre-wrap;text-align:left}#error{color:#ffb6ad;text-align:center}#rooms{margin:8px auto;max-width:1100px;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-size:13px}#rooms[hidden]{display:none}</style></head><body><header><a href="index.html">Tilbake</a><h1>JanS2A / TABLE TENNIS</h1><input id="pname" placeholder="Navn" maxlength="16" aria-label="Spillernavn" style="width:90px"><button id="bot">1 mot bot</button><button id="host">Opprett rom</button><button id="find">Finn rom</button><input id="code" placeholder="Romkode" aria-label="Romkode"><button id="join">Bli med</button><select id="quality" aria-label="Grafikk"><option value="auto">Adaptiv / ytelse</option><option value="1440">Ultra / 1440p</option><option value="2160">Ultra / 4K</option><option value="low">Lav / 720p</option></select><label>FOV <input id="fov" type="range" min="60" max="100" value="75" style="width:75px"></label><button id="full">Fullskjerm</button></header>
@@ -194,7 +177,7 @@ const $=id=>document.getElementById(id),wrap=$('wrap'),status=$('status');
 let g=null,mode='',me=0,peer=null,conn=null,epoch=0;
 const keys=new Set();let held=0,syncAt=0,mouseX=0,mouseY=0,bodyVx=0,bodyVz=0;
 const locked=()=>document.pointerLockElement===renderer.domElement;
-const renderer=new T.WebGLRenderer({antialias:false});
+const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.outputColorSpace=T.SRGBColorSpace;
 wrap.prepend(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x121a23);scene.fog=new T.Fog(0x121a23,15,32);
@@ -418,8 +401,5 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000;l
  renderer.render(scene,camera);
 }
 window.addEventListener('error',e=>{$('error').textContent='Spillfeil: '+e.message});resize();requestAnimationFrame(frame);
- 
 
-<script src="playtime.js" data-game="Bordtennis" defer>
-</body>
-</html>
+</script></body></html>
