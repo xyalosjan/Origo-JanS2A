@@ -19,14 +19,23 @@ body{min-height:100vh;font-family:system-ui,sans-serif;background:radial-gradien
 .t{font-size:.95rem;font-weight:600}.s{font-size:.8rem;color:#9da3d6}
 .account{margin-bottom:30px;padding:24px;border:1px solid #3c4263;border-radius:20px;background:linear-gradient(135deg,#1c2035ee,#101321ee);box-shadow:0 12px 40px #0004}
 .account h1{font-size:1.22rem;margin-bottom:8px}.account p{font-size:.9rem;line-height:1.6;color:#bec4df}
-.auth-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.auth-action{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 18px;border:1px solid #56618d;border-radius:10px;background:#282f50;color:#fff;font:600 14px system-ui;cursor:pointer;flex:1}
+.auth-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.auth-action{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 18px;border:1px solid #56618d;border-radius:10px;background:#282f50;color:#fff;font:600 14px system-ui;cursor:pointer;width:100%}
 .auth-action.google{background:#fff;color:#1f1f1f;border-color:#747775}.auth-action img{width:20px;height:20px;object-fit:contain}
 .auth-action.s2a img{width:30px;height:25px}.auth-action:hover{filter:brightness(.93)}
-.auth-action:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #9cadff;outline-offset:3px}
+.auth-action:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #9cadff;outline-offset:3px}
 .auth-action:disabled{opacity:.55;cursor:wait}
-.account .auth-note{font-size:.76rem;margin-top:13px;color:#a8b0d1}.auth-note button{background:none;border:0;color:#c5ceff;text-decoration:underline;font:inherit;cursor:pointer}
-#hubError{color:#ffb6ad;margin-top:8px;font-size:.85rem}#hubError:empty{display:none}
+.divider{display:flex;align-items:center;gap:12px;color:#8f96bc;font-size:.78rem;margin:2px 0}.divider:before,.divider:after{content:"";flex:1;height:1px;background:#3c4263}
+.linkbtn{background:none;border:0;color:#c5ceff;text-decoration:underline;font:inherit;cursor:pointer}
+.auth-note{font-size:.8rem!important;margin-top:12px;text-align:center}
+.badge{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:99px;background:#303a63;color:#d6defe;font-size:.7rem;vertical-align:middle}
+.panel{display:none;margin-top:18px;padding-top:18px;border-top:1px solid #3c4263}.panel.open{display:block}
+.panel label{display:block;font-size:.8rem;color:#bec4df;margin-bottom:6px}
+.row{display:flex;gap:10px}.row input{flex:1;min-width:0;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid #56618d;background:#151a2e;color:#fff;font:16px system-ui}
+.row .auth-action{width:auto;flex-shrink:0}.panel .auth-action{margin-top:10px}.panel .row .auth-action{margin-top:0}
+.auth-action.quiet{background:transparent}
+#hubError{color:#ffb6ad;margin-top:10px;font-size:.85rem}#hubError:empty{display:none}
+#hubOk{color:#9fe3b0;margin-top:10px;font-size:.85rem}#hubOk:empty{display:none}
 body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:#20263f!important;border-color:#626e9d!important}
 .hub-auth-modal{padding:18px;overflow-y:auto;backdrop-filter:blur(8px)}
 .hub-auth-modal>div{width:min(100%,400px)!important;max-height:90dvh;overflow-y:auto;padding:28px!important;border:1px solid #465074;border-radius:22px!important;background:linear-gradient(145deg,#20263b,#101522)!important;box-shadow:0 24px 80px #0009;gap:14px!important}
@@ -34,8 +43,8 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 .hub-auth-modal b{font-size:21px!important}.hub-auth-modal p{line-height:1.6}
 .hub-auth-modal button{min-height:44px;border-radius:10px;border:1px solid #56618d;background:#293353;color:#fff;font:600 14px system-ui;cursor:pointer;padding:11px!important}
 .hub-auth-modal input{min-height:46px;font:16px system-ui;width:100%}.hub-auth-modal button[data-google]{display:flex!important;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#747775}
-.hub-auth-modal button[data-google] img{width:20px;height:20px}.hub-auth-modal #s2aClose{background:transparent;color:#bec7e8}
-@media(max-width:480px){body{padding-top:30px}.wrapper{padding:16px}.account{padding:20px}.auth-actions{flex-direction:column}}
+.hub-auth-modal button[data-google] img{width:20px;height:20px}.hub-auth-modal #s2aClose,.hub-auth-modal #s2aSw,.hub-auth-modal #s2aWX{background:transparent!important;border-color:transparent!important;color:#bec7e8!important}
+@media(max-width:480px){body{padding-top:30px}.wrapper{padding:16px}.account{padding:20px}.row{flex-direction:column}.row .auth-action{width:100%}}
 </style>
 </head>
 <body>
@@ -43,14 +52,25 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 <div class="logo"><img src="logo2.svg" alt="JanS2A"></div>
 <p class="subtitle">Spill laget av Jan</p>
 <section class="account" aria-labelledby="accountTitle">
-<h1 id="accountTitle">Din spillerprofil</h1>
-<p id="accountDescription">Logg inn eller opprett en konto med Google. Du kan også spille som gjest med et eget brukernavn.</p>
-<div class="auth-actions">
+<h1><span id="accountTitle">Din spillerprofil</span><span class="badge" id="hubBadge" hidden></span></h1>
+<p id="accountDescription">Logg inn med Google, eller lag en S2A-bruker, for å lagre fremgangen din.</p>
+<div class="auth-actions" id="hubOut">
 <button class="auth-action google" id="hubGoogle" disabled><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Fortsett med Google</button>
-<button class="auth-action s2a" id="hubAccount" disabled><img src="logo2.svg" alt="" width="30" height="25"><span id="hubAccountLabel">Logg inn / velg gjestenavn</span></button>
+<div class="divider">eller</div>
+<button class="auth-action s2a" id="hubSignup" disabled><img src="logo2.svg" alt="" width="30" height="25">Opprett S2A-bruker</button>
+<p class="auth-note">Har du allerede en S2A-bruker? <button class="linkbtn" id="hubLogin" disabled>Logg inn</button></p>
 </div>
-<p class="auth-note" id="hubNote">Ny her? <button id="hubSignup" disabled>Opprett konto med Google</button>. Ingen Google-konto? Velg gjestenavn.</p>
-<p id="hubError" role="status" aria-live="polite"></p>
+<div class="auth-actions" id="hubIn" hidden>
+<button class="auth-action s2a" id="hubAccount" aria-expanded="false" aria-controls="hubPanel"><img src="logo2.svg" alt="" width="30" height="25">Min S2A-konto</button>
+</div>
+<div class="panel" id="hubPanel">
+<label for="hubName">Brukernavn</label>
+<form class="row" id="hubRename"><input id="hubName" maxlength="20" autocomplete="off" spellcheck="false"><button class="auth-action" id="hubRenameBtn" type="submit">Bytt navn</button></form>
+<p style="font-size:.75rem;margin-top:6px">3–20 tegn: bokstaver, tall og _</p>
+<button class="auth-action google" id="hubLink" hidden><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Koble til Google</button>
+<button class="auth-action quiet" id="hubLogout">Logg ut</button>
+</div>
+<p id="hubError" role="alert"></p><p id="hubOk" role="status"></p>
 </section>
 <div class="lbl">Selvlagde sider</div>
 <div class="cards">
@@ -67,27 +87,43 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 (function(){
 var googleIcon='https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg';
 function el(id){return document.getElementById(id);}
-function error(e){el('hubError').textContent=e&&e.message?e.message:'Innlogging kunne ikke startes. Prøv igjen.';}
+function clear(){el('hubError').textContent='';el('hubOk').textContent='';}
+function error(e){el('hubOk').textContent='';el('hubError').textContent=e&&e.message?e.message:'Noe gikk galt. Prøv igjen.';}
 if(!window.S2A){error(new Error('Innlogging kunne ikke lastes. Last siden på nytt.'));return;}
-function google(){
-el('hubError').textContent='';
-var action=S2A.user?(S2A.isGuest()?S2A.linkGoogle:S2A.google):S2A.google;
-if(S2A.user&&!S2A.isGuest()){el('s2aBtn').click();return;}
-['hubGoogle','hubSignup'].forEach(function(id){el(id).disabled=true;});
-Promise.resolve().then(function(){return action();}).catch(error).finally(function(){['hubGoogle','hubSignup'].forEach(function(id){el(id).disabled=false;});});
+el('hubGoogle').onclick=function(){clear();var b=this;b.disabled=true;Promise.resolve().then(S2A.google).catch(error).finally(function(){b.disabled=false;});};
+el('hubSignup').onclick=function(){clear();S2A.open('signup');};
+el('hubLogin').onclick=function(){clear();S2A.open('login');};
+el('hubAccount').onclick=function(){var p=el('hubPanel'),o=!p.classList.contains('open');p.classList.toggle('open',o);this.setAttribute('aria-expanded',o);if(o)el('hubName').focus();};
+el('hubLink').onclick=function(){clear();var b=this;b.disabled=true;Promise.resolve().then(S2A.linkGoogle).catch(error).finally(function(){b.disabled=false;});};
+el('hubLogout').onclick=function(){clear();S2A.logout().catch(error);};
+async function rename(n){
+n=n.trim();
+if(!/^[a-z0-9_]{3,20}$/i.test(n))throw new Error('Navn: 3-20 tegn, kun bokstaver, tall og _');
+n=n.toLowerCase();
+if(n===S2A.username)throw new Error('Det er allerede navnet ditt');
+var f=await S2A.sb.rpc('username_free',{n:n});
+if(f.error)throw new Error(f.error.message);
+if(f.data===false)throw new Error('Brukernavnet er tatt');
+var r=await S2A.sb.from('saves').update({username:n}).eq('user_id',S2A.user.id).select('username');
+if(r.error)throw new Error(r.error.code==='23505'?'Brukernavnet er tatt':'Kunne ikke bytte navn: '+r.error.message);
+if(!r.data||!r.data.length)throw new Error('Kunne ikke bytte navn. Mangler tillatelse i databasen.');
+await S2A.sb.auth.updateUser({data:{username:n}});
 }
-el('hubGoogle').onclick=google;el('hubSignup').onclick=google;
-el('hubAccount').onclick=function(){el('s2aBtn').click();};
+el('hubRename').onsubmit=function(e){
+e.preventDefault();clear();var b=el('hubRenameBtn');b.disabled=true;
+rename(el('hubName').value).then(function(){location.reload();}).catch(error).finally(function(){b.disabled=false;});
+};
 S2A.onChange(function(){
-['hubGoogle','hubAccount','hubSignup'].forEach(function(id){el(id).disabled=false;});
 var signed=!!S2A.user,guest=signed&&S2A.isGuest();
+['hubGoogle','hubSignup','hubLogin'].forEach(function(id){el(id).disabled=false;});
+el('hubOut').hidden=signed;el('hubIn').hidden=!signed;
+if(!signed)el('hubPanel').classList.remove('open');
+el('hubLink').hidden=!guest;
+var prov=signed&&S2A.user.app_metadata&&S2A.user.app_metadata.provider;
+el('hubBadge').hidden=!signed;el('hubBadge').textContent=guest?'Gjest':prov==='google'?'Google':'S2A';
 el('accountTitle').textContent=signed?'Velkommen, '+S2A.username:'Din spillerprofil';
-el('accountDescription').textContent=guest?'Du spiller som gjest. Koble profilen til Google for å bruke den på flere enheter.':signed?'Du er logget inn med Google. Velg et spill nedenfor, eller åpne kontoen din.':'Logg inn eller opprett en konto med Google. Du kan også spille som gjest med et eget brukernavn.';
-el('hubAccountLabel').textContent=signed?'Min S2A-konto':'Logg inn / velg gjestenavn';
-el('hubGoogle').hidden=signed&&!guest;
-el('hubGoogle').style.display=signed&&!guest?'none':'';
-el('hubGoogle').lastChild.textContent=guest?'Koble til Google':'Fortsett med Google';
-el('hubNote').hidden=signed;
+el('accountDescription').textContent=guest?'Du spiller som gjest. Koble til Google for å bruke profilen på flere enheter.':signed?'Du er logget inn. Velg et spill nedenfor.':'Logg inn med Google, eller lag en S2A-bruker, for å lagre fremgangen din.';
+if(signed&&document.activeElement!==el('hubName'))el('hubName').value=S2A.username;
 });
 var active=null,previous=null;
 ['s2aT','s2aWG'].forEach(function(id){
@@ -106,7 +142,7 @@ document.addEventListener('keydown',function(e){
 if(!active)return;
 if(e.key==='Escape'){e.preventDefault();var close=active.querySelector('#s2aClose,#s2aWX');if(close)close.click();return;}
 if(e.key!=='Tab')return;
-var nodes=Array.from(active.querySelectorAll('button,input,[tabindex="0"]')).filter(function(n){return !n.disabled&&n.getClientRects().length;});
+var nodes=Array.from(active.querySelectorAll('button,input')).filter(function(n){return !n.disabled&&n.getClientRects().length;});
 if(!nodes.length)return;var first=nodes[0],last=nodes[nodes.length-1];
 if(e.shiftKey&&(document.activeElement===first||document.activeElement===active.firstElementChild)){e.preventDefault();last.focus();}
 else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===active.firstElementChild)){e.preventDefault();first.focus();}
