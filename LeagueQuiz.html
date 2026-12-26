@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="no">
 <head>
+<script src="errorlog.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Champion Gjett - JanS2A</title>
@@ -80,7 +81,7 @@ async function init(){
     const j=await (await fetch(DD+'/cdn/'+VER+'/data/en_US/champion.json')).json();
     CH=Object.values(j.data).sort((a,b)=>a.id<b.id?-1:1);
     CH.forEach(c=>BYID[c.id]=c);
-  }catch(e){$('app').textContent='Kunne ikke hente champion-data fra Riot (Data Dragon). Sjekk nettet og last siden på nytt.';return;}
+  }catch(e){$('app').textContent='Kunne ikke hente champion-data fra Riot (Data Dragon). Sjekk nettet og last siden p&aring; nytt.';return;}
   $('names').innerHTML=CH.map(c=>'<option value="'+esc(c.name)+'">').join('');
   drawTabs();go('classic');
   if(window.S2A&&S2A.onChange)S2A.onChange(()=>{syncUp(true);});
@@ -124,7 +125,7 @@ function draw(){
   if(!over){
     h+='<div class="row"><input class="g" id="gin" list="names" placeholder="Skriv champion ..." autocomplete="off" onkeydown="if(event.key===\'Enter\')guess()"><button class="btn" onclick="guess()">Gjett</button></div>';
   }else{
-    h+='<div class="msg">'+(w?'Riktig! Det var '+esc(cur.t.name)+' på '+cur.g.length+' gjett.':'Det var '+esc(cur.t.name)+'.')+'</div>';
+    h+='<div class="msg">'+(w?'Riktig! Det var '+esc(cur.t.name)+' p&aring; '+cur.g.length+' gjett.':'Det var '+esc(cur.t.name)+'.')+'</div>';
     h+='<div class="note" id="note"></div>';
   }
   if(cur.m==='classic'){
@@ -190,9 +191,9 @@ async function board(){
     const rows=(await r.json()).filter(o=>o&&typeof o.pts==='number').map(o=>({n:o.username,p:o.pts,w:o.wins||0}));
     const me=window.S2A&&S2A.username||'';
     let h='<div class="info">Poeng: 10 for 1 gjett, ned til 1 for 10+ gjett. Tre daglige modi.</div>';
-    if(!(window.S2A&&S2A.user))h+='<div class="note">Logg inn (knappen øverst til høyre) for å komme med på listen.</div>';
+    if(!(window.S2A&&S2A.user))h+='<div class="note">Logg inn (knappen &oslash;verst til h&oslash;yre) for &aring; komme med p&aring; listen.</div>';
     h+='<table><tr><th>#</th><th>Spiller</th><th style="text-align:right">Seiere</th><th style="text-align:right">Poeng</th></tr>';
-    h+=rows.length?rows.map((x,i)=>'<tr><td class="r">'+(i+1)+'</td><td class="'+(x.n===me?'me':'')+'">'+esc(x.n)+'</td><td class="p">'+x.w+'</td><td class="p">'+x.p+'</td></tr>').join(''):'<tr><td colspan="4" style="text-align:center;color:#767a9c;padding:18px">Ingen poeng ennå - bli den første!</td></tr>';
+    h+=rows.length?rows.map((x,i)=>'<tr><td class="r">'+(i+1)+'</td><td class="'+(x.n===me?'me':'')+'">'+esc(x.n)+'</td><td class="p">'+x.w+'</td><td class="p">'+x.p+'</td></tr>').join(''):'<tr><td colspan="4" style="text-align:center;color:#767a9c;padding:18px">Ingen poeng enn&aring; - bli den f&oslash;rste!</td></tr>';
     $('app').innerHTML=h+'</table>';
   }catch(e){$('app').innerHTML='<div class="msg">Kunne ikke koble til leaderboarden.</div>';}
 }
