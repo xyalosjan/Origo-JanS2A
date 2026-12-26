@@ -194,7 +194,7 @@ const $=id=>document.getElementById(id),wrap=$('wrap'),status=$('status');
 let g=null,mode='',me=0,peer=null,conn=null,epoch=0;
 const keys=new Set();let held=0,syncAt=0,mouseX=0,mouseY=0,bodyVx=0,bodyVz=0;
 const locked=()=>document.pointerLockElement===renderer.domElement;
-const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+const renderer=new T.WebGLRenderer({antialias:false});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.outputColorSpace=T.SRGBColorSpace;
 wrap.prepend(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x121a23);scene.fog=new T.Fog(0x121a23,15,32);
