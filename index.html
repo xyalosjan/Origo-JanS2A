@@ -26,8 +26,6 @@ body{min-height:100vh;font-family:system-ui,sans-serif;background:radial-gradien
 .auth-action:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #9cadff;outline-offset:3px}
 .auth-action:disabled{opacity:.55;cursor:wait}
 .divider{display:flex;align-items:center;gap:12px;color:#8f96bc;font-size:.78rem;margin:2px 0}.divider:before,.divider:after{content:"";flex:1;height:1px;background:#3c4263}
-.linkbtn{background:none;border:0;color:#c5ceff;text-decoration:underline;font:inherit;cursor:pointer}
-.auth-note{font-size:.8rem!important;margin-top:12px;text-align:center}
 .badge{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:99px;background:#303a63;color:#d6defe;font-size:.7rem;vertical-align:middle}
 .panel{display:none;margin-top:18px;padding-top:18px;border-top:1px solid #3c4263}.panel.open{display:block}
 .panel label{display:block;font-size:.8rem;color:#bec4df;margin-bottom:6px}
@@ -53,12 +51,13 @@ body #s2aBtn{border-radius:24px!important;padding:9px 16px!important;background:
 <p class="subtitle">Spill laget av Jan</p>
 <section class="account" aria-labelledby="accountTitle">
 <h1><span id="accountTitle">Din spillerprofil</span><span class="badge" id="hubBadge" hidden></span></h1>
-<p id="accountDescription">Logg inn med Google, eller lag en S2A-bruker, for å lagre fremgangen din.</p>
+<p id="accountDescription">Logg inn eller lag en S2A-bruker for å lagre fremgangen din, eller fortsett som gjest.</p>
 <div class="auth-actions" id="hubOut">
 <button class="auth-action google" id="hubGoogle" disabled><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20">Fortsett med Google</button>
 <div class="divider">eller</div>
+<button class="auth-action s2a" id="hubLogin" disabled><img src="logo2.svg" alt="" width="30" height="25">Logg inn</button>
 <button class="auth-action s2a" id="hubSignup" disabled><img src="logo2.svg" alt="" width="30" height="25">Opprett S2A-bruker</button>
-<p class="auth-note">Har du allerede en S2A-bruker? <button class="linkbtn" id="hubLogin" disabled>Logg inn</button></p>
+<button class="auth-action quiet" id="hubGuest" disabled>Fortsett som gjest</button>
 </div>
 <div class="auth-actions" id="hubIn" hidden>
 <button class="auth-action s2a" id="hubAccount" aria-expanded="false" aria-controls="hubPanel"><img src="logo2.svg" alt="" width="30" height="25">Min S2A-konto</button>
@@ -91,8 +90,9 @@ function clear(){el('hubError').textContent='';el('hubOk').textContent='';}
 function error(e){el('hubOk').textContent='';el('hubError').textContent=e&&e.message?e.message:'Noe gikk galt. Prøv igjen.';}
 if(!window.S2A){error(new Error('Innlogging kunne ikke lastes. Last siden på nytt.'));return;}
 el('hubGoogle').onclick=function(){clear();var b=this;b.disabled=true;Promise.resolve().then(S2A.google).catch(error).finally(function(){b.disabled=false;});};
-el('hubSignup').onclick=function(){clear();S2A.open('signup');};
 el('hubLogin').onclick=function(){clear();S2A.open('login');};
+el('hubSignup').onclick=function(){clear();S2A.open('signup');};
+el('hubGuest').onclick=function(){clear();S2A.open('pick');};
 el('hubAccount').onclick=function(){var p=el('hubPanel'),o=!p.classList.contains('open');p.classList.toggle('open',o);this.setAttribute('aria-expanded',o);if(o)el('hubName').focus();};
 el('hubLink').onclick=function(){clear();var b=this;b.disabled=true;Promise.resolve().then(S2A.linkGoogle).catch(error).finally(function(){b.disabled=false;});};
 el('hubLogout').onclick=function(){clear();S2A.logout().catch(error);};
@@ -115,14 +115,14 @@ rename(el('hubName').value).then(function(){location.reload();}).catch(error).fi
 };
 S2A.onChange(function(){
 var signed=!!S2A.user,guest=signed&&S2A.isGuest();
-['hubGoogle','hubSignup','hubLogin'].forEach(function(id){el(id).disabled=false;});
+['hubGoogle','hubLogin','hubSignup','hubGuest'].forEach(function(id){el(id).disabled=false;});
 el('hubOut').hidden=signed;el('hubIn').hidden=!signed;
+el('accountDescription').hidden=signed;
 if(!signed)el('hubPanel').classList.remove('open');
 el('hubLink').hidden=!guest;
 var prov=signed&&S2A.user.app_metadata&&S2A.user.app_metadata.provider;
 el('hubBadge').hidden=!signed;el('hubBadge').textContent=guest?'Gjest':prov==='google'?'Google':'S2A';
 el('accountTitle').textContent=signed?'Velkommen, '+S2A.username:'Din spillerprofil';
-el('accountDescription').textContent=guest?'Du spiller som gjest. Koble til Google for å bruke profilen på flere enheter.':signed?'Du er logget inn. Velg et spill nedenfor.':'Logg inn med Google, eller lag en S2A-bruker, for å lagre fremgangen din.';
 if(signed&&document.activeElement!==el('hubName'))el('hubName').value=S2A.username;
 });
 var active=null,previous=null;
