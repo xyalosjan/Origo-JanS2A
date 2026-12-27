@@ -1,6 +1,21 @@
 <style>
 #desk,#desk *{box-sizing:border-box}#desk{font:16px system-ui;color:#f4fbff;position:fixed;inset:0;z-index:2147483600;overflow:auto;background:radial-gradient(ellipse at 83% 38%,#124a50,transparent 52%),#07121f;display:grid;align-items:center;padding:5vw 8vw;text-align:left}#desk[hidden],#desk [hidden]{display:none!important}#desk article{width:min(500px,100%);position:relative;z-index:2}#desk h1{font:italic 950 clamp(62px,9vw,142px)/.98 system-ui;letter-spacing:-.08em;margin:14px 0 32px}#desk h2{font-size:38px;margin:18px 0}#desk small{letter-spacing:.22em;font-weight:750;color:#54eed5}#desk button,#desk select,#desk a{display:block;width:100%;background:#152b3d;color:white;padding:16px 21px;font:650 17px system-ui;cursor:pointer;border:1px solid #365163;border-radius:11px;text-decoration:none;margin:10px 0;text-align:left;height:auto;position:static}#desk .go{background:#55f5d5;color:#061922;border-color:transparent}#desk button:hover,#desk a:hover{border-color:#61ffe5;filter:brightness(1.17)}#desk label{display:block;margin-top:18px}#desk input[type=range]{width:100%;display:block;margin-top:10px}#desk input{accent-color:#39e7ce}#desk output{float:right;color:#55f5d5}#desk p{color:#bfcedb;line-height:1.5}#desk svg{position:fixed;right:0;width:51vw;top:50%;transform:translateY(-50%)}#desk b{float:right}#rallyPixelsBar{display:none!important}#pauseBtn{position:fixed;z-index:9999;top:12px;right:16px;border:1px solid #72dbc9;color:#fff;background:#102331;padding:8px 14px;border-radius:8px;cursor:pointer}#pauseBtn[hidden]{display:none!important}@media(max-width:950px){#desk svg{opacity:.13;width:85vw}}
-</style><div id="desk"><svg viewBox="0 0 700 730" aria-hidden="true"><defs><radialGradient id="red" cx=".3" cy=".2" r=".8"><stop stop-color="#ff8970"/><stop offset=".6" stop-color="#ef493d"/><stop offset="1" stop-color="#a51c31"/></radialGradient><radialGradient id="ball" cx=".3" cy=".2" r=".8"><stop stop-color="white"/><stop offset=".6" stop-color="#f4fbff"/><stop offset="1" stop-color="#8da9b9"/></radialGradient><pattern id="rub" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#410010" opacity=".22"/></pattern></defs><g transform="rotate(34 350 340)"><ellipse cx="348" cy="282" rx="203" ry="220" fill="#07131f" stroke="#e7b993" stroke-width="12"/><ellipse cx="340" cy="265" rx="203" ry="220" fill="url(#red)" stroke="#371726" stroke-width="6"/><ellipse cx="340" cy="265" rx="203" ry="220" fill="url(#rub)"/><path d="M277 423H403L387 481L403 692Q340 720 277 692L293 481Z" fill="#183042" stroke="#ddab76" stroke-width="9"/><path d="M327 428H353L362 697H318Z" fill="#55f5d5"/></g><circle cx="493" cy="511" r="83" fill="url(#ball)"/></svg><article><small>JAN S2A　 /　 BORDTENNIS</small>
+</style><style>
+#desk{background:linear-gradient(112deg,#040d19 6%,#0a1a2be8 43%,transparent 70%),radial-gradient(ellipse at 74% 33%,#186b71,#0a2232 53%,#070c1a);padding:4vh 8vw}
+#desk:before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(116deg,transparent 0 3.4vw,#a8ffff08 3.45vw 3.52vw)}
+#desk svg{filter:drop-shadow(18px 26px 30px #0206159c);max-height:94vh}
+#desk h1{margin:8px 0 24px;text-shadow:0 8px 28px #0006}
+#desk h1:after{content:"";display:inline-block;width:.17em;height:.18em;transform:skewX(-14deg);background:#ff534b;margin-left:.12em}
+#desk button,#desk select,#desk a{border-radius:5px;border:1px solid #ffffff26;background:#112637f2;transition:transform .16s,background .16s}
+#desk select{background:#102637}
+#desk .go{background:linear-gradient(100deg,#38e6bb,#80fff0);color:#041e23;box-shadow:0 8px 30px #14d6cc16}
+#desk button:focus-visible,#desk a:focus-visible{outline:3px solid white;outline-offset:3px}
+#desk .hub{background:transparent;border-color:transparent;padding-left:0;color:#aec7d6;font-size:15px}
+@media(prefers-reduced-motion:no-preference){#desk button:hover{transform:translateX(5px)}}
+@media(max-height:730px){#desk button,#desk a{padding-block:11px;margin-block:7px}#desk h1{font-size:78px}}
+#pauseBtn{top:17%;right:2%;border-radius:4px;font:600 13px system-ui;background:#071622df}
+#corner{top:19%;left:2%}
+</style><div id="desk"><svg viewBox="0 0 700 730" aria-hidden="true"><defs><radialGradient id="red" cx=".3" cy=".2" r=".8"><stop stop-color="#ff8970"/><stop offset=".6" stop-color="#ef493d"/><stop offset="1" stop-color="#a51c31"/></radialGradient><radialGradient id="ball" cx=".3" cy=".2" r=".8"><stop stop-color="white"/><stop offset=".6" stop-color="#f4fbff"/><stop offset="1" stop-color="#8da9b9"/></radialGradient><linearGradient id="wood"><stop stop-color="#0b111d"/><stop offset=".32" stop-color="#315174"/><stop offset=".7" stop-color="#122339"/><stop offset="1" stop-color="#040810"/></linearGradient><pattern id="rub" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#410010" opacity=".22"/></pattern></defs><g transform="rotate(34 350 340)"><ellipse cx="348" cy="282" rx="203" ry="220" fill="#07131f" stroke="#e7b993" stroke-width="12"/><ellipse cx="340" cy="265" rx="203" ry="220" fill="url(#red)" stroke="#371726" stroke-width="6"/><ellipse cx="340" cy="265" rx="203" ry="220" fill="url(#rub)"/><g fill="#ffb3a7" font-family="system-ui" font-weight="900" text-anchor="middle"><text x="340" y="376" font-size="25" letter-spacing="5">RALLY</text><text x="340" y="394" font-size="9" letter-spacing="3">COMPETITION</text></g><path d="M277 423H403L387 481L403 692Q340 720 277 692L293 481Z" fill="url(#wood)" stroke="#ddab76" stroke-width="9"/><path d="M327 428H353L362 697H318Z" fill="#55f5d5"/></g><circle cx="493" cy="511" r="83" fill="url(#ball)"/><g transform="rotate(-24 493 511)" fill="#324458" text-anchor="middle" font-family="system-ui" font-weight="900"><text x="493" y="509" font-size="16" letter-spacing="2">RALLY</text><text x="493" y="525" font-size="10">40+</text></g></svg><article><small>JAN S2A　 /　 BORDTENNIS</small>
 <section id="main"><h1>RALLY</h1><button class="go" data-to="solo">Enkeltspiller <b>→</b></button><button data-to="multi">Flerspiller <b>→</b></button><button data-to="opts">Innstillinger</button><a class="hub">← Til spillhuben</a></section>
 <section id="solo" hidden><h2>Enkeltspiller</h2><label>Spillmodus<select id="format"><option>Urangert</option><option>Rangert · lokal</option><option>Trening</option><option>Turnering</option><option>Dagens utfordring</option></select></label><label>Motstander<select id="level"><option>Lett</option><option selected>Normal</option><option>Vanskelig</option><option>Proff</option><option>Legende</option></select></label><p>Trykk P eller Esc for pause. L viser rangering og profil i spillet.</p><button class="go" id="play">Start kamp <b>→</b></button><button data-to="main">Tilbake</button></section>
 <section id="multi" hidden><h2>Flerspiller</h2><p>Opprett rom og Finn rom er ikke tilgjengelige i Unreal-versjonen ennå.</p><button data-to="main">Tilbake</button></section>
@@ -53,7 +68,7 @@ function handle(e){
  for(const [k,v] of Object.entries({key,code,keyCode:value,which:value,location:code.endsWith('Left')&&!code.startsWith('Arrow')?1:0}))Object.defineProperty(e,k,{value:v,configurable:true});
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,handle,true);
-window.rallyHint=t=>t.startsWith('Z / X')?name(keys[21])+' / '+name(keys[22])+'   '+(t.includes('Venstre')?'Venstre':t.includes('Hoyre')?'Høyre':'Velg hjørne')+'    |    '+name(keys[23])+'  Toppspinn    '+name(keys[24])+'  Slice    |    Smash med drive på høy ball fra 80 % lading':t.startsWith('WASD ')?keys.slice(0,4).map(name).join(' ')+'  Flytt    /    Mus  Sikt    /    Venstre  Lad    /    Høyre  Auto    /    '+name(keys[4])+' '+name(keys[5])+'  Skru    /    '+name(keys[10])+'  Kamera    /    Esc  Pause':t;
+window.rallyHint=t=>t.startsWith('Z / X')?name(keys[21])+' / '+name(keys[22])+'   '+(t.includes('Venstre')?'Venstre':t.includes('Hoyre')?'Høyre':'Velg hjørne')+'    |    '+name(keys[23])+'  Toppspinn    '+name(keys[24])+'  Slice    |    Smash med drive på høy ball fra 80 % lading':t.startsWith('WASD ')?keys.slice(0,4).map(name).join(' ')+'  Flytt    /    Mus  Sikt    /    Venstre  Lad    /    Høyre  Auto    /    '+name(keys[4])+' '+name(keys[5])+'  Skru    /    '+name(keys[10])+'  Kamera    /    Esc  Pause':t.replace(/\b(V|G|C|J|O|L|K)(?=\s{2,})/g,k=>name(keys[targets.indexOf('Key'+k)]));
 })();
 (()=>{
 const $=id=>document.getElementById(id),playing=!!$('pauseBtn'),q=new URLSearchParams(location.search),bar=$('desk');
@@ -73,7 +88,12 @@ function update(){
 update();
 for(const b of bar.querySelectorAll('[data-to]'))b.onclick=()=>page(b.dataset.to);
 for(const a of bar.querySelectorAll('.hub')){a.href=location.hostname==='xyalosjan.github.io'?'/Origo-JanS2A/index.html':'https://xyalosjan.github.io/Origo-JanS2A/index.html';a.onclick=()=>!playing||confirm('Avslutt kampen og gå til spillhuben?')}
-function launch(f,l){
+async function launch(f,l){
+try{
+ $('play').disabled=true;$('play').textContent='Klargjør …';
+ await navigator.serviceWorker.register('sw.js?isolate=1',{scope:'./'});await navigator.serviceWorker.ready
+}catch(e){$('play').disabled=false;$('play').textContent='Kunne ikke starte. Prøv på nytt';return}
+
  const next=new URL('index.html',location.href);next.searchParams.set('solo','1');next.searchParams.set('format',f);next.searchParams.set('level',l);next.searchParams.set('channel',crypto.getRandomValues(new Uint32Array(1))[0]%1000000000+1);if($('pixels').value)next.searchParams.set('rallyPixels',$('pixels').value);location.assign(next)
 }
 $('level').disabled=false;
@@ -100,14 +120,14 @@ function paint(rows){
  hud.replaceChildren();
  for(const [t,x,y,s,r,g,b] of rows){
  const span=document.createElement('span');span.textContent=window.rallyHint(t);
- span.style.cssText='position:absolute;white-space:pre;transform:translateX(-50%);text-shadow:0 1px 2px #04102066;letter-spacing:.01em;line-height:1.12;font-family:Segoe UI,system-ui,sans-serif;font-weight:'+(s*720>1.3?700:550)+';left:'+100*x+'%;top:'+100*y+'%;font-size:'+Math.max(10,s*h*14)+'px;color:rgb('+r+','+g+','+b+')';
+ span.style.cssText='position:absolute;white-space:pre;transform:translateX(-50%);text-shadow:0 1px 3px #041020cc;letter-spacing:.01em;line-height:1.12;font-family:Segoe UI,system-ui,sans-serif;font-weight:'+(s*720>1.3?700:550)+';left:'+100*x+'%;top:'+100*y+'%;font-size:'+Math.max(10,s*h*14)+'px;color:rgb('+r+','+g+','+b+')';
  hud.append(span)
  }
 }
 window.addEventListener('resize',()=>paint(lastRows));
 channel.onmessage=e=>{if(Array.isArray(e.data?.rows)){paint(e.data.rows);return}if(e.data==='ready'){ready=true;update();$('pauseBtn').hidden=!!document.pointerLockElement}};
 function pause(opts=false){if(!ready)return;paused=true;update();page(opts?'opts':'pause');$('pauseBtn').hidden=true;if(document.pointerLockElement)document.exitPointerLock()}
-function resume(){paused=false;update();bar.hidden=true;$('pauseBtn').hidden=false;const c=document.querySelector('canvas');c?.focus();c?.requestPointerLock()?.catch(()=>{})}
+function resume(){paint(lastRows);paused=false;update();bar.hidden=true;$('pauseBtn').hidden=false;const c=document.querySelector('canvas');c?.focus();c?.requestPointerLock()?.catch(()=>{})}
 $('pauseBtn').onclick=()=>pause();$('resume').onclick=resume;$('quit').onclick=()=>{if(confirm('Avslutt kampen?'))location.replace('meny.html')};
 let locked=false;
 document.addEventListener('pointerlockchange',()=>{if(locked&&!document.pointerLockElement&&!paused)pause();locked=!!document.pointerLockElement;$('pauseBtn').hidden=locked||paused||!ready});
