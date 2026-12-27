@@ -93,12 +93,12 @@ for variant in range(3):
   if not o.hide_get() and len(o.data.polygons)>100:reduce(o,.28)
  export('Gallery'+str(variant))
 # New arena, mitred light trusses, banked stands and layered perimeter signage
-obj((0,0,-1.5),(1250,1150,3),'77253C')
+obj((0,0,-1.5),(1250,1150,3),'5E2034')
 for s in [-1,1]:
  obj((0,s*575,210),(1200,10,435),ink)
  obj((s*593,0,210),(10,1150,435),ink)
  obj((0,s*234,.04),(680,2,.06),white)
- obj((s*340,0,.04),(681 if False else 2,470,.06),white)
+ obj((s*340,0,.04),(2,470,.06),white)
  for j in range(5):
   h=44+49*j
   obj((0,s*(301+j*57),h/2),(970,57,h),'111D30')
@@ -111,7 +111,7 @@ for s in [-1,1]:
  for h in [90,315,325]:obj((s*509,0,h),(6,1100,2),white if h==315 else aqua)
  for k in range(-3,4):
   for end in [True,False]:
-   pos=(s*420,k*118,39) if end else (k*118,s*256,39)
+   pos=(s*420,k*118,39) if end else (k*118,s*237,39)
    obj(pos,(5,117,78) if end else (117,5,78),'08172B')
    obj((pos[0],pos[1],77),(6,117,1.5) if end else (117,6,1.5),aqua)
    font=b.data.curves.new('Wordmark','FONT');font.body='RALLY    /    OPEN' if k%2 else '///   RALLY'
@@ -120,7 +120,7 @@ for s in [-1,1]:
    ob.location=(pos[0]-3*s if end else pos[0],pos[1] if end else pos[1]-3*s,39)
    ob.rotation_euler=(pi/2,0,-s*pi/2 if end else (0 if s>0 else pi))
    b.ops.object.select_all(action='DESELECT');ob.select_set(True);b.context.view_layer.objects.active=ob
-   b.ops.object.convert(target='MESH');ob=b.context.object;ob.data.materials.append(b.data.materials[white if k%2 else aqua]);ob.data.uv_layers.new() if not ob.data.uv_layers else None
+   b.ops.object.convert(target='MESH');ob=b.context.object;ob.scale.x=-1;b.ops.object.transform_apply(location=False,rotation=False,scale=True);ob.data.flip_normals();ob.data.materials.append(b.data.materials[white if k%2 else aqua]);ob.data.uv_layers.new() if not ob.data.uv_layers else None
  for x in [-260,0,260]:
   obj((x,s*165,365),(252,42,8),ink)
   for j in [-1,0,1]:obj((x,s*165+j*11,360),(241,8,2),white)

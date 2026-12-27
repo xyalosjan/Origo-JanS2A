@@ -52,7 +52,7 @@ void FCourtScene::Build(){
  WebKeyLight->SetupAttachment(Stage->GetRootComponent());
  WebKeyLight->SetMobility(EComponentMobility::Movable);
  WebKeyLight->SetRelativeRotation(FRotator(-65,27,0));
- WebKeyLight->SetCastShadows(true);
+ WebKeyLight->SetCastShadows(true);WebKeyLight->SetShadowBias(.72f);
  WebKeyLight->SetDynamicShadowDistanceMovableLight(820.f);
  WebKeyLight->SetDynamicShadowCascades(2);
  WebKeyLight->SetIntensity(3.55f);
@@ -77,7 +77,14 @@ void FCourtScene::Build(){
   Fans->SetupAttachment(Stage->GetRootComponent());
   Fans->SetStaticMesh(Ref->GetStaticMesh());Ref->SetVisibility(false);Ref->SetCastShadow(false);
   Fans->SetCollisionEnabled(ECollisionEnabled::NoCollision);Fans->SetCastShadow(false);
-  Fans->RegisterComponent();Gallery.Add(Fans);Rows.AddDefaulted();
+  Fans->RegisterComponent();
+  auto Fabric=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+  if(Fabric)for(int Slot=0;Slot<Fans->GetStaticMesh()->GetStaticMaterials().Num();++Slot){
+   FString Name=Fans->GetStaticMesh()->GetStaticMaterials()[Slot].MaterialSlotName.ToString();
+   if(auto Material=Fans->CreateDynamicMaterialInstance(Slot,Fabric))
+    Material->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Name.Right(6))));
+  }
+  Gallery.Add(Fans);Rows.AddDefaulted();
   for(int Side:{-1,1})for(int Row=0;Row<5;Row++)for(int Seat=-7;Seat<=7;Seat++){
    int Id=Seat+7+15*Row+(Side==1?75:0);
    FRandomStream Choice(4867+Id*9817);
