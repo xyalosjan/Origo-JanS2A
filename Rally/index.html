@@ -535,7 +535,7 @@ function handle(e){
  for(const [k,v] of Object.entries({key,code,keyCode:value,which:value,location:code.endsWith('Left')&&!code.startsWith('Arrow')?1:0}))Object.defineProperty(e,k,{value:v,configurable:true});
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,handle,true);
-window.rallyHint=t=>t.startsWith('WASD ')?keys.slice(0,4).map(name).join(' ')+'  Flytt    /    Mus  Sikt    /    Venstre  Lad    /    Høyre  Auto    /    '+name(keys[4])+' '+name(keys[5])+'  Skru    /    '+name(keys[10])+'  Kamera    /    Esc  Pause':t;
+window.rallyHint=t=>t.startsWith('WASD ')?keys.slice(0,4).map(name).join(' ')+'  Flytt    /    Mus  Sikt    /    Venstre  Lad    /    Høyre  Auto    /    '+name(keys[4])+' '+name(keys[5])+'  Skru    /    '+name(keys[10])+'  Kamera    /    Esc  Pause':t.replace(/\b(V|G|C|J|O|L|K)(?=\s{2,})/g,k=>name(keys[targets.indexOf('Key'+k)]));
 })();
 (()=>{
 const $=id=>document.getElementById(id),playing=!!$('pauseBtn'),q=new URLSearchParams(location.search),bar=$('desk');
@@ -589,7 +589,7 @@ function paint(rows){
 window.addEventListener('resize',()=>paint(lastRows));
 channel.onmessage=e=>{if(Array.isArray(e.data?.rows)){paint(e.data.rows);return}if(e.data==='ready'){ready=true;update();$('pauseBtn').hidden=!!document.pointerLockElement}};
 function pause(opts=false){if(!ready)return;paused=true;update();page(opts?'opts':'pause');$('pauseBtn').hidden=true;if(document.pointerLockElement)document.exitPointerLock()}
-function resume(){paused=false;update();bar.hidden=true;$('pauseBtn').hidden=false;const c=document.querySelector('canvas');c?.focus();c?.requestPointerLock()?.catch(()=>{})}
+function resume(){paint(lastRows);paused=false;update();bar.hidden=true;$('pauseBtn').hidden=false;const c=document.querySelector('canvas');c?.focus();c?.requestPointerLock()?.catch(()=>{})}
 $('pauseBtn').onclick=()=>pause();$('resume').onclick=resume;$('quit').onclick=()=>{if(confirm('Avslutt kampen?'))location.replace('meny.html')};
 let locked=false;
 document.addEventListener('pointerlockchange',()=>{if(locked&&!document.pointerLockElement&&!paused)pause();locked=!!document.pointerLockElement;$('pauseBtn').hidden=locked||paused||!ready});
