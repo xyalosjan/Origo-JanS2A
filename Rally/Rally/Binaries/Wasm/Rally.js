@@ -7086,7 +7086,7 @@ function checkIncomingModuleAPI() {
 }
 
 var ASM_CONSTS = {
-  39948945: () => {
+  40583505: () => {
     if (typeof window !== "undefined" && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent("ue-error", {
         detail: {
@@ -7096,14 +7096,14 @@ var ASM_CONSTS = {
       }));
     }
   },
-  39949180: $0 => {
+  40583740: $0 => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ue-ensure", {
       detail: {
         context: UTF8ToString(Number($0))
       }
     }));
   },
-  39949346: ($0, $1, $2) => {
+  40583906: ($0, $1, $2) => {
     var Base = Number($0);
     Module["ueCrash"] = ({
       base: Base,
@@ -7120,7 +7120,7 @@ var ASM_CONSTS = {
       }
     });
   },
-  39949703: () => {
+  40584263: () => {
     if (typeof document === "undefined") return 0;
     var Meta = function(Name) {
       var Element = document.getElementsByName(Name)[0];
@@ -7128,11 +7128,11 @@ var ASM_CONSTS = {
     };
     return Meta("ue-crash-url") && Meta("ue-crash-ensures") === "1" && Meta("ue-crash-consent") === "always" ? 1 : 0;
   },
-  39950003: () => {
+  40584563: () => {
     var Hz = (typeof globalThis !== "undefined" && globalThis["ueDisplayHz"]) ? Number(globalThis["ueDisplayHz"]) : 0;
     return (Hz > 0 && Hz < 1e3) ? Math.round(Hz) : 0;
   },
-  39950173: $0 => {
+  40584733: $0 => {
     var url = UTF8ToString($0);
     var w = null;
     try {
@@ -7156,7 +7156,7 @@ var ASM_CONSTS = {
     } catch (e) {}
     return 2;
   },
-  39950468: $0 => {
+  40585028: $0 => {
     if (typeof BroadcastChannel === "undefined" || typeof location === "undefined") return;
     var Name = "ue-io-" + $0;
     var Page = String(location.href).split("#")[0];
@@ -7182,7 +7182,7 @@ var ASM_CONSTS = {
     Tell();
     if (Container) Container.addEventListener("controllerchange", Tell);
   },
-  39951194: $0 => {
+  40585754: $0 => {
     if (typeof document === "undefined" || typeof wasmMemory === "undefined") return;
     var Hidden = $0;
     var Tell = function() {
@@ -7191,7 +7191,7 @@ var ASM_CONSTS = {
     Tell();
     document.addEventListener("visibilitychange", Tell);
   },
-  39951474: () => {
+  40586034: () => {
     if (typeof window !== "undefined" && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent("ue-error", {
         detail: {
@@ -7201,20 +7201,20 @@ var ASM_CONSTS = {
       }));
     }
   },
-  39951699: () => {
+  40586259: () => {
     var Fixed = Module["ueFixedMemory"];
     return (Fixed && Fixed["memory"] === wasmMemory && Number.isInteger(Fixed["pages"]) && Fixed["pages"] >= 1) ? Fixed["pages"] : 0;
   },
-  39951870: () => performance.now(),
-  39951900: $0 => {
+  40586430: () => performance.now(),
+  40586460: $0 => {
     globalThis["ueLogFile"] = UTF8ToString(Number($0));
   },
-  39951956: () => {
+  40586516: () => {
     var Agent = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
     return Agent.indexOf("Firefox") < 0 ? 1 : 0;
   },
-  39952103: () => navigator.userAgent.indexOf("Firefox") < 0 ? 1 : 0,
-  39952166: () => {
+  40586663: () => navigator.userAgent.indexOf("Firefox") < 0 ? 1 : 0,
+  40586726: () => {
     var U = navigator.userAgent;
     var Apple = typeof navigator.vendor === "string" && navigator.vendor.indexOf("Apple") === 0;
     if (!Apple && (U.indexOf("AppleWebKit") < 0 || U.indexOf("Chrome") >= 0)) return -1;
@@ -7226,14 +7226,14 @@ var ASM_CONSTS = {
     if (Safari > Major) Major = Safari;
     return Major;
   },
-  39952650: () => (typeof navigator !== "undefined" && navigator.deviceMemory) ? navigator.deviceMemory : 0,
-  39952752: () => {
+  40587210: () => (typeof navigator !== "undefined" && navigator.deviceMemory) ? navigator.deviceMemory : 0,
+  40587312: () => {
     if (typeof window !== "undefined") window.dispatchEvent(new Event("ue-first-canvas-frame"));
   },
-  39952849: $0 => {
+  40587409: $0 => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent(UTF8ToString($0)));
   },
-  39952969: ($0, $1, $2, $3) => {
+  40587529: ($0, $1, $2, $3) => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ue-exit", {
       detail: {
         code: $0,
@@ -7243,7 +7243,7 @@ var ASM_CONSTS = {
       }
     }));
   },
-  39953163: ($0, $1) => {
+  40587723: ($0, $1) => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ue-exit", {
       detail: {
         code: $0,
@@ -7251,14 +7251,14 @@ var ASM_CONSTS = {
       }
     }));
   },
-  39953314: $0 => {
+  40587874: $0 => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ue-hold", {
       detail: {
         capMs: $0
       }
     }));
   },
-  39953454: ($0, $1) => {
+  40588014: ($0, $1) => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ue-settled", {
       detail: {
         heldMs: $0,
@@ -7266,21 +7266,21 @@ var ASM_CONSTS = {
       }
     }));
   },
-  39953624: ($0, $1) => {
+  40588184: ($0, $1) => {
     if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent(UTF8ToString($0), {
       detail: {
         fraction: $1
       }
     }));
   },
-  39953774: $0 => {
+  40588334: $0 => {
     if (typeof document !== "undefined") {
       var Title = document.title;
       var Open = Title.lastIndexOf(" (");
       document.title = (Open >= 0 && Title.endsWith(")") ? Title.substring(0, Open) : Title) + " (" + UTF8ToString($0) + ")";
     }
   },
-  39954003: $0 => {
+  40588563: $0 => {
     if (!globalThis.rallyPort) {
       var channel = new BroadcastChannel("rally-control-" + $0);
       globalThis.rallyPort = channel;
@@ -7293,7 +7293,7 @@ var ASM_CONSTS = {
     globalThis.rallyControl = 0;
     return val;
   },
-  39954321: () => {
+  40588881: () => {
     if (globalThis.rallyPort && globalThis.rallyRows) {
       var serialized = JSON.stringify(globalThis.rallyRows);
       if (serialized !== globalThis.rallyLast) {
@@ -7305,11 +7305,11 @@ var ASM_CONSTS = {
     }
     globalThis.rallyRows = [];
   },
-  39954592: ($0, $1, $2, $3, $4, $5, $6) => {
+  40589152: ($0, $1, $2, $3, $4, $5, $6) => {
     var rows = globalThis.rallyRows;
     if (rows) rows.push([ UTF8ToString(Number($0)), $1, $2, $3, $4, $5, $6 ]);
   },
-  39954693: () => {
+  40589253: () => {
     try {
       const Ua = navigator.userAgent || "";
       const Touch = navigator.maxTouchPoints || 0;
