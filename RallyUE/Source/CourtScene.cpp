@@ -44,15 +44,17 @@ void FCourtScene::Build(){
  Asset(Ball,TEXT("Ball")); Asset(Ball,TEXT("Logo"));
  Asset(Stage,TEXT("Table")); Asset(Stage,TEXT("Net"));
  Asset(Shadow,TEXT("Contact"));
- Asset(Stage,TEXT("Hall"));
- AddStadiumDetail(Stage,ArenaTrimData);
+ if(auto Hall=AddStadiumDetail(Stage,VenueData))Hall->SetCastShadow(false);
+ else Asset(Stage,TEXT("Hall"));
 #if defined(__EMSCRIPTEN__)
  // Direct fill through the indoor roof on WebGPU mobile renderers.
  auto WebKeyLight=NewObject<UDirectionalLightComponent>(Stage);
  WebKeyLight->SetupAttachment(Stage->GetRootComponent());
  WebKeyLight->SetMobility(EComponentMobility::Movable);
  WebKeyLight->SetRelativeRotation(FRotator(-65,27,0));
- WebKeyLight->SetCastShadows(false);
+ WebKeyLight->SetCastShadows(true);
+ WebKeyLight->SetDynamicShadowDistanceMovableLight(820.f);
+ WebKeyLight->SetDynamicShadowCascades(2);
  WebKeyLight->SetIntensity(3.55f);
  WebKeyLight->RegisterComponent();
 #else
@@ -66,37 +68,49 @@ void FCourtScene::Build(){
   Light->SetLightColor(End>0?FLinearColor(.82f,.92f,1):FLinearColor(1,.93f,.85f));
  }
 #endif
- const TCHAR* Jerseys[]={TEXT("273B58"),TEXT("5D2739"),TEXT("19464B"),TEXT("434B61"),TEXT("1B2438")};
- FRandomStream Seats(4021);
- for(int Section=0;Section<5;Section++){
- auto Fans=NewObject<UInstancedStaticMeshComponent>(Stage);
- Fans->SetupAttachment(Stage->GetRootComponent());
- auto FanMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Rally/Fan.Fan"));
- if(ensure(FanMesh)){
-  Fans->SetStaticMesh(FanMesh); Fans->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-  Fans->SetCastShadow(false); Fans->RegisterComponent();
-  auto Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-  for(int i=0;i<FanMesh->GetStaticMaterials().Num();i++){
-   auto Name=FanMesh->GetStaticMaterials()[i].MaterialSlotName.ToString();
-   if(Name==TEXT("M334864")||Name==TEXT("M475B78"))Name=FString(TEXT("M"))+Jerseys[Section];
-   if(Name==TEXT("MA3765C"))Name=Section==1?TEXT("M593D32"):Section==2?TEXT("M88604C"):TEXT("M735043");
-   if(auto Mat=Fans->CreateDynamicMaterialInstance(i,Base))
-    Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Name.Mid(1,6))));
+ const char* Sources[]={Gallery0Data,Gallery1Data,Gallery2Data};
+ FRandomStream Seats(239);
+ for(int K=0;K<3;K++){
+  auto Ref=AddStadiumDetail(Stage,Sources[K]);
+  if(!Ref)continue;
+  auto Fans=NewObject<UInstancedStaticMeshComponent>(Stage);
+  Fans->SetupAttachment(Stage->GetRootComponent());
+  Fans->SetStaticMesh(Ref->GetStaticMesh());Ref->SetVisibility(false);Ref->SetCastShadow(false);
+  Fans->SetCollisionEnabled(ECollisionEnabled::NoCollision);Fans->SetCastShadow(false);
+  Fans->RegisterComponent();Gallery.Add(Fans);Rows.AddDefaulted();
+  for(int Side:{-1,1})for(int Row=0;Row<5;Row++)for(int Seat=-7;Seat<=7;Seat++){
+   int Id=Seat+7+15*Row+(Side==1?75:0);
+   FRandomStream Choice(4867+Id*9817);
+   if(Choice.RandRange(0,2)!=K||Seats.FRand()<.14f)continue;
+   FTransform Pose(FRotator(0,-Side*90+Seats.FRandRange(-14,14)-Side*Seat*3.,0),
+    FVector(Seat*54,Side*(300+Row*57),3+49*Row),FVector(Seats.FRandRange(.85f,1.07f)));
+   Fans->AddInstance(Pose);Rows.Last().Add(Pose);
   }
-
-  for(int Side:{-1,1})for(int Row=0;Row<4;Row++)for(int Seat=-7;Seat<=7;Seat++){
-   if((Seat*Seat+Row*7+Seat*3+Side*2+20)%5!=Section||Seats.FRand()<.23f)continue;
-   Fans->AddInstance(FTransform(FRotator(0,-Side*90+Seats.FRandRange(-23,23),0),
-    FVector(Seat*50,Side*(307+Row*53),6+54*Row),FVector(Seats.FRandRange(.81f,1.12f))));
-  }
- }
  }
  for(int i=0;i<2;i++){
   Body[i]=Group();Bat[i]=Group();Arm[i]=Group();Forearm[i]=Group();
-  Asset(Body[i],i?TEXT("Away"):TEXT("Home"));
+  Feet[i]=Group();Asset(Feet[i],TEXT("Contact"));Feet[i]->SetActorScale3D({8,15,.6});
+  if(!i)Body[i]->Tags.Add(TEXT("Home"));
+  if(!AddStadiumDetail(Body[i],PlayerData))Asset(Body[i],i?TEXT("Away"):TEXT("Home"));
   if(i)Body[i]->SetActorRotation(FRotator(0,180,0));
   Asset(Bat[i],TEXT("Bat"));if(!AddStadiumDetail(Bat[i],ProGripData))Asset(Bat[i],TEXT("Grip"));
-  AddStadiumDetail(Bat[i],BladeTrimData);AddStadiumDetail(Body[i],KitData);
+  AddStadiumDetail(Bat[i],BladeTrimData);
   Asset(Arm[i],TEXT("Arm")); Asset(Forearm[i],TEXT("Arm"));
+ }
+}
+
+void FCourtScene::Crowd(float Time,bool Cheer){
+ if(Time<NextUpdate)return;
+ NextUpdate=Time+.066f;
+ for(int K=0;K<Gallery.Num();K++){
+  auto Poses=Rows[K];
+  for(int I=0;I<Poses.Num();I++){
+   float Seed=I*13.7f+K*4;
+   float Motion=FMath::Sin(Time*(1.3f+.14f*(I%6))+Seed);
+   float Rise=Cheer&&I%3?FMath::Max(0.f,FMath::Sin(Time*7+Seed))*6:0;
+   Poses[I].AddToTranslation(FVector(0,0,.65f*Motion+Rise));
+   Poses[I].ConcatenateRotation(FRotator(1.3f*Motion,3*FMath::Sin(Seed+Time),0).Quaternion());
+  }
+  if(Poses.Num())Gallery[K]->BatchUpdateInstancesTransforms(0,Poses,false,true,true);
  }
 }

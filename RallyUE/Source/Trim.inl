@@ -4,11 +4,11 @@
 #include "Stadium.inl"
 
 // Blender export: RGB then three corners in cm/50, unit normal and UV.
-static bool AddStadiumDetail(AActor* Owner,const char* Encoded){
+static UStaticMeshComponent* AddStadiumDetail(AActor* Owner,const char* Encoded){
  TArray<uint8> Raw;
- if(!FBase64::Decode(FString(ANSI_TO_TCHAR(Encoded)),Raw)||Raw.IsEmpty()||Raw.Num()%36)return false;
+ if(!FBase64::Decode(FString(ANSI_TO_TCHAR(Encoded)),Raw)||Raw.IsEmpty()||Raw.Num()%36)return nullptr;
  auto Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Rally/M_Surface.M_Surface"));
- if(!Surface)return false;
+ if(!Surface)return nullptr;
  auto Mesh=NewObject<UStaticMesh>(Owner);
  FMeshDescription D;
  FStaticMeshAttributes Attr(D);Attr.Register();
@@ -23,8 +23,9 @@ static bool AddStadiumDetail(AActor* Owner,const char* Encoded){
    auto G=D.CreatePolygonGroup();
    FName Name(*FString::Printf(TEXT("Trim%06x"),RGB));
    Attr.GetPolygonGroupMaterialSlotNames()[G]=Name;
+   uint32 Tint=Encoded==PlayerData&&RGB==0xB51730&&Owner->Tags.Contains(TEXT("Home"))?0x0B818C:RGB;
    auto Mat=UMaterialInstanceDynamic::Create(Surface,Mesh);
-   Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor(P[0],P[1],P[2],255)));
+   Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor((Tint>>16)&255,(Tint>>8)&255,Tint&255,255)));
    Mesh->GetStaticMaterials().Add(FStaticMaterial(Mat,Name));
    Slots.Add(RGB,G);
   }
@@ -43,9 +44,9 @@ static bool AddStadiumDetail(AActor* Owner,const char* Encoded){
  }
  UStaticMesh::FBuildMeshDescriptionsParams Params;
  Params.bFastBuild=true;Params.bBuildSimpleCollision=false;
- if(!Mesh->BuildFromMeshDescriptions({&D},Params))return false;
+ if(!Mesh->BuildFromMeshDescriptions({&D},Params))return nullptr;
  auto Part=NewObject<UStaticMeshComponent>(Owner);
  Part->SetupAttachment(Owner->GetRootComponent());
  Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
- Part->SetStaticMesh(Mesh);Part->RegisterComponent();return true;
+ Part->SetStaticMesh(Mesh);Part->RegisterComponent();return Part;
 }

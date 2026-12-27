@@ -467,7 +467,7 @@ void ACourt::Tick(float dt){
   ResetMatch();Menu=true;Scene.Body[0]->SetActorHiddenInGame(false);return;
  }
  if(Paused) return;
- dt=FMath::Min(dt,.075f); Clock+=dt;
+ dt=FMath::Min(dt,.075f); Clock+=dt;Scene.Crowd(Clock,!Live&&Previous>=0&&Delay>0);
  auto Held=[&](int Index){
   if(auto Input=Cast<UEnhancedPlayerInput>(PC->PlayerInput)){
    if(Actions.IsValidIndex(Index)&&Input->GetActionValue(Actions[Index]).Get<bool>())return true;
@@ -526,7 +526,15 @@ void ACourt::Tick(float dt){
  }
  for(int i=0;i<2;i++){
   float S=i?-1:1, Y=i?PosY[1]*.74f+14:Move-25, X=-S*(177+(i?(Reach-126)*.42f:Depth));
-  Scene.Body[i]->SetActorLocation({X,Y,.55*FMath::Sin(Clock*3+i)}); Scene.Body[i]->SetActorHiddenInGame(!i&&!Third);
+  // CMU 83_68 medium sidestep, resampled hip height, blended by court distance.
+  static const float Dip[]={0.f,0.000f,0.000f,0.000f,0.000f,-0.021f,-0.127f,-1.489f,-1.561f,-1.380f,-1.313f,-1.474f,-2.557f,-2.070f,-2.124f,-2.568f,-2.966f,-3.158f,-3.183f,-3.111f,-2.941f,-2.608f,-2.220f,-1.827f,-1.439f,-1.106f,-0.814f,-0.551f,-0.371f,-0.226f,-0.108f,-0.003f,0.f};
+  float Travel=FMath::Min(9.f,FMath::Abs(Y-Scene.PreviousY[i]));Scene.PreviousY[i]=Y;
+  Scene.Stride[i]=FMath::Fmod(Scene.Stride[i]+Travel*.55f,32.f);
+  Scene.Weight[i]=FMath::FInterpTo(Scene.Weight[i],Travel>.06f?1.f:0.f,dt,11);
+  int Frame=FMath::Min(31,int(Scene.Stride[i]));
+  float Bob=Scene.Weight[i]*FMath::Lerp(Dip[Frame],Dip[Frame+1],Scene.Stride[i]-Frame);
+  Scene.Feet[i]->SetActorLocation({X,Y,.14});
+  Scene.Body[i]->SetActorLocation({X,Y,Bob+.38*FMath::Sin(Clock*3+i)}); Scene.Body[i]->SetActorHiddenInGame(!i&&!Third);
   float Swing=FMath::Sin(Hit[i]*15.708f);
   float Lean=FMath::Clamp(float(PosY[i]-Y)*.22f,-10.f,10.f);
   Scene.Body[i]->SetActorRotation(FRotator(0,(i?180.f:0.f)+Lean*S-Swing*12.f,S*Lean*.18f));
@@ -534,7 +542,7 @@ void ACourt::Tick(float dt){
   if(Live&&Last!=i&&FMath::Abs(P.X)>75)R.Z=FMath::Lerp(R.Z,FMath::Clamp(P.Z,90.,130.),.75);
   FRotator Turn(S*Swing*24+(!i?Cut*10:0),S*Swing*18+(!i?Corner*12:0),-S*35+S*Swing*13);
   Scene.Bat[i]->SetActorLocationAndRotation(R,Turn);
-  FVector Hand=R+Turn.RotateVector({0,0,-14}), Shoulder(X,Y+S*23,128);
+  FVector Hand=R+Turn.RotateVector({0,0,-14}), Shoulder=FVector(X,Y,Bob)+Scene.Body[i]->GetActorRotation().RotateVector(FVector(9,24,124));
   if(!Third&&!i)Shoulder=FVector(-185-Depth,Move+40,90);
   // Two-segment arm. Project an outward elbow pole onto the bend plane.
   FVector Axis=(Hand-Shoulder).GetSafeNormal();
@@ -546,7 +554,7 @@ void ACourt::Tick(float dt){
    A->SetActorScale3D({Width,Width,((End-Start).Size()+7)/100});
   };
   Segment(Scene.Arm[i],Shoulder,Elbow,1.1);
-  Segment(Scene.Forearm[i],Elbow,Hand,.88);
+  Segment(Scene.Forearm[i],Elbow,Hand,.84);
  }
  FVector Cam=Third?FVector(-340,Move*.58+97,252):FVector(-228-Depth,Move,162);
  if(View==2)Cam=FVector(-361,Move*.35,298);
@@ -600,9 +608,11 @@ void ACourt::DrawHUD(){
  };
  DrawRect(Ink,C-188*U,22*U,376*U,60*U);
  DrawRect(A,C-188*U,22*U,4*U,60*U); DrawRect(B,C+184*U,22*U,4*U,60*U);
+ if(!LaunchApplied||Settings||Paused||Menu){
  Label(TEXT("JAN S2A   /   BORDTENNIS"),122*U,30*U,1.13,A);
  Label(Mode==1?TEXT("1   /   Lett"):Mode==2?TEXT("2   /   Normal"):Mode==3?TEXT("3   /   Vanskelig"):Mode==4?TEXT("4   /   Proff"):TEXT("5   /   Legende"),122*U,55*U,.96f,White);
  Label(TEXT("G   /   Grafikk"),W-107*U,55*U,1,White);
+ }
  if(Settings){
   DrawRect(Ink,C-240*U,H*.5-188*U,480*U,460*U);
   DrawRect(A,C-240*U,H*.5-188*U,480*U,3*U);
@@ -624,7 +634,7 @@ void ACourt::DrawHUD(){
   return;
  }
  const TCHAR* Formats[]={TEXT("Urangert"),TEXT("Rangert"),TEXT("Trening"),TEXT("Turnering"),TEXT("Dagens utfordring")};
- Label(FString::Printf(TEXT("O   %s     L   Profil"),Formats[Format]),W-136*U,82*U,.91f,A);
+ if(!LaunchApplied||!Live)Label(FString::Printf(TEXT("O   %s     L   Profil"),Formats[Format]),W-136*U,82*U,.91f,A);
  if(Format==3)Label(Round==0?TEXT("Kvartfinale"):Round==1?TEXT("Semifinale"):TEXT("Finale"),W-136*U,106*U,1,White);
  if(SaveFailed)Label(TEXT("Kunne ikke lagre profilen"),C,178*U,1.12f,B);
  if(Ladder&&Profile){
@@ -689,7 +699,7 @@ void ACourt::DrawHUD(){
   return;
  }
  if(Winner>=0&&Format==1)Label(FString::Printf(TEXT("Rangering    %+d    /    L  Profil"),Delta),C,H-170*U,1.4f,Delta>=0?A:B);
- Label(View==2?TEXT("V   /   BAKFRA"):Third?TEXT("V   /   3. PERSON"):TEXT("V   /   1. PERSON"),W-107*U,30*U,1,White);
+ if(!LaunchApplied||!Live)Label(View==2?TEXT("V   /   BAKFRA"):Third?TEXT("V   /   3. PERSON"):TEXT("V   /   1. PERSON"),W-107*U,30*U,1,White);
  Label(TEXT("DU"),C-139*U,42*U,1.2,A);Label(TEXT("CPU"),C+139*U,42*U,1.2,B);
  Label(FString::Printf(TEXT("%02d    :    %02d"),Score[0],Score[1]),C,29*U,2.15,White);
  DrawRect(Server?B:A,C+(Server?118:-160)*U,72*U,42*U,2*U);
@@ -699,7 +709,7 @@ void ACourt::DrawHUD(){
  if(Feedback>0)Label(FString::Printf(TEXT("%s    %.0f / 100"),*Verdict,Precision),C,141*U,1.4f,Precision>82?A:White);
  const TCHAR* Names[]={TEXT("Drive"),TEXT("Toppspinn"),TEXT("Underskru"),TEXT("Blokk"),TEXT("Smash"),TEXT("Lobb"),TEXT("Flikk"),TEXT("Kort dytt"),TEXT("Sideskru"),TEXT("Backhand")};
  const TCHAR* Serves[]={TEXT("Vanlig"),TEXT("Kort"),TEXT("Lang"),TEXT("Sideskru"),TEXT("Pendel")};
- Label(FString::Printf(TEXT("C  %s   /   J  %s"),Names[Stroke],Serves[ServeType]),C,85*U,.95f,White);
+ if(!Live||!LaunchApplied)Label(FString::Printf(TEXT("C  %s   /   J  %s"),Names[Stroke],Serves[ServeType]),C,85*U,.95f,White);
  Label(FString::Printf(TEXT("K   Best av %d    |    Sett %d–%d"),Best,Sets[0],Sets[1]),C,110*U,.92f,White);
  if(Practice){
   Label(FString::Printf(TEXT("H   Trening    %.0f rpm    %.1f km/t"),Omega.Size()*9.5493,V.Size()*.036),C,H-146*U,1,White);
@@ -738,6 +748,7 @@ void ACourt::DrawHUD(){
  DrawRect(Ink,C-200*U,H-125*U,400*U,42*U);
  Label(Msg,C,H-116*U,1.23,White);
  DrawRect(A,C-200*U,H-85*U,400*U*Charge,4*U);
+ if(LaunchApplied&&Live)return;
  DrawRect(Ink,0,H-74*U,W,74*U);
  Label(FString::Printf(TEXT("Z / X   %s     |     T   Toppspinn     F   Slice     |     Smash   Lad drive 80%% + hoy ball"),Corner<0?TEXT("Venstre"):Corner>0?TEXT("Hoyre"):TEXT("Velg hjørne")),C,H-59*U,.94f,White);
  Label(TEXT("WASD   Flytt     /     Mus   Sikt     /     Venstre   Lad og slipp     /     Høyre   Auto     /     Q E   Skru     /     V   Kamera     /     P   Pause     /     R   Ny kamp"),C,H-34*U,1.04,White);

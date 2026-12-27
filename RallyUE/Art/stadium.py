@@ -26,11 +26,11 @@ def export(name):
   m=o.data;m.calc_loop_triangles();M=o.matrix_world
   N=M.to_3x3().inverted().transposed()
   for tri in m.loop_triangles:
-   raw+=bytes.fromhex(m.materials[0].name)
+   raw+=bytes.fromhex(m.materials[m.polygons[tri.polygon_index].material_index].name[:6])
    for j in reversed(tri.loops):
     v=m.vertices[m.loops[j].vertex_index]
     p=M@v.co;n=(N@(v.normal if tri.use_smooth else tri.normal)).normalized()
-    raw+=struct.pack('<hhhbbbBB',*[round(x*50) for x in p],*[round(x*126) for x in n],*[round(255*x) for x in m.uv_layers.active.data[j].uv])
+    raw+=struct.pack('<hhhbbbBB',*[round(x*50) for x in p],*[round(x*126) for x in n],*[max(0,min(255,round(255*x))) for x in m.uv_layers.active.data[j].uv])
   o.hide_set(True)
  data=base64.b64encode(raw).decode()
  print(name,len(raw)//36)
@@ -97,3 +97,4 @@ export('Kit')
 (root.parent/'Source'/'Stadium.inl').write_text('\n'.join(out))
 for o in b.context.scene.objects:o.hide_set(False)
 b.ops.wm.save_as_mainfile(filepath=str(root/'Stadium.blend'))
+
