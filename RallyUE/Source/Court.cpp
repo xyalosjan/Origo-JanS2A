@@ -575,7 +575,7 @@ void ACourt::Tick(float dt){
    A->SetActorScale3D({Width,Width,((End-Start).Size()+7)/100});
   };
   Segment(Scene.Arm[i],Shoulder,Elbow,1.1);
-  Segment(Scene.Forearm[i],Elbow,Hand,.72);
+  Segment(Scene.Forearm[i],Elbow,Hand,.82);
  }
  FVector Cam=Third?FVector(-340,Move*.58+97,252):FVector(-228-Depth,Move,162);
  if(View==2)Cam=FVector(-361,Move*.35,298);

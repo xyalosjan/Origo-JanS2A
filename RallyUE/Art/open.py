@@ -145,22 +145,37 @@ export('BladeTrim')
 skin='C18866'
 loft([(-21,.8,1.5,2.46,3.04),(-17,.9,1.8,2.72,3.3),(-14,.85,2,2.74,3.75),(-11,1.15,1.75,2.46,3.43),(-9,1.28,1.99,1.68,2.08),(-7.5,1.48,2.23,.94,1.28)],skin)
 def finger(nodes):
- for a,w in nodes:oval(a,(w,w,w),skin)
- for (a,w),(d,t) in zip(nodes,nodes[1:]):limb(a,d,(w+t)*.49,skin)
+ # Continuous tapered cross sections along each phalanx.
+ pts=[];faces=[];n=16
+ path=[Vector(a) for a,w in nodes]
+ up=Vector((0,0,1))
+ for i,(a,w) in enumerate(nodes):
+  tangent=(path[min(i+1,len(path)-1)]-path[max(i-1,0)]).normalized()
+  u=tangent.cross(up).normalized();up=u.cross(tangent).normalized()
+  for j in range(n):
+   t=2*pi*j/n
+   pts.append(path[i]+w*.5*(u*cos(t)-up*sin(t)*.94))
+   if i:
+    k=(i-1)*n+j;l=(i-1)*n+(j+1)%n
+    faces.append((k,l,l+n,k+n))
+ faces.extend([tuple(reversed(range(n))),tuple(range(len(pts)-n,len(pts)))])
+ geo(pts,faces,skin)
 for i in range(3):
- z=-10.65-i*1.89;w=2.03-i*.16
- finger([((.64,3.6,z-.45),w*1.15),((-1.35,2.92,z-.04),w),((-2.39,1.33,z+.09),w*.96),((-2.36,-.6+i*.28,z+.02),w*.85),((-1.59,-1.88+i*.32,z+.18),w*.81)])
-finger([((.1,3.39,-9.25),2.08),((-1.25,2.86,-8.1),1.96),((-1.52,1.15,-7.03),1.82),((-1.48,-.91,-6.43),1.69),((-1.43,-2.39,-6.07),1.56),((-1.39,-3.44,-5.91),1.4)])
-finger([((2.1,.31,-14),3.15),((2.48,-.77,-11.12),2.77),((1.88,-1.91,-9.6),2.37),((1.55,-2.71,-7.38),2.08)])
+ z=-10.02-i*1.86;w=[2.04,1.96,1.72][i]
+ finger([((.94,3.48,z-.62),w*1.26),((-.51,3.61,z-.35),w*1.12),((-1.72,2.8,z),w),((-2.19,1.53,z+.07),w*.94),((-2.24,.32,z+.05),w*.91),((-2.05,-.94+i*.18,z+.01),w*.87),((-1.65,-1.75+i*.24,z-.14),w*.8),((-.96,-2.16+i*.26,z-.21),w*.68),((-.56,-2.22+i*.26,z-.22),.52)])
+finger([((.51,3.64,-9.64),2.53),((-.84,3.29,-8.38),2.18),((-1.44,2.21,-7.42),1.94),((-1.53,.68,-6.79),1.84),((-1.47,-1.1,-6.18),1.7),((-1.4,-2.74,-5.61),1.6),((-1.31,-3.79,-5.16),1.44),((-1.27,-4.26,-5.02),1.06),((-1.22,-4.52,-5),.42)])
+finger([((2.34,.6,-14),3.42),((2.63,-.64,-11.87),3.1),((2.21,-1.96,-9.32),2.44),((1.62,-2.56,-7.4),2.15),((1.44,-2.98,-6.74),1.38)])
 b.ops.object.select_all(action='DESELECT')
 for o in b.context.scene.objects:
  if not o.hide_get():o.select_set(True);b.context.view_layer.objects.active=o
 b.ops.object.join();o=b.context.object;b.ops.object.transform_apply(location=True,rotation=True,scale=True)
-o.data.remesh_voxel_size=.145;b.ops.object.voxel_remesh();reduce(o,.17)
+o.data.remesh_voxel_size=.105;b.ops.object.voxel_remesh()
+mod=o.modifiers.new('Soften skin','SMOOTH');mod.factor=.69;mod.iterations=7
+b.ops.object.modifier_apply(modifier=mod.name)
+reduce(o,.12)
 for p in o.data.polygons:p.use_smooth=True
 if not o.data.uv_layers:o.data.uv_layers.new()
-oval((-2.087,-2.98,-5.73),(.14,1.22,.99),'DCA38A',(-.16,0,0))
-for j in range(3):oval((-2.78,-1.07+.31*j,-10.53-j*1.89),(.15,1.12,.99),'D79A81',(0,.06,-.53))
+oval((-2.035,-3.36,-5.39),(.12,1.19,.98),'DA9F83',(-.36,.05,.08))
 loft([(-21,1,1.4,3.26,3.69),(-20.6,1,1.4,3.34,3.82),(-17.2,1,1.4,3.24,3.72),(-16.9,1,1.4,3.1,3.6)],ink)
 
 for z in [-18,-19]:oval((1,1.4,z),(6.77,7.85,.5),aqua)
