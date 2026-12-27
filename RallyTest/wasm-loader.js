@@ -5,7 +5,7 @@
 // and only where the page's diagnostic switches count (index.html ueDiagnostics): another URL is another worker script,
 // which replaces the running one for every tab of the scope
 function swUrl() {
-  const p = new URLSearchParams({build:'open3'});
+  const p = new URLSearchParams({build:'open4'});
   const ranges = ueDiagnostics ? query.get('swranges') : null;
   if (ranges === 'wait' || ranges === 'net') p.set('ranges', ranges);
   if (pageMeta('ue-sw-isolation') === '1') p.set('isolate', '1');
