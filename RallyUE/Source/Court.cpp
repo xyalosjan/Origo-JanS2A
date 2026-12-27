@@ -358,7 +358,7 @@ void ACourt::Tick(float dt){
  }
  if(Tap(EKeys::Y))Muted=!Muted;
  if(Menu && !LaunchApplied && FParse::Param(FCommandLine::Get(),TEXT("RallySolo"))){
-  BlackRubber=!FParse::Param(FCommandLine::Get(),TEXT("RedRubber"));Scene.Rubber(0,BlackRubber);
+  BlackRubber=true;Scene.Rubber(0,BlackRubber);
   LaunchApplied=true;FParse::Value(FCommandLine::Get(),TEXT("RallyChannel="),WebChannel);
   FParse::Value(FCommandLine::Get(),TEXT("RallyNet="),NetRole);
   int32 Choice=0,Level=2;
@@ -450,12 +450,16 @@ void ACourt::Tick(float dt){
   return;
  }
  if(!NetRole&&Tap(EKeys::H)&&Format!=1&&Format!=3&&Format!=4)Practice=!Practice;
+ if(Tap(EKeys::Two)){
+  BlackRubber=!BlackRubber;
+  Scene.Rubber(0,BlackRubber);
+ }
  if(Tap(EKeys::C))Stroke=(Stroke+1)%10;
  if(Tap(EKeys::J)&&!Live)ServeType=(ServeType+1)%5;
  if(!NetRole&&Tap(EKeys::K)&&!Live&&!Score[0]&&!Score[1]&&!Sets[0]&&!Sets[1])Best=Best==7?1:Best+2;
  if(Format<3&&(Format!=1||!Committed)){
  if(Tap(EKeys::One)) Mode=1;
- if(Tap(EKeys::Two)) Mode=2;
+ if(Tap(EKeys::NumPadTwo)) Mode=2;
  if(Tap(EKeys::Three)) Mode=3;
  if(Tap(EKeys::Four)) Mode=4;
  if(Tap(EKeys::Five)) Mode=5;
@@ -766,6 +770,7 @@ void ACourt::DrawHUD(){
  DrawRect(Ink,C-200*U,H-125*U,400*U,42*U);
  Label(Msg,C,H-116*U,1.23,White);
  DrawRect(A,C-200*U,H-85*U,400*U*Charge,4*U);
+ Label(BlackRubber?TEXT("2   /   Svart +skru"):TEXT("2   /   Rød -skru"),122*U,116*U,.9f,White);
  if(LaunchApplied&&Live)return;
  DrawRect(Ink,0,H-74*U,W,74*U);
  Label(FString::Printf(TEXT("Z / X   %s     |     T   Toppspinn     F   Slice     |     Smash   Lad drive 80%% + hoy ball"),Corner<0?TEXT("Venstre"):Corner>0?TEXT("Hoyre"):TEXT("Velg hjørne")),C,H-59*U,.94f,White);
