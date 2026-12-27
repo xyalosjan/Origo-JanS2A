@@ -77,6 +77,7 @@ function page(name){active=name;bar.hidden=false;for(const item of bar.querySele
 const vals=['sens','lens','pixels','inv','sound'];
 for(const id of vals){
  const el=$(id),key='rally.'+id,v=localStorage.getItem(key);
+ if(id==='pixels'&&v===null&&screen.width*devicePixelRatio>=2400&&navigator.hardwareConcurrency>=8)el.value='1440';
  if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v}
  el.oninput=()=>{localStorage.setItem(key,el.type==='checkbox'?el.checked:el.value);update()}
 }

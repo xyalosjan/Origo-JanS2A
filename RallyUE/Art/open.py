@@ -38,7 +38,7 @@ def head(h,x,detail,sk,hair):
  used=sorted(set(sum(faces,[])));mp={k:i for i,k in enumerate(used)}
  pts=[(x+v[j][2]-6,v[j][0]*1.045,h+v[j][1]-72) for j in used]
  o=geo(pts,[tuple(mp[k] for k in face) for face in faces],sk)
- reduce(o,.36 if detail else .045)
+ reduce(o,.46 if detail else .125);o["head"]=True
  for p in o.data.polygons:
   z=p.center.z-h;y=abs(p.center.y);a=p.center.x-x
   col=hair if (z>5.6+.2*a-.4*y or (a<-2 and z>-3) or (y>6.3 and z>1 and a<5)) else ('804335' if detail and -6.65<z<-5.35 and y<2.6 and a>9 else sk)
@@ -48,6 +48,9 @@ def head(h,x,detail,sk,hair):
    if col not in o.data.materials:o.data.materials.append(b.data.materials[col])
    p.material_index=o.data.materials.find(col)
  oval((x-1,0,h+7.2),(17,15.2,11.5),hair,(0,-.06,0))
+ if not detail:
+  for s in [-1,1]:
+   oval((x+8.2,s*3.2,h+.24),(1.23,3.5,1.15),hc)
  if detail:
   for s in [-1,1]:
    oval((x+7.68,s*3.18,h-.25),(1.89,2.75,1.29),'CCB8A2')
@@ -76,6 +79,9 @@ limb((9,-24,122),(19,-32,102),10,skin)
 limb((19,-32,102),(40,-28,116),8,skin)
 oval((43,-27,117),(10,7,4),skin)
 for i in range(4):limb((45,-30+i*1.6,117),(51,-30+i*1.6,116),1.55,skin)
+# Back yoke and stitched player number
+for j in [-1,1]:
+ obj((-10,j*3,123),(1.6,2.5,13),white,(0,.22,0))
 export('Player')
 for variant in range(3):
  c=['253D56','782B39','255351'][variant];sk=['A97154','754730','CF9470'][variant];hc=['211B17','191615','533A24'][variant]
@@ -85,12 +91,12 @@ for variant in range(3):
  for s in [-1,1]:
   limb((-3,s*9,43),(37,s*13,43),15,ink)
   limb((37,s*13,43),(34,s*14,7),11,ink)
-  oval((40,s*14,5),(23,11,9),white)
+  oval((40,s*14,5),(23,11,9),'354053')
   limb((4,s*19,81),(18,s*22,57),11,c)
-  limb((18,s*22,57),(36,s*6,56+variant*9),8,sk)
+  limb((18,s*22,57),(36,s*6,56+variant*9),8.6,sk)
   oval((37,s*4,56+variant*9),(9,7,9),sk)
  for o in list(b.context.scene.objects):
-  if not o.hide_get() and len(o.data.polygons)>100:reduce(o,.28)
+  if not o.hide_get() and "head" not in o and len(o.data.polygons)>100:reduce(o,.47)
  export('Gallery'+str(variant))
 # New arena, mitred light trusses, banked stands and layered perimeter signage
 obj((0,0,-1.5),(1250,1150,3),'5E2034')
@@ -114,13 +120,17 @@ for s in [-1,1]:
    pos=(s*420,k*118,39) if end else (k*118,s*237,39)
    obj(pos,(5,117,78) if end else (117,5,78),'08172B')
    obj((pos[0],pos[1],77),(6,117,1.5) if end else (117,6,1.5),aqua)
+   for edge in [-1,1]:
+    for step in range(3):
+     offset=edge*(44+step*3)
+     obj((pos[0]-3.3*s if end else pos[0]+offset,pos[1]+offset if end else pos[1]-3.3*s,39),(.7,1.6,18-step*4) if end else (1.6,.7,18-step*4),aqua if step==0 else '38758A',(.32,0,0) if end else (0,.32,0))
    font=b.data.curves.new('Wordmark','FONT');font.body='RALLY    /    OPEN' if k%2 else '///   RALLY'
    font.align_x='CENTER';font.align_y='CENTER';font.size=10 if k%2 else 15
    ob=b.data.objects.new('Mark',font);b.context.collection.objects.link(ob)
    ob.location=(pos[0]-3*s if end else pos[0],pos[1] if end else pos[1]-3*s,39)
    ob.rotation_euler=(pi/2,0,-s*pi/2 if end else (0 if s>0 else pi))
    b.ops.object.select_all(action='DESELECT');ob.select_set(True);b.context.view_layer.objects.active=ob
-   b.ops.object.convert(target='MESH');ob=b.context.object;ob.scale.x=-1;b.ops.object.transform_apply(location=False,rotation=False,scale=True);ob.data.flip_normals();ob.data.materials.append(b.data.materials[white if k%2 else aqua]);ob.data.uv_layers.new() if not ob.data.uv_layers else None
+   b.ops.object.convert(target='MESH');ob=b.context.object;ob.scale.x=-1;b.ops.object.transform_apply(location=False,rotation=False,scale=True);ob.data.materials.append(b.data.materials[white if k%2 else aqua]);ob.data.uv_layers.new() if not ob.data.uv_layers else None
  for x in [-260,0,260]:
   obj((x,s*165,365),(252,42,8),ink)
   for j in [-1,0,1]:obj((x,s*165+j*11,360),(241,8,2),white)

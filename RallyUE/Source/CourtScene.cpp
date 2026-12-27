@@ -51,11 +51,11 @@ void FCourtScene::Build(){
  auto WebKeyLight=NewObject<UDirectionalLightComponent>(Stage);
  WebKeyLight->SetupAttachment(Stage->GetRootComponent());
  WebKeyLight->SetMobility(EComponentMobility::Movable);
- WebKeyLight->SetRelativeRotation(FRotator(-65,27,0));
+ WebKeyLight->SetRelativeRotation(FRotator(-57,19,0));
  WebKeyLight->SetCastShadows(true);WebKeyLight->SetShadowBias(.72f);
  WebKeyLight->SetDynamicShadowDistanceMovableLight(820.f);
  WebKeyLight->SetDynamicShadowCascades(2);
- WebKeyLight->SetIntensity(3.55f);
+ WebKeyLight->SetIntensity(3.15f);
  WebKeyLight->RegisterComponent();
 #else
  for(int Side:{-1,1})for(int End:{-1,1}){
@@ -121,3 +121,4 @@ void FCourtScene::Crowd(float Time,bool Cheer){
   if(Poses.Num())Gallery[K]->BatchUpdateInstancesTransforms(0,Poses,false,true,true);
  }
 }
+
