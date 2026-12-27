@@ -58,6 +58,8 @@ private:
  };
  TArray<FReplayPose> Clip,LastClip;
  float ReplayPos=-1,FrameClock=0;
+ int32 WebChannel=0;
+ bool LaunchApplied=false,OnlinePanel=false;
  bool Menu=true,Muted=false,FinalReplay=false;
  int ReplayFrames=0;
  void Pose(FReplayPose& Snapshot,bool Read);

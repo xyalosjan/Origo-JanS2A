@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Engine/RectLight.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -36,6 +37,16 @@ void FCourtScene::Build(){
  Asset(Stage,TEXT("Table")); Asset(Stage,TEXT("Net"));
  Asset(Shadow,TEXT("Contact"));
  Asset(Stage,TEXT("Hall"));
+#if defined(__EMSCRIPTEN__)
+ // Direct fill through the indoor roof on WebGPU mobile renderers.
+ auto WebKeyLight=NewObject<UDirectionalLightComponent>(Stage);
+ WebKeyLight->SetupAttachment(Stage->GetRootComponent());
+ WebKeyLight->SetMobility(EComponentMobility::Movable);
+ WebKeyLight->SetRelativeRotation(FRotator(-57,36,0));
+ WebKeyLight->SetCastShadows(false);
+ WebKeyLight->SetIntensity(4.0f);
+ WebKeyLight->RegisterComponent();
+#else
  for(int Side:{-1,1})for(int End:{-1,1}){
   auto Lamp=GetWorld()->SpawnActor<ARectLight>(FVector(End*144,Side*140,350),FRotator(-90,90,0));
   auto Light=Lamp->RectLightComponent;
@@ -45,6 +56,7 @@ void FCourtScene::Build(){
   Light->SetCastShadows(Side==1);
   Light->SetLightColor(End>0?FLinearColor(.82f,.92f,1):FLinearColor(1,.93f,.85f));
  }
+#endif
  auto Fans=NewObject<UInstancedStaticMeshComponent>(Stage);
  Fans->SetupAttachment(Stage->GetRootComponent());
  auto FanMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Rally/Fan.Fan"));

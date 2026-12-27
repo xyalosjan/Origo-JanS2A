@@ -1,4 +1,9 @@
 #include "Court.h"
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
+#include "CanvasItem.h"
+#include "Styling/CoreStyle.h"
 #include "RallyProfile.h"
 #include "BallFlight.h"
 #include "EnhancedInputSubsystems.h"
@@ -154,12 +159,12 @@ void ACourt::Record(){
  Profile->MaxRally=FMath::Max(Profile->MaxRally,Longest);
  Profile->AceTotal+=Aces;
  if(Format==1)Delta=Profile->Result(Win,Mode,Margin);
- if(Win)Profile->Badges.AddUnique(TEXT("Forste seier"));
+ if(Win)Profile->Badges.AddUnique(TEXT("Første seier"));
  if(Longest>=20)Profile->Badges.AddUnique(TEXT("Lang duell"));
  if(Aces>0)Profile->Badges.AddUnique(TEXT("Ess"));
  if(Format==3&&Round==2&&Win){Profile->Cups++;Profile->Badges.AddUnique(TEXT("Cupmester"));}
  if(Format==4&&Win){Profile->Day=int32(FDateTime::UtcNow().GetDate().GetTicks()/ETimespan::TicksPerDay);Profile->Badges.AddUnique(TEXT("Dagens seier"));}
- Profile->Logbook.Insert(FString::Printf(TEXT("%s    CPU %d    %d-%d    %s    %+d"),Win?TEXT("Seier"):TEXT("Tap"),Mode,Score[0],Score[1],Format==1?TEXT("Rangert"):TEXT("Lokal"),Delta),0);
+ Profile->Logbook.Insert(FString::Printf(TEXT("%s    CPU %d    %d–%d    %s    %+d"),Win?TEXT("Seier"):TEXT("Tap"),Mode,Score[0],Score[1],Format==1?TEXT("Rangert"):TEXT("Lokal"),Delta),0);
  if(Profile->Logbook.Num()>40)Profile->Logbook.Pop();
  SaveFailed=!UGameplayStatics::SaveGameToSlot(Profile,TEXT("RallyLocalV1"),0);
 }
@@ -273,7 +278,7 @@ void ACourt::Step(float D){
   if(Bounces>=Need){Point(Last);return;}
   if(On!=(Serving&&Bounces==0?Last:1-Last)){Point(1-Last);return;}
   ++Bounces; Click(Contact==RallyFlight::Contact::Edge?885:425);
-  if(Serving&&Tape&&Bounces==2){Live=false;Delay=.65f;Verdict=TEXT("Nett - ny serve");Feedback=.65f;return;}
+  if(Serving&&Tape&&Bounces==2){Live=false;Delay=.65f;Verdict=TEXT("Nett – ny serve");Feedback=.65f;return;}
  }
  int Receiver=1-Last;
  float Toward=Last?-P.X:P.X;
@@ -307,8 +312,40 @@ void ACourt::Tick(float dt){
   return;
  }
  if(Tap(EKeys::Y))Muted=!Muted;
+ if(Menu && !LaunchApplied && FParse::Param(FCommandLine::Get(),TEXT("RallySolo"))){
+  LaunchApplied=true;FParse::Value(FCommandLine::Get(),TEXT("RallyChannel="),WebChannel);
+  int32 Choice=0,Level=2;
+  FParse::Value(FCommandLine::Get(),TEXT("RallyFormat="),Choice);
+  FParse::Value(FCommandLine::Get(),TEXT("RallyLevel="),Level);
+  Format=FMath::Clamp(Choice,0,4);Practice=Format==2;
+  Mode=Format==3?2:Format==4?3:FMath::Clamp(Level,1,5);
+  ResetMatch();Menu=false;
+ }
  if(FParse::Param(FCommandLine::Get(),TEXT("RallyViewTest")))Menu=false;
- if(Tap(EKeys::G)||Tap(EKeys::Gamepad_Special_Left))Settings=!Settings;
+#if defined(__EMSCRIPTEN__)
+ if(LaunchApplied){
+  const int32 Web=EM_ASM_INT({
+   if(!globalThis.rallyPort){
+    var channel=new BroadcastChannel("rally-control-"+$0);
+    globalThis.rallyPort=channel;
+    channel.onmessage=function(e){ if(typeof e.data==="number") globalThis.rallyControl=e.data; };
+    channel.postMessage("ready");
+   }
+   var val=globalThis.rallyControl||0;
+   globalThis.rallyControl=0;
+   return val;
+  },WebChannel);
+  if(Web>0){
+   Sens=FMath::Clamp((Web%1000)*.01f,.2f,3.f);
+   Lens=FMath::Clamp(float((Web/1000)%1000),70.f,105.f);
+   Invert=(Web&1048576)!=0;Muted=(Web&2097152)!=0;
+   Paused=(Web&4194304)!=0;
+   if(Paused){Charge=Buffer=0;WasHeld=false;}
+  }
+  if(Paused)return;
+ }
+#endif
+ if(!LaunchApplied&&(Tap(EKeys::G)||Tap(EKeys::Gamepad_Special_Left)))Settings=!Settings;
  if(Settings){
   Sens=FMath::Clamp(Sens+dt*(Down(EKeys::X)-Down(EKeys::Z)),.2f,3.f);
   Zone=FMath::Clamp(Zone+dt*.25f*(Down(EKeys::N)-Down(EKeys::M)),.02f,.48f);
@@ -352,6 +389,8 @@ void ACourt::Tick(float dt){
    Scene.Arm[i]->SetActorHiddenInGame(true);Scene.Forearm[i]->SetActorHiddenInGame(true);
   }
   Scene.Ball->SetActorLocation({-40,-16,78.1});
+  if(Tap(EKeys::Tab)||Tap(EKeys::Down)||Tap(EKeys::Up)||Tap(EKeys::Gamepad_DPad_Down)||Tap(EKeys::Gamepad_DPad_Up))OnlinePanel=!OnlinePanel;
+  if(OnlinePanel)return;
   if(!Tap(EKeys::Enter)&&!Tap(EKeys::Gamepad_FaceButton_Bottom)&&!Tap(EKeys::SpaceBar))return;
   Menu=false;
   for(int i=0;i<2;i++){Scene.Arm[i]->SetActorHiddenInGame(false);Scene.Forearm[i]->SetActorHiddenInGame(false);}
@@ -376,7 +415,7 @@ void ACourt::Tick(float dt){
  }
  if(Tap(EKeys::U))ShowStats=!ShowStats;
  if(Tap(EKeys::V)||Tap(EKeys::Gamepad_FaceButton_Top)){View=(View+1)%3;Third=View>0;}
- if(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right)) Paused=!Paused;
+ if(!LaunchApplied&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right))) Paused=!Paused;
  if(Tap(EKeys::R)||Tap(EKeys::Gamepad_FaceButton_Right)){
   if(Winner==0&&Format==3&&Round<2){Round++;Mode=2+Round;}
   else if(Format==3){Round=0;Mode=2;}
@@ -488,8 +527,33 @@ void ACourt::DrawHUD(){
  Super::DrawHUD(); if(!Canvas)return;
  float W=Canvas->SizeX,H=Canvas->SizeY,U=FMath::Min(W/1280,H/720),C=W*.5;
  FLinearColor Ink(.005,.016,.034,.90),A(.06,1,.75),B(1,.25,.19),White=FLinearColor::White;
+#if defined(__EMSCRIPTEN__)
+ if(LaunchApplied){
+  EM_ASM({
+   if(globalThis.rallyPort && globalThis.rallyRows){
+    var serialized=JSON.stringify(globalThis.rallyRows);
+    if(serialized!==globalThis.rallyLast){
+     globalThis.rallyPort.postMessage({rows:globalThis.rallyRows});
+     globalThis.rallyLast=serialized;
+    }
+   }
+   globalThis.rallyRows=[];
+  });
+ }
+#endif
  auto Label=[&](FString Str,float X,float Y,float S,FLinearColor Col){
-  float TW,TH; auto Font=GEngine->GetMediumFont(); GetTextSize(Str,TW,TH,Font,S*U);
+#if defined(__EMSCRIPTEN__)
+  if(LaunchApplied){
+   const FColor Color=Col.ToFColor(true);
+   const FTCHARToUTF8 Utf(*Str);
+   EM_ASM({
+    var rows=globalThis.rallyRows;
+    if(rows)rows.push([UTF8ToString(Number($0)), $1,$2,$3,$4,$5,$6]);
+   },Utf.Get(),X/W,Y/H,S*U/H,Color.R,Color.G,Color.B);
+   return;
+  }
+#endif
+  float TW,TH;auto Font=GEngine->GetMediumFont();GetTextSize(Str,TW,TH,Font,S*U);
   DrawText(Str,Col,X-TW/2,Y,Font,S*U,false);
  };
  DrawRect(Ink,C-188*U,22*U,376*U,60*U);
@@ -500,19 +564,19 @@ void ACourt::DrawHUD(){
  if(Settings){
   DrawRect(Ink,C-240*U,H*.5-188*U,480*U,460*U);
   DrawRect(A,C-240*U,H*.5-188*U,480*U,3*U);
-  const TCHAR* Names[]={TEXT("Lav"),TEXT("Middels"),TEXT("Hoy"),TEXT("Ultra")};
+  const TCHAR* Names[]={TEXT("Lav"),TEXT("Middels"),TEXT("Høy"),TEXT("Ultra")};
   auto Row=[&](FString X,int Y){Label(X,C,H*.5+Y*U,1.25f,White);};
   Label(TEXT("G R A F I K K"),C,H*.5-163*U,1.65f,A);
   Row(FString::Printf(TEXT("Opp / ned     Kvalitet     %s"),Names[Quality]),-112);
-  Row(FString::Printf(TEXT("Venstre / hoyre     Synsfelt     %.0f�"),Lens),-69);
+  Row(FString::Printf(TEXT("Venstre / høyre     Synsfelt     %.0f°"),Lens),-69);
   DrawRect(B,C-140*U,H*.5-36*U,280*U,3*U);
   DrawRect(A,C-140*U,H*.5-36*U,8*(Lens-70)*U,3*U);
   Row(Temporal?TEXT("T     Kantutjevning     TSR"):TEXT("T     Kantutjevning     TAA"),-13);
-  Row(Sync?TEXT("B     VSync     P�"):TEXT("B     VSync     Av"),28);
+  Row(Sync?TEXT("B     VSync     På"):TEXT("B     VSync     Av"),28);
   Row(Cap?FString::Printf(TEXT("F     Bildegrense     %d fps"),Cap):FString(TEXT("F     Bildegrense     Ubegrenset")),69);
-  Row(FString::Printf(TEXT("Z/X   Mus %.2f    M/N   Dodsone %.2f"),Sens,Zone),108);
-  Row(Invert?TEXT("I    Inverter Y    P�"):TEXT("I    Inverter Y    Av"),140);
-  const TCHAR* Acts[]={TEXT("Venstre"),TEXT("Hoyre"),TEXT("Frem"),TEXT("Bak"),TEXT("Slag"),TEXT("Auto"),TEXT("Skru V"),TEXT("Skru H"),TEXT("Steg")};
+  Row(FString::Printf(TEXT("Z/X   Mus %.2f    M/N   Dødsone %.2f"),Sens,Zone),108);
+  Row(Invert?TEXT("I    Inverter Y    På"):TEXT("I    Inverter Y    Av"),140);
+  const TCHAR* Acts[]={TEXT("Venstre"),TEXT("Høyre"),TEXT("Frem"),TEXT("Bak"),TEXT("Slag"),TEXT("Auto"),TEXT("Skru V"),TEXT("Skru H"),TEXT("Steg")};
   Row(Remap>=0?FString(TEXT("Trykk ny tast  /  Backspace avbryter")):FString::Printf(TEXT("Tab   %s    %s    Enter   Endre"),Acts[KeyIndex],*Keys[KeyIndex].ToString()),175);
   Label(TEXT("G    /    Tilbake til kampen"),C,H*.5+223*U,1.15f,A);
   return;
@@ -525,9 +589,9 @@ void ACourt::DrawHUD(){
   DrawRect(Ink,C-315*U,H*.5-285*U,630*U,570*U);
   auto Line=[&](FString T,float Y,float Size,FLinearColor Color){Label(T,C,H*.5+Y*U,Size,Color);};
   int Rank=URallyProfile::Tier(Profile->Rating);
-  const TCHAR* Ranks[]={TEXT("Bronse"),TEXT("Solv"),TEXT("Gull"),TEXT("Platina"),TEXT("Diamant"),TEXT("Mester"),TEXT("Legende")};
+  const TCHAR* Ranks[]={TEXT("Bronse"),TEXT("Sølv"),TEXT("Gull"),TEXT("Platina"),TEXT("Diamant"),TEXT("Mester"),TEXT("Legende")};
   Line(FString::Printf(TEXT("SESONG  %d    /    LOKAL RANGERING"),Profile->Season),-260,1.2f,A);
-  Line(Profile->Ranked<5?FString::Printf(TEXT("Plassering    %d / 5"),Profile->Ranked):FString::Printf(TEXT("%s  %d   �   %d Elo"),Ranks[Rank/3],3-Rank%3,Profile->Rating),-218,1.8f,White);
+  Line(Profile->Ranked<5?FString::Printf(TEXT("Plassering    %d / 5"),Profile->Ranked):FString::Printf(TEXT("%s  %d   ·   %d Elo"),Ranks[Rank/3],3-Rank%3,Profile->Rating),-218,1.8f,White);
   Line(FString::Printf(TEXT("Seiere %d / %d      Beste %d      Pokaler %d"),Profile->Wins,Profile->Games,Profile->Peak,Profile->Cups),-166,1,White);
   auto& T=Profile->Trend;
   DrawRect(FLinearColor(.03f,.09f,.13f,1),C-250*U,H*.5-126*U,500*U,95*U);
@@ -540,27 +604,45 @@ void ACourt::DrawHUD(){
   if(T.Num()<2)Line(TEXT("Grafen vises etter to rangerte kamper"),-91,1,White);
   Line(TEXT("SISTE KAMPER"),-8,1,A);
   for(int i=0;i<FMath::Min(5,Profile->Logbook.Num());i++)Line(Profile->Logbook[i],22+i*26,1,White);
-  Line(FString::Join(Profile->Badges,TEXT("  �  ")),166,.9f,A);
+  Line(FString::Join(Profile->Badges,TEXT("  ·  ")),166,.9f,A);
   Line(FString::Printf(TEXT("Lengste %d   /   Ess %d   /   %.1f km/t"),Profile->MaxRally,Profile->AceTotal,Profile->Fastest),199,1,White);
   Line(TEXT("L    Tilbake"),242,1,White);return;
  }
  if(Menu){
   DrawRect(FLinearColor(.004f,.011f,.022f,.56f),0,0,W,H);
-  float LeftEdge=C-244*U,Mid=H*.5;
-  DrawRect(Ink,LeftEdge,Mid-205*U,488*U,410*U);
-  DrawRect(A,LeftEdge,Mid-205*U,320*U,4*U);
-  DrawRect(B,LeftEdge+320*U,Mid-205*U,168*U,4*U);
-  Label(TEXT("J A N   S 2 A     /     B O R D T E N N I S"),C,Mid-170*U,1,A);
-  Label(TEXT("R A L L Y"),C,Mid-131*U,3.1f,White);
-  Label(FString::Printf(TEXT("O   /   %s"),Formats[Format]),C,Mid-48*U,1.5f,White);
-  DrawRect(A,C-171*U,Mid+8*U,342*U,50*U);
-  Label(TEXT("ENTER     Start kamp"),C,Mid+20*U,1.33f,Ink);
-  Label(TEXT("G    Innstillinger          L    Profil"),C,Mid+89*U,1.05f,White);
-  Label(Muted?TEXT("Y   /   Lyd av"):TEXT("Y   /   Lyd p�"),C,Mid+136*U,1,A);
+  const float Mid=H*.5f;
+  auto Panel=[&](float x,float y,float w,float h,FLinearColor col){DrawRect(col,C+x*U,Mid+y*U,w*U,h*U);};
+  auto TextAt=[&](const FString& t,float x,float y,float scale,FLinearColor col){Label(t,C+x*U,Mid+y*U,scale,col);};
+  FLinearColor Slate(.022f,.054f,.085f,1),Soft(.58f,.72f,.82f,1);
+  Panel(-310,-213,620,426,Ink);
+  Panel(-310,-213,452,4,A);Panel(142,-213,168,4,B);
+  TextAt(TEXT("R A L L Y"),-150,-181,2.3f,White);
+  TextAt(TEXT("B O R D T E N N I S"),-150,-126,.95f,A);
+  if(Profile){
+   const TCHAR* Divisions[]={TEXT("Bronse"),TEXT("Sølv"),TEXT("Gull"),TEXT("Platina"),TEXT("Diamant"),TEXT("Mester"),TEXT("Legende")};
+   const int32 TierIndex=FMath::Clamp(URallyProfile::Tier(Profile->Rating),0,20);
+   Panel(12,-186,274,84,Slate);
+   TextAt(Profile->Ranked<5?FString::Printf(TEXT("Plassering   %d / 5"),Profile->Ranked):FString::Printf(TEXT("%s  %d"),Divisions[TierIndex/3],3-TierIndex%3),149,-175,1.15f,A);
+   TextAt(FString::Printf(TEXT("%d Elo    /    Lokal rang"),Profile->Rating),149,-141,1,White);
+  }
+  Panel(-286,-76,280,54,OnlinePanel?Slate:A);
+  Panel(6,-76,280,54,OnlinePanel?A:Slate);
+  TextAt(TEXT("Enkeltspiller"),-146,-62,1.28f,OnlinePanel?White:Ink);
+  TextAt(TEXT("Flerspiller"),146,-62,1.28f,OnlinePanel?Ink:White);
+  if(OnlinePanel){
+   TextAt(TEXT("Opprett rom          /          Finn rom"),0,4,1.24f,Soft);
+   TextAt(TEXT("Nettspill er ikke tilgjengelig i dette bygget."),0,53,1,White);
+  }else{
+   TextAt(FString::Printf(TEXT("O   /   %s"),Formats[Format]),0,0,1.15f,White);
+   Panel(-139,39,278,46,A);
+   TextAt(TEXT("ENTER    Start kamp"),0,50,1.16f,Ink);
+  }
+  TextAt(TEXT("↑ ↓   Velg spillertype      G   Innstillinger      L   Profil"),0,113,1,Soft);
+  TextAt(Muted?TEXT("Y   Lyd av"):TEXT("Y   Lyd på"),0,158,.96f,A);
   return;
  }
  if(ReplayPos>=0){
-  Label(FinalReplay?TEXT("MATCHBALL   /   SAKTE FILM"):TEXT("REPRISE   /   TAB for � avslutte"),C,H-75*U,1.35f,A);
+  Label(FinalReplay?TEXT("MATCHBALL   /   SAKTE FILM"):TEXT("REPRISE   /   TAB for å avslutte"),C,H-75*U,1.35f,A);
   DrawRect(A,C-200*U,H-38*U,400*U*ReplayPos/FMath::Max(1,LastClip.Num()),3*U);
   return;
  }
@@ -576,7 +658,7 @@ void ACourt::DrawHUD(){
  const TCHAR* Names[]={TEXT("Drive"),TEXT("Toppspinn"),TEXT("Underskru"),TEXT("Blokk"),TEXT("Smash"),TEXT("Lobb"),TEXT("Flikk"),TEXT("Kort dytt"),TEXT("Sideskru"),TEXT("Backhand")};
  const TCHAR* Serves[]={TEXT("Vanlig"),TEXT("Kort"),TEXT("Lang"),TEXT("Sideskru"),TEXT("Pendel")};
  Label(FString::Printf(TEXT("C  %s   /   J  %s"),Names[Stroke],Serves[ServeType]),C,85*U,.95f,White);
- Label(FString::Printf(TEXT("K   Best av %d    |    Sett %d-%d"),Best,Sets[0],Sets[1]),C,110*U,.92f,White);
+ Label(FString::Printf(TEXT("K   Best av %d    |    Sett %d–%d"),Best,Sets[0],Sets[1]),C,110*U,.92f,White);
  if(Practice){
   Label(FString::Printf(TEXT("H   Trening    %.0f rpm    %.1f km/t"),Omega.Size()*9.5493,V.Size()*.036),C,H-146*U,1,White);
   if(Live){
@@ -605,16 +687,16 @@ void ACourt::DrawHUD(){
   Stat(FString::Printf(TEXT("Poeng spilt   %d"),Points),6);
  }
  FString Msg;
- if(Paused)Msg=TEXT("P   Fortsett    /    Enter   Meny");
+ if(Paused&&!LaunchApplied)Msg=TEXT("P   Fortsett    /    Enter   Meny");
  else if(Winner==0&&Format==3)Msg=Round<2?TEXT("Seier!   R for neste runde"):TEXT("Turneringsseier!");
  else if(Winner>=0)Msg=Winner?TEXT("CPU vant    /    R for omkamp"):TEXT("Du vant!    /    R for omkamp");
  else if(!Live&&Delay>0&&Previous>=0)Msg=Previous?TEXT("Poeng til CPU"):TEXT("Ditt poeng!");
- else if(!Live)Msg=Server?TEXT("CPU server"):TEXT("Din serve   /   Hold hoyre museknapp");
+ else if(!Live)Msg=Server?TEXT("CPU server"):TEXT("Din serve   /   Hold høyre museknapp");
  else Msg=FString::Printf(TEXT("BALLVEKSLING    %02d"),RallyCount);
  DrawRect(Ink,C-200*U,H-108*U,400*U,42*U);
  Label(Msg,C,H-100*U,1.23,White);
  DrawRect(A,C-200*U,H-68*U,400*U*Charge,4*U);
  DrawRect(Ink,0,H-47*U,W,47*U);
- Label(TEXT("WASD   Flytt     /     Mus   Sikt     /     Venstre   Lad og slipp     /     Hoyre   Auto     /     Q E   Skru     /     V   Kamera     /     P   Pause     /     R   Ny kamp"),C,H-34*U,1.04,White);
+ Label(TEXT("WASD   Flytt     /     Mus   Sikt     /     Venstre   Lad og slipp     /     Høyre   Auto     /     Q E   Skru     /     V   Kamera     /     P   Pause     /     R   Ny kamp"),C,H-34*U,1.04,White);
 }
 
