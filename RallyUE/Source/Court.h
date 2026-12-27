@@ -30,7 +30,7 @@ private:
  UPROPERTY() TArray<TObjectPtr<class UInputAction>> Actions;
  TArray<FKey> Keys;
  void BindControls();
- float Sens=1,Zone=.16f,Stamina=100,Dash=0,Dodge=0,SpeedY=0,SpeedX=0,Feedback=0,Precision=0,Vertical=0;
+ float Sens=1,Zone=.16f,Stamina=100,Dash=0,Dodge=0,SpeedY=0,SpeedX=0,Feedback=0,Precision=0,Vertical=0,BrushX=0,BrushY=0;
  int View=0,Remap=-1,KeyIndex=0;
  bool Invert=false,WasHeld=false;
  FString Verdict;
@@ -58,7 +58,10 @@ private:
  };
  TArray<FReplayPose> Clip,LastClip;
  float ReplayPos=-1,FrameClock=0;
- int32 WebChannel=0;
+ int32 WebChannel=0,NetRole=0;
+ float Remote[15]{},NetTimer=0,NetAge=100,RemoteBuffer=0,RemoteLift=0,RemoteSeq=0,NetSeq=0,LastSent=0;
+ void Exchange(float Dt);
+ void RemoteShot(bool IsServe);
  bool LaunchApplied=false,OnlinePanel=false;
  bool Menu=true,Muted=false,FinalReplay=false;
  int ReplayFrames=0;

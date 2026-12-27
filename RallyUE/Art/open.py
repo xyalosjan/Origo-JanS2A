@@ -140,16 +140,18 @@ export('Venue')
 for s in [-1,1]:
  for j in range(3):obj((s*.68,j*.49-1,-5.8),(.045,.29,1.15-j*.16),gold,(.37,0,0))
 export('BladeTrim')
-oval((1.2,1,-14.8),(6.3,8,11.8),skin,(.26,-.18,0))
-for j in range(3):
- z=-11.4-j*2
- limb((1,3,z),(-2.5,2,z),2.22,skin)
- limb((-2.5,2,z),(-2.7,-1.2,z+.15),2.12,skin)
- limb((-2.7,-1.2,z+.15),(-1.3,-2.2,z+.44),1.86,skin)
-limb((-1.44,2.3,-9.5),(-1.43,-2.4,-8.3),2.2,skin)
-limb((-1.43,-2.4,-8.3),(-1.22,-5.9,-6.2),1.88,skin)
-limb((2.5,-1,-14),(1.78,-3.1,-8.8),3.35,skin)
-limb((1.78,-3.1,-8.8),(1.59,-2.8,-6.4),2.5,skin)
+
+# Shakehand grip. Fold three digits around the handle, index rests along rubber.
+skin='C18866'
+loft([(-21,.8,1.5,2.46,3.04),(-17,.9,1.8,2.72,3.3),(-14,.85,2,2.74,3.75),(-11,1.15,1.75,2.46,3.43),(-9,1.28,1.99,1.68,2.08),(-7.5,1.48,2.23,.94,1.28)],skin)
+def finger(nodes):
+ for a,w in nodes:oval(a,(w,w,w),skin)
+ for (a,w),(d,t) in zip(nodes,nodes[1:]):limb(a,d,(w+t)*.49,skin)
+for i in range(3):
+ z=-10.65-i*1.89;w=2.03-i*.16
+ finger([((.64,3.6,z-.45),w*1.15),((-1.35,2.92,z-.04),w),((-2.39,1.33,z+.09),w*.96),((-2.36,-.6+i*.28,z+.02),w*.85),((-1.59,-1.88+i*.32,z+.18),w*.81)])
+finger([((.1,3.39,-9.25),2.08),((-1.25,2.86,-8.1),1.96),((-1.52,1.15,-7.03),1.82),((-1.48,-.91,-6.43),1.69),((-1.43,-2.39,-6.07),1.56),((-1.39,-3.44,-5.91),1.4)])
+finger([((2.1,.31,-14),3.15),((2.48,-.77,-11.12),2.77),((1.88,-1.91,-9.6),2.37),((1.55,-2.71,-7.38),2.08)])
 b.ops.object.select_all(action='DESELECT')
 for o in b.context.scene.objects:
  if not o.hide_get():o.select_set(True);b.context.view_layer.objects.active=o
@@ -157,8 +159,11 @@ b.ops.object.join();o=b.context.object;b.ops.object.transform_apply(location=Tru
 o.data.remesh_voxel_size=.145;b.ops.object.voxel_remesh();reduce(o,.17)
 for p in o.data.polygons:p.use_smooth=True
 if not o.data.uv_layers:o.data.uv_layers.new()
-oval((1,1,-18.6),(7.7,8.3,5),ink)
-for z in [-18,-19]:oval((1,1,z),(7.8,8.5,.62),aqua)
+oval((-2.087,-2.98,-5.73),(.14,1.22,.99),'DCA38A',(-.16,0,0))
+for j in range(3):oval((-2.78,-1.07+.31*j,-10.53-j*1.89),(.15,1.12,.99),'D79A81',(0,.06,-.53))
+loft([(-21,1,1.4,3.26,3.69),(-20.6,1,1.4,3.34,3.82),(-17.2,1,1.4,3.24,3.72),(-16.9,1,1.4,3.1,3.6)],ink)
+
+for z in [-18,-19]:oval((1,1.4,z),(6.77,7.85,.5),aqua)
 export('ProGrip')
 (root.parent/'Source'/'Stadium.inl').write_text('\n'.join(out))
 for o in b.context.scene.objects:o.hide_set(False)

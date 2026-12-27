@@ -155,7 +155,7 @@ void ACourt::Pose(FReplayPose& Snapshot,bool Read){
 void ACourt::ResetMatch(){
  ReplayPos=-1;Clip.Reset();LastClip.Reset();FrameClock=0;FinalReplay=false;Committed=false;Margin=0;Delta=0;ReadY=Reaction=0;Reach=126;Omega=V=FVector::ZeroVector;
  if(Format==4)Rng.Initialize(FDateTime::UtcNow().GetDate().GetTicks()/ETimespan::TicksPerDay);
- Aces=Winners=Errors=TotalShots=Points=Longest=0;MaxSpeed=MaxSpin=Weak=0;Toss=false;Sets[0]=Sets[1]=First=0;Remaining=0;Stamina=100;SpeedX=SpeedY=Dash=Feedback=0; Score[0]=Score[1]=Server=RallyCount=0; Live=Paused=false; Winner=Previous=-1; Delay=.35; Buffer=Charge=0; Move=Aim=Depth=Lift=0; 
+ Aces=Winners=Errors=TotalShots=Points=Longest=0;MaxSpeed=MaxSpin=Weak=0;Toss=false;Sets[0]=Sets[1]=First=0;Remaining=0;Stamina=100;SpeedX=SpeedY=Dash=Feedback=0; Score[0]=Score[1]=Server=RallyCount=0; Live=Paused=false; Winner=Previous=-1; Delay=.35; Buffer=Charge=0; BrushX=BrushY=Vertical=Move=Aim=Depth=Lift=0; 
 }
 void ACourt::Record(){
  if(BotTest||Format==2||!Profile)return;
@@ -186,7 +186,7 @@ void ACourt::Point(int Side){
  int Total=Score[0]+Score[1]; Server=(First+(Total>=20?Total:Total/2))%2;
  if(Score[Side]>=11 && Score[Side]-Score[1-Side]>=2){
   ++Sets[Side];
-  if(Sets[Side]>Best/2){Winner=Side;Record();FinalReplay=LastClip.Num()>5;if(FinalReplay)ReplayPos=FMath::Max(0,LastClip.Num()-120);}
+  if(Sets[Side]>Best/2){Winner=Side;if(!NetRole)Record();FinalReplay=!NetRole&&LastClip.Num()>5;if(FinalReplay)ReplayPos=FMath::Max(0,LastClip.Num()-120);}
   else{ Score[0]=Score[1]=0;Server=First=1-First;Delay=2; }
  }
  Click(Side?210:960);
@@ -221,7 +221,7 @@ void ACourt::Shot(int Side,bool Service){
   float Pace=Type==1?318.f:Type==2?394.f:350.f;
   P=FVector(-Dir*140,PosY[Side]*.6,111);
   V=FVector(Dir*Pace,(Target-P.Y)/.68,-67);
-  Omega=FVector(0,Dir*34,Type==3?126:Type==4?-122:Twist*95);
+  Omega=FVector(0,Dir*(34+(Side?0.f:Vertical*65)),Type==3?126:Type==4?-122:Twist*95);
  } else {
   int Kind=Side?0:Stroke;
   float Top=Side?(BotTest?0:Rng.FRandRange(-.09f,.11f)*Mode):Vertical;
@@ -246,9 +246,10 @@ void ACourt::Shot(int Side,bool Service){
   double Range=Dir*((Kind==7?30.:66.)+Force*23)-P.X;
   Omega=Omega*.085+FVector(0,Dir*(38+Top*140),Dir*Twist*125);
   if(!Side&&!BotTest){
-   Target=FMath::Clamp(Target,-68.f,68.f);
+   Target=FMath::Clamp(Target+Twist*11.f,-71.f,71.f);
    Omega=Omega*.25+FVector(0,Dir*(28+Top*185),Dir*Twist*(AutoHit?105:185));
    if(Kind==4&&!AutoHit)Range=102-P.X;
+   else Range+=Top*13.f;
    // Keep low returns above the tape, including underspin.
    T=FMath::Max(T,P.Z<94?.465:P.Z<102?.375:.0);
   }
@@ -280,10 +281,13 @@ void ACourt::Shot(int Side,bool Service){
  MaxSpin=FMath::Max(MaxSpin,float(Omega.Size()*9.5493));
  Buffer=0; Click(620+Force*260);
 }
+#include "Online.inl"
 void ACourt::Step(float D){
+ RemoteBuffer-=D;
  Delay-=D; Buffer-=D;
  for(auto& H:Hit) H=FMath::Max(0.f,H-D);
  if(Winner>=0) return;
+ if(!NetRole){
  Reaction-=D;
  if(Live&&Last==0&&Reaction<=0){
   // Observe only the current ball state. Predict the next bounce from that sample.
@@ -295,15 +299,16 @@ void ACourt::Step(float D){
   Reaction=BotTest?0:.127f-.02f*Mode;
  }else if(!Live||Last!=0){ReadY=0;Reach=126;}
  PosY[1]=FMath::FInterpConstantTo(PosY[1],ReadY,D,BotTest?135.f:50.f+Mode*36);
+ }
  if(BotTest) PosY[0]=P.Y;
  if(!Live){
   if(Toss){
    TossTime+=D;
    P.Z=111+196.2*TossTime-490.5*TossTime*TossTime;
-   if(TossTime>=.4f){Toss=false;Shot(Server,true);}
+   if(TossTime>=.4f){Toss=false;if(NetRole&&Server)RemoteShot(true);else Shot(Server,true);}
   }else{
    P=FVector(Server?140:-140,PosY[Server]*.6,111);
-   if(Delay<=0 && (Server?Delay<-.65f:AutoHit||Buffer>0)){Committed=true;Toss=true;TossTime=0;Buffer=0;}
+   if(Delay<=0 && (Server?(NetRole?(Remote[10]>.5f||RemoteBuffer>0):Delay<-.65f):AutoHit||Buffer>0)){Committed=true;Toss=true;TossTime=0;Buffer=0;}
   }
   return;
  }
@@ -321,16 +326,16 @@ void ACourt::Step(float D){
  int Receiver=1-Last;
  float Toward=Last?-P.X:P.X;
  float Plane=Receiver?Reach:126+Depth;
- bool Swing=Receiver||AutoHit||Buffer>0;
+ bool Swing=Receiver?(NetRole==0||Remote[10]>.5f||RemoteBuffer>0):(AutoHit||Buffer>0);
  if(Swing&&Bounces==Need&&Toward>=Plane-5&&Toward<=Plane+14&&
-    FMath::Abs(P.Y-PosY[Receiver])<(Receiver?13:18)&&FMath::Abs(P.Z-(Receiver?103:103+Lift))<32){
+    FMath::Abs(P.Y-PosY[Receiver])<(Receiver&&!NetRole?13:18)&&FMath::Abs(P.Z-(Receiver?103+RemoteLift:103+Lift))<32){
   if(!Receiver){
    float Timing=FMath::Abs(float(Toward-Plane))/15.f;
    Precision=FMath::Clamp(100.f-35*Timing-2*FMath::Abs(float(P.Y-PosY[0]))-(AutoHit?24.f:0.f)-FMath::Max(0.f,Buffer-.14f)*170,0.f,100.f);
    Verdict=Precision>82?TEXT("Perfekt"):Toward>Plane+6?TEXT("Sen"):TEXT("Bra");
    Feedback=.65f;if(Precision>82)Click(1220);
   }
-  Shot(Receiver,false);return;
+  if(NetRole&&Receiver)RemoteShot(false);else Shot(Receiver,false);return;
  }
  if(P.Z<57||Toward>172||FMath::Abs(P.Y)>135) Point(Bounces==Need?Last:Receiver);
 }
@@ -352,10 +357,11 @@ void ACourt::Tick(float dt){
  if(Tap(EKeys::Y))Muted=!Muted;
  if(Menu && !LaunchApplied && FParse::Param(FCommandLine::Get(),TEXT("RallySolo"))){
   LaunchApplied=true;FParse::Value(FCommandLine::Get(),TEXT("RallyChannel="),WebChannel);
+  FParse::Value(FCommandLine::Get(),TEXT("RallyNet="),NetRole);
   int32 Choice=0,Level=2;
   FParse::Value(FCommandLine::Get(),TEXT("RallyFormat="),Choice);
   FParse::Value(FCommandLine::Get(),TEXT("RallyLevel="),Level);
-  Format=FMath::Clamp(Choice,0,4);Practice=Format==2;
+  Format=NetRole?0:FMath::Clamp(Choice,0,4);Practice=Format==2;
   Mode=Format==3?2:Format==4?3:FMath::Clamp(Level,1,5);
   ResetMatch();Menu=false;
  }
@@ -366,7 +372,7 @@ void ACourt::Tick(float dt){
    if(!globalThis.rallyPort){
     var channel=new BroadcastChannel("rally-control-"+$0);
     globalThis.rallyPort=channel;
-    channel.onmessage=function(e){ if(typeof e.data==="number") globalThis.rallyControl=e.data; };
+    channel.onmessage=function(e){ if(e.data&&Array.isArray(e.data.remote)&&e.data.remote.length===26)globalThis.rallyIncoming=e.data.remote;else if(typeof e.data==="number") globalThis.rallyControl=e.data; };
     channel.postMessage("ready");
    }
    var val=globalThis.rallyControl||0;
@@ -388,7 +394,7 @@ void ACourt::Tick(float dt){
   Sens=FMath::Clamp(Sens+dt*(Down(EKeys::X)-Down(EKeys::Z)),.2f,3.f);
   Zone=FMath::Clamp(Zone+dt*.25f*(Down(EKeys::N)-Down(EKeys::M)),.02f,.48f);
   if(Tap(EKeys::I))Invert=!Invert;
-  if(Tap(EKeys::Tab))KeyIndex=(KeyIndex+1)%Keys.Num();
+  if(!NetRole&&Tap(EKeys::Tab))KeyIndex=(KeyIndex+1)%Keys.Num();
   if(Tap(EKeys::Enter))Remap=KeyIndex;
   if(Down(EKeys::Right)||Down(EKeys::Left)){
    Lens=FMath::Clamp(Lens+dt*32*(Down(EKeys::Right)-Down(EKeys::Left)),70.f,105.f);
@@ -410,9 +416,9 @@ void ACourt::Tick(float dt){
   }
   return;
  }
- if(Tap(EKeys::L))Ladder=!Ladder;
+ if(!NetRole&&Tap(EKeys::L))Ladder=!Ladder;
  if(Ladder)return;
- if(Tap(EKeys::O)&&(!Committed||Winner>=0)){
+ if(!NetRole&&Tap(EKeys::O)&&(!Committed||Winner>=0)){
   Format=(Format+1)%5;Practice=Format==2;Round=0;
   if(Format==3)Mode=2;
   if(Format==4)Mode=3;
@@ -433,17 +439,17 @@ void ACourt::Tick(float dt){
   Menu=false;
   for(int i=0;i<2;i++){Scene.Arm[i]->SetActorHiddenInGame(false);Scene.Forearm[i]->SetActorHiddenInGame(false);}
  }
- if(Tap(EKeys::Tab)&&LastClip.Num()>0){FinalReplay=false;ReplayPos=ReplayPos>=0?-1:0;}
+ if(!NetRole&&Tap(EKeys::Tab)&&LastClip.Num()>0){FinalReplay=false;ReplayPos=ReplayPos>=0?-1:0;}
  if(ReplayPos>=0&&LastClip.Num()){
   Pose(LastClip[FMath::Clamp(int(ReplayPos),0,LastClip.Num()-1)],true);
   ReplayPos+=dt*(FinalReplay?20:40);
   if(ReplayPos>=LastClip.Num())ReplayPos=-1;
   return;
  }
- if(Tap(EKeys::H)&&Format!=1&&Format!=3&&Format!=4)Practice=!Practice;
+ if(!NetRole&&Tap(EKeys::H)&&Format!=1&&Format!=3&&Format!=4)Practice=!Practice;
  if(Tap(EKeys::C))Stroke=(Stroke+1)%10;
  if(Tap(EKeys::J)&&!Live)ServeType=(ServeType+1)%5;
- if(Tap(EKeys::K)&&!Live&&!Score[0]&&!Score[1]&&!Sets[0]&&!Sets[1])Best=Best==7?1:Best+2;
+ if(!NetRole&&Tap(EKeys::K)&&!Live&&!Score[0]&&!Score[1]&&!Sets[0]&&!Sets[1])Best=Best==7?1:Best+2;
  if(Format<3&&(Format!=1||!Committed)){
  if(Tap(EKeys::One)) Mode=1;
  if(Tap(EKeys::Two)) Mode=2;
@@ -451,10 +457,10 @@ void ACourt::Tick(float dt){
  if(Tap(EKeys::Four)) Mode=4;
  if(Tap(EKeys::Five)) Mode=5;
  }
- if(Tap(EKeys::U))ShowStats=!ShowStats;
+ if(!NetRole&&Tap(EKeys::U))ShowStats=!ShowStats;
  if(Tap(EKeys::V)||Tap(EKeys::Gamepad_FaceButton_Top)){View=(View+1)%3;Third=View>0;}
  if(!LaunchApplied&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right))) Paused=!Paused;
- if(Tap(EKeys::R)||Tap(EKeys::Gamepad_FaceButton_Right)){
+ if((!NetRole||(NetRole==1&&Winner>=0))&&(Tap(EKeys::R)||Tap(EKeys::Gamepad_FaceButton_Right))){
   if(Winner==0&&Format==3&&Round<2){Round++;Mode=2+Round;}
   else if(Format==3){Round=0;Mode=2;}
   if(Format==1&&Committed&&Winner<0&&!BotTest){
@@ -482,7 +488,14 @@ void ACourt::Tick(float dt){
  float DX,DY; PC->GetInputMouseDelta(DX,DY);
  DX=(DX+AxisValue(EKeys::Gamepad_RightX)*dt*650)*Sens;
  DY=(DY+AxisValue(EKeys::Gamepad_RightY)*dt*390)*Sens*(Invert?-1:1);
- Vertical=FMath::FInterpTo(Vertical,FMath::Clamp(DY/FMath::Max(.001f,dt)/320,-1.f,1.f),dt,16);
+ // Exponential racket velocity over the last ~100 ms. Ignore tiny aim corrections.
+ const float Weight=1.f-FMath::Exp(-dt/.063f);
+ auto Brush=[&](float& Speed,float Delta){
+  Speed+=Weight*(FMath::Clamp(Delta/FMath::Max(.001f,dt),-1900.f,1900.f)-Speed);
+  return FMath::Sign(Speed)*FMath::Clamp((FMath::Abs(Speed)-48.f)/570.f,0.f,1.f);
+ };
+ float Swipe=Brush(BrushX,DX);
+ Vertical=Brush(BrushY,DY);
  Aim=FMath::Clamp(Aim+DX*.32f,-92.f,92.f);
  Lift=FMath::Clamp(Lift+DY*.18f,-12.f,22.f);
  float YAxis=FMath::Clamp(Held(1)-Held(0)+AxisValue(EKeys::Gamepad_LeftX),-1.f,1.f);
@@ -501,17 +514,18 @@ void ACourt::Tick(float dt){
  PosY[0]=FMath::Clamp(Move+Aim,-102.f,102.f);
  Corner=Down(EKeys::X)-Down(EKeys::Z);
  Cut=Down(EKeys::T)-Down(EKeys::F);
- SideCut=(Held(7)||Down(EKeys::Gamepad_RightShoulder))-(Held(6)||Down(EKeys::Gamepad_LeftShoulder));
+ SideCut=FMath::Clamp(Swipe+(Held(7)||Down(EKeys::Gamepad_RightShoulder))-(Held(6)||Down(EKeys::Gamepad_LeftShoulder)),-1.f,1.f);
  bool Left=Held(4)||Down(EKeys::Gamepad_RightTrigger);
  AutoHit=Held(5)||Down(EKeys::Gamepad_LeftTrigger)||BotTest;
  if(!Left&&AutoHit)Charge=0;
  if(Left)Charge=FMath::Min(1.f,Charge+dt*1.45f);
  bool Released=WasHeld&&!Left;WasHeld=Left;
  if(Released||PC->WasInputKeyJustReleased(Keys[4])||Tap(EKeys::SpaceBar)||Tap(EKeys::Gamepad_FaceButton_Bottom)){
-  Buffer=.24f; Power=Charge>0?Charge:.54f; Charge=0;
+  NetSeq+=1; Buffer=.24f; Power=Charge>0?Charge:.54f; Charge=0;
  }
  if(AutoHit)Power=Left?.5f:.64f;
- Remaining+=dt;
+ Exchange(dt);
+ if(!NetRole||(NetRole==1&&NetAge<.6f))Remaining+=dt;
  while(Remaining>=1./240){Step(1.f/240);Remaining-=1./240;}
  Scene.Ball->SetActorLocation(P);
  if(Live) Scene.Ball->AddActorWorldRotation(FRotator(-Omega.Y*dt*57.29578,Omega.Z*dt*57.29578,0));
@@ -538,11 +552,11 @@ void ACourt::Tick(float dt){
   float Swing=FMath::Sin(Hit[i]*15.708f);
   float Lean=FMath::Clamp(float(PosY[i]-Y)*.22f,-10.f,10.f);
   Scene.Body[i]->SetActorRotation(FRotator(0,(i?180.f:0.f)+Lean*S-Swing*12.f,S*Lean*.18f));
-  FVector R(-S*(125+(i?Reach-126:Depth)-Swing*15),PosY[i],i?104:103+Lift);
+  FVector R(-S*(125+(i?Reach-126:Depth)-Swing*15),PosY[i],i?104+RemoteLift:103+Lift);
   if(Live&&Last!=i&&FMath::Abs(P.X)>75)R.Z=FMath::Lerp(R.Z,FMath::Clamp(P.Z,90.,130.),.75);
   FRotator Turn(S*Swing*24+(!i?Cut*10:0),S*Swing*18+(!i?Corner*12:0),-S*35+S*Swing*13);
   Scene.Bat[i]->SetActorLocationAndRotation(R,Turn);
-  FVector Hand=R+Turn.RotateVector({0,0,-14}), Shoulder=FVector(X,Y,Bob)+Scene.Body[i]->GetActorRotation().RotateVector(FVector(9,24,124));
+  FVector Hand=R+Turn.RotateVector({1,1.4,-19}), Shoulder=FVector(X,Y,Bob)+Scene.Body[i]->GetActorRotation().RotateVector(FVector(9,24,124));
   if(!Third&&!i)Shoulder=FVector(-185-Depth,Move+40,90);
   // Two-segment arm. Project an outward elbow pole onto the bend plane.
   FVector Axis=(Hand-Shoulder).GetSafeNormal();
@@ -554,7 +568,7 @@ void ACourt::Tick(float dt){
    A->SetActorScale3D({Width,Width,((End-Start).Size()+7)/100});
   };
   Segment(Scene.Arm[i],Shoulder,Elbow,1.1);
-  Segment(Scene.Forearm[i],Elbow,Hand,.84);
+  Segment(Scene.Forearm[i],Elbow,Hand,.72);
  }
  FVector Cam=Third?FVector(-340,Move*.58+97,252):FVector(-228-Depth,Move,162);
  if(View==2)Cam=FVector(-361,Move*.35,298);
@@ -634,7 +648,7 @@ void ACourt::DrawHUD(){
   return;
  }
  const TCHAR* Formats[]={TEXT("Urangert"),TEXT("Rangert"),TEXT("Trening"),TEXT("Turnering"),TEXT("Dagens utfordring")};
- if(!LaunchApplied||!Live)Label(FString::Printf(TEXT("O   %s     L   Profil"),Formats[Format]),W-136*U,82*U,.91f,A);
+ if(!NetRole&&(!LaunchApplied||!Live))Label(FString::Printf(TEXT("O   %s     L   Profil"),Formats[Format]),W-136*U,82*U,.91f,A);
  if(Format==3)Label(Round==0?TEXT("Kvartfinale"):Round==1?TEXT("Semifinale"):TEXT("Finale"),W-136*U,106*U,1,White);
  if(SaveFailed)Label(TEXT("Kunne ikke lagre profilen"),C,178*U,1.12f,B);
  if(Ladder&&Profile){
@@ -700,17 +714,17 @@ void ACourt::DrawHUD(){
  }
  if(Winner>=0&&Format==1)Label(FString::Printf(TEXT("Rangering    %+d    /    L  Profil"),Delta),C,H-170*U,1.4f,Delta>=0?A:B);
  if(!LaunchApplied||!Live)Label(View==2?TEXT("V   /   BAKFRA"):Third?TEXT("V   /   3. PERSON"):TEXT("V   /   1. PERSON"),W-107*U,30*U,1,White);
- Label(TEXT("DU"),C-139*U,42*U,1.2,A);Label(TEXT("CPU"),C+139*U,42*U,1.2,B);
+ Label(TEXT("DU"),C-139*U,42*U,1.2,A);Label(NetRole?TEXT("RIVAL"):TEXT("CPU"),C+139*U,42*U,1.2,B);
  Label(FString::Printf(TEXT("%02d    :    %02d"),Score[0],Score[1]),C,29*U,2.15,White);
  DrawRect(Server?B:A,C+(Server?118:-160)*U,72*U,42*U,2*U);
  DrawRect(Ink,39*U,85*U,164*U,6*U);
  DrawRect(Stamina<32?B:A,39*U,85*U,1.64f*Stamina*U,6*U);
- if(LastClip.Num()>0&&!Live)Label(TEXT("TAB    /    Reprise"),W-112*U,H-87*U,1,A);
+ if(!NetRole&&LastClip.Num()>0&&!Live)Label(TEXT("TAB    /    Reprise"),W-112*U,H-87*U,1,A);
  if(Feedback>0)Label(FString::Printf(TEXT("%s    %.0f / 100"),*Verdict,Precision),C,141*U,1.4f,Precision>82?A:White);
  const TCHAR* Names[]={TEXT("Drive"),TEXT("Toppspinn"),TEXT("Underskru"),TEXT("Blokk"),TEXT("Smash"),TEXT("Lobb"),TEXT("Flikk"),TEXT("Kort dytt"),TEXT("Sideskru"),TEXT("Backhand")};
  const TCHAR* Serves[]={TEXT("Vanlig"),TEXT("Kort"),TEXT("Lang"),TEXT("Sideskru"),TEXT("Pendel")};
  if(!Live||!LaunchApplied)Label(FString::Printf(TEXT("C  %s   /   J  %s"),Names[Stroke],Serves[ServeType]),C,85*U,.95f,White);
- Label(FString::Printf(TEXT("K   Best av %d    |    Sett %d–%d"),Best,Sets[0],Sets[1]),C,110*U,.92f,White);
+ if(!NetRole)Label(FString::Printf(TEXT("K   Best av %d    |    Sett %d–%d"),Best,Sets[0],Sets[1]),C,110*U,.92f,White);
  if(Practice){
   Label(FString::Printf(TEXT("H   Trening    %.0f rpm    %.1f km/t"),Omega.Size()*9.5493,V.Size()*.036),C,H-146*U,1,White);
   if(Live){
@@ -741,9 +755,10 @@ void ACourt::DrawHUD(){
  FString Msg;
  if(Paused&&!LaunchApplied)Msg=TEXT("P   Fortsett    /    Enter   Meny");
  else if(Winner==0&&Format==3)Msg=Round<2?TEXT("Seier!   R for neste runde"):TEXT("Turneringsseier!");
+ else if(NetRole&&Winner>=0)Msg=NetRole==1?(Winner?TEXT("Tap / R for omkamp"):TEXT("Seier / R for omkamp")):(Winner?TEXT("Tap / Venter p\u00e5 verten"):TEXT("Seier / Venter p\u00e5 verten"));
  else if(Winner>=0)Msg=Winner?TEXT("CPU vant    /    R for omkamp"):TEXT("Du vant!    /    R for omkamp");
- else if(!Live&&Delay>0&&Previous>=0)Msg=Previous?TEXT("Poeng til CPU"):TEXT("Ditt poeng!");
- else if(!Live)Msg=Server?TEXT("CPU server"):TEXT("Din serve   /   Hold høyre museknapp");
+ else if(!Live&&Delay>0&&Previous>=0)Msg=Previous?(NetRole?TEXT("Poeng til rivalen"):TEXT("Poeng til CPU")):TEXT("Ditt poeng!");
+ else if(!Live)Msg=Server?(NetRole?TEXT("Rivalen server"):TEXT("CPU server")):TEXT("Din serve   /   Hold høyre museknapp");
  else Msg=FString::Printf(TEXT("BALLVEKSLING    %02d"),RallyCount);
  DrawRect(Ink,C-200*U,H-125*U,400*U,42*U);
  Label(Msg,C,H-116*U,1.23,White);
