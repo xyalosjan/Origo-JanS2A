@@ -9,11 +9,15 @@
 #include "Materials/MaterialInstanceDynamic.h"
 
 #include "Trim.inl"
+void FCourtScene::Rubber(int Index,bool Black){
+ if(Blade[Index])Blade[Index]->SetRelativeRotation(FRotator(0,Black?0.f:180.f,0));
+}
 void FCourtScene::Asset(AActor* Parent,const TCHAR* Key){
  FString Path=FString::Printf(TEXT("/Game/Rally/%s.%s"),Key,Key);
  auto Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
  if(!ensure(Mesh))return;
  auto Comp=NewObject<UStaticMeshComponent>(Parent);
+ if(FString(Key)==TEXT("Bat"))Blade[Parent==Bat[0]?0:1]=Comp;
  Comp->SetupAttachment(Parent->GetRootComponent());
  Comp->SetStaticMesh(Mesh);
  Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);

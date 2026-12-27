@@ -5,6 +5,7 @@ void ACourt::RemoteShot(bool IsServe){
  TGuardValue<float> YGuard(PosY[0],-PosY[1]);
  TGuardValue<float> GuardAim(Aim,Remote[1]),GuardMove(Move,Remote[2]),GuardPower(Power,Remote[3]),GuardTwist(SideCut,Remote[4]),GuardCorner(Corner,Remote[5]),GuardCut(Cut,Remote[6]),GuardVertical(Vertical,Remote[7]);
  TGuardValue<int> GuardStroke(Stroke,int(Remote[8])),GuardServe(ServeType,int(Remote[9]));
+ TGuardValue<bool> RubberGuard(BlackRubber,Remote[15]>.5f);
  TGuardValue<bool> GuardAuto(AutoHit,Remote[10]>.5f);
  TGuardValue<float> GuardBuffer(Buffer,RemoteBuffer),GuardHit(Hit[0],Hit[0]),GuardStamina(Stamina,Remote[14]),GuardPrecision(Precision,Remote[10]>.5f?64.f:84.f);
  TGuardValue<FString> GuardVerdict(Verdict,Verdict);
@@ -24,9 +25,9 @@ void ACourt::Exchange(float Dt){
  },In);
  NetAge+=Dt;
  if(Got){
-  NetAge=0;
+  NetAge=0;Scene.Rubber(1,In[25]>.5f);
   if(NetRole==1){
-   for(int I=0;I<15;I++)Remote[I]=In[I];
+   for(int I=0;I<16;I++)Remote[I]=In[I];
    PosY[1]=-FMath::Clamp(In[0],-102.f,102.f);
    Reach=126+In[12];RemoteLift=In[13];
    if(In[11]!=RemoteSeq){RemoteSeq=In[11];RemoteBuffer=.24f;}
@@ -53,8 +54,9 @@ void ACourt::Exchange(float Dt){
    Out[18]=Live;Out[19]=RallyCount;Out[20]=Delay;Out[21]=Winner;Out[22]=Previous;Out[23]=Serving;Out[24]=Toss;
   }else{
    Out[0]=PosY[0];Out[1]=Aim;Out[2]=Move;Out[3]=Power;Out[4]=SideCut;Out[5]=Corner;Out[6]=Cut;Out[7]=Vertical;
-   Out[8]=Stroke;Out[9]=ServeType;Out[10]=AutoHit;Out[11]=NetSeq;Out[12]=Depth;Out[13]=Lift;Out[14]=Stamina;
+   Out[8]=Stroke;Out[9]=ServeType;Out[10]=AutoHit;Out[11]=NetSeq;Out[12]=Depth;Out[13]=Lift;Out[14]=Stamina;Out[15]=BlackRubber;
   }
+  Out[25]=BlackRubber;
   EM_ASM({
    var offset=Number($0)/4;
    globalThis.rallyPort.postMessage({frame:Array.from(HEAPF32.subarray(offset,offset+26))});

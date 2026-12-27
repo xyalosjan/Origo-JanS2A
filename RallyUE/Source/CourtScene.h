@@ -13,5 +13,7 @@ struct FCourtScene {
  TArray<TArray<FTransform>> Rows;
  float NextUpdate=0,PreviousY[2]{},Stride[2]{},Weight[2]{};
  void Crowd(float Time,bool Cheer);
+ class UStaticMeshComponent* Blade[2]{};
+ void Rubber(int Index,bool Black);
  void Build();
 };

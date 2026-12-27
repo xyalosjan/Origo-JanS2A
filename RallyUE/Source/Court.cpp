@@ -222,6 +222,7 @@ void ACourt::Shot(int Side,bool Service){
   P=FVector(-Dir*140,PosY[Side]*.6,111);
   V=FVector(Dir*Pace,(Target-P.Y)/.68,-67);
   Omega=FVector(0,Dir*(34+(Side?0.f:Vertical*65)),Type==3?126:Type==4?-122:Twist*95);
+  if(!Side)Omega*=BlackRubber?1.18:.92;
  } else {
   int Kind=Side?0:Stroke;
   float Top=Side?(BotTest?0:Rng.FRandRange(-.09f,.11f)*Mode):Vertical;
@@ -248,6 +249,7 @@ void ACourt::Shot(int Side,bool Service){
   if(!Side&&!BotTest){
    Target=FMath::Clamp(Target+Twist*11.f,-71.f,71.f);
    Omega=Omega*.25+FVector(0,Dir*(28+Top*185),Dir*Twist*(AutoHit?105:185));
+   Omega*=BlackRubber?1.18:.92;
    if(Kind==4&&!AutoHit)Range=102-P.X;
    else Range+=Top*13.f;
    // Keep low returns above the tape, including underspin.
@@ -356,6 +358,7 @@ void ACourt::Tick(float dt){
  }
  if(Tap(EKeys::Y))Muted=!Muted;
  if(Menu && !LaunchApplied && FParse::Param(FCommandLine::Get(),TEXT("RallySolo"))){
+  BlackRubber=!FParse::Param(FCommandLine::Get(),TEXT("RedRubber"));Scene.Rubber(0,BlackRubber);
   LaunchApplied=true;FParse::Value(FCommandLine::Get(),TEXT("RallyChannel="),WebChannel);
   FParse::Value(FCommandLine::Get(),TEXT("RallyNet="),NetRole);
   int32 Choice=0,Level=2;
