@@ -1,0 +1,14 @@
+[
+  {"path": "/Engine/Config/StagedBuild_Rally.ini", "url": "Engine/Config/StagedBuild_Rally.ini", "size": 3, "sha1": "57218c316b6921e2cd61027a2387edc31a2d9471"},
+  {"path": "/Engine/Content/Renderer/TessellationTable.bin", "url": "Engine/Content/Renderer/TessellationTable.bin", "size": 259568, "sha1": "3a3402ca2d3531ab8352c818ea1181288bd78c72"},
+  {"path": "/Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "url": "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "size": 826331, "sha1": "2e02bdb16b7ea9e585a88399788e35a4a424f414", "tier": "deferred"},
+  {"path": "/Rally/Content/Paks/Rally-Wasm.pak", "url": "Rally/Content/Paks/Rally-Wasm.pak", "size": 9294361, "sha1": "d3a7de9af64f71810e013295d3dd1062d810d8c5"},
+  {"path": "/Rally/Content/Paks/Rally-Wasm.ucas", "url": "Rally/Content/Paks/Rally-Wasm.ucas", "size": 49721776, "sha1": "e3131e8534fc26e8fd0e4b470a3b9d86454322e2"},
+  {"path": "/Rally/Content/Paks/Rally-Wasm.utoc", "url": "Rally/Content/Paks/Rally-Wasm.utoc", "size": 101659, "sha1": "bb7f1a0405f363b0b54b911b96db6a54f8dfe656"},
+  {"path": "/Rally/Content/Paks/global.ucas", "url": "Rally/Content/Paks/global.ucas", "size": 3861216, "sha1": "c8850cf8717f52dedf2780ef98382c8fd0005ae7"},
+  {"path": "/Rally/Content/Paks/global.utoc", "url": "Rally/Content/Paks/global.utoc", "size": 902, "sha1": "8daf4f8ce530b9600553eac76aea9435e1a0b535"},
+  {"path": "/Rally/Content/ShaderArchive-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "url": "Rally/Content/ShaderArchive-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "size": 5585541, "sha1": "a6411a1c5000d69b50ae2cc24106ec88dfc8d655", "tier": "deferred"},
+  {"path": "/Rally/Content/ShaderArchive-Rally-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "url": "Rally/Content/ShaderArchive-Rally-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "size": 2278562, "sha1": "0363daee92f973bc79be65250b5f3fd67108d4b4", "tier": "deferred"},
+  {"path": "/Rally/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "url": "Rally/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "size": 22676, "sha1": "68c7554ccd97abcc8f2ee6ad673eb8fb6afc11c7", "tier": "deferred"},
+  {"path": "/Rally/Content/ShaderTypeInfo-Rally-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "url": "Rally/Content/ShaderTypeInfo-Rally-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "size": 9164, "sha1": "0a7f8bcc524a398e902dca93d74cffcbd9986b20", "tier": "deferred"}
+]
