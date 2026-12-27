@@ -5,7 +5,7 @@
 // and only where the page's diagnostic switches count (index.html ueDiagnostics): another URL is another worker script,
 // which replaces the running one for every tab of the scope
 function swUrl() {
-  const p = new URLSearchParams({build:'open4'});
+  const p = new URLSearchParams({build:'brush1'});
   const ranges = ueDiagnostics ? query.get('swranges') : null;
   if (ranges === 'wait' || ranges === 'net') p.set('ranges', ranges);
   if (pageMeta('ue-sw-isolation') === '1') p.set('isolate', '1');
@@ -885,7 +885,7 @@ async function deleteDataCache() {
     outside(window.ueExtraArgs || [], 'window.ueExtraArgs'), outside(defaults, "the page's ue-args"), outside(profileIni, 'the device profile'),
     // -ForceRes: the display metrics report r.SetRes' 1280x720, so without it the engine picked a smaller window (888x500);
     // the canvas is already at its density (ue-max-dpr, or ue-touch-dpr on a touch screen)
-    [...(query.get('solo')==='1'?['-RallySolo','-RallyChannel='+(Number(query.get('channel'))|0),'-RallyFormat='+(Number(query.get('format'))|0),'-RallyLevel='+(Number(query.get('level'))|0)]:[]),'-resx=' + canvas.width, '-resy=' + canvas.height, '-windowed', '-ForceRes', ...(rallyPixels ? ['-WebScreenPercentage=100'] : [])],
+    [...(query.get('solo')==='1'?['-RallySolo',...(query.get('rubber')==='red'?['-RedRubber']:[]),'-RallyChannel='+(Number(query.get('channel'))|0),'-RallyFormat='+(Number(query.get('format'))|0),'-RallyNet='+(query.get('net')==='1'?1:query.get('net')==='2'?2:0),'-RallyLevel='+(Number(query.get('level'))|0)]:[]),'-resx=' + canvas.width, '-resy=' + canvas.height, '-windowed', '-ForceRes', ...(rallyPixels ? ['-WebScreenPercentage=100'] : [])],
     // the harness's own arguments (wasm-harness.js: the page's time origin for the engine's boot markers)
     (window.__harness && window.__harness.ueArgs) || []);
   resolveEngineArgs(args.slice());
