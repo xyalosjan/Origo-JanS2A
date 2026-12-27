@@ -191,7 +191,7 @@ void ACourt::Shot(int Side,bool Service){
  if(Service) RallyCount=0; else ++RallyCount;
  float Dir=Side?-1:1;
  float Force=Side?Rng.FRandRange(.25f,.82f):Power;
- float Target=Side?Rng.FRandRange(-47.f,47.f):FMath::Clamp(Aim*.68f+Move*.18f,-56.f,56.f);
+ float Target=Side?Rng.FRandRange(-47.f,47.f):(Corner!=0?Corner*(Service?44.f:AutoHit?48.f:62.f):FMath::Clamp(Aim*1.38f+Move*.65f,-59.f,59.f));
  Tape=false;
  if(!Side){
   Reaction=BotTest?0:.31f-.05f*Mode;
@@ -219,6 +219,13 @@ void ACourt::Shot(int Side,bool Service){
  } else {
   int Kind=Side?0:Stroke;
   float Top=Side?(BotTest?0:Rng.FRandRange(-.09f,.11f)*Mode):Vertical;
+  if(!Side&&Cut!=0)Top=Cut;
+  if(!Side&&!AutoHit&&Kind==0&&Power>=.8f&&P.Z>=96&&Stamina>=12){
+   Kind=4; Stamina-=12;
+  }
+  if(!Side&&Kind==4&&!AutoHit){
+   Top=FMath::Max(Top,.65f); Verdict=TEXT("Smash!"); Feedback=.65f;
+  }
   if(Kind==1)Top=1;
   if(Kind==2)Top=-1;
   if(Kind==3)Force=.24f;
@@ -229,13 +236,38 @@ void ACourt::Shot(int Side,bool Service){
   if(Kind==8)Twist=Twist==0?1:Twist;
   if(Kind==9)Target=-Target;
   if(AutoHit&&!Side&&!BotTest) Force=FMath::Min(.5f,Force);
-  double T=Kind==5?.84:Kind==3?.565:Kind==4&&(!AutoHit||Side)?.344:.582-.18*Force;
+  double T=Kind==5?.84:Kind==3?.565:Kind==4&&(!AutoHit||Side)?.304:.582-.18*Force;
   double Range=Dir*((Kind==7?30.:66.)+Force*23)-P.X;
   Omega=Omega*.085+FVector(0,Dir*(38+Top*140),Dir*Twist*125);
+  if(!Side&&!BotTest){
+   Target=FMath::Clamp(Target,-68.f,68.f);
+   Omega=Omega*.25+FVector(0,Dir*(28+Top*185),Dir*Twist*(AutoHit?105:185));
+   if(Kind==4&&!AutoHit)Range=102-P.X;
+   // Keep low returns above the tape, including underspin.
+   T=FMath::Max(T,P.Z<94?.465:P.Z<102?.375:.0);
+  }
   double XSpeed=Range/T*(1+.00072*FMath::Abs(Range));
   double Accel=981+.0028*Omega.Y*XSpeed;
   double YSpeed=(Target-P.Y)/T*1.13-.0013*Omega.Z*XSpeed*T;
   V=FVector(XSpeed,YSpeed,(78-P.Z)*1.13/T+Accel*T*.535);
+  if(!Side&&!BotTest){
+   // Fit a landing point using the same drag and Magnus model as live play.
+   for(int Pass=0;Pass<3;Pass++){
+    FVector A=P,B=V,W=Omega;
+    constexpr double Dt=1./120.;
+    for(int I=0;I<120;I++){
+     FVector G=FVector(0,0,-981)-B*(RallyFlight::Drag*B.Size())+FVector::CrossProduct(W,B)*.0028;
+     A+=B*Dt+G*(Dt*Dt*.5);B+=G*Dt;W*=1-.19*Dt;
+     if(A.Z<=78&&B.Z<0){
+      double Flight=(I+1)*Dt-(A.Z-78)/B.Z;
+      A-=B*((A.Z-78)/B.Z);
+      V.X+=(P.X+Range-A.X)/FMath::Max(.18,Flight);
+      V.Y+=(Target-A.Y)/FMath::Max(.18,Flight);
+      break;
+     }
+    }
+   }
+  }
  }
  Spin=Omega.Z;
  MaxSpeed=FMath::Max(MaxSpeed,float(V.Size()*.036));
@@ -461,6 +493,8 @@ void ACourt::Tick(float dt){
  Move=FMath::Clamp(Move+(Dash>0?Dodge*390:SpeedY)*dt,-93.f,93.f);
  Depth=FMath::Clamp(Depth+SpeedX*dt,-22.f,16.f);
  PosY[0]=FMath::Clamp(Move+Aim,-102.f,102.f);
+ Corner=Down(EKeys::X)-Down(EKeys::Z);
+ Cut=Down(EKeys::T)-Down(EKeys::F);
  SideCut=(Held(7)||Down(EKeys::Gamepad_RightShoulder))-(Held(6)||Down(EKeys::Gamepad_LeftShoulder));
  bool Left=Held(4)||Down(EKeys::Gamepad_RightTrigger);
  AutoHit=Held(5)||Down(EKeys::Gamepad_LeftTrigger)||BotTest;
@@ -697,6 +731,7 @@ void ACourt::DrawHUD(){
  Label(Msg,C,H-100*U,1.23,White);
  DrawRect(A,C-200*U,H-68*U,400*U*Charge,4*U);
  DrawRect(Ink,0,H-47*U,W,47*U);
+ Label(FString::Printf(TEXT("Z / X   %s     |     T   Toppspinn     F   Slice     |     Smash   Lad drive 80%% + hoy ball"),Corner<0?TEXT("Venstre"):Corner>0?TEXT("Hoyre"):TEXT("Velg hjørne")),C,H-88*U,.94f,White);
  Label(TEXT("WASD   Flytt     /     Mus   Sikt     /     Venstre   Lad og slipp     /     Høyre   Auto     /     Q E   Skru     /     V   Kamera     /     P   Pause     /     R   Ny kamp"),C,H-34*U,1.04,White);
 }
 

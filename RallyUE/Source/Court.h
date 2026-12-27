@@ -64,7 +64,7 @@ private:
  int ReplayFrames=0;
  void Pose(FReplayPose& Snapshot,bool Read);
  int Mode=2; int Score[2]{},Server=0,Last=0,Bounces=0,RallyCount=0,Winner=-1,Previous=-1;
- float Delay=.4f,Charge=0,Buffer=0,Power=.5f,Aim=0,Lift=0,Move=0,Depth=0,Clock=0,Hit[2]{},PosY[2]{},Spin=0,SideCut=0;
+ float Delay=.4f,Charge=0,Buffer=0,Power=.5f,Corner=0,Cut=0,Aim=0,Lift=0,Move=0,Depth=0,Clock=0,Hit[2]{},PosY[2]{},Spin=0,SideCut=0;
  bool Live=false,Third=false,Paused=false,Serving=false,AutoHit=false,BotTest=false;
  FVector P=FVector::ZeroVector,V=FVector::ZeroVector;
 };
