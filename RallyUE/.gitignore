@@ -1,0 +1,9 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+WebBuild/
+Art/*.png
+Art/*.fbx
+Art/*.blend*
+Content/Rally/Grain_*.uasset
