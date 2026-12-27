@@ -51,6 +51,12 @@ void ACourt::EndPlay(const EEndPlayReason::Type Reason){
 void ACourt::BeginPlay(){
  Super::BeginPlay(); PrimaryActorTick.bCanEverTick=true; SetActorTickEnabled(true);
  Scene.World=GetWorld(); Scene.Build(); auto C=GetWorld()->SpawnActor<ACameraActor>();
+ auto& Grade=C->GetCameraComponent()->PostProcessSettings;
+ Grade.bOverride_VignetteIntensity=true;Grade.VignetteIntensity=.29f;
+ Grade.bOverride_BloomIntensity=true;Grade.BloomIntensity=.22f;
+ Grade.bOverride_MotionBlurAmount=true;Grade.MotionBlurAmount=.085f;
+ Grade.bOverride_ColorContrast=true;Grade.ColorContrast=FVector4(1,1,1,1.055);
+ Grade.bOverride_ColorSaturation=true;Grade.ColorSaturation=FVector4(1,1,1,.94);
  if(auto User=GEngine->GetGameUserSettings()){
   Sync=User->IsVSyncEnabled();Cap=int(User->GetFrameRateLimit());
   Quality=FMath::Clamp(User->GetOverallScalabilityLevel(),0,3);
@@ -522,9 +528,11 @@ void ACourt::Tick(float dt){
   float S=i?-1:1, Y=i?PosY[1]*.74f+14:Move-25, X=-S*(177+(i?(Reach-126)*.42f:Depth));
   Scene.Body[i]->SetActorLocation({X,Y,.55*FMath::Sin(Clock*3+i)}); Scene.Body[i]->SetActorHiddenInGame(!i&&!Third);
   float Swing=FMath::Sin(Hit[i]*15.708f);
+  float Lean=FMath::Clamp(float(PosY[i]-Y)*.22f,-10.f,10.f);
+  Scene.Body[i]->SetActorRotation(FRotator(0,(i?180.f:0.f)+Lean*S-Swing*12.f,S*Lean*.18f));
   FVector R(-S*(125+(i?Reach-126:Depth)-Swing*15),PosY[i],i?104:103+Lift);
   if(Live&&Last!=i&&FMath::Abs(P.X)>75)R.Z=FMath::Lerp(R.Z,FMath::Clamp(P.Z,90.,130.),.75);
-  FRotator Turn(S*Swing*24,S*Swing*18,-S*35);
+  FRotator Turn(S*Swing*24+(!i?Cut*10:0),S*Swing*18+(!i?Corner*12:0),-S*35+S*Swing*13);
   Scene.Bat[i]->SetActorLocationAndRotation(R,Turn);
   FVector Hand=R+Turn.RotateVector({0,0,-14}), Shoulder(X,Y+S*23,128);
   if(!Third&&!i)Shoulder=FVector(-185-Depth,Move+40,90);
@@ -727,11 +735,11 @@ void ACourt::DrawHUD(){
  else if(!Live&&Delay>0&&Previous>=0)Msg=Previous?TEXT("Poeng til CPU"):TEXT("Ditt poeng!");
  else if(!Live)Msg=Server?TEXT("CPU server"):TEXT("Din serve   /   Hold høyre museknapp");
  else Msg=FString::Printf(TEXT("BALLVEKSLING    %02d"),RallyCount);
- DrawRect(Ink,C-200*U,H-108*U,400*U,42*U);
- Label(Msg,C,H-100*U,1.23,White);
- DrawRect(A,C-200*U,H-68*U,400*U*Charge,4*U);
- DrawRect(Ink,0,H-47*U,W,47*U);
- Label(FString::Printf(TEXT("Z / X   %s     |     T   Toppspinn     F   Slice     |     Smash   Lad drive 80%% + hoy ball"),Corner<0?TEXT("Venstre"):Corner>0?TEXT("Hoyre"):TEXT("Velg hjørne")),C,H-88*U,.94f,White);
+ DrawRect(Ink,C-200*U,H-125*U,400*U,42*U);
+ Label(Msg,C,H-116*U,1.23,White);
+ DrawRect(A,C-200*U,H-85*U,400*U*Charge,4*U);
+ DrawRect(Ink,0,H-74*U,W,74*U);
+ Label(FString::Printf(TEXT("Z / X   %s     |     T   Toppspinn     F   Slice     |     Smash   Lad drive 80%% + hoy ball"),Corner<0?TEXT("Venstre"):Corner>0?TEXT("Hoyre"):TEXT("Velg hjørne")),C,H-59*U,.94f,White);
  Label(TEXT("WASD   Flytt     /     Mus   Sikt     /     Venstre   Lad og slipp     /     Høyre   Auto     /     Q E   Skru     /     V   Kamera     /     P   Pause     /     R   Ny kamp"),C,H-34*U,1.04,White);
 }
 
