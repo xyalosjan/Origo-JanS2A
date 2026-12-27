@@ -5,7 +5,7 @@
 // and only where the page's diagnostic switches count (index.html ueDiagnostics): another URL is another worker script,
 // which replaces the running one for every tab of the scope
 function swUrl() {
-  const p = new URLSearchParams();
+  const p = new URLSearchParams({build:'open3'});
   const ranges = ueDiagnostics ? query.get('swranges') : null;
   if (ranges === 'wait' || ranges === 'net') p.set('ranges', ranges);
   if (pageMeta('ue-sw-isolation') === '1') p.set('isolate', '1');
@@ -517,7 +517,18 @@ async function deleteDataCache() {
   if([720,1080,1440,2160].includes(rallyPixels)){
     canvas.width=rallyPixels*16/9;
     canvas.height=rallyPixels;
-    dpr=sceneDpr;
+    dpr=canvas.width/Math.max(1,canvas.clientWidth);
+  }
+  // Wait for the worker for this release before requesting the engine.
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller && location.hostname.endsWith('github.io')) {
+    const expected=new URL(swUrl(),location.href).href;
+    if(navigator.serviceWorker.controller.scriptURL!==expected){
+      try {
+        await navigator.serviceWorker.register(expected,{updateViaCache:'none'});
+        for(let i=0;i<160 && navigator.serviceWorker.controller?.scriptURL!==expected;i++)await new Promise(done=>setTimeout(done,50));
+        if(navigator.serviceWorker.controller?.scriptURL!==expected){fail('Spillet oppdateres. Last inn på nytt.');return}
+      }catch(err){fail('Klarte ikke oppdatere spillet. Last inn på nytt.');return}
+    }
   }
   let manifest = [];
   let files = [];
@@ -892,7 +903,7 @@ async function deleteDataCache() {
     // it for the page's life (WasmApplication.cpp), so a turn of the phone during loading cannot change it (UE-411884)
     canvasScale: dpr,
     // a touch screen's canvas denser than ue-max-dpr: the 3D scene's share of it (r.SecondaryScreenPercentage.GameViewport)
-    ...(dpr > sceneDpr ? { sceneScale: sceneDpr / dpr } : {}),
+    ...(!rallyPixels && dpr > sceneDpr ? { sceneScale: sceneDpr / dpr } : {}),
     wasmManifest: manifest.map(e => ({ path: e.path, url: e.url, size: e.size, late: e.late })),   // late: the small-chunk fetch backend
     locateFile: (file) => project + '/Binaries/Wasm/' + file,
     print: t => {
@@ -1011,7 +1022,7 @@ async function deleteDataCache() {
   }
   // Fetch the game script once and hand the same Blob URL to every pthread Worker (Module.mainScriptUrlOrBlob): the pool
   // otherwise refetches it per Worker (56 x 273 KB on one game). ?blob=0 loads it by URL
-  script.src = scriptUrl;
+  script.src = listed?.sha1 ? scriptUrl+'?v='+listed.sha1 : scriptUrl;
   let scriptText = null;   // the game script, where the page read it (a device profile's memory checks the glue takes it)
   let firstDiffers = null;   // {size, sha1} of a first glue body that differed: a second fetch that fails then stops the page too
   if (query.get('blob') !== '0') {
