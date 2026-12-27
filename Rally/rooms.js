@@ -20,10 +20,7 @@ function lobby(status,render){
 }
 addEventListener('pagehide',()=>{ended=true;room?.unsubscribe();peer?.destroy()});
 if(!$('pauseBtn')){
- const rubber=$('rubber');
- rubber.value=localStorage.rallyRubber==='red'?'red':'black';
- rubber.onchange=()=>localStorage.rallyRubber=rubber.value;
- const start=(net,room)=>{const p=new URLSearchParams({net,room,rubber:rubber.value,solo:1,format:0,level:2,channel:crypto.getRandomValues(new Uint32Array(1))[0]%1e9+1,rallyPixels:$('pixels').value});location.assign('index.html?'+p)};
+ const start=(net,room)=>{const p=new URLSearchParams({net,room,solo:1,format:0,level:2,channel:crypto.getRandomValues(new Uint32Array(1))[0]%1e9+1,rallyPixels:$('pixels').value});location.assign('index.html?'+p)};
  $('createRoom').onclick=()=>{sessionStorage.rallyRoom=$('roomTitle').value.trim()||'Rally';start(1,'rallyue-'+crypto.randomUUID().replaceAll('-','').slice(0,24))};
  const status=t=>$('roomStatus').textContent=t;
  function render(map){
