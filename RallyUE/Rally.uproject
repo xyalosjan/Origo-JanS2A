@@ -1,0 +1,2 @@
+{"FileVersion":3,"EngineAssociation":"5.9","Plugins":[{"Name":"PythonScriptPlugin","Enabled":true,"TargetAllowList":["Editor"]},{"Name":"EditorScriptingUtilities","Enabled":true,"TargetAllowList":["Editor"]}],"Modules":[{"Name":"Rally","Type":"Runtime","LoadingPhase":"Default"}]}
+
