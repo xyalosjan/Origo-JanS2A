@@ -33,5 +33,6 @@ function fit(){const r=$('stage').getBoundingClientRect();if(!r.width)return;con
 if(window.ResizeObserver)new ResizeObserver(fit).observe($('stage'));
 if(zmq.addEventListener)zmq.addEventListener('change',fit);
 cv.addEventListener('pointerdown',e=>{if(mode!=='play'||paused||!run)return;e.stopImmediatePropagation();const b=cv.getBoundingClientRect(),k=W/b.width,x=(e.clientX-b.left)*k,y=(e.clientY-b.top)*k;target=enemies.filter(v=>Math.hypot(v.x-x,v.y-y)<v.r+28).sort((a,c)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(c.x-x,c.y-y))[0]||null},true);
+const P_upd=update;update=function(dt){const r=run;if(r&&r.t&&r.ps&&r.ps.rate>1){const x=dt*(r.ps.rate-1);for(const k in r.t)if(k!=='mg')r.t[k]-=x}P_upd(dt)};
 window.__gtc={sync:cloudSync,mkSet,hsh,mkGet};
 })();
