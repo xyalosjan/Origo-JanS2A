@@ -31,8 +31,8 @@ const base=`<h2>∞ Endløs-leaderboard</h2><div id="lbOn"><p class="cap">Laster
 try{const r=await fetch(SBURL+'/rest/v1/geotower_board?select=username,score,wave&order=score.desc&limit=20',{headers:{apikey:SBKEY}});if(!r.ok)throw new Error(r.status);const rows=await r.json(),n=$('lbOn');if(n)n.innerHTML=rows.length?`<table class="lbt"><tr><th>#</th><th>Spiller</th><th>Bølge</th><th style="text-align:right">Poeng</th></tr>${rows.map((x,i)=>`<tr><td>${i+1}</td><td class="${x.username===me?'me':''}">${esc(x.username)}</td><td>${x.wave}</td><td class="n">${x.score}</td></tr>`).join('')}</table>`:'<p class="cap">Ingen online-score ennå. Bli den første!</p>'}catch(err){const n=$('lbOn');if(n)n.innerHTML='<p class="cap">Online-leaderboardet er ikke aktivert i databasen ennå. Lokal liste vises under.</p>'}}
 const P_act=act;act=function(a,v){if(a==='endless'){if(!unlocked())return;close();startEndless();return}if(a==='board'){showBoard();return}if(a==='psfx'){save.sfx=save.sfx?0:1;st();openPause();return}if(a==='pmus'){aud.mus=aud.mus?0:1;asv();openPause();return}if(a==='mus'){aud.mus=aud.mus?0:1;asv();hub();return}P_act(a,v)};
 const sb=()=>document.getElementById('s2aBtn');
-const P_hub=hub;hub=function(){P_hub();const b=sb();if(b)b.style.display=''};
-const P_start=startChapter;startChapter=function(n){P_start(n);const b=sb();if(b)b.style.display='none';speed=1;$('bFf').style.background='#0006';b3.style.background='#0006'};
+const P_hub=hub;hub=function(){P_hub();const b=sb();if(b)b.style.display='';gL.classList.remove('on');gR.classList.remove('on')};
+const P_start=startChapter;startChapter=function(n){P_start(n);const b=sb();if(b)b.style.display='none';speed=1;dm={};hc={};dtot=0;$('bFf').style.background='#0006';b3.style.background='#0006'};
 /* ---------- Skudd: alltid midten ---------- */
 let side=1;
 function fixFan(){const r=run;if(!r||!r.mgp||r.mgp.bul%2)return;const n=r.mgp.bul,g=bullets.filter(b=>!b.adj&&!b.c&&b.life>1.9);if(!g.length)return;g.forEach(b=>b.adj=1);if(g.length!==n)return;side=-side;g.forEach((b,i)=>{const a=angle+(i-(n/2-1))*side*.1;b.vx=Math.cos(a)*440;b.vy=Math.sin(a)*440;b.x=cx+b.vx*DT;b.y=cy+b.vy*DT})}
@@ -40,7 +40,7 @@ function fixFan(){const r=run;if(!r||!r.mgp||r.mgp.bul%2)return;const n=r.mgp.bu
 const hr=document.querySelector('.hr'),b3=document.createElement('button');b3.id='b3x';b3.setAttribute('aria-label','3x fart');b3.innerHTML='<b>3×</b>';hr.insertBefore(b3,$('bPs'));
 const setSpd=s=>{speed=speed===s?1:s;$('bFf').style.background=speed===2?'#3a6a66':'#0006';b3.style.background=speed===3?'#7a5a1c':'#0006'};
 $('bFf').onclick=()=>setSpd(2);b3.onclick=()=>setSpd(3);
-function openPause(){if(mode!=='play')return;paused=true;sheet(`<h2>Pause</h2><p>${run.endless?'Endløs · bølge '+run.ew:'Kapittel '+run.ch+' · bølge '+Math.max(1,run.wave)+'/10'} · ${run.kills} drap</p><button class="btn" data-a="resume">▶ Fortsett</button><div style="height:8px"></div><div class="btns"><button class="btn g" data-a="psfx">Lyd: ${save.sfx?'på':'av'}</button><button class="btn g" data-a="pmus">Musikk: ${aud.mus?'på':'av'}</button></div><div style="height:8px"></div><button class="btn t" data-a="giveup">Gi opp runden</button><div style="height:8px"></div><button class="btn g" data-a="quit">Til menyen uten belønning</button>`)}
+function openPause(){if(mode!=='play')return;paused=true;sheet(`<h2>Pause</h2><p>${run.endless?'Endløs · bølge '+run.ew:'Kapittel '+run.ch+' · bølge '+Math.max(1,run.wave)+'/10'} · ${run.kills} drap</p>${wTable()}${pTable()}<div style="height:10px"></div><button class="btn" data-a="resume">▶ Fortsett</button><div style="height:8px"></div><div class="btns"><button class="btn g" data-a="psfx">Lyd: ${save.sfx?'på':'av'}</button><button class="btn g" data-a="pmus">Musikk: ${aud.mus?'på':'av'}</button></div><div style="height:8px"></div><button class="btn t" data-a="giveup">Gi opp runden</button><div style="height:8px"></div><button class="btn g" data-a="quit">Til menyen uten belønning</button>`)}
 $('bPs').onclick=openPause;
 /* ---------- Lyd og musikk ---------- */
 const aud={mus:1};try{Object.assign(aud,JSON.parse(localStorage.getItem(AK)||'{}'))}catch(e){}
@@ -86,6 +86,31 @@ document.addEventListener('pointerdown',wake,true);document.addEventListener('ke
 document.addEventListener('click',e=>{if(e.target.closest('[data-a],#bBook,#bFf,#b3x,#bPs'))sfx('click')},true);
 document.addEventListener('visibilitychange',()=>{if(AC){if(document.hidden)AC.suspend();else AC.resume()}if(document.hidden&&mode==='play'&&$('ov').hidden)openPause()});
 const P_tMore=tMore;tMore=function(){return P_tMore().replace('<h2>Data</h2>',`<h2>Lyd</h2><button class="btn g" data-a="mus">Musikk: ${aud.mus?'på':'av'}</button><h2>Data</h2>`)};
-window.__gtp={S,lim,music,aud,ctx};
+/* ---------- Statistikk utenfor spillfeltet ---------- */
+let dm={},hc={},dtot=0,cur=null;
+const WNAME=id=>id==='mg'?'Maskingevær':SK.find(x=>x.id===id).n;
+function catOf(e,d){const b=bullets.find(b=>b.d===d&&b.hit&&b.hit.has(e)&&b.hit.size>(b.n||0));if(b){b.n=b.hit.size;const c=b.c;return !c?'mg':c==='#ffa45e'?'shotgun':c==='#ffe27a'?'jets':'grenade'}
+for(let i=rings.length-1;i>=0;i--){const q=rings[i];if(q.s)break;if(q.beam)return q.c==='#ffe27a'?'sniper':'laser';if(!q.bolt){if(q.c==='#ffb35e')return 'grenade';if(q.c==='#a99bff')return 'emp'}}return 'zap'}
+const P_hit=hit,P_hurt=hurt;
+hit=function(e,d){const pv=cur;cur=catOf(e,d);if(run&&e.hp>0)hc[cur]=(hc[cur]||0)+1;P_hit(e,d);cur=pv};
+hurt=function(e,d){if(run&&e.hp>0){let c=cur;if(!c)c=holes.some(h=>Math.hypot(h.x-e.x,h.y-e.y)<h.r)?'hole':'orb';if(d>0){dm[c]=(dm[c]||0)+d;dtot+=d}}P_hurt(e,d)};
+function winfo(id){const r=run,L=lv(id),cb=r.cb||{};switch(id){
+case 'mg':return[3*r.ps.rate*r.mgp.rate,r.mgp.bul+(r.mgp.pierce?'+'+r.mgp.pierce+' gjennom':'')];
+case 'shotgun':return[1/(1.8-.1*L),3+2*L];
+case 'grenade':return[1/(2.6-.15*L),1+(cb.cluster?'+6':'')];
+case 'sniper':return[1/(3.6-.2*L),1];
+case 'zap':return[1/1.6,2+L+(cb.storm?3:0)+' hopp'];
+case 'laser':return[1/(2.6-.1*L),cb.prism?2:1];
+case 'emp':return[1/(5.4-.35*L),1];
+case 'hole':return[1/(10-.6*L),1];
+case 'orb':return[0,L>=5?3:L>=3?2:1];
+case 'jets':{const n=1+(L>=3)+(L>=5)+(cb.squad?1:0);return[n/.6,n]}}return[0,1]}
+const fN=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n));
+function wTable(){const r=run,ids=['mg',...Object.keys(r.sk)];return `<table class="lbt gts"><tr><th></th><th>Våpen</th><th style="text-align:right">Fart/s</th><th style="text-align:right">Kuler</th><th style="text-align:right">Skade</th><th style="text-align:right">Totalt</th><th style="text-align:right">%</th></tr>${ids.map(id=>{const s=SK.find(x=>x.id===id),[rt,bl]=winfo(id),t=dm[id]||0,p=dtot?t/dtot*100:0,h=hc[id]||0,per=h?fN(t/h):r.time>1&&t?fN(t/r.time)+'/s':'–';return `<tr><td style="width:22px">${svg(s.i,SKC[id])}</td><td>${WNAME(id)}</td><td class="n" style="color:#9fe6ff">${rt?rt.toFixed(1):'∞'}</td><td class="n" style="color:#c8d6ee">${bl}</td><td class="n">${per}</td><td class="n" style="color:#fff">${fN(t)}</td><td class="n" style="color:#9fe6c7">${p.toFixed(0)}%</td></tr>`}).join('')}</table>`}
+function pTable(){const r=run,pc=v=>(v>=0?'+':'')+(v*100).toFixed(0)+'%',row=(a,b,c)=>`<div class="gtb"><span>${a}</span><b${c?' style="color:'+c+'"':''}>${b}</b></div>`,g='#9fe6c7',dmg=gm();return `<div class="gtb"><span>HP</span><b>${fN(Math.max(0,r.hp))}</b></div><div class="gtbar"><i style="width:${Math.max(0,r.hp/r.max*100)}%;background:linear-gradient(#ff6b6b,#a8242e)"></i></div><div class="gtb"><span>XP \u00b7 niv\u00e5 ${r.lvl}</span><b></b></div><div class="gtbar"><i style="width:${Math.min(100,r.xp/r.need*100)}%;background:linear-gradient(#ffb0b8,#c76673)"></i></div>${row('Bonus HP',pc(r.max/100-1),g)}${row('HP per sek','+'+r.regen.toFixed(1),g)}${row('Bonus skade',pc(dmg-1),g)}${row('MG-skade',pc(r.mgp.dmg-1),g)}${row('Skuddtakt',pc(r.ps.rate*r.mgp.rate-1),g)}${row('Krit sjanse',Math.round(r.crit*100)+'%',g)}${row('Rustning',Math.round(r.armor*100)+'%',g)}${row('Bonus mynter',pc(r.ps.coin*r.coinB-1),g)}${row('Bonus XP',pc(r.ps.xp-1),g)}${row('Drap',r.kills)}${row('Total skade',fN(dtot))}`}
+const gst=document.createElement('style');gst.textContent='#gtL,#gtR{position:fixed;top:14px;width:min(340px,calc(50vw - 292px));display:none;background:#0b1424ee;border:1px solid #2a4468;border-radius:16px;padding:12px;z-index:5;font-size:12px;color:#e9f0ff}#gtL{right:calc(50% + 272px)}#gtR{left:calc(50% + 272px)}#gtL.on,#gtR.on{display:block}#gtL h4,#gtR h4{margin:0 0 6px;font-size:11px;letter-spacing:2px;color:#7f95bb}.gts th,.gts td{padding:5px 2px;font-size:11px}.gts .ic{width:18px;height:18px}.gtb{display:flex;justify-content:space-between;margin:7px 0 3px;font-size:12px}.gtb span{color:#8ea4c6}.gtbar{height:8px;border-radius:4px;background:#1a2438;overflow:hidden}.gtbar i{display:block;height:100%}@media(max-width:860px){#gtL,#gtR{display:none!important}}';document.head.appendChild(gst);
+const gL=document.createElement('div'),gR=document.createElement('div');gL.id='gtL';gR.id='gtR';document.body.append(gL,gR);
+let gtT=0;const P_draw2=draw;draw=function(){P_draw2();const on=mode!=='menu'&&run&&$('stage').classList.contains('on');gL.classList.toggle('on',!!on);gR.classList.toggle('on',!!on);const n=performance.now();if(on&&n-gtT>250){gtT=n;gL.innerHTML='<h4>VÅPEN</h4>'+wTable();gR.innerHTML='<h4>SPILLER</h4>'+pTable()}};
+window.__gtp={S,lim,music,aud,ctx,dmg:()=>dm};
 if(mode==='menu')hub();
 })();
