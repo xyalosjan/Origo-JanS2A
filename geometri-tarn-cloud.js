@@ -27,5 +27,6 @@ function cloudBox(){const t=cloudOn()?(cst==='col'?'Databasen mangler kolonnen g
 if(window.S2A&&S2A.onChange)S2A.onChange(()=>{cloudSync()});
 const P_act2=act;act=function(a,v){if(a==='csync'){cloudSync().then(()=>cloudPush()).then(()=>{if(mode==='menu')hub()});return}P_act2(a,v)};
 const P_tMore2=tMore;tMore=function(){return P_tMore2().replace('<h2>Lyd</h2>',cloudBox()+'<h2>Lyd</h2>')};
+const P_spawn=spawn;spawn=function(t){if(t===4)return P_spawn(t);if(t===undefined){const q=Math.random();t=q<.5?0:q<.72?1:q<.9?2:3;if(run.wave<3&&t===3)t=0;if(run.ch>=3&&run.wave>=4&&Math.random()<.1)t=5}const d=ET[t],m=30+Math.random()*50,p=Math.random();let x,y;if(p<.4){x=Math.random()*W;y=-m}else if(p<.63){x=-m;y=Math.random()*H}else if(p<.86){x=W+m;y=Math.random()*H}else{x=Math.random()*W;y=H+m}const hp=hpOf(run.wave||1)*d.h;enemies.push({x,y,r:d.r,hp,max:hp,sp:d.sp*(1+run.wave*.03),t,slow:0,hit:0,atk:0,col:d.col,s:d.s,rot:Math.random()*6})};
 window.__gtc={sync:cloudSync,mkSet,hsh,mkGet};
 })();
