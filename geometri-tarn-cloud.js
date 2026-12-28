@@ -40,7 +40,7 @@ const M=()=>save.myth||(save.myth={own:[],eq:0,pity:0});
 const P_load=load;load=function(s){const d=P_load(s);try{const j=s||JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.myth&&typeof j.myth==='object')d.myth=j.myth}catch(e){}return d};
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.myth)save.myth=j.myth}catch(e){}
 let inMy=0;
-function chain(e,d){const seen=new Set([e]),pts=[{x:e.x,y:e.y}];let cur=e;for(let i=0;i<8;i++){let nx=null,bd=150;for(const q of enemies){if(q.hp<=0||seen.has(q))continue;const k=Math.hypot(q.x-cur.x,q.y-cur.y);if(k<bd){bd=k;nx=q}}if(!nx)break;seen.add(nx);hit(nx,d*5);pts.push({x:nx.x,y:nx.y});cur=nx}rings.push({bolt:pts,life:.25,c:'#ffe27a'})}
+function chain(e,d){const seen=new Set([e]),pts=[{x:e.x,y:e.y}];let cur=e;for(let i=0;i<8;i++){let nx=null,bd=150;for(const q of enemies){if(q.hp<=0||seen.has(q))continue;const k=Math.hypot(q.x-cur.x,q.y-cur.y);if(k<bd){bd=k;nx=q}}if(!nx)break;seen.add(nx);hit(nx,d*5);pts.push({x:nx.x,y:nx.y});cur=nx}rings.push({bolt:pts,life:.25,c:'#ffe27a',xp:1})}
 const P_hit2=hit;hit=function(e,d){P_hit2(e,d);if(inMy||!run||!run.my||e.hp===undefined||Math.random()>.01)return;inMy=1;try{if(run.my===1)chain(e,d);else if(run.my===2){blastAt(e.x,e.y,90,d*8,0,0,'#ff8a3d')}else if(run.my===3){for(const q of enemies)if(q.hp>0)q.slow=Math.max(q.slow||0,2.5);rings.push({x:cx,y:cy,r:10,max:Math.max(W,H),life:.5,c:'#8de9ff'})}}finally{inMy=0}};
 const P_start2=startChapter;startChapter=function(n){P_start2(n);fit();const m=M();run.my=m.eq||0;run.k0=0;if(run.my===5){run.coinB*=1.3;run.ps.xp*=1.25}};
 const P_upd2=update;update=function(dt){const r=run;let k=r?r.kills:0;P_upd2(dt);if(r&&r.my===4&&r.kills>(r.k0||0)){const n=r.kills-(r.k0||0);for(let i=0;i<n;i++)if(Math.random()<.03){r.hp=Math.min(r.max,r.hp+r.max*.06);rings.push({x:cx,y:cy,r:10,max:60,life:.4,c:'#ff6b6b'})}}if(r)r.k0=r.kills};
@@ -55,5 +55,18 @@ const lc=(d,l)=>l<d.o?Math.round(d.b*Math.pow(1.3,l)):Math.round(d.b*Math.pow(1.
 const P_ps=pstats;pstats=function(){const p=P_ps();p.armor=Math.min(.45,lab('armor')*.01);return p};
 tLab=function(){return `<section class="tab"><h2>Verksted <i>◈ ${save.coins}</i></h2><div class="grid2">${LAB.map(d=>{const l=lab(d.k),c=lc(d,l),mx=l>=d.m;return `<button class="card ${mx?'max':save.coins<c?'poor':''}" data-a="lab" data-v="${d.k}" ${mx?'disabled':''}>${svg(d.k,'#6fffd1')}<b>${d.n}</b><small>${d.d}</small><span class="l">NIVÅ ${l}/${d.m}</span><span class="p">${mx?'MAKS':'◈ '+c}</span></button>`}).join('')}</div></section>`};
 const P_act4=act;act=function(a,v){if(a==='lab'){const d=LAB.find(x=>x.k===v),l=lab(v),c=lc(d,l);if(d&&l<d.m&&save.coins>=c){save.coins-=c;save.lab[v]=l+1;st();ach();hub()}return}P_act4(a,v)};
+/* Ekstra prosjektil */
+const XP1={n:'Ekstra prosjektil',i:'mg',r:2,col:'#ffd75e',d:'+1 prosjektil for alle våpen som skyter (maks 3)'};
+const P_roll=roll;roll=function(){const o=P_roll(),r=run;if(o&&o.length&&r&&(r.xp1||0)<3&&r.lvl>=2&&Math.random()<.3)o[Math.floor(Math.random()*o.length)]=Object.assign({f:()=>{r.xp1=(r.xp1||0)+1}},XP1);return o};
+function xline(a,d,w){const ax=Math.cos(a),ay=Math.sin(a);for(const e of enemies){if(e.hp<=0)continue;const dx=e.x-cx,dy=e.y-cy;if(dx*ax+dy*ay>0&&Math.abs(dx*ay-dy*ax)<e.r+w)hit(e,d)}}
+const P_upd3=update;update=function(dt){P_upd3(dt);const r=run,n=r&&r.xp1;if(!n||mode!=='play')return;const G=gm(),cb=r.cb||{},seen={};
+for(const b of bullets){if(b.xp)continue;b.xp=1;const k=b.c||'mg';if(seen[k])continue;seen[k]=1;for(let j=1;j<=n;j++){const a=Math.atan2(b.vy,b.vx)+(j%2?1:-1)*.13*Math.ceil(j/2),v=Math.hypot(b.vx,b.vy);bullets.push(Object.assign({},b,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,hit:new Set(),xp:1}))}}
+const al=enemies.filter(e=>e.hp>0);
+for(const q of gren){if(q.xp)continue;q.xp=1;for(let j=0;j<n&&al.length;j++){const t=al[Math.floor(Math.random()*al.length)];gren.push({x:q.x,y:q.y,tx:t.x,ty:t.y,t:0,L:q.L,xp:1})}}
+for(const q of rings){if(q.xp)continue;q.xp=1;
+if(q.bolt&&q.c!=='#ffe27a'){const L=lv('zap'),d=14*(1+.45*(L-1))*G;for(let j=0;j<n;j++){const l=q.bolt[q.bolt.length-1];let nx=null,bd=130;for(const e of al){if(e.hp<=0||q.bolt.some(p=>p.x===e.x&&p.y===e.y))continue;const m=Math.hypot(e.x-l.x,e.y-l.y);if(m<bd){bd=m;nx=e}}if(!nx)break;hit(nx,d);q.bolt.push({x:nx.x,y:nx.y})}}
+else if(q.beam&&q.c==='#ff6bd6'){const L=lv('laser'),d=16*(1+.5*(L-1))*G*(cb.prism?1.6:1);for(let j=1;j<=n;j++){const a=q.a+(j%2?1:-1)*.16*Math.ceil(j/2);rings.push({beam:1,a,life:.22,c:q.c,w:q.w,xp:1});xline(a,d,6+L)}}
+else if(q.beam&&q.c==='#ffe27a'){const L=lv('sniper'),d=55*(1+.6*(L-1))*G*(cb.rail?1.8:1),s=al.slice().sort((a,b)=>b.hp-a.hp);for(let j=1;j<=n&&s[j];j++){const a=Math.atan2(s[j].y-cy,s[j].x-cx);rings.push({beam:1,a,life:.25,c:q.c,w:4,xp:1});xline(a,d,5)}}}
+};
 window.__gtc={sync:cloudSync,mkSet,hsh,mkGet,MY,M};
 })();
