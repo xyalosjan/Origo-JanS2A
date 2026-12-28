@@ -55,18 +55,28 @@ const lc=(d,l)=>l<d.o?Math.round(d.b*Math.pow(1.3,l)):Math.round(d.b*Math.pow(1.
 const P_ps=pstats;pstats=function(){const p=P_ps();p.armor=Math.min(.45,lab('armor')*.01);return p};
 tLab=function(){return `<section class="tab"><h2>Verksted <i>◈ ${save.coins}</i></h2><div class="grid2">${LAB.map(d=>{const l=lab(d.k),c=lc(d,l),mx=l>=d.m;return `<button class="card ${mx?'max':save.coins<c?'poor':''}" data-a="lab" data-v="${d.k}" ${mx?'disabled':''}>${svg(d.k,'#6fffd1')}<b>${d.n}</b><small>${d.d}</small><span class="l">NIVÅ ${l}/${d.m}</span><span class="p">${mx?'MAKS':'◈ '+c}</span></button>`}).join('')}</div></section>`};
 const P_act4=act;act=function(a,v){if(a==='lab'){const d=LAB.find(x=>x.k===v),l=lab(v),c=lc(d,l);if(d&&l<d.m&&save.coins>=c){save.coins-=c;save.lab[v]=l+1;st();ach();hub()}return}P_act4(a,v)};
-/* Ekstra prosjektil */
-const XP1={n:'Ekstra prosjektil',i:'mg',r:2,col:'#ffd75e',d:'+1 prosjektil for alle våpen som skyter (maks 3)'};
-const P_roll=roll;roll=function(){const o=P_roll(),r=run;if(o&&o.length&&r&&(r.xp1||0)<3&&r.lvl>=2&&Math.random()<.3)o[Math.floor(Math.random()*o.length)]=Object.assign({f:()=>{r.xp1=(r.xp1||0)+1}},XP1);return o};
+/* Ekko-augment: kun runde plasser */
+CH.push({t:'aug',n:'Ekko-augment',v:[1,1,1,2],u:'ekko',p:0});
+GL.aug='<path d="M6 34l10-10-10-10M20 34l10-10-10-10M34 34l10-10-10-10"/>';
+addChip=function(){const w=Math.random()*100,r=w<70?0:w<94?1:w<99.5?2:3,P=CH.filter(x=>x.t!=='aug'),t=P[Math.floor(Math.random()*P.length)].t;save.chips.push({id:save.nid++,t,r})};
+const augAt=i=>{const c=save.chips.find(x=>x.id===save.eq[i]);return c&&c.t==='aug'?c:null};
+const echoN=()=>{let n=0;for(const i of [4,7]){const c=augAt(i);if(c)n+=CH.find(x=>x.t==='aug').v[c.r]*2}return n};
+const P_hub3=hub;hub=function(){if(Array.isArray(save.eq))for(let i=0;i<save.eq.length;i++)if(i!==4&&i!==7&&augAt(i))save.eq[i]=null;P_hub3()};
+const P_tc3=tChips;tChips=function(){let h=P_tc3();for(const c of save.chips)if(c.t==='aug'){const v=CH.find(x=>x.t==='aug').v[c.r];h=h.replace(new RegExp('(data-a="eq" data-v="'+c.id+'"[^>]*>(?:(?!</button>).)*?<small class="r\\d">)[^<]*(</small>)'),'$1'+RN[c.r]+' · +'+v+' ekko-skudd (×2 i rund plass) · bare runde plasser$2')}return h};
+const P_act5=act;act=function(a,v){if(a==='eq'){const c=save.chips.find(x=>x.id===+v);if(c&&c.t==='aug'){const nn=Math.max(save.slots,save.eq.length);save.eq=Array.from({length:nn},(_,k)=>save.eq[k]||null);const s=[4,7].find(i=>i<save.slots&&!save.eq[i]);if(s===undefined)return;save.eq[s]=c.id;st();hub();return}}P_act5(a,v)};
+const P_start3=startChapter;startChapter=function(n){P_start3(n);run.echo=echoN();pend.length=0};
+const pend=[];
 function xline(a,d,w){const ax=Math.cos(a),ay=Math.sin(a);for(const e of enemies){if(e.hp<=0)continue;const dx=e.x-cx,dy=e.y-cy;if(dx*ax+dy*ay>0&&Math.abs(dx*ay-dy*ax)<e.r+w)hit(e,d)}}
-const P_upd3=update;update=function(dt){P_upd3(dt);const r=run,n=r&&r.xp1;if(!n||mode!=='play')return;const G=gm(),cb=r.cb||{},seen={};
-for(const b of bullets){if(b.xp)continue;b.xp=1;const k=b.c||'mg';if(seen[k])continue;seen[k]=1;for(let j=1;j<=n;j++){const a=Math.atan2(b.vy,b.vx)+(j%2?1:-1)*.13*Math.ceil(j/2),v=Math.hypot(b.vx,b.vy);bullets.push(Object.assign({},b,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,hit:new Set(),xp:1}))}}
-const al=enemies.filter(e=>e.hp>0);
-for(const q of gren){if(q.xp)continue;q.xp=1;for(let j=0;j<n&&al.length;j++){const t=al[Math.floor(Math.random()*al.length)];gren.push({x:q.x,y:q.y,tx:t.x,ty:t.y,t:0,L:q.L,xp:1})}}
+const P_upd3=update;update=function(dt){P_upd3(dt);const r=run,n=r&&r.echo;if(!r)return;
+if(pend.length){const G=gm(),cb=r.cb||{};for(const p of pend){p.t-=dt;if(p.t>0)continue;p.done=1;if(p.k==='b')bullets.push(p.o);else if(p.k==='g')gren.push(p.o);else if(p.k==='z'){const d=14*(1+.45*(lv('zap')-1))*G;for(const q of enemies)if(q.hp>0&&p.pts.some(s=>s.x===q.x&&s.y===q.y))hit(q,d)}else if(p.k==='l'){rings.push({beam:1,a:p.a,life:.22,c:p.c,w:p.w,xp:1});xline(p.a,16*(1+.5*(lv('laser')-1))*G*(cb.prism?1.6:1),6+lv('laser'))}else if(p.k==='s'){rings.push({beam:1,a:p.a,life:.25,c:p.c,w:4,xp:1});xline(p.a,55*(1+.6*(lv('sniper')-1))*G*(cb.rail?1.8:1),5)}}for(let i=pend.length-1;i>=0;i--)if(pend[i].done)pend.splice(i,1)}
+if(!n||mode!=='play'||pend.length>600)return;
+for(const b of bullets){if(b.xp)continue;b.xp=1;for(let j=1;j<=n;j++)pend.push({t:.01*j,k:'b',o:Object.assign({},b,{hit:new Set(),xp:1})})}
+for(const q of gren){if(q.xp)continue;q.xp=1;for(let j=1;j<=n;j++)pend.push({t:.01*j,k:'g',o:{x:q.x,y:q.y,tx:q.tx,ty:q.ty,t:0,L:q.L,xp:1}})}
 for(const q of rings){if(q.xp)continue;q.xp=1;
-if(q.bolt&&q.c!=='#ffe27a'){const L=lv('zap'),d=14*(1+.45*(L-1))*G;for(let j=0;j<n;j++){const l=q.bolt[q.bolt.length-1];let nx=null,bd=130;for(const e of al){if(e.hp<=0||q.bolt.some(p=>p.x===e.x&&p.y===e.y))continue;const m=Math.hypot(e.x-l.x,e.y-l.y);if(m<bd){bd=m;nx=e}}if(!nx)break;hit(nx,d);q.bolt.push({x:nx.x,y:nx.y})}}
-else if(q.beam&&q.c==='#ff6bd6'){const L=lv('laser'),d=16*(1+.5*(L-1))*G*(cb.prism?1.6:1);for(let j=1;j<=n;j++){const a=q.a+(j%2?1:-1)*.16*Math.ceil(j/2);rings.push({beam:1,a,life:.22,c:q.c,w:q.w,xp:1});xline(a,d,6+L)}}
-else if(q.beam&&q.c==='#ffe27a'){const L=lv('sniper'),d=55*(1+.6*(L-1))*G*(cb.rail?1.8:1),s=al.slice().sort((a,b)=>b.hp-a.hp);for(let j=1;j<=n&&s[j];j++){const a=Math.atan2(s[j].y-cy,s[j].x-cx);rings.push({beam:1,a,life:.25,c:q.c,w:4,xp:1});xline(a,d,5)}}}
+if(q.bolt&&q.c!=='#ffe27a'){for(let j=1;j<=n;j++)pend.push({t:.01*j,k:'z',pts:q.bolt.slice()})}
+else if(q.beam&&q.c==='#ff6bd6'){for(let j=1;j<=n;j++)pend.push({t:.01*j,k:'l',a:q.a,c:q.c,w:q.w})}
+else if(q.beam&&q.c==='#ffe27a'){for(let j=1;j<=n;j++)pend.push({t:.01*j,k:'s',a:q.a,c:q.c})}}
 };
+const P_fin3=finish;finish=function(win){const was=mode;P_fin3(win);if(win&&mode==='end'&&was!=='end'&&run&&!run.endless&&Math.random()<.08){const w=Math.random()*100,r=w<70?0:w<92?1:w<99?2:3;save.chips.push({id:save.nid++,t:'aug',r});st();const sh=$('sheet');if(sh)sh.insertAdjacentHTML('afterbegin','<div class="row" style="border-color:#ffd75e">'+svg('aug','#ffd75e')+'<div><b>Drop: Ekko-augment ('+RN[r]+')</b><small>Passer bare i de runde plassene. Hvert skudd skytes to ganger.</small></div></div>')}};
 window.__gtc={sync:cloudSync,mkSet,hsh,mkGet,MY,M};
 })();
