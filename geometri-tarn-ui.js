@@ -40,6 +40,15 @@ SK.filter(s=>s.id!=='x').forEach(s=>{CH.push({t:'s_'+s.id,n:s.n+'-brikke',v:[.1,
 window.typeMul=c=>{const t=TY[c];let m=t?1+chipSum(t):1;if(CH.some(x=>x.t==='s_'+c))m*=1+chipSum('s_'+c);return m};
 const BASEC=['dmg','rate','hp','crit','regen','coin','xp'],TYC=['phys','energy','rad'];
 addChip=function(){const w=Math.random()*100,r=w<70?0:w<94?1:w<99.5?2:3,q=Math.random(),pool=q<.6?BASEC:q<.8?TYC:SK.map(s=>'s_'+s.id),t=pool[Math.floor(Math.random()*pool.length)];save.chips.push({id:save.nid++,t,r})};
+const P_ld=load;load=function(s){const d=P_ld(s);try{const j=s||JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.res&&typeof j.res==='object')d.res=j.res}catch(e){}return d};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.res)save.res=j.res}catch(e){}
+const XK='gt-extra-v1';
+try{const x=JSON.parse(localStorage.getItem(XK)||'null');if(x){if(x.myth&&!save.myth)save.myth=x.myth;if(x.res&&!save.res)save.res=x.res}}catch(e){}
+const P_stx=st;st=function(){P_stx();try{localStorage.setItem(XK,JSON.stringify({myth:save.myth,res:save.res}))}catch(e){}};
+const RES=()=>save.res||(save.res={}),rl=id=>RES()[id]||0,rcost=id=>Math.round(40*Math.pow(1.22,rl(id))*(id==='mg'?1:1.25)),RMAX=30;
+const _tm=window.typeMul;window.typeMul=c=>_tm(c)*(1+.05*(save.res&&save.res[c]||0));
+const P_tsk=tSkills;tSkills=function(){const rows=SK.filter(s=>s.u<=save.pl.lvl-1).map(s=>{const l=rl(s.id),mx=l>=RMAX,c=rcost(s.id);return `<button class="card ${mx?'max':save.coins<c?'poor':''}" data-a="res" data-v="${s.id}" ${mx?'disabled':''}>${svg(s.i,SKC[s.id])}<b>${s.n}</b><small>+${l*5} % skade</small><span class="l">FORSKNING ${l}/${RMAX}</span><span class="p">${mx?'MAKS':'◈ '+c}</span></button>`}).join('');return `<section class="tab"><h2>Skill-forskning <i>◈ ${save.coins}</i></h2><div class="grid2">${rows}</div><p class="cap" style="margin-top:8px">Hvert nivå gir +5 % skade for den skillen, for alltid.</p></section>`+P_tsk()};
+const P_ar=act;act=function(a,v){if(a==='res'){const l=rl(v),c=rcost(v);if(l<RMAX&&save.coins>=c&&SK.some(s=>s.id===v)){save.coins-=c;RES()[v]=l+1;st();hub()}return}P_ar(a,v)};
 let mgS=0,mgP=0;
 const P_mgu=update;update=function(dt){if(!isFinite(cy)){window.__cyFix=(window.__cyFix||0)+1;cy=H*.57}if(!isFinite(cx)){cx=W/2}const r=run;if(r&&mode==='play'){const has=enemies.some(e=>e.hp>0);mgS=has?Math.min(1,mgS+dt/1.1):Math.max(0,mgS-dt/.6);const sp=.45+.55*mgS;if(r.t&&r.t.mg!==undefined&&sp<1)r.t.mg+=dt*(1-sp);mgP+=dt*(4+16*sp*(has?1:.2))}
 const n0=bullets.length;P_mgu(dt);if(r&&mode==='play'){for(const b of bullets){if(b.jit||b.c||b.life<1.9)continue;b.jit=1;const j=(Math.random()-.5)*.07,c=Math.cos(j),s=Math.sin(j),vx=b.vx*c-b.vy*s,vy=b.vx*s+b.vy*c;b.vx=vx;b.vy=vy}}};
