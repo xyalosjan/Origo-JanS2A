@@ -10,9 +10,9 @@ return h.replace(/<h2>Lager[\s\S]*?<\/section>/,inv+'</section>')};
 const P_a=act;act=function(a,v){if(a==='flt'){flt=flt>=3?-1:flt+1;pg=0;hub();return}if(a==='pg'){pg=+v;hub();return}P_a(a,v)};
 const EC=[['#7fe3ff',4],['#ffffff',0],['#ffd23a',3],['#c06bff',4],null,['#ffffff',3]];EC.forEach((c,i)=>{if(c&&ET[i]){ET[i].col=c[0];ET[i].s=c[1]}});
 ET[0].h=.7;ET[1].h=.5;ET[2].h=.4;
-const P_nw=nextWave;nextWave=function(){P_nw();const r=run;r.left=Math.round(r.left*1.6);r.gap=Math.max(.09,11/r.left)};
+const P_nw=nextWave;nextWave=function(){P_nw();const r=run;r.left=Math.round(r.left*2.2);r.gap=Math.max(.07,10/r.left)};
 const P_sp=spawn;spawn=function(t){if(enemies.length>220)return;if(t===undefined){const q=Math.random();t=q<.4?0:q<.6?1:q<.92?2:3;if(run.wave<3&&t===3)t=0;if(run.ch>=3&&run.wave>=4&&Math.random()<.1)t=5}return P_sp(t)};
-const P_uw=update;update=function(dt){const r=run;if(r&&mode==='play'&&!r.endless&&r.wave<10&&r.time>=r.wave*14)nextWave();P_uw(dt)};
+const P_uw=update;update=function(dt){const r=run;if(r&&mode==='play'&&!r.endless&&r.wave<10&&r.time>=r.wave*12)nextWave();P_uw(dt)};
 const RISK=[{w:1,n:'Livets offer',i:'heart',col:'#ff3355',r:3,d:'HP faller til 1 %, men du får 2 ekstra valg',f:()=>{run.hp=Math.max(1,run.max*.01);run.pending+=2}},{w:1,n:'Glasskanon',i:'atk',r:2,d:'+40 % skade, -30 % maks HP',f:()=>{run.ps.dmg*=1.4;run.max*=.7;run.hp=Math.min(run.hp,run.max)}}];
 const P_rl=roll;roll=function(){const r=run;let o;if(r.endless){const pl=save.pl.lvl;save.pl.lvl=99;try{o=P_rl()}finally{save.pl.lvl=pl}}else o=P_rl();if(r.endless&&o.length&&Math.random()<.4)o[o.length-1]=Object.assign({},RISK[Math.floor(Math.random()*RISK.length)]);return o};
 const P_ub=update;update=function(dt){const r=run;if(r&&mode==='play'){for(const e of enemies)if(e.t===4&&e.hp<=0&&!e.rw){e.rw=1;r.pending++;ban('★ BOSS-BELØNNING: EKSTRA OPPGRADERING');snd(660,.2,.05)}}P_ub(dt)};
@@ -24,7 +24,10 @@ const mcss=document.createElement('style');mcss.textContent='html,body{touch-act
 if(coarse){const P_sp2=spawn;spawn=function(t){if(enemies.length>140)return;return P_sp2(t)}}
 let wl=null;const wake=async()=>{try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}},unwake=()=>{try{if(wl){wl.release();wl=null}}catch(e){}};
 const P_sc=startChapter;startChapter=function(n){P_sc(n);wake()};
-const P_fn=finish;finish=function(w){P_fn(w);unwake()};
+const P_fn=finish;finish=function(w){const r0=run,was=mode,old=r0&&!r0.endless?(save.ch[r0.ch]||0):0,pc=r0?Math.max(0,r0.hp)/r0.max:0;P_fn(w);unwake();
+if(w&&r0&&!r0.endless&&mode==='end'&&was!=='end'){const ch=r0.ch;let ns=save.ch[ch]||0;if(ns===3&&pc<.95){ns=Math.max(old,2);save.ch[ch]=ns;if(old<3)save.gems=Math.max(0,save.gems-2)}
+let h='';for(let s=old+1;s<=ns;s++){if(s===1){const c=25+10*ch;save.coins+=c;h+='<div class="row" style="border-color:#ffd75e">'+svg('box','#ffd75e')+'<div><b>Kapittelkiste ★</b><small>+◈ '+c+'</small></div></div>'}else if(s===2){save.gems+=3;addChip();h+='<div class="row" style="border-color:#ffd75e">'+svg('box','#ffd75e')+'<div><b>Kapittelkiste ★★</b><small>+✦ 3 og en brikke</small></div></div>'}else{const c=60+20*ch;save.coins+=c;addChip();h+='<div class="row" style="border-color:#ffd75e">'+svg('box','#ffd75e')+'<div><b>Kapittelkiste ★★★</b><small>+◈ '+c+' og en brikke (krever 95 % HP)</small></div></div>'}}
+st();const sh=$('sheet');if(sh&&h)sh.insertAdjacentHTML('afterbegin',h)}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='play')wake()});
 const P_lu=levelUp;levelUp=function(){P_lu();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}};
 SK.push({id:'sprinkler',n:'Sprinkler',u:4,i:'laser',d:'Roterende sprut av energi som treffer alt i nærheten.',up:'Flere stråler og mer skade'});SKC.sprinkler='#9dffb0';
