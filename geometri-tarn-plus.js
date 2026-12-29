@@ -16,7 +16,6 @@ TABS.splice(0,TABS.length,['play','Kapitler'],['skills','Skills'],['chips','Utst
 revive=function(){mode='revive';snd(180,.3,.05);const sk=['mg',...Object.keys(run.sk)],cs=COMBOS.map(c=>({c,s:cStars(c)})).sort((a,b)=>b.s-a.s);let cells='',si=0,ki=0;
 for(let i=0;i<12;i++){if(isCore(i)){const x=cs[ki++];cells+=x&&x.s>0?`<div class="cell ci core">${svg(x.c.i,SKC[x.c.a])}<em>${x.s}★</em><u>K</u></div>`:`<div class="cell ci core"><u>K</u></div>`}else{const id=sk[si++],s=id&&SK.find(x=>x.id===id);cells+=s?`<div class="cell">${svg(s.i,'#ffd0d4')}<em>${id==='mg'?mgl():lv(id)}</em></div>`:`<div class="cell"></div>`}}
 sheet(`<div class="surp">Overraskelse!</div><div class="tiles">${COMBOS.slice(0,5).map(c=>tile(c.i,cStars(c),c.n,SKC[c.a])).join('')}</div><div class="two">${slotsGrid(0)}<div class="slots">${cells}</div></div><p class="cap">Venstre: brikker (runde = ×2). Høyre: skills og, i de runde feltene, dine sterkeste kombinasjoner (K).</p><div class="btns"><button class="btn t" data-a="giveup">Gi opp</button><button class="btn y" data-a="extra">Få ekstra ▶</button></div>`,'red')};
-/* ---------- Endløs ---------- */
 const unlocked=()=>(save.ch[ENDLESS_UNLOCK]||0)>0;
 const P_tPlay=tPlay;tPlay=function(){const e=eld(),b=e.top[0];const card=unlocked()?`<div class="hero endl" style="margin-top:14px"><h3>∞ Endløs</h3><p>Ingen sluttbosser, bare stadig sterkere bølger og boss hver 5. bølge. ${b?'Din rekord: bølge '+b.wave+' ('+b.score+' poeng).':'Sett din første rekord.'}</p><div class="btns"><button class="btn" data-a="endless">∞ Start</button><button class="btn g" data-a="board">Leaderboard</button></div></div>`:`<div class="hero endl lk" style="margin-top:14px"><h3>∞ Endløs 🔒</h3><p>Fullfør kapittel ${ENDLESS_UNLOCK} for å låse opp Endløs med eget leaderboard.</p><button class="btn g" data-a="board">Se leaderboard</button></div>`;return P_tPlay().replace('<h2>Kapitler',card+'<h2>Kapitler')};
 function eNext(){const r=run;r.ew++;r.ch=ENDLESS_UNLOCK+Math.floor((r.ew-1)/2);r.left+=6+r.ew*2;r.gap=Math.max(.14,11/r.left);r.spawnT=.3;ban('ENDLØS '+r.ew);if(r.ew%5===0){r.boss=spawnBoss(false);r.shake=12;snd(110,.3,.05);ban('⚠ '+BT[r.boss.bt].n.toUpperCase())}}
@@ -36,16 +35,13 @@ const P_act=act;act=function(a,v){if(a==='eq'){norm();let s=-1;for(let i=0;i<sav
 const sb=()=>document.getElementById('s2aBtn');
 const P_hub=hub;hub=function(){P_hub();const b=sb();if(b)b.style.display='';gL.classList.remove('on');gR.classList.remove('on')};
 const P_start=startChapter;startChapter=function(n){P_start(n);const b=sb();if(b)b.style.display='none';speed=1;dm={};hc={};dtot=0;$('bFf').style.background='#0006';b3.style.background='#0006'};
-/* ---------- Skudd: alltid midten ---------- */
 let side=1;
 function fixFan(){const r=run;if(!r||!r.mgp||r.mgp.bul%2)return;const n=r.mgp.bul,g=bullets.filter(b=>!b.adj&&!b.c&&b.life>1.9);if(!g.length)return;g.forEach(b=>b.adj=1);if(g.length!==n)return;side=-side;g.forEach((b,i)=>{const a=angle+(i-(n/2-1))*side*.1;b.vx=Math.cos(a)*440;b.vy=Math.sin(a)*440;b.x=cx+b.vx*DT;b.y=cy+b.vy*DT})}
-/* ---------- Fartsknapper og pause ---------- */
 const hr=document.querySelector('.hr'),b3=document.createElement('button');b3.id='b3x';b3.setAttribute('aria-label','3x fart');b3.innerHTML='<b>3×</b>';hr.insertBefore(b3,$('bPs'));
 const setSpd=s=>{speed=speed===s?1:s;$('bFf').style.background=speed===2?'#3a6a66':'#0006';b3.style.background=speed===3?'#7a5a1c':'#0006'};
 $('bFf').onclick=()=>setSpd(2);b3.onclick=()=>setSpd(3);
 function openPause(){if(mode!=='play')return;paused=true;sheet(`<h2>Pause</h2><p>${run.endless?'Endløs · bølge '+run.ew:'Kapittel '+run.ch+' · bølge '+Math.max(1,run.wave)+'/10'} · ${run.kills} drap</p>${wTable()}${pTable()}<div style="height:10px"></div><button class="btn" data-a="resume">▶ Fortsett</button><div style="height:8px"></div><div class="btns"><button class="btn g" data-a="psfx">Lyd: ${save.sfx?'på':'av'}</button><button class="btn g" data-a="pmus">Musikk: ${aud.mus?'på':'av'}</button></div><div style="height:8px"></div><button class="btn t" data-a="giveup">Gi opp runden</button><div style="height:8px"></div><button class="btn g" data-a="quit">Til menyen uten belønning</button>`)}
 $('bPs').onclick=openPause;
-/* ---------- Lyd og musikk ---------- */
 const aud={mus:1};try{Object.assign(aud,JSON.parse(localStorage.getItem(AK)||'{}'))}catch(e){}
 const asv=()=>{try{localStorage.setItem(AK,JSON.stringify(aud))}catch(e){}};
 let AC=null,SG,MU,NB;
@@ -89,14 +85,13 @@ document.addEventListener('pointerdown',wake,true);document.addEventListener('ke
 document.addEventListener('click',e=>{if(e.target.closest('[data-a],#bBook,#bFf,#b3x,#bPs'))sfx('click')},true);
 document.addEventListener('visibilitychange',()=>{if(AC){if(document.hidden)AC.suspend();else AC.resume()}if(document.hidden&&mode==='play'&&$('ov').hidden)openPause()});
 const P_tMore=tMore;tMore=function(){return P_tMore().replace('<h2>Data</h2>',`<h2>Lyd</h2><button class="btn g" data-a="mus">Musikk: ${aud.mus?'på':'av'}</button><h2>Data</h2>`)};
-/* ---------- Statistikk utenfor spillfeltet ---------- */
 let dm={},hc={},dtot=0,cur=null;
-const WNAME=id=>id==='mg'?'Maskingevær':SK.find(x=>x.id===id).n;
-function catOf(e,d){const b=bullets.find(b=>b.d===d&&b.hit&&b.hit.has(e)&&b.hit.size>(b.n||0));if(b){b.n=b.hit.size;const c=b.c;return !c?'mg':c==='#ffa45e'?'shotgun':c==='#ffe27a'?'jets':'grenade'}
+const WNAME=id=>id==='mg'?'Maskingevær':(SK.find(x=>x.id===id)||window.evoSk(id)).n;
+function catOf(e,d){if(window.__evoC)return window.__evoC;const b=bullets.find(b=>b.d===d&&b.hit&&b.hit.has(e)&&b.hit.size>(b.n||0));if(b){b.n=b.hit.size;const c=b.c;return !c?'mg':c==='#ffa45e'?'shotgun':c==='#ffe27a'?'jets':'grenade'}
 for(let i=rings.length-1;i>=0;i--){const q=rings[i];if(q.s)break;if(q.beam)return q.c==='#ffe27a'?'sniper':'laser';if(!q.bolt){if(q.c==='#ffb35e')return 'grenade';if(q.c==='#a99bff')return 'emp'}}return 'zap'}
 const P_hit=hit,P_hurt=hurt;
 hit=function(e,d){const pv=cur;cur=catOf(e,d);if(run&&e.hp>0)hc[cur]=(hc[cur]||0)+1;P_hit(e,d);cur=pv};
-hurt=function(e,d){if(run&&e.hp>0){let c=cur;if(!c)c=holes.some(h=>Math.hypot(h.x-e.x,h.y-e.y)<h.r)?'hole':'orb';if(d>0){dm[c]=(dm[c]||0)+d;dtot+=d}}P_hurt(e,d)};
+hurt=function(e,d){if(run&&e.hp>0){let c=cur;if(!c)c=window.__evoC||(holes.some(h=>Math.hypot(h.x-e.x,h.y-e.y)<h.r)?'hole':'orb');if(d>0){dm[c]=(dm[c]||0)+d;dtot+=d}}P_hurt(e,d)};
 function winfo(id){const r=run,L=lv(id),cb=r.cb||{};switch(id){
 case 'mg':return[3*r.ps.rate*r.mgp.rate,r.mgp.bul+(r.mgp.pierce?'+'+r.mgp.pierce+' gjennom':'')];
 case 'shotgun':return[1/(1.8-.1*L),3+2*L];
@@ -107,14 +102,13 @@ case 'laser':return[1/(2.6-.1*L),cb.prism?2:1];
 case 'emp':return[1/(5.4-.35*L),1];
 case 'hole':return[1/(10-.6*L),1];
 case 'orb':return[0,L>=5?3:L>=3?2:1];
-case 'jets':{const n=1+(L>=3)+(L>=5)+(cb.squad?1:0);return[n/.6,n]}}return[0,1]}
+case 'jets':{const n=1+(L>=3)+(L>=5)+(cb.squad?1:0);return[n/.6,n]}}return window.evoInfo?window.evoInfo(id):[0,1]}
 const fN=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n));
-function wTable(){const r=run,ids=['mg',...Object.keys(r.sk)];return `<table class="lbt gts"><tr><th></th><th>Våpen</th><th style="text-align:right">Fart/s</th><th style="text-align:right">Kuler</th><th style="text-align:right">Skade</th><th style="text-align:right">Totalt</th><th style="text-align:right">%</th></tr>${ids.map(id=>{const s=SK.find(x=>x.id===id),[rt,bl]=winfo(id),t=dm[id]||0,p=dtot?t/dtot*100:0,h=hc[id]||0,per=h?fN(t/h):r.time>1&&t?fN(t/r.time)+'/s':'–';return `<tr><td style="width:22px">${svg(s.i,SKC[id])}</td><td>${WNAME(id)}</td><td class="n" style="color:#9fe6ff">${rt?rt.toFixed(1):'∞'}</td><td class="n" style="color:#c8d6ee">${bl}</td><td class="n">${per}</td><td class="n" style="color:#fff">${fN(t)}</td><td class="n" style="color:#9fe6c7">${p.toFixed(0)}%</td></tr>`}).join('')}</table>`}
+function wTable(){const r=run,ids=['mg',...Object.keys(r.sk),...Object.keys(r.evo||{}).map(k=>'evo_'+k)];return `<table class="lbt gts"><tr><th></th><th>Våpen</th><th style="text-align:right">Fart/s</th><th style="text-align:right">Kuler</th><th style="text-align:right">Skade</th><th style="text-align:right">Totalt</th><th style="text-align:right">%</th></tr>${ids.map(id=>{const s=SK.find(x=>x.id===id)||window.evoSk(id),[rt0,bl]=winfo(id),rt=id==='mg'||id==='orb'?rt0:rt0*r.ps.rate,t=dm[id]||0,p=dtot?t/dtot*100:0,h=hc[id]||0,per=h?fN(t/h):r.time>1&&t?fN(t/r.time)+'/s':'–';return `<tr><td style="width:22px">${svg(s.i,SKC[id])}</td><td>${WNAME(id)}</td><td class="n" style="color:#9fe6ff">${rt?rt.toFixed(1):'∞'}</td><td class="n" style="color:#c8d6ee">${bl}</td><td class="n">${per}</td><td class="n" style="color:#fff">${fN(t)}</td><td class="n" style="color:#9fe6c7">${p.toFixed(0)}%</td></tr>`}).join('')}</table>`}
 function pTable(){const r=run,p=r.ps,g='#9fe6c7',row=(a,f,t)=>`<div class="gtb gt3"><span>${a}</span><i>${f}</i><b style="color:${g}">${t}</b></div>`,dmg=gm();return `<div class="gtb"><span>HP</span><b>${fN(Math.max(0,r.hp))}</b></div><div class="gtbar"><i style="width:${Math.max(0,r.hp/r.max*100)}%;background:linear-gradient(#ff6b6b,#a8242e)"></i></div><div class="gtb"><span>XP \u00b7 niv\u00e5 ${r.lvl}</span><b></b></div><div class="gtbar"><i style="width:${Math.min(100,r.xp/r.need*100)}%;background:linear-gradient(#ffb0b8,#c76673)"></i></div><div class="gtb gt3 gth"><span></span><i>Fast</i><b>Totalt</b></div>${row('Bonus HP',pcf(p.hp/100-1),pcf(r.max/100-1))}${row('HP per sek','+'+p.regen.toFixed(1),'+'+r.regen.toFixed(1))}${row('Bonus skade',pcf(p.dmg-1),pcf(dmg-1))}${row('MG-skade','\u2013',pcf(r.mgp.dmg-1))}${row('Skuddtakt',pcf(p.rate-1),pcf(p.rate*r.mgp.rate-1))}${row('Krit sjanse',Math.round(p.crit*100)+'%',Math.round(r.crit*100)+'%')}${row('Rustning',Math.round(p.armor*100)+'%',Math.round(r.armor*100)+'%')}${row('Bonus mynter',pcf(p.coin-1),pcf(p.coin*r.coinB-1))}${row('Bonus XP',pcf(p.xp-1),pcf(p.xp-1))}${row('Drap','',r.kills)}${row('Total skade','',fN(dtot))}`}
 const gst=document.createElement('style');gst.textContent='#gtL,#gtR{position:fixed;top:14px;width:min(340px,calc(50vw - 292px));display:none;background:#0b1424ee;border:1px solid #2a4468;border-radius:16px;padding:12px;z-index:5;font-size:12px;color:#e9f0ff}#gtL{right:calc(50% + 272px)}#gtR{left:calc(50% + 272px)}#gtL.on,#gtR.on{display:block}#gtL h4,#gtR h4{margin:0 0 6px;font-size:11px;letter-spacing:2px;color:#7f95bb}.gts th,.gts td{padding:5px 2px;font-size:11px}.gts .ic{width:18px;height:18px}.gtb{display:flex;justify-content:space-between;margin:7px 0 3px;font-size:12px}.gtb span{color:#8ea4c6}.gt3{display:grid;grid-template-columns:1fr 46px 56px;gap:6px}.gt3 i,.gt3 b{text-align:right;font-style:normal}.gt3 i{color:#8ea4c6}.gth i,.gth b{color:#7f95bb;font-size:10px;letter-spacing:1px;font-weight:600}.gtbar{height:8px;border-radius:4px;background:#1a2438;overflow:hidden}.gtbar i{display:block;height:100%}@media(max-width:860px){#gtL,#gtR{display:none!important}}';document.head.appendChild(gst);
 const gL=document.createElement('div'),gR=document.createElement('div');gL.id='gtL';gR.id='gtR';document.body.append(gL,gR);
 let gtT=0;const P_draw2=draw;draw=function(){P_draw2();const on=mode!=='menu'&&run&&$('stage').classList.contains('on');gL.classList.toggle('on',!!on);gR.classList.toggle('on',!!on);const n=performance.now();if(on&&n-gtT>250){gtT=n;gL.innerHTML='<h4>VÅPEN</h4>'+wTable();gR.innerHTML='<h4>SPILLER</h4>'+pTable()}};
-/* ---------- Dra brikker p\u00e5 plass ---------- */
 function norm(){const n=Math.max(save.slots,save.eq.length);save.eq=Array.from({length:n},(_,i)=>save.eq[i]||null)}
 const dst=document.createElement('style');dst.textContent='[data-a="eq"],[data-a="un"]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}.dragging{opacity:.3}.cell.drop{outline:3px solid #6fffd7;transform:scale(1.05)}#gtGhost{position:fixed;z-index:60;width:68px;height:68px;pointer-events:none;border:3px solid #fff;border-radius:8px;background:#4a3b40;display:grid;place-items:center;transform:translate(-50%,-62%);box-shadow:0 10px 26px #000b}#gtGhost svg{width:70%;height:70%}';document.head.appendChild(dst);
 let dg=null,dgd=0;
@@ -127,6 +121,6 @@ document.addEventListener('contextmenu',e=>{if(dg&&dg.on)e.preventDefault()},tru
 document.addEventListener('pointerup',e=>{if(!dg)return;if(!dg.on){dgEnd();return}const t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest('[data-slot]'),s=c?+c.dataset.slot:-1,id=dg.id,from=dg.from;dgd=1;setTimeout(()=>{dgd=0},50);dgEnd();norm();if(s>=0&&s<save.slots){if(from>=0){const o=save.eq[s];save.eq[from]=o||null;save.eq[s]=id}else save.eq[s]=id;st();hub()}else if(from>=0){save.eq[from]=null;st();hub()}},true);
 document.addEventListener('pointercancel',dgEnd,true);
 document.addEventListener('click',e=>{if(dgd){e.stopPropagation();e.preventDefault();dgd=0}},true);
-window.__gtp={S,lim,music,aud,ctx,dmg:()=>dm};
+window.__gtp={dmg:()=>dm};
 if(mode==='menu')hub();
 })();
