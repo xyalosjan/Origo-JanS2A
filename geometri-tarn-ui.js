@@ -27,5 +27,8 @@ const P_sc=startChapter;startChapter=function(n){P_sc(n);wake()};
 const P_fn=finish;finish=function(w){P_fn(w);unwake()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='play')wake()});
 const P_lu=levelUp;levelUp=function(){P_lu();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}};
+SK.push({id:'sprinkler',n:'Sprinkler',u:4,i:'laser',d:'Roterende sprut av energi som treffer alt i nærheten.',up:'Flere stråler og mer skade'});SKC.sprinkler='#9dffb0';
+const _ei=window.evoInfo;window.evoInfo=id=>id==='sprinkler'?[1/.2,1+Math.ceil(lv('sprinkler')/2)+' stråler']:(_ei?_ei(id):[0,1]);
+const P_spr=update;update=function(dt){P_spr(dt);const r=run;if(!r||mode!=='play')return;const L=lv('sprinkler');if(!L)return;r.spk=(r.spk===undefined?.1:r.spk)-dt*(r.ps.rate||1);if(r.spk>0)return;r.spk=.2;const n=1+Math.ceil(L/2),rg=150+14*L,G=gm(),d=5*(1+.4*(L-1))*G;window.__evoC='sprinkler';try{for(let k=0;k<n;k++){const a=clock*2.6+k*6.283/n,ax=Math.cos(a),ay=Math.sin(a);rings.push({bolt:[{x:cx,y:cy},{x:cx+ax*rg,y:cy+ay*rg}],life:.18,c:'#9dffb0',xp:1});for(const e of enemies){if(e.hp<=0)continue;const dx=e.x-cx,dy=e.y-cy,pr=dx*ax+dy*ay;if(pr>0&&pr<rg+e.r&&Math.abs(dx*ay-dy*ax)<e.r+12)hit(e,d)}}}finally{window.__evoC=null}};
 if(mode==='menu')hub();
 })();
