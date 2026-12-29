@@ -192,7 +192,7 @@ function sixthSlot(){
   bar.style.gridTemplateColumns='repeat(6,1fr)';
 }
 setInterval(function(){if(typeof mode!=='undefined'&&mode==='upgrade')sixthSlot()},300);
-const PASSIVE=/^(Forsterket skrog|Nanoreparasjon|Kritisk matrise|Pansring|Plyndring)\b/;
+const PASSIVE=/^(Forsterket skrog|Nanoreparasjon|N\u00f8dreparasjon|Kritisk matrise|Pansring|Plyndring)\b/;
 const P_rl=roll;
 roll=function(){
   const o=P_rl();
