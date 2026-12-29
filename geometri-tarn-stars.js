@@ -126,4 +126,33 @@ addEventListener('resize',function(){hiRes()});
 addEventListener('orientationchange',function(){setTimeout(hiRes,200)});
 setInterval(function(){if(typeof mode!=='undefined'&&mode!=='menu')hiRes()},1200);
 try{hiRes()}catch(e){}
+const rcss=document.createElement('style');
+rcss.textContent='.gtres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 12px}'+
+'.gtres div{background:#1a0509;border:2px solid #6b2a3a;border-radius:4px;padding:8px 4px;text-align:center}'+
+'.gtres b{display:block;font:900 19px system-ui;color:#ffd6dd}'+
+'.gtres small{display:block;font:700 9px system-ui;letter-spacing:1px;color:#c58a96;margin-top:2px}'+
+'.gthint{background:#3a0a14;border-left:4px solid #ffd23a;padding:8px 10px;border-radius:3px;font-size:12px;color:#ffe0b0;margin:0 0 12px}';
+document.head.appendChild(rcss);
+const P_fn2=finish;
+finish=function(w){
+  P_fn2(w);
+  const sh=document.getElementById('sheet');if(!sh||!run)return;
+  const r=run,pc=r.max?Math.max(0,r.hp)/r.max:0,secs=Math.round(r.time||0);
+  const mm=Math.floor(secs/60),ss=('0'+(secs%60)).slice(-2);
+  const dps=secs>1?Math.round((r.kills||0)/secs*60):0;
+  const box='<div class="gtres">'+
+    '<div><b>'+mm+':'+ss+'</b><small>TID</small></div>'+
+    '<div><b>'+(r.wave||0)+'/10</b><small>B\u00d8LGER</small></div>'+
+    '<div><b>'+(r.kills||0)+'</b><small>DRAP</small></div>'+
+    '<div><b>'+Math.round(pc*100)+'%</b><small>HP IGJEN</small></div>'+
+    '<div><b>'+dps+'</b><small>DRAP/MIN</small></div>'+
+    '<div><b>'+((save.ch&&save.ch[r.ch])||0)+'/3</b><small>STJERNER</small></div></div>';
+  const stars=(save.ch&&save.ch[r.ch])||0;
+  let hint='';
+  if(w&&stars<3)hint='<div class="gthint">Du klarte '+Math.round(pc*100)+' % HP. Hold over 95 % for tre stjerner.</div>';
+  if(!w)hint='<div class="gthint">Tips: bruk verkstedet og sett brikker i utstyret f\u00f8r du pr\u00f8ver igjen.</div>';
+  const btns=sh.querySelector('.btns');
+  if(btns)btns.insertAdjacentHTML('beforebegin',box+hint);
+  else sh.insertAdjacentHTML('beforeend',box+hint);
+};
 })();
