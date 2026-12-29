@@ -8,5 +8,6 @@ const cell=c=>{const d=CH.find(x=>x.t===c.t),eq=save.eq.includes(c.id);return `<
 const inv=`<h2>Brikker <i>${list.length}</i></h2><div class="ftr"><button class="btn" data-a="flt">Filter: ${flt<0?'Alle':RN[flt]}</button><span class="pgs">${Array.from({length:pages},(_,i)=>`<button class="${i===pg?'on':''}" data-a="pg" data-v="${i}">${i+1}</button>`).join('')}</span><button class="btn" data-a="merge">Merge</button></div><div class="inv" style="margin-top:8px">${list.slice(pg*20,pg*20+20).map(cell).join('')}</div><p class="cap" style="margin-top:8px">Trykk eller dra en brikke til en plass. Merge slår sammen 3 like til neste sjeldenhet.</p>`;
 return h.replace(/<h2>Lager[\s\S]*?<\/section>/,inv+'</section>')};
 const P_a=act;act=function(a,v){if(a==='flt'){flt=flt>=3?-1:flt+1;pg=0;hub();return}if(a==='pg'){pg=+v;hub();return}P_a(a,v)};
+const EC=[['#7fe3ff',4],['#ffffff',0],['#ffd23a',3],['#c06bff',4],null,['#ffffff',3]];EC.forEach((c,i)=>{if(c&&ET[i]){ET[i].col=c[0];ET[i].s=c[1]}});
 if(mode==='menu')hub();
 })();
