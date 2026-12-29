@@ -18,6 +18,13 @@
 <div id="pauseScreen" class="screen hidden"><div class="screen-card pause-card"><div class="eyebrow">PAUSE</div><h2>SKIFTET VENTER</h2><button id="btnResume" class="primary big">FORTSETT</button><button id="btnPauseRestart" class="ghost">START PÅ NYTT</button></div></div>
 <div id="tutorial" class="tutorial hidden"><b>FØRSTE SKIFT</b><span>Velg <strong>Kanon</strong> og plasser den ved stien. Trykk deretter <strong>Start bølge</strong>.</span><button id="btnTutClose">×</button></div>
 </div></div></div>
+<div id="dbg" style="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#400;color:#fff;font:14px monospace;padding:8px;white-space:pre-wrap;display:none"></div>
+<script>
+(function(){var el=document.getElementById('dbg');function show(m){el.style.display='block';el.textContent+=m+'\n';}
+window.addEventListener('error',function(e){show('FEIL: '+e.message);});
+window.addEventListener('unhandledrejection',function(e){show('FEIL (async): '+(e.reason&&e.reason.stack||e.reason));});
+setTimeout(function(){if(!window.DypJern)show('Spillet startet ikke. DecompressionStream: '+(typeof DecompressionStream));},3000);})();
+</script>
 <script src="./game.js"></script>
 </body>
 </html>
