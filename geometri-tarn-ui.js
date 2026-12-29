@@ -9,5 +9,9 @@ const inv=`<h2>Brikker <i>${list.length}</i></h2><div class="ftr"><button class=
 return h.replace(/<h2>Lager[\s\S]*?<\/section>/,inv+'</section>')};
 const P_a=act;act=function(a,v){if(a==='flt'){flt=flt>=3?-1:flt+1;pg=0;hub();return}if(a==='pg'){pg=+v;hub();return}P_a(a,v)};
 const EC=[['#7fe3ff',4],['#ffffff',0],['#ffd23a',3],['#c06bff',4],null,['#ffffff',3]];EC.forEach((c,i)=>{if(c&&ET[i]){ET[i].col=c[0];ET[i].s=c[1]}});
+ET[0].h=.7;ET[1].h=.5;ET[2].h=.4;
+const P_nw=nextWave;nextWave=function(){P_nw();const r=run;r.left=Math.round(r.left*2.2);r.gap=Math.max(.07,10/r.left)};
+const P_sp=spawn;spawn=function(t){if(enemies.length>220)return;if(t===undefined){const q=Math.random();t=q<.4?0:q<.6?1:q<.92?2:3;if(run.wave<3&&t===3)t=0;if(run.ch>=3&&run.wave>=4&&Math.random()<.1)t=5}return P_sp(t)};
+const P_uw=update;update=function(dt){const r=run;if(r&&mode==='play'&&!r.endless&&r.wave<10&&r.time>=r.wave*12)nextWave();P_uw(dt)};
 if(mode==='menu')hub();
 })();
