@@ -200,4 +200,30 @@ roll=function(){
   if(f.length>=2)return f;
   return o;
 };
+const P_spn=spawn;
+spawn=function(t){
+  const before=enemies.length;
+  P_spn(t);
+  if(enemies.length>before&&typeof run!=='undefined'&&run){
+    const e=enemies[enemies.length-1];
+    if(!e||e.t===4)return;
+    const ch=run.ch||1,q=Math.random();
+    if(ch>=5&&q<.10){e.hp*=.82;e.max=e.hp;e.sp*=1.35;e.elite=1;e.col='#ff9de0'}
+    else if(ch>=3&&q<.20){e.hp*=1.18;e.max=e.hp;e.sp*=.9;e.arm=1;e.col='#9fd0ff'}
+  }
+};
+const P_h3=hurt;
+hurt=function(e,d){
+  const alive=e&&e.hp>0;
+  P_h3(e,d);
+  if(alive&&e&&e.hp<=0&&e.split!==1&&typeof run!=='undefined'&&run&&run.ch>=3&&Math.random()<.22&&enemies.length<120){
+    e.split=1;
+    for(let i=0;i<2;i++){
+      const a=Math.random()*6.283;
+      spawnAt(e.x+Math.cos(a)*16,e.y+Math.sin(a)*16,0);
+      const n=enemies[enemies.length-1];
+      if(n){n.hp=n.max=Math.max(6,e.max*.32);n.r*=.62;n.sp*=1.2;n.col='#ffd6a0';n.mini=1}
+    }
+  }
+};
 })();
