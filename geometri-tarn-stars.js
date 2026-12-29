@@ -171,7 +171,7 @@ finish=function(w){
     '<div><b>'+((save.ch&&save.ch[r.ch])||0)+'/3</b><small>STJERNER</small></div></div>';
   const stars=(save.ch&&save.ch[r.ch])||0;
   let hint='';
-  if(w&&stars<3)hint='<div class="gthint">Du klarte '+Math.round(pc*100)+' % HP. Hold over 95 % for tre stjerner.</div>';
+  if(w&&stars<3)hint='<div class="gthint">Du klarte '+Math.round(pc*100)+' % HP. Hold over 90 % for tre stjerner.</div>';
   if(!w)hint='<div class="gthint">Tips: bruk verkstedet og sett brikker i utstyret f\u00f8r du pr\u00f8ver igjen.</div>';
   const btns=sh.querySelector('.btns');
   if(btns)btns.insertAdjacentHTML('beforebegin',box+hint);
