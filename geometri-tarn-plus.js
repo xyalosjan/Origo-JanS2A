@@ -91,7 +91,7 @@ function catOf(e,d){if(window.__evoC)return window.__evoC;const b=bullets.find(b
 for(let i=rings.length-1;i>=0;i--){const q=rings[i];if(q.s)break;if(q.beam)return q.c==='#ffe27a'?'sniper':'laser';if(!q.bolt){if(q.c==='#ffb35e')return 'grenade';if(q.c==='#a99bff')return 'emp'}}return 'zap'}
 const P_hit=hit,P_hurt=hurt;
 hit=function(e,d){const pv=cur;cur=catOf(e,d);if(run&&e.hp>0)hc[cur]=(hc[cur]||0)+1;P_hit(e,d);cur=pv};
-hurt=function(e,d){if(run&&e.hp>0){let c=cur;if(!c)c=window.__evoC||(holes.some(h=>Math.hypot(h.x-e.x,h.y-e.y)<h.r)?'hole':'orb');if(d>0){dm[c]=(dm[c]||0)+d;dtot+=d}}P_hurt(e,d)};
+hurt=function(e,d){if(run&&e.hp>0){let c=cur;if(!c)c=window.__evoC||(holes.some(h=>Math.hypot(h.x-e.x,h.y-e.y)<h.r)?'hole':'orb');if(window.typeMul)d*=window.typeMul(c);if(d>0){dm[c]=(dm[c]||0)+d;dtot+=d}}P_hurt(e,d)};
 function winfo(id){const r=run,L=lv(id),cb=r.cb||{};switch(id){
 case 'mg':return[3*r.ps.rate*r.mgp.rate,r.mgp.bul+(r.mgp.pierce?'+'+r.mgp.pierce+' gjennom':'')];
 case 'shotgun':return[1/(1.8-.1*L),3+2*L];
