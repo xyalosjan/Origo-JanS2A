@@ -33,7 +33,10 @@ const P_spr=update;update=function(dt){P_spr(dt);const r=run;if(!r||mode!=='play
 CH.push({t:'phys',n:'Fysisk brikke',v:[.08,.16,.28,.45],u:'fysisk skade',p:1},{t:'energy',n:'Energi-brikke',v:[.08,.16,.28,.45],u:'energiskade',p:1},{t:'rad',n:'Strålings-brikke',v:[.08,.16,.28,.45],u:'strålingsskade',p:1});
 GL.phys='<rect x="20" y="6" width="8" height="26" rx="3"/><path d="M16 34h16v8H16z"/>';GL.energy='<path d="M28 4 12 28h11l-3 16 16-25H25z"/>';GL.rad='<circle cx="24" cy="24" r="5"/><path d="M24 6v10M24 32v10M8 34l9-5M31 19l9-5M8 14l9 5M31 29l9 5"/>';
 const TY={mg:'phys',shotgun:'phys',grenade:'phys',jets:'phys',sniper:'phys',evo_cluster:'phys',evo_squad:'phys',evo_rail:'phys',zap:'energy',laser:'energy',sprinkler:'energy',evo_storm:'energy',evo_prism:'energy',emp:'rad',hole:'rad',orb:'rad',evo_sing:'rad'};
-window.typeMul=c=>{const t=TY[c];return t?1+chipSum(t):1};
+SK.filter(s=>s.id!=='x').forEach(s=>{CH.push({t:'s_'+s.id,n:s.n+'-brikke',v:[.1,.18,.27,.4],u:s.n+'-skade',p:1});GL['s_'+s.id]=GL[s.i]||GL.emp;});
+window.typeMul=c=>{const t=TY[c];let m=t?1+chipSum(t):1;if(CH.some(x=>x.t==='s_'+c))m*=1+chipSum('s_'+c);return m};
+const BASEC=['dmg','rate','hp','crit','regen','coin','xp'],TYC=['phys','energy','rad'];
+addChip=function(){const w=Math.random()*100,r=w<70?0:w<94?1:w<99.5?2:3,q=Math.random(),pool=q<.6?BASEC:q<.8?TYC:SK.map(s=>'s_'+s.id),t=pool[Math.floor(Math.random()*pool.length)];save.chips.push({id:save.nid++,t,r})};
 let mgS=0,mgP=0;
 const P_mgu=update;update=function(dt){if(!isFinite(cy)){window.__cyFix=(window.__cyFix||0)+1;cy=H*.57}if(!isFinite(cx)){cx=W/2}const r=run;if(r&&mode==='play'){const has=enemies.some(e=>e.hp>0);mgS=has?Math.min(1,mgS+dt/1.1):Math.max(0,mgS-dt/.6);const sp=.45+.55*mgS;if(r.t&&r.t.mg!==undefined&&sp<1)r.t.mg+=dt*(1-sp);mgP+=dt*(4+16*sp*(has?1:.2))}
 const n0=bullets.length;P_mgu(dt);if(r&&mode==='play'){for(const b of bullets){if(b.jit||b.c||b.life<1.9)continue;b.jit=1;const j=(Math.random()-.5)*.07,c=Math.cos(j),s=Math.sin(j),vx=b.vx*c-b.vy*s,vy=b.vx*s+b.vy*c;b.vx=vx;b.vy=vy}}};
