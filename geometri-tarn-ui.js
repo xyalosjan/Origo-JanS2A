@@ -13,5 +13,8 @@ ET[0].h=.7;ET[1].h=.5;ET[2].h=.4;
 const P_nw=nextWave;nextWave=function(){P_nw();const r=run;r.left=Math.round(r.left*2.2);r.gap=Math.max(.07,10/r.left)};
 const P_sp=spawn;spawn=function(t){if(enemies.length>220)return;if(t===undefined){const q=Math.random();t=q<.4?0:q<.6?1:q<.92?2:3;if(run.wave<3&&t===3)t=0;if(run.ch>=3&&run.wave>=4&&Math.random()<.1)t=5}return P_sp(t)};
 const P_uw=update;update=function(dt){const r=run;if(r&&mode==='play'&&!r.endless&&r.wave<10&&r.time>=r.wave*12)nextWave();P_uw(dt)};
+const RISK=[{w:1,n:'Livets offer',i:'heart',col:'#ff3355',r:3,d:'HP faller til 1 %, men du får 2 ekstra valg',f:()=>{run.hp=Math.max(1,run.max*.01);run.pending+=2}},{w:1,n:'Glasskanon',i:'atk',r:2,d:'+40 % skade, -30 % maks HP',f:()=>{run.ps.dmg*=1.4;run.max*=.7;run.hp=Math.min(run.hp,run.max)}}];
+const P_rl=roll;roll=function(){const r=run;let o;if(r.endless){const pl=save.pl.lvl;save.pl.lvl=99;try{o=P_rl()}finally{save.pl.lvl=pl}}else o=P_rl();if(r.endless&&o.length&&Math.random()<.4)o[o.length-1]=Object.assign({},RISK[Math.floor(Math.random()*RISK.length)]);return o};
+const P_ub=update;update=function(dt){const r=run;if(r&&mode==='play'){for(const e of enemies)if(e.t===4&&e.hp<=0&&!e.rw){e.rw=1;r.pending++;ban('★ BOSS-BELØNNING: EKSTRA OPPGRADERING');snd(660,.2,.05)}}P_ub(dt)};
 if(mode==='menu')hub();
 })();
