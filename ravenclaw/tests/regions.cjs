@@ -1,0 +1,45 @@
+const fs=require('fs'),assert=require('node:assert/strict'),Image=class{},window={addEventListener(){}};
+const elements=new Map(),document={querySelector(s){if(!elements.has(s))elements.set(s,{classList:{toggle(){}},insertBefore(){},getContext(){},close(){},showModal(){}});return elements.get(s)},createElement:()=>({})};
+const localStorage={setItem(k,v){this[k]=v},getItem(k){return this[k]},removeItem(k){delete this[k]}};
+eval(fs.readFileSync(require("path").join(__dirname,"../index.html"),"utf8").split("<script>")[1].split("init();window")[0]+`
+ui=resize=fit=dialog=inspect=()=>{};init();
+const baseSave=checkpoint;
+checkpoint=()=>{};
+let value=123;Math.random=()=>((value=(Math.imul(1664525,value)+1013904223)>>>0)/4294967296);
+for(let run=0;run<300;run++){
+ init();
+ for(let n=1;n<=15;n++){
+  wave=n;phase='expand';plan();
+  let p=ports[Math.floor(Math.random()*ports.length)],choices=[0,1,2].map(i=>draft(p,i));
+  assert.equal(world.size,n*61);assert(choices.every(d=>d.cells.size===61));
+  const choice=choices[(run+n)%3],startGold=gold;
+  expand(p,choice);expand(p,choice);assert.equal(tiles.length,n+1);
+  assert.equal(world.size,(n+1)*61);assert.equal(gold,startGold+(choice.tile.zone===2?30:0));
+  for(let [id,o] of choice.cells)assert.equal(world.get(id),o);
+  assert(ports.length);
+  for(let e of ports){let a=e.end,k=0;while(a!==keep){assert(a.next&&d2(a,a.next)<78);a=a.next;assert(++k<300)}}
+  assert.equal(new Set(ports.map(e=>key(e.pos.q,e.pos.r))).size,ports.length);
+ }
+}
+checkpoint=baseSave;checkpoint();let biomes=Array.from(world.values(),a=>a.zone);init();assert(restore());assert.deepEqual(Array.from(world.values(),a=>a.zone),biomes);
+for(wave=1;wave<=15;wave++){
+ let team=Array.from({length:waveSize()},(_,i)=>foeIndex(i+1));
+ assert.equal(team.filter(t=>t===3).length,wave%5===0?1:0);assert(team.every(i=>health(i)>0));
+}
+const seen=new Set();
+for(wave=1;wave<=15;wave++){
+ let counts=new Map(countArmy());
+ for(let n=1;n<=waveSize();n++){
+ let j=family(n);seen.add(j);assert.equal(species[j][1],foeIndex(n));counts.set(j,counts.get(j)-1);assert(stamina(j)>0)
+ }
+ assert([...counts.values()].every(v=>v===0))
+}
+assert.equal(seen.size,11);
+let ice={shield:2,hp:100};damage(ice,10,{});damage(ice,10,{});damage(ice,10,{});assert.equal(ice.hp,78);
+init();veteran=true;let p=ports[0];expand(p,draft(p,1));gold=500;chosen=0;
+const a=[...world.values()].find(a=>clear(a)&&roadsNear(a));build(a);build(a);build(a);build(a);build(a);assert.equal(a.tower.lv,3);
+const base=range(a,0),cooldown=interval(a.tower);$('#up').onclick();assert(range(a,0)>base&&interval(a.tower)>cooldown);
+$('#up').onclick();assert(range(a,0)<base&&interval(a.tower)<cooldown);
+checkpoint();init();assert(restore());assert(veteran);assert.equal(built[0].tower.style,2);
+console.log('4500 choices, unique exits, biome saves, 11 monsters, shields, tower modes, veteran save OK')
+`)
