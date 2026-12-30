@@ -1,4 +1,4 @@
-import {mountTable} from './table.js?v=felt3';
+import {mountTable} from './table.js';
 import * as ui from './ui.js';
 import {COLORS} from './gfx.js';
 import {seatCount} from './input.js';

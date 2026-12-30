@@ -40,13 +40,13 @@ export function mountTable(root,e){
  }
  const gold=0xeeb656;
  oval(6.49,.58,-.55,0x3f1524);oval(6.51,.06,-.39,gold,.56);
- oval(6.56,.26,-.15,0x722637);oval(6.57,.045,-.04,gold,.55);
- oval(6.42,.12,0,0x491622);oval(6.04,.1,.01,gold,.45);
+ oval(6.56,.26,-.21,0x722637);oval(6.57,.045,-.095,gold,.55);
+ oval(6.42,.13,-.055,0x491622);oval(6.04,.1,-.021,gold,.45);
  const top=oval(5.96,.04,.03,0xffffff);top.material.map=felt;
  // Cylinder cap UVs are circular, with negative Z at the top.
  for(let i=0;i<44;i++){
   const a=i*Math.PI/22;
-  disk(scene,.043,.018,gold,6.25*Math.cos(a),.069,3.875*Math.sin(a),.4)
+  disk(scene,.043,.018,gold,6.25*Math.cos(a),.019,3.875*Math.sin(a),.4)
  }
  const buttons=[...space.querySelectorAll('[data-side]')];
  const spots=e.teams.map((team,i)=>{

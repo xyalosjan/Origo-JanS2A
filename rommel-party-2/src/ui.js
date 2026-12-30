@@ -102,11 +102,12 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
       <div class="row"><label>Spillere <select id="n">${Array.from({length:max-min+1},(_,i)=>min+i).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
       ${rounds_on?`<label>Runder <select id="r">${[3,6,8,10,12,15].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
       <p class="sub">Trykk på bildet for å bytte figur. Velg én menneskelig spiller for å spille alene.</p>
-      <div class="slots">${slots.slice(0,n).map((p,i)=>`<div class="slot" style="--c:${p.color}">
+      <button class="btn" id="useClub">Velg hele klubbgjengen</button><div class="slots">${slots.slice(0,n).map((p,i)=>`<div class="slot" style="--c:${p.color}">
         <button class="face" data-f="${i}" aria-label="Velg figur for ${esc(p.name)}">${face(p)}</button>
         <div class="line"><input data-n="${i}" value="${esc(p.name)}" maxlength="12" aria-label="Navn"><select data-k="${i}"><option value="human" ${p.kind==='human'?'selected':''}>Menneske</option><option value="bot" ${p.kind==='bot'?'selected':''}>Robot</option></select></div>
         <small>${CHAR[p.char].name}</small></div>`).join('')}</div>
       <div class="row"><button class="btn" data-a="back">Tilbake</button><button class="btn big" data-a="go">Start</button></div>`,'wide');
+    s.querySelector('#useClub').onclick=()=>{slots.forEach((p,i)=>p.char=defaults[i]);render()};
     s.querySelector('#n').onchange=e=>{n=+e.target.value;render()};
     const rs=s.querySelector('#r');if(rs)rs.onchange=()=>r=+rs.value;
     s.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{sfx('click');pickChar(slots,n,+b.dataset.f,()=>{
