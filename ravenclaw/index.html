@@ -109,10 +109,6 @@ body.within> :not(canvas:first-child,#court){visibility:hidden}
 #court #wards{top:auto;bottom:18px;right:13px}#court.indoors #wards{display:none}
 #court #rations{top:88px}
 @media(max-width:1000px){#court #wards{top:69px;bottom:auto;right:auto}#court #rations{top:106px}#court .sign{font-size:11px;padding:6px}#court .trailNav button{font-size:13px;padding:10px 16px}}
-#tasks .extras{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#tasks .extras h3{grid-column:1/-1;color:#dbbf88;font:16px Georgia;margin:10px 0 0}
-#tasks .extras button{margin:0;padding:10px 4px;min-width:0}
-#tasks .extras small{display:block;color:#a0c6bf}
 </style>
 <canvas></canvas><nav><div class="plate" id="brand"><svg width="38" height="34" viewBox="0 0 40 36"><path fill="#dfb96e" d="M1 1L18 7L24 4L32 6L39 12L29 11L26 21L13 35L15 23L6 28L12 19L3 16L15 15L4 10L17 12Z"/><path fill="#172930" d="M22 8L28 8L25 10Z"/></svg><div><b>RAVENCLAW</b><small>R A V N E F J O R D</small></div></div><div class="plate" id="stats"></div><button id="door" title="Borggården (B)">Borg</button><button id="models" title="Se modellene i 3D">3D</button><button id="sound">Lyd på</button><button id="book" title="Tårnbånd">Bånd</button><button id="speed">1×</button><button id="menu" title="Pause og hjelp">Ⅱ</button></nav>
 <button id="forecast" hidden></button><div id="tip" class="plate"></div><aside><button id="left" title="Roter (Q)">↶</button><button id="right" title="Roter (E)">↷</button><button id="tilt" title="Vipp kamera (W/S)">◩</button><button id="plus">+</button><button id="minus">-</button><button id="fit" title="Vis hele kartet">⛶</button><button id="home" title="Til borgen">⌂</button></aside><div id="note" class="plate"></div><footer><button id="go"></button></footer>
@@ -1264,8 +1260,8 @@ function mergeAction(b){
  const [a,d]=b.dataset.fuse.split(' ').map(i=>built[+i]);return fuse(a,d)
 }
 function power(t,i=t.i){
- if(t.evo)return evoData(t)[0]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(1+rankOf(4)*.04+study(2)*.07+(estate().banners[+t.evo[0]]+estate().banners[+t.evo[1]])*.045);
- return kinds[i][3]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(1+rankOf(4)*.04+study(2)*.07+estate().banners[i]*.09)
+ if(t.evo)return evoData(t)[0]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(1+rankOf(4)*.04+Math.max(study(2)*.07,grade(6)*.08)+(estate().banners[+t.evo[0]]+estate().banners[+t.evo[1]])*.045);
+ return kinds[i][3]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(1+rankOf(4)*.04+Math.max(study(2)*.07,grade(6)*.08)+estate().banners[i]*.09)
 }
 // One projectile, one impact spell and one firing socket per evolution.
 // damage, interval, reach, flight time, arc, muzzle x & z, accent, effect
@@ -1730,15 +1726,15 @@ const inactive=()=>estate().people-estate().plots.reduce((s,b)=>s+(b?.staff||0),
 const planning=()=>phase==='build'||phase==='expand';
 function harvest(){
  let out=[0,0,0,0];
- for(let b of estate().plots)if(b&&b.kind<4)out[b.kind]+=Math.floor((b.path===1?1.3:1)*b.staff*((b.kind===3?5:9)+rankOf(3)+2*(b.level-1))*(1+.1*grade(5)+.08*study(0)+.04*(town.lots.find(v=>v?.kind===2)?.level||0)));
+ for(let b of estate().plots)if(b&&b.kind<4)out[b.kind]+=Math.floor((b.path===1?1.3:1)*b.staff*((b.kind===3?5:12)+rankOf(3)+(b.kind===3?2:4)*(b.level-1))*(1+.1*grade(5)+.08*study(0)+.04*(town.lots.find(v=>v?.kind===2)?.level||0)));
  return out
 }
 function produce(){
  const r=estate(),q=harvest();
  for(let i=0;i<3;i++){r.stock[i]+=q[i];r.prices[i]=0}
  if(r.project&&--r.project.left<=0){r.studies[r.project.i]++;r.project=null}
- if(grade(10))r.flags+=grade(10);
- if(grade(9))lives=Math.min(20+2*rankOf(8),lives+grade(9));
+ const repair=Math.max(grade(4),grade(9));
+ if(repair)lives=Math.min(20+2*rankOf(8),lives+repair);
  r.last=q;return q[3]
 }
 const plotIndex=i=>(district-1)*6+i,currentLot=i=>i<0?null:district?estate().plots[plotIndex(i)]:town.lots[i];
@@ -1750,11 +1746,11 @@ function spend(q){if(!afford(q))return false;for(let i=0;i<3;i++)estate().stock[
 function develop(){
  if(!inside||!planning()||!district||parcel<0||proposal<0||Math.floor(proposal/6)!==district-1)return;
  let b=currentLot(parcel),id=proposal,lv=b?b.level+1:1;
- if(lv>3||(b?b.kind!==id:id!==4&&job(id))||!spend(bill(id,lv)))return;
+ if(!availableSites.has(id+6)||lv>3||(b?b.kind!==id:job(id))||!spend(bill(id,lv)))return;
  estate().plots[plotIndex(parcel)]={kind:id,level:lv,staff:b?b.staff||0:id<4&&inactive()>0?1:0,path:b?.path||0};
  construction={id:parcel,at:courtClock};sound(8);selectLot(parcel);checkpoint()
 }
-const hireCost=()=>Math.max(8,14-2*grade(5));
+const hireCost=()=>Math.max(8,12-2*Math.max(grade(5),grade(4)));
 const jobLimit=b=>b.level+(b.path===2?3:1);
 function assign(i,amount){
  const b=estate().plots[i];if(!planning()||!b||b.kind>=4||![-1,1].includes(amount))return;
@@ -1764,31 +1760,22 @@ function hire(){
  if(planning()&&estate().people<capacity()&&spend([0,0,hireCost(),0]))estate().people++
 }
 function quote(i){
- const discount=town.lots.find(b=>b?.kind===0)?.level||0,v=estate().prices[i];
- return [18+4*(i===1)+2*v-discount-study(1),Math.min(15+4*(i===1)+2*v-discount-study(1),9+3*(i===1)-Math.min(6,v)+discount+study(1))]
+ const bonus=Math.max(marketLevel(),study(1)),base=i===1?19:16;
+ return [base-bonus,base-7+bonus]
 }
 function exchange(i,buy){
  if(!planning()||![0,1,2].includes(i))return;
  const [ask,bid]=quote(i),r=estate();
  if(buy){if(!spend([0,0,0,ask]))return;r.stock[i]+=10}
  else{if(r.stock[i]<10)return;r.stock[i]-=10;gold+=bid}
- r.prices[i]++
-}
-const subjects=['Jordbruk','Handel','Krigskunst'];
-function research(i){
- let r=estate();
- if(!planning()||!grade(8)||r.project||!subjects[i]||study(i)>=3)return;
- r.project={i,left:Math.max(1,2+study(i)-grade(8)+1)}
-}
-function badge(i){
- let r=estate();if(!planning()||!kinds[i]||!r.flags||r.banners[i]>=3)return;
- r.flags--;r.banners[i]++
+
 }
 let roomOpen=false,entryTime=0;
 
 const jobsText=[
- 'Hogger tømmer til hus, verksteder og vakttårn.','Bryter stein til smia og tårnevolusjoner.','Dyrker hvete til nye arbeidere.','Utbetaler gull til felleskassen.','Gir plass til to nye arbeidere per nivå.','Hvert nivå gir 10 % mer produksjon og sparer 2 hvete per ny arbeider.',
- 'Hvert nivå åpner fire oppskrifter og sparer 2 stein og 5 gull per fusjon.','Sparer 8 % gull per nivå ved tårnoppgradering.','Forsk på én lære om gangen. Hvert nivå forkorter forskningen.','Reparerer ett liv per nivå etter en vunnet bølge.','Lager én fane per nivå etter hver bølge. En fane gir 9 % skade til valgt tårntype.','Forsterker Ildregn med 25 % skade per nivå.'
+ 'Gir ved til bygg og oppgraderinger.','Gir stein til bygg og tårnevolusjoner.','Gir hvete til nye arbeidere.',null,
+ 'Hvert nivå gir plass til to arbeidere og reparerer ett liv etter hver vunnet bølge. Ansettelser blir billigere.',null,
+ 'Hvert nivå gir 8 % mer tårnskade, 8 % billigere tårnoppgraderinger og rimeligere fusjoner.'
 ];
 function supplies(){
  const r=estate(),q=harvest();
@@ -1805,21 +1792,16 @@ function management(i){
  return '<div class="task"><span>'+jobs[b.kind][0]+' · '+b.staff+'/'+jobLimit(b)+'<small>+'+q[b.kind]+' '+stockNames[b.kind]+' per bølge</small></span>'+action('−','staff '+i+' -1',b.staff>0)+(!inactive()&&b.staff<jobLimit(b)?action('Ansett · '+hireCost()+' hvete','recruit '+i,estate().people<capacity()&&estate().stock[2]>=hireCost()):action('+','staff '+i+' 1',inactive()>0&&b.staff<jobLimit(b)))+'</div>'
 }
 function tradeUI(){
- return '<p>Hver handel gjelder 10 enheter. Prisene blir dårligere per handel og nullstilles ved neste bølge. Torghallen gir bedre vilkår.</p>'+estate().stock.map((amount,i)=>{
+ return '<p>Bytt 10 om gangen. Torghallen forbedrer de faste prisene.</p>'+estate().stock.map((amount,i)=>{
  const [ask,bid]=quote(i);return '<div class="task"><span>'+stockNames[i]+' · '+amount+'</span>'+action('Kjøp −'+ask+' gull','buy '+i,afford([0,0,0,ask]))+action('Selg +'+bid+' gull','sell '+i,amount>=10)+'</div>'
  }).join('')
-}
-function researchUI(){
- let r=estate(),p=r.project;
- return (p?'<p>'+subjects[p.i]+' · '+p.left+' bølger igjen</p>':'')+subjects.map((name,i)=>'<div class="task"><span>'+name+' · '+study(i)+'/3<small>'+['+8 % produksjon','Bedre priser med 1 gull','+7 % tårnskade'][i]+' per nivå</small></span>'+action('Forsk · '+Math.max(1,3+study(i)-grade(8))+' bølger','study '+i,!p&&study(i)<3)+'</div>').join('')
 }
 function roomPanel(){
  const b=currentLot(parcel),i=b?.kind,r=estate();
  let title='',html='';
- if(pane==='more'){title='Flere bygg';html=moreBuildings()}
- else if(pane==='market'){title='Handelsbrygga';html=tradeUI()}
+ if(pane==='market'){title='Handelsbrygga';html=tradeUI()}
  else if(pane==='people'){title='Arbeidsfolk';html='<p>'+inactive()+' ledige · '+r.people+' av '+capacity()+' plasser</p>'+r.plots.map((v,k)=>v&&v.kind<4?management(k):'').join('')+(r.people>=capacity()?'<small>Bygg eller oppgrader langhuset for å få mer plass.</small>':'')}
- else if(pane==='legacy'){title='Æreshallen · '+dynasty.honor+' ære';html='<p>Vinn bølger, slå eliter og høvdinger og sett rekord. Du handler her ved rundeslutt. Personlig rekord · '+dynasty.best+'/15.</p>'+legacies.map(([name,desc,p,n],i)=>'<div class="task"><span>'+name+' · '+rankOf(i)+'/'+n+'<small>'+desc+'</small></span><em>'+(rankOf(i)===n?'Maks':p*(rankOf(i)+1)+' ære')+'</em></div>').join('')}
+ else if(pane==='legacy'){title='Æreshallen · '+dynasty.honor+' ære';html='<button data-lane="2">Besøk Domsgården</button><p>Vinn bølger, slå eliter og høvdinger og sett rekord. Du handler her ved rundeslutt. Personlig rekord · '+dynasty.best+'/15.</p>'+legacies.map(([name,desc,p,n],i)=>'<div class="task"><span>'+name+' · '+rankOf(i)+'/'+n+'<small>'+desc+'</small></span><em>'+(rankOf(i)===n?'Maks':p*(rankOf(i)+1)+' ære')+'</em></div>').join('')}
  else if(b){
   title=namesOf(i)+' · Nivå '+b.level;
   let n=b.level+1;
@@ -1827,20 +1809,18 @@ function roomPanel(){
    html='<p>'+jobsText[i]+'</p>';
    if(i<4){
     html+=management(plotIndex(parcel));
-    if(b.level>1)html+=b.path?'<p>'+(b.path===1?'Mesterlag · +30 % produksjon':'Stordrift · to ekstra arbeidsplasser')+'</p>':'<p>Velg én retning for resten av runden.</p>'+action('Mesterlag · +30 %','special 1')+action('Stordrift · +2 plasser','special 2')
+    if(b.level<3)html+='<small>Neste nivå gir 4 mer per arbeider.</small>'
    }
-   if(i===4||i===5)html+=hiring();
+   if(i===4)html+=hiring();
    if(i===6)html+='<b>'+((Math.max(rankOf(6),grade(6))+1)*4)+' oppskrifter i smia</b>';
-   if(i===7)html+='<p>Byggesett gir 30 gull i rabatt på neste nye tårn. På lager · '+(r.kits||0)+'</p>'+action('Lag sett · 12 ved og 6 stein','kit',afford([12,6,0,0]));
-   if(i===8)html+=researchUI();
-   if(i===10)html+='<p>'+r.flags+' ledige faner</p><div class="realmGrid">'+kinds.map(([name],j)=>action(name+' · '+r.banners[j]+'/3','flag '+j,r.flags&&r.banners[j]<3)).join('')+'</div>';
+   if(i===6)html+='<p>+'+8*b.level+' % skade · −'+8*b.level+' % oppgraderingspris</p>';
    if(n<=3)html+=action('Oppgrader · '+labelsFor(bill(i,n)),'upgrade',afford(bill(i,n)));
    if(i===6)html+='<h3>Tårnevolusjon</h3>'+fusionList(null)
   }else{
    html='<p>'+terms(i,b.level)+' · Sist +'+(town.last[parcel]||0)+' gull</p>';
    if(n<=3)html+='<p>Neste nivå · '+terms(i,n)+'</p>'+action('Oppgrader · '+cost(i,n)+' gull','upgrade',!canInvest(i,n))+'<small>'+canInvest(i,n)+'</small>';
-   if(i===0)html+=tradeUI();
-   if(i===2)html+='<p>Vertshuset gir også '+4*b.level+' % høyere produksjon.</p>'+hiring()
+   if(i===0)html+='<p>Bruk Handel når du vil bytte varer.</p>';
+
   }
   if(n>3)html+='<p>Fullt oppgradert</p>'
  }
@@ -1861,14 +1841,9 @@ function handleTask(e){
   let b=estate().plots[j];
   if(b&&b.kind<4&&b.staff<jobLimit(b)&&!inactive()){hire();if(inactive())assign(j,1)}
  }
- if(mode==='kit'&&grade(7)&&spend([12,6,0,0]))estate().kits=(estate().kits||0)+1;
+
  if(mode==='staff')assign(j,+k);
  if(mode==='buy'||mode==='sell')exchange(j,mode==='buy');
- if(mode==='study')research(j);
- if(mode==='flag')badge(j);
- if(mode==='special'&&roomOpen&&district===1){
-  const p=currentLot(parcel);if(p&&p.kind<4&&p.level>=2&&!p.path&&(j===1||j===2))p.path=j
- }
  if(mode==='upgrade'&&roomOpen){
   if(district)develop();
   else{const q=parcel;buyLot();selectLot(q)}
@@ -1880,17 +1855,13 @@ function handleTask(e){
 // Each site stores building id, street position, scale and facing.
 const lanes=[
  ["Borggården",[[6,-220,-63,1.52,-.4],[7,220,-65,1.42,.42],[8,-117,103,1.5,-.31],[10,116,95,1.42,.37]],[1]],
- ["Kobbervika",[[12,-245,-89,1.66,-.4],[9,-110,-102,1.23,-.22],[5,-134,126,1.36,-.36],[0,173,119,1.28,.47]],[0]],
+ ["Kobbervika",[[12,-172,48,1.8,-.37],[0,166,105,1.45,.43]],[0]],
  ["Domsgården",[],[0]]
 ];
-const annexes=[['Mat og inntekt',[1,11,2,3,4]],['Forsvar og magi',[13,14,15,16,17]]];
-function moreBuildings(){
- const section=annexes.map(([label,ids])=>'<h3>'+label+'</h3>'+ids.map(id=>{
-  const b=siteMap[id].b;
-  return '<button data-extra="'+id+'">'+siteName(id)+'<small>'+(b?'Nivå '+b.level:'Bygg')+'</small></button>'
- }).join('')).join('');
- return '<div class="extras">'+section+'<h3>Borgen</h3><button data-pane="legacy">Ære · '+dynasty.honor+'</button><button data-lane="2">Domsgården</button></div>'
-}
+// Stable IDs keep old saves readable. Only these six buildings can be purchased.
+const availableSites=new Set(lanes.flatMap(l=>l[1].map(site=>site[0])));
+const marketIncome=[0,18,32,50];
+const marketLevel=()=>town.lots.find(b=>b?.kind===0)?.level||0;
 const townLight=[.94,.87,.88],hallLight=[.53,.66,.9];
 const townSky=['#081029','#e1a681','#564568','#b5909b'],hallSky=['#040b19','#5c7090','#242a47','#57617b'];
 // One continuous street. Camera stops translate the same world by a whole block.
@@ -1968,7 +1939,7 @@ function horizon(t){
 }
 
 const siteNotes=[
- 'Salt, korn og tekstiler bytter hender under torghallens markiser. Handel får bedre priser.',
+ 'Torghallen gir fast inntekt.',
  'Vindmølla maler korn ved bekken. Flere landskap gir flere kunder.',
  'Vertshuset forsyner arbeidsfolk og gir 4 % høyere produksjon per nivå.',
  'Myntverket støper gull ved brygga.', 'Jegerne vokter skogstien og får betalt per fjerde fiende på nivå 1.', 'Banken gir rente på gull ved bølgestart.'
@@ -2000,7 +1971,7 @@ function stepTo(n,reverse=false){
 }
 function returnStep(){if(pane||roomOpen||parcel>=0)selectLot(-1);else if(trail.length)stepTo(trail.pop(),true);else leave()}
 function chooseSite(code){
- if(!lanes[lane][1].some(site=>site[0]===code)&&!annexes.some(([,ids])=>ids.includes(code)))return;
+ if(!lanes[lane][1].some(site=>site[0]===code))return;
  const a=siteMap[code];district=a.d;pane='';parcel=a.i;proposal=a.b?a.b.kind:code-(a.d?6:0);
  roomOpen=!!a.b;$('#hall').scrollTop=0;refreshCourt();sound(8)
 }
@@ -2013,7 +1984,7 @@ function refreshCourt(){
  $('#courtGrade').textContent=!visible&&!choosing&&lane===0&&!grade(1)?'Tips · Bygg steinbrudd':'Bølge '+wave;
  $('#funds').textContent='◆ '+gold+' gull';
  $('#income').textContent='Minst +'+(harvest()[3]+town.lots.reduce((s,b)=>s+(b?yieldFor(b.kind,b.level,0,1,0):0),0))+' per bølge';
- $('#rations').innerHTML=supplies();$('#wards').innerHTML='<button data-pane="people">Folk</button><button data-pane="market">Handel</button><button data-pane="more">Mer</button>';
+ $('#rations').innerHTML=supplies();$('#wards').innerHTML='<button data-pane="people">Folk</button><button data-pane="market">Handel</button><button data-pane="legacy">Ære</button>';
  $('#hall').hidden=!visible;$('#plots').hidden=visible||choosing;$('#dock').hidden=!choosing;
  $('#roadBack').hidden=true;
  if(trail.length)$('#roadBack').textContent='↩  '+lanes[trail.at(-1)][0];
@@ -2039,7 +2010,7 @@ function setupCourt(){
  $('#wards').onclick=e=>{let b=e.target.closest('[data-pane]');if(b){enterPanel(b.dataset.pane);$('#hall').scrollTop=0;sound(8)}};
  $('#tasks').onclick=e=>{
   let b=e.target.closest('button');
-  if(b?.dataset.extra!=null)return chooseSite(+b.dataset.extra);
+
   if(b?.dataset.lane!=null)return stepTo(+b.dataset.lane);
   if(b?.dataset.pane)return enterPanel(b.dataset.pane);
   handleTask(e)
@@ -2072,7 +2043,7 @@ function provinces(){return new Set(tiles.map(t=>t.zone||0)).size}
 function yieldFor(kind,level,slain,losses,funds){
  const n=level-1;
  switch(kind){
- case 0:return [8,15,25][n];
+ case 0:return marketIncome[level];
  case 1:return [4,7,11][n]*provinces();
  case 2:return losses===0?[15,25,38][n]:[3,6,9][n];
  case 3:return [13,24,38][n];
@@ -2082,7 +2053,7 @@ function yieldFor(kind,level,slain,losses,funds){
 }
 function terms(i,lv){
  const n=lv-1;
- return [ [8,15,25][n]+' gull per bølge',
+ return [ marketIncome[lv]+' gull per bølge og bedre priser på handel',
  [4,7,11][n]+' gull per landskapstype ('+provinces()+' av 3)',
  [15,25,38][n]+' gull uten tap av liv, ellers '+[3,6,9][n],
  [13,24,38][n]+' gull per bølge',
@@ -2113,7 +2084,7 @@ function canInvest(i,lv){
 function buyLot(){
  if(!inside||district||parcel<0||proposal<0)return;
  const old=town.lots[parcel],lv=old?old.level+1:1;
- if(lv>3||!trades[proposal]||(old?old.kind!==proposal:owned(proposal))||canInvest(proposal,lv))return;
+ if(!availableSites.has(proposal)||lv>3||!trades[proposal]||(old?old.kind!==proposal:owned(proposal))||canInvest(proposal,lv))return;
  gold-=cost(proposal,lv);town.lots[parcel]={kind:proposal,level:lv};
  construction={id:parcel,at:courtClock};sound(8);checkpoint();
  parcel=proposal=-1;refreshCourt();ui()
@@ -3173,7 +3144,7 @@ function tip(){
  let left=queue+units.length,total=waveSize();
  if($('#tip').dataset.count===wave+'-'+left+'-'+fast&&$('#tip').querySelector('progress'))return;$('#tip').dataset.count=wave+'-'+left+'-'+fast;$('#tip').innerHTML='<strong>'+left+' igjen</strong> · '+(fast?'Hurtigmarsj 4×':kills+' felt')+'<progress max="'+total+'" value="'+(total-left)+'"></progress>'
 }
-function refund(a){let t=a.tower,base=kinds[t.i][1];for(let n=1;n<t.lv;n++)base+=Math.ceil(kinds[t.i][1]*n*.78*(1-.08*grade(7)-.05*rankOf(7)));return Math.floor(base*.75)}
+function refund(a){let t=a.tower,base=kinds[t.i][1];for(let n=1;n<t.lv;n++)base+=Math.ceil(kinds[t.i][1]*n*.78*(1-.08*Math.max(grade(6),grade(7))-.05*rankOf(7)));return Math.floor(base*.75)}
 function inspect(){
  $('#inspect').hidden=!focus||phase!=='build';if($('#inspect').hidden)return;
  let t=focus.tower,k=kinds[t.i];
@@ -3403,7 +3374,7 @@ function draw(){
 function roadsNear(a){if(a.v!==tiles.length){a.v=tiles.length;a.min=Math.min(...[...world.values()].filter(b=>b.road).map(b=>d2(a,b)))}return a.min<=range(a,chosen)}
 function clear(a){return !a.road&&!a.feature&&!a.tower}
 function tell(s){flash=s;expires=clock+2.2}
-function price(a){return Math.ceil(kinds[a.tower.i][1]*a.tower.lv*.78*(1-.08*grade(7)-.05*rankOf(7)))}
+function price(a){return Math.ceil(kinds[a.tower.i][1]*a.tower.lv*.78*(1-.08*Math.max(grade(6),grade(7))-.05*rankOf(7)))}
 function upgradeLabel(a){let t=a.tower;return towerName(t)+' · Nivå '+t.lv+(t.lv===3?' · Maksnivå':' · Trykk igjen for '+price(a)+' gull')}
 function buildCost(i){return kinds[i][1]-(estate().kits?30:0)}
 function build(a){
@@ -3467,7 +3438,7 @@ function finish(win,retired=false){
  try{localStorage.removeItem(slot)}catch{}
  $('#info').className='after';dialog(retired?'Tilbake fra felttoget':win?'Ravnefjord står!':'Borgen falt','',true);legacyPage()
 }
-$('#menu').onclick=()=>{$('#march').hidden=false;dialog('Ravnefjord',(boons.length?'<b>Gaver</b><br>'+boons.map(i=>relics[i][1]+' · '+relics[i][2]).join('<br>')+'<br><br>':'')+'Klikk på slottet eller trykk B for å gå inn i borggården. Bygg et steinbrudd i borggården. En ledig arbeider starter automatisk. Flere bygg ligger under Mer. Bruk Handel for å bytte varer. I Kobbervika kan du bygge en runesmie og gå inn for å utvikle tårn. Ære fra fullførte bølger, høvdinger, eliter og rekord brukes ved rundeslutt.<br><br>Velg én utgang per bølge. Et veiskille gir to nye angrepsveier. Alle åpne veier sender fiender mot borgen.<br><br>Velg et tårn og bygg på et opplyst felt. Høyden gir ekstra rekkevidde. Trykk på et tårn for å oppgradere, endre mål eller selge. På nivå 3 kan du veksle mellom Balansert, Langskudd og Hurtigild før hver bølge. Under kamp bremser Frostnatt alle fiender. Ildregn treffer gruppen nærmest borgen. Spillet lagres lokalt mellom bølgene.<br><br>Høyredra for å rotere og vippe kameraet, eller bruk Q/E og W/S. Venstredra for å flytte kartet. Rull for å zoome. ⛶ viser hele kartet. Hver femte bølge har en høvding. Hurtigmarsj øker farten når fiendene er langt fra alle tårn etter siste innrykk.');
+$('#menu').onclick=()=>{$('#march').hidden=false;dialog('Ravnefjord',(boons.length?'<b>Gaver</b><br>'+boons.map(i=>relics[i][1]+' · '+relics[i][2]).join('<br>')+'<br><br>':'')+'Klikk på slottet eller trykk B for å gå inn i borggården. Bygg et steinbrudd i borggården. En ledig arbeider starter automatisk. Torghallen gir gull hver bølge. Bruk Handel for å bytte varer. I Kobbervika kan du bygge en runesmie og gå inn for å utvikle tårn. Ære fra fullførte bølger, høvdinger, eliter og rekord brukes ved rundeslutt.<br><br>Velg én utgang per bølge. Et veiskille gir to nye angrepsveier. Alle åpne veier sender fiender mot borgen.<br><br>Velg et tårn og bygg på et opplyst felt. Høyden gir ekstra rekkevidde. Trykk på et tårn for å oppgradere, endre mål eller selge. På nivå 3 kan du veksle mellom Balansert, Langskudd og Hurtigild før hver bølge. Under kamp bremser Frostnatt alle fiender. Ildregn treffer gruppen nærmest borgen. Spillet lagres lokalt mellom bølgene.<br><br>Høyredra for å rotere og vippe kameraet, eller bruk Q/E og W/S. Venstredra for å flytte kartet. Rull for å zoome. ⛶ viser hele kartet. Hver femte bølge har en høvding. Hurtigmarsj øker farten når fiendene er langt fra alle tårn etter siste innrykk.');
  if(planning()&&wave>1){
   $('#again').hidden=true;
   $('#info p').insertAdjacentHTML('beforeend','<p><button id="retire">Avslutt og hent ære</button></p>');
