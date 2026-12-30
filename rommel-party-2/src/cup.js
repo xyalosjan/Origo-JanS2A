@@ -1,3 +1,4 @@
+import {mountTable} from './table.js?v=felt3';
 import * as ui from './ui.js';
 import {COLORS} from './gfx.js';
 import {seatCount} from './input.js';
@@ -8,28 +9,30 @@ const {esc,face,screen}=ui;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const tag=e=>'<div class="eyebrow">Kuppkveld &nbsp; / &nbsp; '+e.n+' av '+e.total+' &nbsp; · &nbsp; '+e.mode+'</div>';
 const teamName=(e,i)=>e.teams[i].map(id=>esc(e.players[id].name)).join(' + ');
-const names=(e,i)=>e.teams[i].map(id=>{const p=e.players[id];return '<span style="--c:'+p.color+'">'+face(p)+esc(p.name)+'</span>'}).join('');
+const floor=e=>'<div class="floor">'+e.teams.map((t,i)=>'<button data-side="'+i+'" title="'+teamName(e,i)+'">'+(t.length>1?'Lag '+(i+1)+' · ':'')+teamName(e,i)+'</button>').join('')+'</div>';
 export function ballot(e,id,seconds=0){
  const p=e.players[id];
  return new Promise(resolve=>{
   let side=Math.max(0,e.teams.findIndex(t=>t.includes(id))),amount=0,clock;
-  const s=screen(`${tag(e)}<h2>${esc(e.game)}</h2><p class="sub">${esc(e.goal)}</p>
-   <div class="wallet">${face(p)}<b>${esc(p.name)} satser</b><span>◉ ${p.chips} &nbsp; ♛ ${p.crowns}</span></div>
-   <div class="sides ${e.mode==='Lagkamp'?'squads':''}">${e.teams.map((_,i)=>`<button data-side="${i}">${e.mode==='Lagkamp'?'<b>Lag '+(i+1)+'</b>':''}${names(e,i)}<small>${e.teams[i].map(id=>e.players[id].wins).join(" + ")} seire</small></button>`).join('')}</div>
-   <div class="felt"><div class="potline">♛ Jackpot · <output id="pot"></output> <span>Odds ×${(odds(e)/10).toFixed(1).replace('.',',')}</span></div>
+  const s=screen(`<header><div>${tag(e)}<h2>${esc(e.game)}</h2><small>${esc(e.goal)}</small></div>
+  <div class="wallet">${face(p)}<b>${esc(p.name)}</b><span>◉ ${p.chips} · ♛ ${p.crowns}</span></div></header>
+  ${floor(e)}
+  <footer><div class="felt"><div class="potline">♛ Jackpot · <output id="pot"></output> <span>Odds ×${(odds(e)/10).toFixed(1).replace('.',',')}</span></div>
    <label>Innsats <output id="amt"></output><input type="range" aria-label="Innsats" min="0" max="${p.chips}" value="0"></label>
    <div class="stakes">${[...new Set([0,10,25,50,p.chips].filter(a=>a<=p.chips))].map(a=>'<button data-chips="'+a+'">'+(a===0?'Stå over':a===p.chips?'ALT INN · '+a:a)+'</button>').join('')}</div>
-   <p id="gain" aria-live="polite"></p></div><button id="lock" class="btn big"><b>Lås tips</b> <span></span></button>`,'cup wide');
+   <p id="gain" aria-live="polite"></p></div><button id="lock" class="btn big"><b>Lås tips</b> <span></span></button></footer>`,'cup casino');
+  const show=mountTable(s,e);
   const slider=s.querySelector('input[type=range]');
   slider.oninput=()=>{amount=+slider.value;redraw()};
   function redraw(){
+   show({[id]:{side,amount}},side);
    slider.value=amount;
    s.querySelector('#amt').textContent='◉ '+amount;
    s.querySelector('#pot').textContent=poolSize(e,[{amount}])+' + andres bidrag';
    s.querySelector('#lock b').textContent=amount?'Lås innsats · '+amount:'Stå over';
    s.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.side===side));
    s.querySelectorAll('[data-chips]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chips===amount));
-   s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount:'Ingen innsats denne runden.'
+   s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount:'Velg et navn på bordet og legg ut brikker.'
   }
   const finish=()=>{clearInterval(clock);resolve({side,amount})};
   const lock=s.querySelector('#lock');lock.onclick=()=>{sfx('click');finish()};
@@ -43,12 +46,14 @@ export function ballot(e,id,seconds=0){
 }
 export function reveal(e,bets){
  const sum=bets.reduce((v,b)=>v+b.amount,0);
- screen(`${tag(e)}<h2>♛ Jackpot · ${poolSize(e,bets)}</h2>
- <p class="sub">${sum} brikker satset · ${e.carry||0} fra forrige runde</p>
- ${e.players.map((p,i)=>{
+ const s=screen(`<header>${tag(e)}<h2>♛ Jackpot · ${poolSize(e,bets)}</h2><b>◉ ${sum} satset</b></header>
+ ${floor(e)}
+ <div class="boardBets">${e.players.map((p,i)=>{
   const b=bets[i];
-  return `<div class="entry showBet" style="--delay:${i*55}ms">${face(p)}<strong>${esc(p.name)}</strong><div>${b.amount?'→ '+teamName(e,b.side):'Står over'}</div><b>${b.amount&&b.amount===p.chips?'ALT INN · ':''}◉ ${b.amount}</b></div>`
- }).join('')}<div class="dealTime"></div>`,'cup wide')
+  return `<div class="showBet" style="--delay:${i*55}ms;color:${p.color}">${esc(p.name)} <strong>${b.amount?'→ '+teamName(e,b.side)+' · '+b.amount:'står over'}</strong></div>`
+ }).join('')}</div><div class="dealTime"></div>`,'cup casino');
+ s.querySelectorAll('[data-side]').forEach(b=>b.disabled=true);
+ mountTable(s,e)(bets,-1)
 }
 export function standings(data,next,exit){
  const e=data,final=e.n===e.total,leader=e.ledger[0];
