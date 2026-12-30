@@ -108,6 +108,8 @@ hurt=function(e,d){
   }
 };
 let lastWave=0,lastCh=-1;
+const resetStart=startChapter;
+startChapter=function(n){lastWave=0;lastCh=-1;combo=comboT=0;resetStart(n)};
 const P_upd=update;
 update=function(dt){
   P_upd(dt);
@@ -119,24 +121,12 @@ update=function(dt){
     if(lastWave>1&&r.hp>0){
       const heal=r.max*.06;
       r.hp=Math.min(r.max,r.hp+heal);
-      if(typeof ban==='function')ban('B\u00d8LGE KLARERT  +'+Math.round(heal)+' HP');
+      
       if(typeof snd==='function')snd(520,.09,.03);
     }
   }
-  if(r.wave>=10&&!warned){warned=true;if(typeof ban==='function')ban('\u26a0 BOSS KOMMER');if(typeof snd==='function')snd(240,.25,.04)}
+  if(!r.endless&&r.wave>=10&&!warned){warned=true;if(typeof ban==='function')ban('\u26a0 BOSS KOMMER');if(typeof snd==='function')snd(240,.25,.04)}
 };
-function hiRes(){
-  const r=$('stage').getBoundingClientRect();if(!r.width)return;
-  const d=Math.min(2.5,Math.max(2,window.devicePixelRatio||2));
-  if(cv.width===Math.round(r.width*d)&&cv.height===Math.round(r.height*d))return;
-  W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);
-  g.setTransform(d,0,0,d,0,0);cx=W/2;cy=H*.78;
-}
-const P_rs=resize;resize=function(){P_rs();hiRes()};
-addEventListener('resize',function(){hiRes()});
-addEventListener('orientationchange',function(){setTimeout(hiRes,200)});
-setInterval(function(){if(typeof mode!=='undefined'&&mode!=='menu')hiRes()},1200);
-try{hiRes()}catch(e){}
 const P_dr2=draw;
 draw=function(){
   P_dr2();
@@ -164,7 +154,7 @@ finish=function(w){
   const dps=secs>1?Math.round((r.kills||0)/secs*60):0;
   const box='<div class="gtres">'+
     '<div><b>'+mm+':'+ss+'</b><small>TID</small></div>'+
-    '<div><b>'+(r.wave||0)+'/10</b><small>B\u00d8LGER</small></div>'+
+    '<div><b>'+(r.endless?r.ew:(r.wave||0)+'/10')+'</b><small>B\u00d8LGER</small></div>'+
     '<div><b>'+(r.kills||0)+'</b><small>DRAP</small></div>'+
     '<div><b>'+Math.round(pc*100)+'%</b><small>HP IGJEN</small></div>'+
     '<div><b>'+dps+'</b><small>DRAP/MIN</small></div>'+
@@ -172,32 +162,17 @@ finish=function(w){
   const stars=(save.ch&&save.ch[r.ch])||0;
   let hint='';
   if(w&&stars<3)hint='<div class="gthint">Du klarte '+Math.round(pc*100)+' % HP. Hold over 90 % for tre stjerner.</div>';
-  if(!w)hint='<div class="gthint">Tips: bruk verkstedet og sett brikker i utstyret f\u00f8r du pr\u00f8ver igjen.</div>';
+  if(!w&&!r.endless)hint='<div class="gthint">Tips: bruk verkstedet og sett brikker i utstyret f\u00f8r du pr\u00f8ver igjen.</div>';
   const btns=sh.querySelector('.btns');
   if(btns)btns.insertAdjacentHTML('beforebegin',box+hint);
   else sh.insertAdjacentHTML('beforeend',box+hint);
 };
-function sixthSlot(){
-  if(typeof mode==='undefined'||mode!=='upgrade'||typeof run==='undefined'||!run)return;
-  const bar=document.querySelector('.ubar');if(!bar)return;
-  if(bar.querySelector('[data-six]'))return;
-  if(bar.children.length>=6)return;
-  const ids=['mg'].concat(Object.keys(run.sk||{}));
-  const id=ids[5];if(!id)return;
-  const s=SK.find(function(x){return x.id===id});if(!s)return;
-  const L=id==='mg'?(typeof mgl==='function'?mgl():1):lv(id);
-  const n=L>=5?3:L>=3?2:1;
-  let ss='';for(let k=1;k<=3;k++)ss+='<b class="'+(k<=n?'on':'')+'">\u2605</b>';
-  bar.insertAdjacentHTML('beforeend','<div data-six><div class="us">'+svg(s.i,SKC[id])+'</div><div class="ust">'+ss+'</div></div>');
-  bar.style.gridTemplateColumns='repeat(6,1fr)';
-}
-setInterval(function(){if(typeof mode!=='undefined'&&mode==='upgrade')sixthSlot()},300);
 const PASSIVE=/^(Forsterket skrog|Nanoreparasjon|N\u00f8dreparasjon|Kritisk matrise|Pansring|Plyndring)\b/;
 const P_rl=roll;
 roll=function(){
   const o=P_rl();
   const f=o.filter(function(x){return !PASSIVE.test(x.n)});
-  if(f.length>=2)return f;
+  if(f.length>=3)return f;
   return o;
 };
 const P_spn=spawn;
