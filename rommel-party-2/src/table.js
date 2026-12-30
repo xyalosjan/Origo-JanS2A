@@ -27,10 +27,10 @@ export function mountTable(root,e){
  scene.environment=previous?.scene.environment||null;scene.environmentIntensity=.55;
  scene.background=new T.Color(0x130d22);
  scene.add(new T.HemisphereLight(0xffefd9,0xb898ff,1.12));
- const key=new T.DirectionalLight(0xffdfb0,2.15);key.position.set(-4,9,4);scene.add(key);
+ const key=new T.DirectionalLight(0xffdfb0,1.82);key.position.set(-4,9,4);scene.add(key);
  key.castShadow=true;key.shadow.mapSize.set(1024,1024);
  Object.assign(key.shadow.camera,{left:-11,right:11,top:10,bottom:-10,near:.2,far:35});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.035;key.shadow.bias=-.0006;
- const fill=new T.PointLight(0xffc484,72,19);fill.position.set(-3,5,-4);scene.add(fill);
+ const fill=new T.PointLight(0xffc484,48,19);fill.position.set(-3,5,-4);scene.add(fill);
  const rim=new T.PointLight(0xfb4167,55,14);rim.position.set(4,3,-4);scene.add(rim);
  const resources=new Set(),actors=[],pads=[],piles=[],felt=cloth();resources.add(felt);
  function mesh(parent,geo,color,x,y,z,metalness=0){
@@ -85,12 +85,12 @@ export function mountTable(root,e){
  trim(6.14,3.81,-.055,.59,.12,0xffffff,.1,finish(true));
  trim(6.76,4.19,.074,.33,.28,0xffffff,.04,finish(false));
  for(const r of [5.69,6.48,7.04])trim(r,r*.62,r>7?-.04:.061,.039,.043,gold,.66);
- const top=oval(5.69,.04,.03,0xffffff);top.material.map=felt;top.material.roughness=.96;
+ const top=oval(5.69,.04,.03,0xffffff);top.geometry.rotateY(Math.PI/2);top.material.map=felt;top.material.roughness=.96;
  for(let i=0;i<10;i++){
-  const a=(i+.5)*tau/10,x=6.08*Math.cos(a),z=3.77*Math.sin(a);
-  disk(scene,.23,.064,gold,x,.087,z,.75);
-  disk(scene,.194,.012,0x100d17,x,.122,z,.25);
-  const lip=mesh(scene,new T.TorusGeometry(.215,.023,8,32),0xffdd92,x,.128,z,.66);lip.rotation.x=Math.PI/2;
+  const a=(i+.5)*tau/10,x=6.07*Math.cos(a),z=3.756*Math.sin(a);
+  disk(scene,.162,.064,gold,x,.087,z,.75);
+  disk(scene,.139,.012,0x100d17,x,.122,z,.25);
+  const lip=mesh(scene,new T.TorusGeometry(.152,.014,8,32),0xffdd92,x,.128,z,.66);lip.rotation.x=Math.PI/2;
  }
  const carpet=mesh(scene,new T.PlaneGeometry(100,100),0x331127,0,-2.23,0);carpet.rotation.x=-Math.PI/2;
  const dark=disk(scene,7.23,.02,0x170b19,0,-2.19,.4);dark.scale.z=.68;
