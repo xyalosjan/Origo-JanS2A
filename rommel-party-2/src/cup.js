@@ -4,10 +4,10 @@ import {COLORS} from './gfx.js';
 import {seatCount} from './input.js';
 import {recordMatch} from './save.js';
 import {sfx} from './audio.js';
-import {roster,event,valid,odds,poolSize,profit,settle,shuffle,price} from './ledger.js';
+import {roster,event,credit,valid,odds,poolSize,profit,settle,shuffle,price} from './ledger.js';
 const {esc,face,screen}=ui;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const tag=e=>'<div class="eyebrow">Kuppkveld &nbsp; / &nbsp; '+e.n+' av '+e.total+' &nbsp; · &nbsp; '+e.mode+'</div>';
+const tag=e=>'<div class="eyebrow">Kuppkveld &nbsp; / &nbsp; '+e.n+' av '+e.total+' &nbsp; · &nbsp; '+e.mode+(e.golden?' · Gullrunde +70':e.target!=null?' · Slå '+esc(e.players[e.target].name)+' for +30':'')+'</div>';
 const teamName=(e,i)=>e.teams[i].map(id=>esc(e.players[id].name)).join(' + ');
 const floor=e=>'<div class="floor">'+e.teams.map((t,i)=>'<button data-side="'+i+'" title="'+teamName(e,i)+'">'+(t.length>1?'Lag '+(i+1)+' · ':'')+teamName(e,i)+'</button>').join('')+'</div>';
 export function ballot(e,id,seconds=0){
@@ -15,10 +15,10 @@ export function ballot(e,id,seconds=0){
  return new Promise(resolve=>{
   let side=Math.max(0,e.teams.findIndex(t=>t.includes(id))),amount=0,clock;
   const s=screen(`<header><div>${tag(e)}<h2>${esc(e.game)}</h2><small>${esc(e.goal)}</small></div>
-  <div class="wallet">${face(p)}<b>${esc(p.name)}</b><span>◉ ${p.chips} · ♛ ${p.crowns}</span></div></header>
+  <div class="wallet">${face(p)}<b>${esc(p.name)}</b><span>◉ ${p.chips} · ♛ ${p.crowns}${p.debt?" · Lån "+p.debt:""}</span></div></header>
   ${floor(e)}
   <footer><div class="felt"><div class="potline">♛ Jackpot · <output id="pot"></output> <span>Odds ×${(odds(e)/10).toFixed(1).replace('.',',')}</span></div>
-   <label>Innsats <output id="amt"></output><input type="range" aria-label="Innsats" min="0" max="${p.chips}" value="0"></label>
+   <label>Innsats <output id="amt"></output><input type="range" aria-label="Innsats" min="0" max="${p.chips+credit(p)}" value="0"></label>
    <div class="stakes">${[...new Set([0,10,25,50,p.chips].filter(a=>a<=p.chips))].map(a=>'<button data-chips="'+a+'">'+(a===0?'Stå over':a===p.chips?'ALT INN · '+a:a)+'</button>').join('')}</div>
    <p id="gain" aria-live="polite"></p></div><button id="lock" class="btn big"><b>Lås tips</b> <span></span></button></footer>`,'cup casino');
   const show=mountTable(s,e);
@@ -27,12 +27,12 @@ export function ballot(e,id,seconds=0){
   function redraw(){
    show({[id]:{side,amount}},side);
    slider.value=amount;
-   s.querySelector('#amt').textContent='◉ '+amount;
+   s.querySelector('#amt').textContent='◉ '+amount+(amount>p.chips?' (lån '+(amount-p.chips)+')':'');
    s.querySelector('#pot').textContent=poolSize(e,[{amount}])+' + andres bidrag';
-   s.querySelector('#lock b').textContent=amount?'Lås innsats · '+amount:'Stå over';
+   s.querySelector('#lock b').textContent=amount?(amount>p.chips?'Lån '+(amount-p.chips)+' og sats '+amount:'Lås innsats · '+amount):'Stå over';
    s.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.side===side));
    s.querySelectorAll('[data-chips]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chips===amount));
-   s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount:'Velg et navn på bordet og legg ut brikker.'
+   s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount:credit(p)?'Skyv forbi saldo for å låne opptil 50 med en krone som sikkerhet.':'Velg et navn på bordet og legg ut brikker.'
   }
   const finish=()=>{clearInterval(clock);resolve({side,amount})};
   const lock=s.querySelector('#lock');lock.onclick=()=>{sfx('click');finish()};
@@ -60,13 +60,14 @@ export function standings(data,next,exit){
  const winners=e.ledger.filter(p=>p.crowns===leader.crowns&&p.chips===leader.chips&&p.hits===leader.hits);
  const title=final?winners.map(p=>esc(p.name)).join(' & ')+' vant kvelden!':teamName(e,e.win)+' vant!';
  const s=screen(`${tag(e)}<h2>${title}</h2>
- <p class="sub">${esc(e.game)} · ${e.mode==='Lagkamp'?'Lagpoeng '+e.sides.map(a=>'Lag '+(a.i+1)+' ('+a.points+')').join(' · '):'Rundeseier +35'} · Alle får 20 brikker</p>
+ ${final?'<div class="podium">'+[1,0,2].filter(i=>e.ledger[i]).map(i=>'<div class="place p'+i+'">'+face(e.ledger[i])+'<b>'+esc(e.ledger[i].name)+'</b><span>'+(i+1)+'</span></div>').join('')+'</div>':''}
+ <p class="sub">${esc(e.game)} · ${e.mode==='Lagkamp'?'Lagpoeng '+e.sides.map(a=>'Lag '+(a.i+1)+' ('+a.points+')').join(' · '):'Rundeseier +'+(e.golden?70:35)} · Alle får 20 brikker</p>
  <div class="jack">♛ Jackpot · ${e.pool} ${e.carryOver?(final?'· Ingen treff i finalen':'· Videre til neste runde'):e.pool?'· Utbetalt':''}</div>
  <details><summary>Se plasseringer i minispillet</summary>${(e.results||[]).map((r,i)=>`<p>${i+1}. ${esc(e.players[r.id].name)} · ${esc(r.score)}</p>`).join('')}</details>
  <div class="ledger">${e.ledger.map((p,i)=>`<div class="entry"><b>${i+1}</b>${face(p)}<div><strong>${esc(p.name)} ${p.won?'★':''}</strong>
- <small>${p.bet.amount?teamName(e,p.bet.side)+' · '+p.bet.amount+' → '+(p.hit?'+'+p.netBet:'−'+p.bet.amount)+(p.bonus?' (inkl. '+p.bonus+' jackpot)':''):'Stod over'}${p.streak>1?' · '+p.streak+' på rad':''}</small></div>
+ <small>${p.bet.amount?teamName(e,p.bet.side)+' · '+p.bet.amount+' → '+(p.hit?'+'+p.netBet:'−'+p.bet.amount)+(p.bonus?' (inkl. '+p.bonus+' jackpot)':''):'Stod over'}${p.bounty?' · Dusør +30':''}${p.paid?' · Betalt lån '+p.paid:''}${p.debt?' · Gjeld '+p.debt:''}${p.streak>1?' · '+p.streak+' på rad':''}</small></div>
  <em class="${p.change<0?'minus':''}">${p.change>=0?'+':''}${p.change}</em>
- <div><b>♛ ${p.crowns} ${p.earned?"(+"+p.earned+")":""}</b><small>◉ ${p.chips} / ${price(p)}</small></div></div>`).join('')}</div>
+ <div><b>♛ ${p.crowns} ${p.earned?"("+(p.earned>0?"+":"")+p.earned+")":""}</b><small>◉ ${p.chips} / ${price(p)}</small></div></div>`).join('')}</div>
  <p class="sub">Brikker veksles automatisk til kroner. Flest kroner vinner, deretter brikker og riktige tips.</p>
  <div class="row">${next?'<button class="btn big" id="advance">'+(final?'Spill igjen':'Neste runde')+'</button>':'Venter på verten …'}${exit?'<button class="btn" id="return">Avslutt</button>':''}</div>`,'cup wide');
  if(next)s.querySelector('#advance').onclick=next;
@@ -74,23 +75,28 @@ export function standings(data,next,exit){
 }
 export function choosePool(games,go,back){
  const enabled=new Set(games.map(g=>g.id));
- const s=screen('<div class="eyebrow">Kuppkveld</div><h2>Velg konkurranser</h2><p class="sub">Slå av spill du vil hoppe over. Alle mot alle, dueller og lagkamp veksler automatisk. Lag krever 4, 6 eller 8 spillere.</p><div class="pool">'+games.map(g=>'<button aria-pressed="true" data-game="'+g.id+'">'+esc(g.title)+'</button>').join('')+'</div><p class="sub">Start med 100 brikker. Første krone koster 140, deretter øker prisen med 40. Halve innsatsen legges også i en bonuspott. Ved treff deler dere potten etter innsats. Uten treff øker neste jackpot. Ingen ekte penger.</p><div class="row"><button class="btn" id="out">Tilbake</button><button class="btn big" id="run">Start kvelden</button></div>','cup wide');
+ const s=screen('<div class="eyebrow">Kuppkveld</div><h2>Velg konkurranser</h2><p class="sub">Slå av spill du vil hoppe over. Alle mot alle, dueller og lagkamp veksler automatisk. Lag krever 4, 6 eller 8 spillere.</p><div class="row"><label><input id="lounge" type="checkbox" checked> Start i 3D-klubben</label><button class="btn" id="fresh">Bare nye</button><button class="btn" id="all">Alle spill</button></div><div class="pool">'+games.map(g=>'<button aria-pressed="true" data-game="'+g.id+'">'+esc(g.title)+'</button>').join('')+'</div><p class="sub">Start med 100 brikker. Første krone koster 140, deretter øker prisen med 40. Halve innsatsen legges også i en bonuspott. Ved treff deler dere potten etter innsats. Uten treff øker neste jackpot. Finalen gir 100 ekstra i potten. Lån trekkes automatisk. Restgjeld kan koste en krone i finalen. Kun lekepenger.</p><div class="row"><button class="btn" id="out">Tilbake</button><button class="btn big" id="run">Start kvelden</button></div>','cup wide');
  const start=s.querySelector('#run');
  s.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.game;if(enabled.has(k))enabled.delete(k);else enabled.add(k);
   b.setAttribute('aria-pressed',enabled.has(k));start.disabled=!enabled.size
  });
- start.onclick=()=>go(games.filter(g=>enabled.has(g.id)));s.querySelector('#out').onclick=back
+ function filter(from){enabled.clear();s.querySelectorAll('[data-game]').forEach((b,i)=>{b.setAttribute('aria-pressed',i>=from);if(i>=from)enabled.add(b.dataset.game)});start.disabled=!enabled.size}
+ s.querySelector('#fresh').onclick=()=>filter(12);s.querySelector('#all').onclick=()=>filter(0);
+ start.onclick=()=>{const pool=games.filter(g=>enabled.has(g.id));pool.lounge=s.querySelector('#lounge').checked;go(pool)};s.querySelector('#out').onclick=back
 }
 export async function cup(cfg,pool,play,back,room){
  const list=roster(cfg.players.map((p,id)=>({...p,color:COLORS[id]})));
  if(!room)for(const p of list)if(p.seat>=seatCount()){p.kind='bot';p.seat=null}
  let deck=[],previous,carry=0;
  try{
+ if(pool.lounge)await play(list,'clubhouse');
  for(let n=1;n<=cfg.rounds;n++){
   if(!deck.length){deck=shuffle(pool);if(deck.length>1&&deck.at(-1)===previous)deck.unshift(deck.pop())}
   const game=previous=deck.pop(),e=event(list,n,game,cfg.rounds);
-  e.carry=carry;
+  e.golden=n%4===0||n===cfg.rounds;
+  if(n>1&&!e.golden&&n%2===0)e.target=[...list].filter(p=>e.teams.flat().includes(p.id)).sort((a,b)=>b.crowns-a.crowns||b.chips-a.chips)[0].id;
+  e.carry=carry+(n===cfg.rounds?100:0);
   const bets=[];
   if(room)room.start(e,list,bets);
   for(const p of list){

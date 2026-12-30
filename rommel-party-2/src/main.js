@@ -1,3 +1,4 @@
+import {Lounge} from './minigames/night.js';
 import {choosePool,cup} from './cup.js';
 import {state,persist,recordMatch} from './save.js';
 import {sfx,music} from './audio.js';
@@ -25,10 +26,10 @@ function seatsFor(players){
 async function runMinigame(players,id,net,cupGame=false){
   if(online?.isHost()&&!net)net=online.hostMinigame(players,id);
   await loadChars(players.map(p=>p.char));
-  let Cls=GAMES.find(g=>g.id===id);
+  let Cls=id===Lounge.id?Lounge:GAMES.find(g=>g.id===id);
   if(!Cls){const pool=ROTATION.filter(g=>g!==lastMg);Cls=pool[Math.floor(Math.random()*pool.length)]}
   lastMg=Cls;
-  if(net?.id)Cls=GAMES.find(g=>g.id===net.id);
+  if(net?.id&&net.id!==Lounge.id)Cls=GAMES.find(g=>g.id===net.id);
   const seats=net?players.map(p=>p.net===online.myId()?0:null):players.map((p,i)=>p.seat??seatsFor(players)[i]),auto=!!net||seats.every(s=>s==null);
   const list=players.map((p,i)=>({id:p.id,name:p.name,color:p.color,char:p.char,net:p.net,seat:seats[i],kind:seats[i]==null&&!(net&&p.net)?'bot':'human',ref:p}));
   const game=new Cls(net?net.seed:(Math.random()*1e9)|0,net?net.skill:state.settings.botSkill);mg=game;
@@ -44,10 +45,21 @@ async function runMinigame(players,id,net,cupGame=false){
   ui.count('KJØR!');sfx('go');
   game.stage0='play';game.start();setCapture(true);$('touch').hidden=!(mobile&&list.some(p=>p.seat===0));
   await wait(.5);ui.count('');
+  const tools=document.createElement('div');tools.className='clubTools';document.body.append(tools);
+  function action(label,fn){const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;tools.append(b)}
+  if(Cls===Lounge&&!net?.guest)action('Til bordet →',()=>{game.skip=true});
+  if(auto&&seats.every(s=>s==null)){
+   let index=-1;
+   action('Bytt kamera',()=>{
+    index=(index+2)%(game.actors.length+1)-1;
+    if(!game.clubView)game.clubView=game.camTarget.bind(game);
+    game.camTarget=()=>index<0?game.clubView():{at:game.actors[index].pos.clone(),off:game.camPos.clone().set(0,6.5,9)};
+   })
+  }
   let out;
   if(net?.guest){out=await net.result(list);await wait(1.5)}
-  else{await new Promise(res=>{const stop=onFrame(()=>{if(game.done&&game.finishT>2.6){stop();res()}})});out=game.getResults();net?.finish(out)}
-  off();bar();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
+  else{await new Promise(res=>{const stop=onFrame(()=>{if(game.done&&game.finishT>(Cls===Lounge?.2:2.6)){stop();res()}})});out=game.getResults();net?.finish(out)}
+  tools.remove();off();bar();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
   if(!cupGame)await ui.mgResults(Cls,out,auto,net?3500:2200);
   ui.hideScreen();$('mghud').hidden=true;
   setStage(view||menuView);game.dispose();mg=null;
@@ -114,12 +126,13 @@ const io={
 /** A live board behind the menu: the chosen figures stand on the tiles while the camera circles. */
 async function showMenuScene(){
   if(!menuView){
-    const chars=['engi','redcoat','toy4','bandit','chaos','toy5'];
-    await loadChars(chars);
-    const g=new Game({board:BOARDS[0],players:chars.map((c,i)=>({name:' ',kind:'bot',char:c})),rounds:1,io:{}});
-    g.players.forEach((p,i)=>p.node=[0,1,2,3,4,5][i]);g.currentId=0;
-    menuView=new BoardView(g);menuView.tags.forEach(t=>t.visible=false);menuView.arrow.visible=false;
-    let t=0;menuView.updateCamera=function(dt){t+=dt*.05;const c=this.camera;c.position.set(Math.sin(t)*30,17,Math.cos(t)*30);c.lookAt(0,0,0);this.st.follow(this.camAt)};
+    menuView=new Lounge(11);
+    menuView.init(COLORS.map((color,id)=>({id,color,kind:'bot',name:' ',char:'club'+id})));
+    menuView.actors.forEach(a=>{a.tag.visible=false;a.ring.visible=false});
+    let t=0;menuView.update=dt=>{
+      t+=dt;const c=menuView.camera;c.position.set(Math.sin(t*.18)*6,6.2,11.6);c.lookAt(0,1.3,0);
+      menuView.actors.forEach((a,i)=>{a.toon.update(dt);a.toon.root.rotation.y=Math.sin(t+i)*.4-i*Math.PI/4});
+    };
   }
   setStage(menuView);
 }

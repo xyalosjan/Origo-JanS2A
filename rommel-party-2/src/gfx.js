@@ -1,3 +1,4 @@
+import {clubRig} from './club.js';
 // Shared renderer, lighting, post-processing, models, character rig and effects.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -175,7 +176,7 @@ export class Toon{
   constructor(idx,scale=1,char='toy'+idx%8){
     this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);
     const c=CHAR[char]||CHARS[idx%8],src=c.file&&rigs.get(c.id);
-    if(src){
+    if(c.mask!=null){this.parts=clubRig(this.body,c.mask,COLORS[idx%8],c.unlock)}else if(src){
       const m=cloneRig(src.scene),k=2.12/src.height;m.scale.multiplyScalar(k);m.position.y=-src.minY*k;
       m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
       this.body.add(m);this.mixer=new THREE.AnimationMixer(m);
@@ -190,7 +191,7 @@ export class Toon{
     this.t=idx*1.7;this.mode='idle';this.run=0;this.air=false;this.sq=0;this.sqv=0;this.hitT=0;this.fall=0;
   }
   squash(v){this.sqv+=v}
-  hit(){this.hitT=.55;this.squash(-5)}
+  hit(){this.hitT=.55;this.twist=5;this.squash(-5)}
   play(name,fade=.15){
     const next=this.acts[name];if(!next||next===this.cur)return;
     const once=name==='Death'||name==='HitRecieve';
@@ -208,14 +209,14 @@ export class Toon{
       this.body.position.y=this.mode==='victory'?Math.abs(Math.sin(this.t*6))*.4:0;
       this.mixer.update(dt);return;
     }
-    const P=this.parts,t=this.t;
+    const P=this.parts,t=this.t;this.twist=(this.twist||0)*Math.exp(-5*dt);
     let sw=0,al=0,ar=0,az=.12,bob=Math.sin(t*3)*.025,tilt=0;
     if(this.air){al=ar=-.6;az=1.1;sw=.5}
     else if(this.run>.05){const c=Math.sin(t*13);sw=c*.85*this.run;al=-c*this.run;ar=c*this.run;bob=Math.abs(Math.cos(t*13))*.09*this.run;tilt=.14*this.run}
     if(this.mode==='victory'){const j=Math.abs(Math.sin(t*6));bob=j*.55;al=ar=-2.7+Math.sin(t*12)*.25;az=.35}
-    if(this.hitT>0){tilt=-.45*this.hitT*2;az=1.3;this.body.rotation.z=Math.sin(t*40)*.18*this.hitT}else this.body.rotation.z=0;
+    if(this.hitT>0){tilt=-.45*this.hitT*2;sw=Math.sin(t*22)*.9;al=-1+Math.cos(t*24);ar=-1-Math.cos(t*24);az=1.3;this.body.rotation.z=Math.sin(t*40)*.18*this.hitT}else this.body.rotation.z=0;
     const down=this.mode==='defeat'?1:0;this.fall+=(down-this.fall)*(1-Math.exp(-10*dt));
-    this.body.rotation.x=tilt-this.fall*1.45;
+    this.body.rotation.y=Math.sin(this.twist)*this.twist*.36;this.body.rotation.x=tilt-this.fall*1.45;
     this.body.position.y=bob+this.fall*.3;
     P.legL.rotation.x=sw;P.legR.rotation.x=-sw;
     P.armL.rotation.set(al,0,-az);P.armR.rotation.set(ar,0,az);

@@ -125,3 +125,24 @@
 }
 @media(max-width:600px){.casino footer{flex-direction:column}.casino .felt{width:100%}.floor button{font-size:10px;padding:2px}}
 @media(max-height:540px){.casino header small,.casino .wallet img{display:none}#screen .casino h2{font-size:16px}.casino .felt{display:grid;padding:4px 10px}.casino .stakes{grid-column:2}.casino header .wallet{padding:0}.casino .stakes button{padding:2px;font-size:11px}}
+
+.clubTools{position:fixed;top:13%;right:3%;z-index:14}
+.clubTools .btn{background:#ffc85a;color:#32182d}
+.podium{display:flex;align-items:end;justify-content:center;gap:6px;margin:20px 0}
+.place{width:27%;display:grid;justify-items:center;gap:3px;animation:deal .65s both}
+.place span{display:block;width:100%;background:linear-gradient(#af6280,#653757);padding:4px;font:bold 24px Georgia;border-radius:14px 14px 3px 3px}
+.place.p0 span{height:68px;background:linear-gradient(#ffdf71,#ed9140);color:#37213d}
+.place.p1 span{height:48px;background:#78829f}
+.place b{overflow-wrap:anywhere;max-width:100%}
+#screen .place img{height:64px;width:64px;border-radius:50%}
+#screen .p0 img{height:86px;width:86px;border:3px solid #ffcd36;animation:bounceCup 1.3s ease-in-out infinite alternate}
+@keyframes bounceCup{to{transform:translateY(-9px) rotate(6deg)}}
+#screen .pool{gap:5px;margin:9px 0}
+#screen .pool button{padding:6px;font-size:14px}
+#screen .panel:has(.pool){width:min(1040px,98vw)}
+@media(min-width:920px){#screen .pool{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#screen:has(.showHome){background:linear-gradient(110deg,#11072177,#10042133,#130822ab)}
+#screen .showActions{background:linear-gradient(140deg,#351630f2,#110f23ed);border-color:#d89754}
+#screen .showActions .btn.big[data-a=party]{background:linear-gradient(#ffe891,#ffb44b);box-shadow:0 5px #a44829}
+#screen .panel:not(.casino):not(.showHome){background:linear-gradient(135deg,#391a32f7,#14142afc);border-color:#b98046}
+@media(prefers-reduced-motion:reduce){#screen .p0 img,.place{animation:none}}

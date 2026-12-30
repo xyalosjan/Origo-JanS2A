@@ -11,7 +11,7 @@ export function shuffle(list){
 }
 export function roster(list){
  let seat=0;
- return list.map((p,id)=>({...p,id,seat:p.kind==='human'?seat++:null,chips:100,crowns:0,hits:0,wins:0,streak:0,starts:0}))
+ return list.map((p,id)=>({...p,id,seat:p.kind==='human'?seat++:null,debt:0,chips:100,crowns:0,hits:0,wins:0,streak:0,starts:0}))
 }
 export function event(list,n,game,total){
  let field=shuffle(list),mode='Alle mot alle';
@@ -23,10 +23,11 @@ export function event(list,n,game,total){
  }else if(n%3===0&&list.length>=4&&list.length%2===0)mode='Lagkamp';
  const teams=mode==='Lagkamp'?[field.filter((_,i)=>i%2===0),field.filter((_,i)=>i%2===1)]:field.map(p=>[p]);
  for(const p of field)p.starts++;
- return {n,total,mode,game:game.title,goal:game.goal,teams:teams.map(t=>t.map(p=>p.id)),players:list.map(({id,name,char,color,chips,crowns,net,streak,wins})=>({id,name,char,color,chips,crowns,net,streak,wins}))}
+ return {n,total,mode,game:game.title,goal:game.goal,teams:teams.map(t=>t.map(p=>p.id)),players:list.map(({id,name,char,color,chips,crowns,debt,net,streak,wins})=>({id,name,char,color,chips,crowns,debt,net,streak,wins}))}
 }
+export function credit(p){return p.crowns>0&&!p.debt?50:0}
 export function valid(e,p,b){
- return Number.isInteger(b?.side)&&!!e.teams[b.side]&&Number.isInteger(b.amount)&&b.amount>=0&&b.amount<=p.chips
+ return Number.isInteger(b?.side)&&!!e.teams[b.side]&&Number.isInteger(b.amount)&&b.amount>=0&&b.amount<=p.chips+credit(p)
 }
 export function odds(e){return Math.min(40,20+(e.teams.length-2)*4)}
 export function profit(e,amount,streak=0){return amount?Math.floor(amount*(odds(e)-10)/10)+Math.min(3,streak)*10:0}
@@ -55,11 +56,17 @@ export function settle(list,e,bets,rank){
   const netBet=hit?profit(e,b.amount,p.streak)+prizes[i]:-b.amount;
   p.streak=hit?p.streak+1:0;
   if(won)p.wins++;if(hit)p.hits++;
-  const change=20+(won?35:0)+netBet;
-  p.chips+=change;
   const before=p.crowns;
+  const loan=Math.max(0,b.amount-p.chips);
+  p.debt+=loan;
+  const bounty=won&&e.target!=null&&!e.teams[win].includes(e.target)?30:0;
+  const change=20+(won?(e.golden?70:35):0)+netBet+bounty;
+  p.chips+=change+loan;
+  if(e.n===e.total&&p.debt>p.chips&&p.crowns>0){p.crowns--;p.chips+=price(p)}
+  const paid=Math.min(p.debt,e.n===e.total?p.chips:Math.max(0,p.chips-20));
+  p.chips-=paid;p.debt-=paid;
   while(p.chips>=price(p)){p.chips-=price(p);p.crowns++}
-  return {...p,change,netBet,bonus:prizes[i],hit,won,earned:p.crowns-before,bet:b}
+  return {...p,bounty,loan,paid,change,netBet,bonus:prizes[i],hit,won,earned:p.crowns-before,bet:b}
  });
  return {...e,win,pool,carryOver:total?0:pool,sides,ledger:order(ledger)}
 }
