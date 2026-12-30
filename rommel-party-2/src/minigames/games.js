@@ -1,3 +1,4 @@
+import {Fyrvakt,Myntkupp} from './summit.js';
 // The first five Rømmel Party 2 minigames.
 import {MiniGame,V,clamp} from './engine.js';
 import {THREE,outline,model,hero,prim,popText,disposeSprite,textSprite} from '../gfx.js';
@@ -286,6 +287,6 @@ class Trollbomba extends MiniGame{
   isOver(){return this.lastStanding(80)}
 }
 
-export const GAMES=[Skytestuen,Snoballkrigen,Lavaringen,Lysormene,Malekamp,Bombekrig,Hammerloypa,Flisminnet,Nokkelregnet,Trollbomba];
+export const GAMES=[Skytestuen,Snoballkrigen,Lavaringen,Lysormene,Malekamp,Bombekrig,Hammerloypa,Flisminnet,Nokkelregnet,Trollbomba,Fyrvakt,Myntkupp];
 /** The random rotation on the board: the six main games. The rest can still be picked in the menu. */
 export const ROTATION=GAMES.slice(0,6);

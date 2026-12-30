@@ -1,0 +1,79 @@
+/* Kuppkveld */
+#screen{background:radial-gradient(ellipse at 50% 20%,#3c104f44,#160a2aab);padding:18px;scrollbar-width:thin}
+#screen:has(.showHome){background:radial-gradient(ellipse at 28% 42%,#a34bb983,transparent 52%),linear-gradient(120deg,#170b36d6,#190d37aa 45%,#100921ef)}
+#screen .panel{background:linear-gradient(150deg,#362053,#1f143c);color:#fff4dd;box-shadow:0 8px #140922,0 26px 85px #0c041c85,inset 0 2px #ffffff12;border:2px solid #95619e;padding:clamp(16px,2.1vw,32px);scrollbar-width:thin;max-height:94dvh}
+#screen .panel.wide{width:min(890px,97vw)}
+#screen .panel h2{font-weight:1000;font-size:clamp(24px,3vw,38px);line-height:1.1;margin:6px 0 12px;color:#fff4dd;letter-spacing:-.8px}
+#screen .sub,#screen .slot small,#screen .panel p{color:#d2bddf}
+#screen .panel .btn{color:#fff6ed;background:#4a2e70;border:2px solid #170b2c;box-shadow:0 4px #120922,inset 0 2px #ffffff25;border-radius:13px}
+#screen .panel .btn.big{color:#301537;background:linear-gradient(165deg,#ffe77b,#ffb243);box-shadow:0 5px #a2492b,inset 0 3px #fff4ad}
+#screen .panel .btn:hover{filter:brightness(1.12)}
+#screen .panel :is(.rr,.slot,.char,.form label){color:#fff3ed;background:#ffffff0b;border-color:#916aa6}
+#screen .panel .rr.f{background:#654326;color:#fff6bf}
+#screen .panel.showHome{display:grid;grid-template-columns:1.18fr 1fr;align-items:center;gap:6%;width:min(1120px,94vw);border:0;background:none;box-shadow:none;padding:14px 10px 25px;overflow:visible;max-height:none}
+.brandShow{position:relative;transform:rotate(-6deg);filter:drop-shadow(0 18px 20px #0b031d73)}
+.mark{display:block;width:94%;margin:0 auto -16%;overflow:visible}
+.brandShow h1{font:1000 clamp(62px,7.7vw,100px)/.87 system-ui;color:#fff4da;letter-spacing:-.065em;-webkit-text-stroke:.135em #1b0b33;paint-order:stroke fill;text-shadow:0 .085em #381643,0 .13em #130922}
+.brandShow h1 span{color:#ffc742}
+.ribbon{display:inline-block;margin-top:6%;font:1000 clamp(14px,1.6vw,22px) system-ui;letter-spacing:.28em;color:#261139;background:#62efd2;padding:7px 20px;border:4px solid #200f34;border-radius:10px;box-shadow:0 4px #1b0c31}
+.showActions{background:linear-gradient(145deg,#402460f5,#22123ef9);padding:clamp(20px,3vw,42px);border-radius:30px;border:2px solid #9663aa;box-shadow:0 10px #150922,0 22px 54px #130a2b69;text-align:left}
+.eyebrow{font-weight:1000;letter-spacing:2px;text-transform:uppercase;color:#78f3cf;font-size:12px;margin-bottom:13px}
+#screen .showActions p{font-size:17px;line-height:1.45;margin:8px 0 20px}
+#screen .showActions .btn.big{width:100%;display:flex;flex-direction:column;align-items:start;padding:14px 20px;font-size:22px;margin:0 0 15px;position:relative}
+.showActions .btn.big:after{content:'›';position:absolute;right:18px;top:9px;font-size:35px}
+.showActions small{font-size:13px;opacity:.8}
+#screen .showActions .btn[data-a=online]{background:linear-gradient(135deg,#8afae2,#33ccba);box-shadow:0 5px #127d7e,inset 0 3px #bbfff3}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.duo button{padding:12px 4px;font:800 15px system-ui;color:#eccff2;background:none;border:0;cursor:pointer}
+.duo:last-child{margin-top:12px}
+.duo:last-child button{font-size:13px;padding:5px}
+.duo button:hover{color:white;text-decoration:underline}
+.cup img{height:46px;width:46px;object-fit:contain;background:var(--c);border:2px solid #1b0e30;border-radius:14px}
+.wallet,.sides button span,.entry,.stakes{display:flex;align-items:center;justify-content:center;gap:10px}
+.wallet{background:#150a2b80;margin:14px auto;padding:8px 14px;border-radius:16px}
+.wallet span{color:#ffd35f;margin-left:auto;font-weight:900}
+.sides,.pool{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin:16px 0}
+.pool{grid-template-columns:repeat(3,1fr)}
+.sides button,.stakes button,.pool button{font:800 15px system-ui;background:#201437;color:#fbeeff;padding:10px;border:2px solid #69497e;border-radius:14px;cursor:pointer}
+.sides button span{flex-direction:column;overflow-wrap:anywhere}
+.sides img{width:74px;height:74px;border-radius:22px}
+.squads button span{flex-direction:row;justify-content:start;margin:7px}
+.squads img{width:40px;height:40px;border-radius:10px}
+.cup button[aria-pressed=true]{background:#134e52;color:#acffef;border-color:#58efcb;box-shadow:inset 0 0 16px #0cf3bb29}
+.cup button:hover:not(:disabled){border-color:#fff3bc}
+.pool button[aria-pressed=true]:before{content:'✓  '}
+.stakes{flex-wrap:wrap}
+.stakes button{min-width:68px}
+#gain b,.entry>div:last-child{color:#ffdb6d}
+.entry{border-radius:12px;margin:5px 0;padding:6px 14px;background:#ffffff0b;text-align:left}
+.entry:first-child{background:#71412d}
+.entry>div:first-of-type{flex:1}
+.entry>div:last-child{width:108px;text-align:right}
+.entry small{display:block;color:#edd6f0;font-size:12px}
+.entry em{color:#7cffd9;font-weight:900;font-style:normal}
+.entry .minus{color:#ff9298}
+@media(max-width:770px){
+ #screen{padding:9px}
+ #screen .panel.showHome{display:flex;flex-direction:column;gap:20px;max-height:98dvh;padding:8px 8px 25px;overflow:auto}
+ .brandShow{width:min(260px,68vw)}
+ .brandShow h1{font-size:clamp(38px,11vw,52px)}
+ .ribbon{font-size:12px;border-width:2px;padding:4px 10px}
+ .showActions{width:min(440px,100%);padding:18px}
+ #screen .showActions p{font-size:14px;margin:6px 0 12px}
+ #screen .showActions .btn.big{font-size:18px;padding:9px 14px}
+ .pool,.sides{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .cup .sides img,.cup img{height:38px;width:38px;border-radius:10px}
+ .entry,.sides button span{font-size:13px;gap:5px;padding:3px}
+ .squads button span{margin:0;flex-direction:column}
+ .entry>div:last-child{width:66px}
+ .entry>div{min-width:0;overflow-wrap:anywhere}
+ .entry small{font-size:10px}
+ .stakes{gap:4px}.stakes button,.sides button,.pool button{font-size:13px;padding:7px 4px;min-width:0}
+}
+@media(max-height:620px) and (min-width:771px){.brandShow{width:75%;margin:auto}.brandShow h1{font-size:55px}.showActions{padding:18px}#screen .panel.showHome{max-height:none;align-self:start}}
+
+#screen .cup .sides button{overflow-wrap:anywhere}
+#screen .panel .chars .btn.on{outline:3px solid var(--c)}
+#screen .panel .tbl{color:#fff2d5}
+@media(max-height:670px) and (min-width:771px){.brandShow{width:70%}.showActions .eyebrow{margin-bottom:5px}}
+#screen .cup details{margin-bottom:10px;color:#71ead5;font-weight:bold}#screen .cup summary{cursor:pointer}#screen .cup details p{margin:3px}

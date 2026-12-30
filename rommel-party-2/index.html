@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="description" content="Rømmel Party 2 – et norsk 3D-partyspill i nettleseren for 2–8 spillere.">
+<meta name="description" content="Rømmel Party 2 – Kuppkveld med 12 minispill og 1–8 spillere.">
 <title>Rømmel Party 2</title>
-<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/style.css?v=kup1">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../auth.js"></script>
-</head>
+<link rel="stylesheet" href="src/cup.css?v=1"></head>
 <body>
 <canvas id="gl"></canvas>
 <div id="hud" hidden><div id="round"></div><div id="players"></div><div id="log"></div><button id="cam" class="btn">Oversikt (C)</button></div>
@@ -29,7 +29,7 @@ setTimeout(function(){
 },2500);
 </script>
 <script src="vendor/peerjs/peerjs.min.js"></script>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=kup1"></script>
 <script src="../playtime.js" data-game="Rømmel Party 2" defer></script>
 </body>
 </html>

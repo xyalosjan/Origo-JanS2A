@@ -1,8 +1,8 @@
 // Flerspiller over PeerJS (WebRTC), samme oppsett som i bordtennisspillet:
 // første klient som får LOBBY_ID blir romliste, alle andre kobler seg til den for å annonsere og søke etter rom.
 // Et rom er en vert (stjernenett): gjester kobler direkte til verten, som videresender meldinger til de andre.
-export const NET_VERSION = 1, MAX_PLAYERS = 8;
-const LOBBY_ID = 'jans2a-rp2-lobby-v1', ROOM_TTL = 25000, ROOM_PREFIX = 'jans2a-rp2-r-';
+export const NET_VERSION = 2, MAX_PLAYERS = 8;
+const LOBBY_ID = 'jans2a-rp2-lobby-v2', ROOM_TTL = 25000, ROOM_PREFIX = 'jans2a-rp2-r-';
 export const roomCode = id => String(id || '').startsWith(ROOM_PREFIX) ? id.slice(ROOM_PREFIX.length) : String(id || '');
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)]; return c; };
 export const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Spiller';

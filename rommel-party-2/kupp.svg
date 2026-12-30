@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460">
+<defs><radialGradient id="show"><stop stop-color="#78376c"/><stop offset="1" stop-color="#211139"/></radialGradient></defs>
+<path fill="url(#show)" d="M0 0h1000v460H0z"/>
+<g transform="translate(30,46) rotate(-9 250 190)">
+   <defs>
+    <linearGradient id="shell" x2="0" y2="1"><stop stop-color="#ffab78"/><stop offset="1" stop-color="#ed4160"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff397"/><stop offset="1" stop-color="#ffa329"/></linearGradient>
+    <g id="token"><circle r="41" fill="#9d2f58" stroke="#201332" stroke-width="7"/><circle cy="-5" r="40" fill="url(#gold)" stroke="#201332" stroke-width="5"/><circle cy="-5" r="32" fill="none" stroke="#fffad4" stroke-width="9" stroke-dasharray="10 15.13"/><path fill="#ab4b22" d="M0-30 17-5 0 20-17-5Z"/></g>
+   </defs>
+   <g stroke="#1a1033" stroke-linejoin="round" stroke-width="9">
+    <path fill="#55307d" d="M59 302 123 216 89 173 145 179 118 69 202 115 254 98 313 117 391 62 363 181 406 166 376 216 440 302Z"/>
+    <path fill="#ec7e9e" d="M136 104 192 144 151 169ZM368 103 311 143 351 169Z"/>
+    <path fill="url(#shell)" d="M126 208Q151 130 248 128Q351 121 377 208L405 248 325 309 167 306 96 253Z"/>
+    <path fill="#ffedcd" d="M130 237Q167 246 244 204Q298 239 375 243Q315 351 210 302Z"/>
+    <path fill="#201332" d="M124 178Q178 147 250 188Q324 151 382 175L359 230Q316 272 251 217Q198 279 144 232Z"/>
+    <path stroke="white" fill="none" stroke-linecap="round" stroke-width="13" d="M174 211Q194 184 211 207M292 205Q311 185 330 207"/>
+    <path fill="#241638" d="M227 241Q250 231 272 241L251 259Z"/>
+    <path fill="none" stroke-linecap="round" d="M215 269Q231 289 251 260Q273 286 288 265"/>
+    <path fill="url(#gold)" d="M181 150 160 54 222 93 253 23 282 95 349 58 319 152Q251 131 181 150Z"/>
+    <path fill="#4ff3cd" d="M252 74 271 102 252 125 233 102Z"/>
+    <path fill="#a64673" d="M63 296Q94 235 165 289L176 325H58ZM327 325 341 280Q414 242 445 325Z"/>
+   </g>
+   <use href="#token" transform="translate(85 238) rotate(-22) scale(.82)"/>
+   <use href="#token" transform="translate(420 254) rotate(25)"/>
+   <use href="#token" transform="translate(450 102) rotate(35) scale(.52)"/>
+   <use href="#token" transform="translate(58 132) rotate(-26) scale(.46)"/>
+   <path fill="#fff7a5" d="M99 23 106 43 128 51 105 58 99 82 92 57 72 51 92 44ZM433 151 440 170 459 176 440 182 433 202 427 183 408 176 427 170Z"/>
+  </g>
+<g transform="rotate(-5 698 230)" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="1000" stroke="#1b0b33" stroke-width="20" paint-order="stroke fill"><text x="705" y="202" font-size="91" fill="#fff2ce">RØMMEL</text><text x="706" y="294" font-size="110" fill="#ffc742">PARTY 2</text><text x="705" y="350" font-size="37" letter-spacing="7" fill="#60efd0" stroke="none">KUPPKVELD</text></g></svg>

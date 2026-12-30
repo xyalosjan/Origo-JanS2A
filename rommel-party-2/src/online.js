@@ -1,3 +1,5 @@
+import {ballot,standings,choosePool,cup} from './cup.js';
+import {valid} from './ledger.js';
 // Online play: "Opprett spill" / "Finn spill". The host runs the rules; guests mirror events
 // on the board and replay the host's inputs in the minigames.
 import {createNet,roomCode,cleanName} from './net.js';
@@ -18,8 +20,40 @@ export function createOnline(app){
   const isHost=()=>net.role==='host';
   const myName=()=>cleanName(state.settings.name||'Spiller');
 
-  function leave(){if(!net.role&&!inGame){net.browse(false);return}net.browse(false);net.reset();members=[];inGame=false;game=null;pending.clear()}
-  function fail(msg){net.browse(false);net.reset();ui.closeAsk();ui.error('Nettspill',esc(msg))}
+  // A host owns the ledger. Guests submit one bounded choice per round.
+  let session=0,active=null,crew=null,ballotId=0;
+  const roundRoom={
+    start(e,list,bets){
+      crew=list;
+      const waiting=new Set(list.filter(p=>p.net&&p.net!=='host').map(p=>p.net));
+      let done;
+      const promise=new Promise(ok=>done=ok);
+      const id=++ballotId;
+      const finish=()=>{clearTimeout(timer);waiting.clear();done()};
+      const timer=setTimeout(finish,30000);
+      active={e,bets,waiting,id,finish,promise};
+      if(!waiting.size)finish();
+      net.send({k:'tips',id,e})
+    },
+    async collect(){await active.promise;active=null;if(!isHost())throw Error('Nettrommet er lukket.')},
+    show(data){net.send({k:'cash',data})}
+  };
+  function receive(d,from){
+    const q=active;if(!q||d.id!==q.id||!q.waiting.has(from))return;
+    const p=crew.find(p=>p.net===from);
+    if(!p||!valid(q.e,p,d.bet))return;
+    q.bets[p.id]={side:d.bet.side,amount:d.bet.amount};
+    q.waiting.delete(from);if(!q.waiting.size)q.finish()
+  }
+  function openCup(){
+    begin();
+    choosePool(GAMES,pool=>{
+      const cfg={players:roster(),rounds};
+      cup(cfg,pool,(group,id)=>app.runMinigame(group,id,hostMinigame(group,id,true),true),()=>{crew=null;if(isHost())lobby()},roundRoom)
+    },lobby)
+  }
+  function leave(){session++;active?.finish();active=null;crew=null;if(!net.role&&!inGame){net.browse(false);return}net.browse(false);net.reset();members=[];inGame=false;game=null;pending.clear()}
+  function fail(msg){session++;active?.finish();net.browse(false);net.reset();ui.closeAsk();ui.error('Nettspill',esc(msg))}
 
   /* ---- start screen and room list ---- */
   function open(){
@@ -50,7 +84,7 @@ export function createOnline(app){
     ui.screen('<h2>Oppretter spill …</h2>');
     net.on=(k,a,b)=>{
       if(k==='open')lobby();
-      else if(k==='join'){members.push({id:a,name:b,char:freeChar()});sfx('reveal');sync()}
+      else if(k==='join'){count=Math.max(count,members.length+1);members.push({id:a,name:b,char:freeChar()});sfx('reveal');sync()}
       else if(k==='leave')gone(a);
       else if(k==='msg')hostMsg(a,b);
       else if(k==='error')fail(a);
@@ -68,7 +102,7 @@ export function createOnline(app){
     };
     net.join(room,myName());
   }
-  function sync(){
+  function sync(){if(inGame){net.announce({n:members.length,full:true});return}
     net.send({k:'lobby',members,count,rounds,code:roomCode(net.id)});
     net.announce({n:members.length,full:inGame});
     if(!inGame&&!ui.$('screen').hidden)draw(members,count,rounds,roomCode(net.id));
@@ -81,7 +115,7 @@ export function createOnline(app){
       <div class="row"><button class="btn" id="fig">Velg figur</button>${host?`<label>Spillere <select id="n">${[2,3,4,5,6,7,8].filter(v=>v>=list.length).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
       <label>Runder <select id="r">${[3,6,8,10,12].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
       <p class="sub">Ledige plasser fylles med roboter.</p>
-      <div class="row"><button class="btn" id="back">Forlat</button>${host?'<button class="btn" id="mini">Start minispill</button><button class="btn big" id="go">Start brettspill</button>':''}</div>`,'wide');
+      <div class="row"><button class="btn" id="back">Forlat</button>${host?'<button class="btn" id="mini">Start minispill</button><button class="btn big" id="go">Klassisk</button><button class="btn big" id="cupGo">Kuppkveld</button>':''}</div>`,'wide');
     s.querySelector('#back').onclick=()=>app.toMenu();
     s.querySelector('#fig').onclick=()=>ui.pickChar(slots,slots.length,mine,()=>{
       const c=slots[mine].char;
@@ -90,6 +124,7 @@ export function createOnline(app){
     if(!host)return;
     s.querySelector('#n').onchange=e=>{count=+e.target.value;sync()};
     s.querySelector('#r').onchange=e=>{rounds=+e.target.value;sync()};
+    s.querySelector('#cupGo').onclick=openCup;
     s.querySelector('#go').onclick=()=>{begin();app.startBoard({players:roster(),rounds})};
     s.querySelector('#mini').onclick=async()=>{begin();const pl=roster().map((p,i)=>({...p,id:i}));await app.runMinigame(pl);if(isHost())lobby()};
   }
@@ -104,12 +139,16 @@ export function createOnline(app){
   /* ---- host ---- */
   function hostMsg(d,from){
     const m=members.find(x=>x.id===from);if(!m)return;
-    if(d.k==='char'){m.char=freeChar(String(d.char),m);sync()}
+    if(d.k==='bet')return receive(d,from);
+    if(d.k==='char'&&!inGame){m.char=freeChar(String(d.char),m);sync()}
     else if(d.k==='ans'){const p=pending.get(d.n);if(p&&p.from===from){pending.delete(d.n);p.res(p.options[d.i]??p.options[0])}}
     else if(d.k==='in'){const r=netIn[from]||(netIn[from]={});r.x=Math.max(-1,Math.min(1,+d.x||0));r.z=Math.max(-1,Math.min(1,+d.z||0));r.jump=!!d.j;r.act=!!d.a;r.aim=Array.isArray(d.aim)&&d.aim.every(Number.isFinite)?d.aim.slice(0,2):null;if(d.j)r.jl=true;if(d.a)r.al=true}
   }
   function gone(id){
-    members=members.filter(m=>m.id!==id);delete netIn[id];
+    members=members.filter(m=>m.id!==id);
+    if(active?.waiting.delete(id)&&!active.waiting.size)active.finish();
+    const old=crew?.find(p=>p.net===id);if(old){old.net=null;old.kind='bot'}
+    const actor=game?.actors.find(a=>a.p.net===id);if(actor){actor.p.net=null;actor.p.kind='bot'}delete netIn[id];
     // their seat is taken over by a robot
     const p=app.getG()?.players.find(x=>x.net===id);if(p){p.kind='bot';p.net=null}
     for(const [n,q] of pending)if(q.from===id){pending.delete(n);q.res(q.options[0])}
@@ -136,8 +175,8 @@ export function createOnline(app){
     net.send({k:'fx',type,d:pack(d),s});
   }
   const hostOver=res=>{if(isHost())net.send({k:'over',res:pack(res)})};
-  function hostMinigame(players,id){
-    const pool=ROTATION.map(g=>g.id),msg={k:'mg',n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
+  function hostMinigame(players,id,cupGame=false){
+    const pool=ROTATION.map(g=>g.id),msg={k:'mg',cupGame,n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
       players:players.map(p=>({id:p.id,name:p.name,color:p.color,char:p.char,kind:p.kind,net:p.net}))};
     netIn={};net.send(msg);
     let batch=[],total=0;
@@ -160,6 +199,16 @@ export function createOnline(app){
     if(d.k==='mgEnd'){ends.set(d.n,d.rank);endWait.get(d.n)?.();return}
     if(d.k==='deny')return fail(d.why);
     if(d.k==='lobby')return later(()=>{inGame=false;app.showMenuScene();draw(d.members,d.count,d.rounds,d.code)});
+    if(d.k==='tips')return later(async()=>{
+      inGame=true;
+      const mine=d.e.players.find(p=>p.net===me),token=session;
+      if(!mine)return;
+      const bet=await ballot(d.e,mine.id,22);
+      if(token!==session)return;
+      net.send({k:'bet',id:d.id,bet});
+      ui.screen('<h2>Tips låst</h2><p class="sub">Venter på de andre …</p>')
+    });
+    if(d.k==='cash')return later(()=>standings(d.data));
     if(d.k==='board')return later(async()=>{inGame=true;seen={};await loadChars(d.cfg.players.map(p=>p.char));app.mirror(d.cfg)});
     if(d.k==='fx')return later(async()=>{
       const G=app.getG();if(!G)return;
@@ -182,8 +231,8 @@ export function createOnline(app){
         attach(g){g.replay=q;game=g;const i={};
           off=onFrame(()=>{read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act,aim:i.aim},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
         result(list){return new Promise(res=>{const done=()=>res(ends.get(d.n).map(r=>{const actor=game.actors.find(a=>a.p.id===r.id);return{actor,player:actor.p.ref,score:r.score}}));ends.has(d.n)?done():endWait.set(d.n,done)})},
-        detach(){off?.();game=null;frames.delete(d.n)}
-      });
+        detach(){off?.();game=null;frames.delete(d.n);ends.delete(d.n);endWait.delete(d.n)}
+      },d.cupGame);
       if(!app.getG())ui.screen('<h2>Venter på verten …</h2>');
     });
   }

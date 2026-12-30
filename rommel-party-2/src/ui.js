@@ -7,26 +7,54 @@ export const NAMES=['Jan','Kari','Ola','Nora','Per','Lise','Truls','Mia'];
 const LEVELS=[['Lett',.3],['Normal',.6],['Vanskelig',.82],['Nådeløs',1]];
 let faces=new Map();
 export const setFaces=m=>faces=m;
-const face=(p,size='')=>`<img src="${faces.get(p.char)||''}" alt="" style="--c:${p.color}">`;
+export const face=(p,size='')=>`<img src="${faces.get(p.char)||''}" alt="" style="--c:${p.color}">`;
 
 export function screen(html,cls=''){const s=$('screen');s.innerHTML=`<div class="panel ${cls}">${html}</div>`;s.hidden=false;return s}
 export function hideScreen(){const s=$('screen');s.hidden=true;s.innerHTML=''}
 function bind(root,map){root.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{sfx('click');map[b.dataset.a]?.()})}
 
 export function menu(h){
-  const s=screen(`<h1>Rømmel<br>Party 2</h1><p class="sub">Norsk partykaos for 2–8 spillere</p><div class="menu">
-    <button class="btn big" data-a="online">Spill på nett</button>
-    <button class="btn big" data-a="board">Brettspill</button>
-    <button class="btn big" data-a="minigame">Minispill</button>
-    <button class="btn" data-a="settings">Innstillinger</button>
-    <button class="btn" data-a="howto">Slik spiller du</button></div>`,'menu-p');
-  bind(s,h);
+  const s=screen(`<div class="brandShow">
+  <svg viewBox="0 0 500 380" aria-hidden="true" class="mark">
+   <defs>
+    <linearGradient id="shell" x2="0" y2="1"><stop stop-color="#ffab78"/><stop offset="1" stop-color="#ed4160"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff397"/><stop offset="1" stop-color="#ffa329"/></linearGradient>
+    <g id="token"><circle r="41" fill="#9d2f58" stroke="#201332" stroke-width="7"/><circle cy="-5" r="40" fill="url(#gold)" stroke="#201332" stroke-width="5"/><circle cy="-5" r="32" fill="none" stroke="#fffad4" stroke-width="9" stroke-dasharray="10 15.13"/><path fill="#ab4b22" d="M0-30 17-5 0 20-17-5Z"/></g>
+   </defs>
+   <g stroke="#1a1033" stroke-linejoin="round" stroke-width="9">
+    <path fill="#55307d" d="M59 302 123 216 89 173 145 179 118 69 202 115 254 98 313 117 391 62 363 181 406 166 376 216 440 302Z"/>
+    <path fill="#ec7e9e" d="M136 104 192 144 151 169ZM368 103 311 143 351 169Z"/>
+    <path fill="url(#shell)" d="M126 208Q151 130 248 128Q351 121 377 208L405 248 325 309 167 306 96 253Z"/>
+    <path fill="#ffedcd" d="M130 237Q167 246 244 204Q298 239 375 243Q315 351 210 302Z"/>
+    <path fill="#201332" d="M124 178Q178 147 250 188Q324 151 382 175L359 230Q316 272 251 217Q198 279 144 232Z"/>
+    <path stroke="white" fill="none" stroke-linecap="round" stroke-width="13" d="M174 211Q194 184 211 207M292 205Q311 185 330 207"/>
+    <path fill="#241638" d="M227 241Q250 231 272 241L251 259Z"/>
+    <path fill="none" stroke-linecap="round" d="M215 269Q231 289 251 260Q273 286 288 265"/>
+    <path fill="url(#gold)" d="M181 150 160 54 222 93 253 23 282 95 349 58 319 152Q251 131 181 150Z"/>
+    <path fill="#4ff3cd" d="M252 74 271 102 252 125 233 102Z"/>
+    <path fill="#a64673" d="M63 296Q94 235 165 289L176 325H58ZM327 325 341 280Q414 242 445 325Z"/>
+   </g>
+   <use href="#token" transform="translate(85 238) rotate(-22) scale(.82)"/>
+   <use href="#token" transform="translate(420 254) rotate(25)"/>
+   <use href="#token" transform="translate(450 102) rotate(35) scale(.52)"/>
+   <use href="#token" transform="translate(58 132) rotate(-26) scale(.46)"/>
+   <path fill="#fff7a5" d="M99 23 106 43 128 51 105 58 99 82 92 57 72 51 92 44ZM433 151 440 170 459 176 440 182 433 202 427 183 408 176 427 170Z"/>
+  </svg>
+  <h1>Rømmel<br><span>Party 2</span></h1>
+  <div class="ribbon">KUPPKVELD</div></div>
+  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 12 minispill</div>
+  <h2>Hvem satser du på?</h2><p>Tipp med brikker, kast deg ut i arenaen og samle flest kroner.</p>
+  <button class="btn big" data-a="party">Spill lokalt <small>Alene eller sammen</small></button>
+  <button class="btn big" data-a="online">Spill på nett <small>Opprett eller finn rom</small></button>
+  <div class="duo"><button class="btn" data-a="minigame">Minispill</button><button class="btn" data-a="board">Klassisk brett</button></div>
+  <div class="duo"><button data-a="howto">Spilleregler</button><button data-a="settings">Innstillinger</button></div></div>`,'showHome');
+  bind(s,h)
 }
 export function error(title,detail){
   screen(`<h2>${esc(title)}</h2><p>${detail}</p><button class="btn" onclick="location.reload()">Last inn på nytt</button>`,'err');
 }
 export function howto(back){
-  const s=screen(`<h2>Slik spiller du</h2><ul class="how">
+  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker. Alle får 20, også tilskuerne. Riktige tips gir gevinst, feil tips koster innsatsen.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
   <li><b>Mål:</b> Flest pokaler når siste runde er ferdig. Gå til den gylne ruta med 3 nøkler for å kjøpe en.</li>
   <li><b>Tur:</b> Bruk eventuelt én gjenstand, kast terningen og gå. I veiskiller velger du retning.</li>
   <li><b>Ruter:</b> gul = nøkkel, oransje = gjenstand, brun = kiste, turkis = butikk, rød = fare, grønn = helse, lilla = duell.</li>
@@ -72,7 +100,7 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
     const s=screen(`<h2>${esc(title)}</h2>
       <div class="row"><label>Spillere <select id="n">${Array.from({length:max-min+1},(_,i)=>min+i).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
       ${rounds_on?`<label>Runder <select id="r">${[3,6,8,10,12,15].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
-      <p class="sub">Trykk på bildet for å bytte figur.</p>
+      <p class="sub">Trykk på bildet for å bytte figur. Velg én menneskelig spiller for å spille alene.</p>
       <div class="slots">${slots.slice(0,n).map((p,i)=>`<div class="slot" style="--c:${p.color}">
         <button class="face" data-f="${i}" aria-label="Velg figur for ${esc(p.name)}">${face(p)}</button>
         <div class="line"><input data-n="${i}" value="${esc(p.name)}" maxlength="12" aria-label="Navn"><select data-k="${i}"><option value="human" ${p.kind==='human'?'selected':''}>Menneske</option><option value="bot" ${p.kind==='bot'?'selected':''}>Robot</option></select></div>
