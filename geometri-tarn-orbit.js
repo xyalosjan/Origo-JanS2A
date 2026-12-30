@@ -122,11 +122,96 @@ update=function(dt){
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&mode==='play'&&!paused&&$('ov').hidden)$('bPs').click()
 });
-document.addEventListener('keydown',e=>{
- if(e.repeat||mode!=='play'||e.code!=='Escape')return;
+const menuPC=hub;
+hub=function(){menuPC();$('view').dataset.page=tab};
+const dock=document.createElement('div');
+dock.id='pcDock';
+dock.innerHTML=`<button id="pcPause" title="Pause">Ⅱ <kbd>Mellomrom</kbd></button>
+<div class="pc-speed" aria-label="Spillhastighet">${[1,2,3].map(n=>'<button data-speed="'+n+'" title="Tast '+n+'">'+n+'×</button>').join('')}</div>
+<button id="pcTarget" title="Velg målprioritet. Klikk på en fiende for å låse målet."><span id="pcAim">Nærmest</span> <kbd>T</kbd></button>
+<button id="pcQuiet" aria-label="Vis eller skjul sidepaneler">Paneler <kbd>H</kbd></button>
+<button id="pcFull">Fullskjerm <kbd>F</kbd></button>`;
+$('stage').append(dock);
+const fieldName=document.createElement('div');fieldName.id='pcMission';$('stage').append(fieldName);
+const previousStart=startChapter;
+startChapter=function(n){
+ previousStart(n);run.priority=0;
+ fieldName.textContent=sectors[Math.floor((n-1)/5)%6]+'   /   Kapittel '+num(n);
+};
+const tipPC=document.createElement('div');
+tipPC.id='pcTip';tipPC.hidden=true;$('stage').append(tipPC);
+let cursor=null;
+cv.addEventListener('pointermove',e=>{
+ if(!desktopArena.matches||e.pointerType!=='mouse')return;
+ const b=cv.getBoundingClientRect();
+ cursor={x:e.clientX-b.left,y:e.clientY-b.top,width:b.width,height:b.height}
+});
+cv.addEventListener('pointerleave',()=>{cursor=null;tipPC.hidden=true});
+function hoverEnemy(){
+ if(!cursor||!desktopArena.matches||mode!=='play'||paused){tipPC.hidden=true;return}
+ const {x,y,width,height}=cursor;
+ let foe=null,min=Infinity;
+ for(const e of enemies){
+  const distance=Math.hypot(x*W/width-e.x,y*H/height-e.y);
+  if(e.hp>0&&distance<e.r+14&&distance<min){foe=e;min=distance}
+ }
+ if(!foe){tipPC.hidden=true;return}
+ const name=foe.t===4?BT[foe.bt].n:['Vokter','Speider','Spiss','Tung drone','','Skytter'][foe.t];
+ const html='<b>'+name+' · '+Math.ceil(foe.hp)+' HP</b>'+(foe===target?'Klikk i tomrom for å slippe':'Klikk for å låse målet');
+ if(tipPC.innerHTML!==html)tipPC.innerHTML=html;
+ tipPC.hidden=false;tipPC.style.left=Math.min(width-200,x+18)+'px';tipPC.style.top=Math.min(height-76,y+18)+'px'
+}
+const syncField=draw;
+draw=function(){
+ syncField();hoverEnemy();
+ if(run?.endless&&fieldName.textContent!=='Endeløs')fieldName.textContent='Endeløs';
+};
+function pausePC(){
+ if(mode!=='play')return;
  if($('ov').hidden)$('bPs').click();
  else if(paused&&$('sheet').querySelector('[data-a="resume"]'))act('resume')
+}
+function speedPC(v){
+ if(mode!=='play'||paused||v===speed)return;
+ $(v===3||v===1&&speed===3?'b3x':'bFf').click()
+}
+function cycleTarget(){
+ if(mode!=='play'||paused)return;
+ if(target)target=null;
+ else run.priority=((run.priority||0)+1)%3
+}
+async function expand(){
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen()
+ }catch{ban('Fullskjerm er ikke tilgjengelig her')}
+}
+$('pcPause').onclick=pausePC;
+$('pcTarget').onclick=cycleTarget;
+$('pcQuiet').onclick=()=>document.body.classList.toggle('pcQuiet');
+$('pcFull').onclick=expand;
+if(!document.fullscreenEnabled)$('pcFull').hidden=true;
+for(const b of dock.querySelectorAll('[data-speed]'))b.onclick=()=>speedPC(+b.dataset.speed);
+document.addEventListener('keydown',e=>{
+ if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.defaultPrevented||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+ const key=e.code,digit=Number(/^(?:Digit|Numpad)([123])$/.exec(key)?.[1]);
+ if(mode==='menu'||!run)return;
+ if(key==='Escape'){if(!document.fullscreenElement)pausePC();return}
+ if(!desktopArena.matches)return;
+ if(digit&&(mode==='upgrade'||mode==='cache')){
+  const choice=$('sheet').querySelector('[data-a="'+(mode==='upgrade'?'pick':'loot')+'"][data-v="'+(digit-1)+'"]');
+  if(choice){e.preventDefault();choice.click()}return
+ }
+ if(mode!=='play')return;
+ if(key==='Space'){e.preventDefault();pausePC();return}
+ if(paused||!$('ov').hidden)return;
+ if(digit)speedPC(digit);
+ else if(key==='KeyB')$('bBook').click();
+ else if(key==='KeyT')cycleTarget();
+ else if(key==='KeyH')$('pcQuiet').click();
+ else if(key==='KeyF'&&document.fullscreenEnabled)expand()
 });
+
 if(window.gtArrival){
  const toast=document.createElement('div');toast.id='supply';toast.setAttribute('role','status');
  toast.innerHTML=window.gtArrival;document.body.append(toast);setTimeout(()=>toast.remove(),4200)

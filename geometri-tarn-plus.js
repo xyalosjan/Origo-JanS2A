@@ -108,7 +108,55 @@ function wTable(){const r=run,ids=['mg',...Object.keys(r.sk),...Object.keys(r.ev
 function pTable(){const r=run,p=r.ps,g='#9fe6c7',row=(a,f,t)=>`<div class="gtb gt3"><span>${a}</span><i>${f}</i><b style="color:${g}">${t}</b></div>`,dmg=gm();return `<div class="gtb"><span>HP</span><b>${fN(Math.max(0,r.hp))}</b></div><div class="gtbar"><i style="width:${Math.max(0,r.hp/r.max*100)}%;background:linear-gradient(#ff6b6b,#a8242e)"></i></div><div class="gtb"><span>XP \u00b7 niv\u00e5 ${r.lvl}</span><b></b></div><div class="gtbar"><i style="width:${Math.min(100,r.xp/r.need*100)}%;background:linear-gradient(#ffb0b8,#c76673)"></i></div><div class="gtb gt3 gth"><span></span><i>Fast</i><b>Totalt</b></div>${row('Bonus HP',pcf(p.hp/100-1),pcf(r.max/100-1))}${row('HP per sek','+'+p.regen.toFixed(1),'+'+r.regen.toFixed(1))}${row('Bonus skade',pcf(p.dmg-1),pcf(dmg-1))}${row('MG-skade','\u2013',pcf(r.mgp.dmg-1))}${row('Skuddtakt',pcf(p.rate-1),pcf(p.rate*r.mgp.rate-1))}${row('Krit sjanse',Math.round(p.crit*100)+'%',Math.round(r.crit*100)+'%')}${row('Rustning',Math.round(p.armor*100)+'%',Math.round(r.armor*100)+'%')}${row('Bonus mynter',pcf(p.coin-1),pcf(p.coin*r.coinB-1))}${row('Bonus XP',pcf(p.xp-1),pcf(p.xp-1))}${row('Drap','',r.kills)}${row('Total skade','',fN(dtot))}`}
 const gst=document.createElement('style');gst.textContent='#gtL,#gtR{position:fixed;top:14px;width:min(340px,calc(50vw - 292px));display:none;background:#0b1424ee;border:1px solid #2a4468;border-radius:16px;padding:12px;z-index:5;font-size:12px;color:#e9f0ff}#gtL{right:calc(50% + 272px)}#gtR{left:calc(50% + 272px)}#gtL.on,#gtR.on{display:block}#gtL h4,#gtR h4{margin:0 0 6px;font-size:11px;letter-spacing:2px;color:#7f95bb}.gts th,.gts td{padding:5px 2px;font-size:11px}.gts .ic{width:18px;height:18px}.gtb{display:flex;justify-content:space-between;margin:7px 0 3px;font-size:12px}.gtb span{color:#8ea4c6}.gt3{display:grid;grid-template-columns:1fr 46px 56px;gap:6px}.gt3 i,.gt3 b{text-align:right;font-style:normal}.gt3 i{color:#8ea4c6}.gth i,.gth b{color:#7f95bb;font-size:10px;letter-spacing:1px;font-weight:600}.gtbar{height:8px;border-radius:4px;background:#1a2438;overflow:hidden}.gtbar i{display:block;height:100%}@media(max-width:860px){#gtL,#gtR{display:none!important}}';document.head.appendChild(gst);
 const gL=document.createElement('div'),gR=document.createElement('div');gL.id='gtL';gR.id='gtR';document.body.append(gL,gR);
-let gtT=0;const P_draw2=draw;draw=function(){P_draw2();const on=mode!=='menu'&&run&&$('stage').classList.contains('on');gL.classList.toggle('on',!!on);gR.classList.toggle('on',!!on);const n=performance.now();if(on&&n-gtT>250){gtT=n;gL.innerHTML='<h4>VÅPEN</h4>'+wTable();gR.innerHTML='<h4>SPILLER</h4>'+pTable()}};
+const labelsPC=['Nærmest','Boss først','Mest liv'];
+const qty=n=>Math.round(n||0).toLocaleString('nb-NO');
+const linePC=(label,value)=>'<div class="pc-row"><span>'+label+'</span><b>'+value+'</b></div>';
+const gauge=(v,color)=>'<div class="pc-track"><i style="width:'+Math.min(100,Math.max(0,v*100))+'%;background:'+color+'"></i></div>';
+function battleStats(r){
+ const ids=['mg',...Object.keys(r.sk),...Object.keys(r.evo||{}).map(k=>'evo_'+k)];
+ const weapons=ids.sort((a,b)=>(dm[b]||0)-(dm[a]||0)).map(id=>{
+  const def=SK.find(s=>s.id===id)||window.evoSk(id),tone=SKC[id]||'#bd97ff';
+  const value=dm[id]||0;
+  return '<div class="pc-item">'+svg(def.i,tone)+'<div>'+linePC(WNAME(id),qty(value))+gauge(value/(dtot||1),tone)+'</div></div>'
+ }).join('');
+ const core=['Puls','Bastion','Jeger'][r.core]||'Puls';
+ return '<section><h4>Kjerne · '+core+'</h4>'+linePC('Liv',Math.ceil(Math.max(0,r.hp))+' / '+qty(r.max))+gauge(r.hp/r.max,'#69f1d1')+linePC('Nivå '+r.lvl,Math.floor(r.xp)+' / '+r.need+' XP')+gauge(r.xp/r.need,'#849bff')+linePC('Sjokkbølge',r.charge+' / '+r.limit)+gauge(r.charge/r.limit,r.tone)+'</section>'+
+ '<section><h4>Skade per våpen</h4>'+weapons+'<hr>'+linePC('Skade/s i snitt',qty(dtot/Math.max(1,r.time)))+linePC('Drap',qty(r.kills))+'</section>'
+}
+function battleGuide(r){
+ const wave=r.endless?r.ew:r.wave,step=r.endless?16:14;
+ const last=!r.endless&&wave>=10;
+ const boss=enemies.find(e=>e.t===4&&e.hp>0);
+ const next=(Math.floor(wave/5)+1)*5;
+ const chapter=r.endless?30+Math.floor((next-1)/2):r.ch;
+ const kind=boss?boss.bt:(!r.endless&&next===5?chapter%5:(chapter-1)%5);
+ const hints=['Flytt ilden til Bryteren før den stormer frem.','Kallmesteren tilkaller flere fiender.','Kanonen skyter salver mot kjernen.','Hold trykket oppe så skjoldet ikke lades.','Splitteren deler seg i mindre fiender.'];
+ const combos=COMBOS.filter(c=>cStars(c)>0).sort((a,b)=>cStars(b)-cStars(a)).slice(0,3);
+ return '<section><h4>'+ (last?'Siste bølge':'Neste bølge')+'</h4><strong>'+(last?'10 / 10':fmt(Math.ceil(Math.max(0,wave*step-r.time))))+'</strong>'+
+ linePC('Fiender igjen',enemies.filter(e=>e.hp>0).length+r.left)+
+ (last&&!boss?'':'<hr><small>'+(boss?'I kamp':'Bølge '+next)+'</small><b class="pc-boss" style="color:'+BT[kind].col+'">'+BT[kind].n+'</b><p>'+hints[kind]+'</p>')+'</section>'+
+ '<section><h4>Kombinasjoner</h4>'+combos.map(c=>'<div class="pc-combo">'+linePC(c.n,cStars(c)===3?'Aktiv':cStars(c)+' / 3')+'<p>'+nm(c.a)+' '+cLv(c.a)+' + '+nm(c.b)+' '+cLv(c.b)+'</p></div>').join('')+
+ '<p>Begge våpen må nå nivå 3.</p><span>Alle kombinasjoner <kbd>B</kbd></span></section>'
+}
+let gtT=-Infinity,priorRun,oldStats;
+const P_draw2=draw;
+draw=function(){
+ P_draw2();
+ const on=mode!=='menu'&&run&&desktopArena.matches&&$('stage').classList.contains('on');
+ gL.classList.toggle('on',!!on);gR.classList.toggle('on',!!on);
+ const n=performance.now();
+ if(on&&(run!==priorRun||n-gtT>250)){
+  gtT=n;priorRun=run;
+  const stats=battleStats(run);if(stats!==oldStats){gL.innerHTML=stats;oldStats=stats}
+  const html=battleGuide(run);
+  if(gR.lastPanel!==html){gR.innerHTML=html;gR.lastPanel=html}
+  }
+ if(on){
+  const aim=$('pcAim');
+  const label=target?'Låst mål':labelsPC[run.priority||0];if(aim&&aim.textContent!==label)aim.textContent=label;
+  if(gR.lastSpeed!==speed){gR.lastSpeed=speed;for(const b of document.querySelectorAll('[data-speed]'))b.setAttribute('aria-pressed',Number(b.dataset.speed)===speed)}
+ }
+};
 function norm(){const n=Math.max(save.slots,save.eq.length);save.eq=Array.from({length:n},(_,i)=>save.eq[i]||null)}
 const dst=document.createElement('style');dst.textContent='[data-a="eq"],[data-a="un"]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}.dragging{opacity:.3}.cell.drop{outline:3px solid #6fffd7;transform:scale(1.05)}#gtGhost{position:fixed;z-index:60;width:68px;height:68px;pointer-events:none;border:3px solid #fff;border-radius:8px;background:#4a3b40;display:grid;place-items:center;transform:translate(-50%,-62%);box-shadow:0 10px 26px #000b}#gtGhost svg{width:70%;height:70%}';document.head.appendChild(dst);
 let dg=null,dgd=0;
