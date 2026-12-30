@@ -9,9 +9,9 @@ document.querySelector=s=>{const el=oldQuery(s);el.classList.toggle=()=>{};retur
 init();visit();assert.equal(lane,0);
 const reachable=new Set([0]);
 for(const id of reachable)for(const next of lanes[id][2])reachable.add(next);
-assert.equal(reachable.size,7);assert.equal(new Set(lanes.flatMap(l=>l[1].map(p=>p[0]))).size,18);
-stepTo(6);assert.equal(lane,6);returnStep();assert.equal(lane,0);stepTo(1);stepTo(2);returnStep();assert.equal(lane,1);returnStep();assert.equal(lane,0);
-for(let n=0;n<5;n++){
+assert.equal(reachable.size,5);assert.equal(new Set(lanes.flatMap(l=>l[1].map(p=>p[0]))).size,18);
+stepTo(4);assert.equal(lane,4);returnStep();assert.equal(lane,0);stepTo(1);stepTo(2);returnStep();assert.equal(lane,1);returnStep();assert.equal(lane,0);
+for(let n=0;n<3;n++){
  stepTo(n);
  const samples=[-90,0,120].map(y=>[roadX(y-blockLength),level(85,y-blockLength)]);
  stepTo(n+1);
@@ -21,6 +21,7 @@ stepTo(0);
 wave=10;gold=6000;estate().stock=[5000,5000,5000];
 for(let n of reachable){
  stepTo(n);
+ if(n<4)assert(lanes[n][1].length>=4);
  for(let [id] of lanes[n][1]){
   chooseSite(id);
   if(!roomOpen){if(district)develop();else{let ix=parcel;buyLot();selectLot(ix)}}
@@ -31,5 +32,5 @@ for(let n of reachable){
 }
 assert.equal(siteMap.filter(v=>v.b).length,18);
 leave();init();assert(restore());mapSites();assert.equal(siteMap.filter(v=>v.b).length,18);
-console.log('Six districts and courtyard reachable, 18 sites, interiors, return paths and saves OK')
+console.log('Four districts and courtyard reachable, 18 sites, interiors, return paths and saves OK')
 `);
