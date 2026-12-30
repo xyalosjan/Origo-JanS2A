@@ -5,10 +5,20 @@ aside{right:18px;bottom:104px;flex-direction:column}aside button,nav button{widt
 @media(max-width:850px),(max-height:550px){nav{top:5px;left:5px;right:5px;gap:3px}#brand{font-size:0;padding:4px}#brand div,footer svg{display:none}#stats{font-size:12px;gap:9px;padding:9px}#tip{top:54px;font-size:12px;padding:7px}footer{gap:3px;bottom:6px}footer button,#go{min-width:0;font-size:12px;padding:7px;height:48px;white-space:nowrap}footer small{font-size:10px}aside{right:5px;bottom:62px;gap:3px}nav button,aside button{width:32px;padding:6px 0;font-size:15px}#note{bottom:60px;font-size:12px;padding:7px}}
 #book{width:auto;padding-inline:14px}footer{gap:4px}footer button{flex-direction:column;gap:0;min-width:0;width:clamp(75px,8vw,114px);font-size:14px;padding:5px;text-align:center}footer i{width:47px;height:47px;background-size:400% 200%}footer small{margin:0}#go{height:88px;min-width:126px}#note{bottom:114px}.book{width:min(850px,96vw);max-width:96vw;max-height:90vh}.list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.list section{padding:9px;background:#07161c88;border:1px solid #395354;font:13px/1.45 system-ui}.list b{font-size:13px}.list small{color:#9ed4e0}.list .live{border-color:#eaca82;background:#26504b}
 @media(max-width:850px),(max-height:550px){footer{width:99%;justify-content:center}footer button,#go{width:10.4%;min-width:0;height:62px;font-size:10px;padding:1px}#go{white-space:normal}footer i{width:30px;height:30px}#note{bottom:72px}aside{bottom:76px}#book{padding-inline:6px}.list{grid-template-columns:1fr}}@media(max-width:620px){footer{display:grid;grid-template-columns:repeat(4,1fr) 72px}footer button,#go{width:100%;height:44px}footer i{display:none}#go{grid-column:5;grid-row:1/3;height:100%}#note,aside{bottom:105px}#note{white-space:normal;width:90%}#brand{display:none}}
+[hidden]{display:none!important}button:focus-visible{outline:2px solid #ffdd85}body{font-family:Georgia,serif}nav{gap:6px}#brand,#stats,.plate,footer button,aside button,nav button,dialog{background:linear-gradient(145deg,#1b333bfa,#08171ef7);border-color:#a68d56;box-shadow:0 4px 16px #04111877,inset 0 0 0 2px #091f28,inset 0 0 0 3px #b7a16824}button:hover,button.on{background:linear-gradient(#346055,#123737);border-color:#ffdf95}#stats{gap:18px;font-size:15px}#sound{font:13px system-ui;width:auto;padding:12px}#tip{top:18px;padding:9px 15px;display:block;text-align:center;letter-spacing:.01em}#tip small{font-size:11px;margin-top:3px;letter-spacing:.045em}#tip strong{color:#efc57e}#tip progress{display:block;accent-color:#69cfb0;width:100%;height:6px;margin-top:4px}
+#note{font:14px system-ui;text-align:center;max-width:92vw;white-space:normal}#go{background:linear-gradient(135deg,#307965,#12483f);font-size:16px}#go:hover{filter:brightness(1.2)}#go:disabled{filter:grayscale(.8)}#go[disabled]{opacity:.65}footer button{position:relative;gap:2px}footer button:before{content:attr(data-n);position:absolute;top:6px;left:7px;font:11px system-ui;color:#adc7be}footer button.poor{color:#b3b9b3}footer button.poor em{color:#e5957c}footer button.on{box-shadow:0 0 12px #e8c2756b,inset 0 -3px #e7ba62}footer i{height:51px;width:51px}aside{bottom:auto;top:50%;transform:translateY(-50%);gap:4px}aside button{padding:7px 0;width:37px}
+#command,#inspect,#scout{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:7px;align-items:center}#command button,#scout button{min-width:125px;height:65px;padding:8px 15px}#scout{white-space:nowrap}#scout #explore{background:linear-gradient(#377762,#114338);border-color:#e5c37e}#scout>span{font:14px system-ui;color:#dce9df;margin-right:12px}#inspect{bottom:124px;padding:10px;max-width:95vw;white-space:nowrap}#inspect button{font:14px system-ui;padding:10px}#inspect b{letter-spacing:.045em}#inspect div{padding:0 7px}#inspect small{letter-spacing:0}#mini{width:178px;height:125px;position:fixed;left:17px;bottom:130px;border-radius:8px;border:1px solid #a18c5e;cursor:crosshair;background:#0b1d27e8;box-shadow:0 5px 16px #0005}#command .on{background:#1b574d}#boss{position:fixed;top:99px;left:50%;transform:translateX(-50%);padding:6px 16px;min-width:222px;text-align:center;font:600 13px system-ui;background:#28171ddd;border:1px solid #ac6754;border-radius:4px;pointer-events:none}#boss i{display:block;height:4px;background:#ff7852;margin-top:4px}
+#info.rewards{width:700px;max-width:95vw;text-align:center}#gifts{display:flex;gap:10px;margin:16px 0}#gifts button{flex:1;min-height:140px;white-space:normal}#gifts span{display:block;color:#f7c778;font-size:28px}#gifts small{font:14px/1.35 system-ui;letter-spacing:0}dialog{border-radius:12px}#info h2{font-weight:400}#again{font-size:14px}
+@media(max-width:1220px){#tip{top:85px;font-size:14px}#boss{top:149px}#mini{width:135px;height:94px}#stats{gap:11px}}
+@media(max-width:850px),(max-height:550px){#tip{top:51px;font-size:12px;padding:5px 9px}#tip small{font-size:10px}#stats{font-size:12px;padding:8px;gap:6px}#sound{font-size:11px;padding:8px}#mini{width:108px;height:77px;bottom:94px;left:6px}footer i{width:32px;height:32px}#go{font-size:12px}aside{right:4px}aside button{width:31px;padding:5px 0}#boss{top:106px}#inspect{bottom:73px;gap:3px;padding:4px}#inspect button{font-size:12px;padding:7px}#inspect b{font-size:12px}#command button,#scout button{min-width:82px;height:48px;font-size:12px;padding:5px 9px}#command,#scout{bottom:8px}#note{font-size:12px;bottom:77px}footer button:before{display:none}}
+@media(max-width:620px){#stats{margin-right:auto}#mini{bottom:175px;width:92px;height:72px}#inspect{bottom:104px;flex-wrap:wrap;width:96%;justify-content:center}#scout>span{display:none}#note{width:max-content;bottom:105px}#gifts{flex-direction:column}#gifts button{min-height:66px}#gifts span{display:none}#command{gap:3px}#command button{padding:5px 3px;min-width:75px}#tip{max-width:96vw;white-space:normal}#brand{display:none}}@media(max-width:620px){#command{width:96%;justify-content:center}#command button{min-width:0;flex:1;height:54px;padding:4px 0}#command small{font-size:10px}#stats{font-size:11px;gap:5px}#inspect{bottom:108px}#inspect div{width:100%;text-align:center}#tip{font-size:11px}#sound{font-size:10px}#inspect button{padding:6px}aside button{width:28px}#mini{bottom:196px}}@media(max-width:370px){#sound{display:none}}@media(max-height:490px){aside{top:49%;display:grid;grid-template-columns:1fr 1fr}#note{max-width:55%;font-size:10px}#mini{width:88px;height:59px}}
 </style>
-<canvas></canvas><nav><div class="plate" id="brand"><svg width="38" height="34" viewBox="0 0 40 36"><path fill="#dfb96e" d="M1 1L18 7L24 4L32 6L39 12L29 11L26 21L13 35L15 23L6 28L12 19L3 16L15 15L4 10L17 12Z"/><path fill="#172930" d="M22 8L28 8L25 10Z"/></svg><div><b>RAVENCLAW</b><small>R A V N E F J O R D</small></div></div><div class="plate" id="stats"></div><button id="book" title="Tårnbånd">Bånd</button><button id="speed">1×</button><button id="menu" title="Pause og hjelp">Ⅱ</button></nav>
+<canvas></canvas><nav><div class="plate" id="brand"><svg width="38" height="34" viewBox="0 0 40 36"><path fill="#dfb96e" d="M1 1L18 7L24 4L32 6L39 12L29 11L26 21L13 35L15 23L6 28L12 19L3 16L15 15L4 10L17 12Z"/><path fill="#172930" d="M22 8L28 8L25 10Z"/></svg><div><b>RAVENCLAW</b><small>R A V N E F J O R D</small></div></div><div class="plate" id="stats"></div><button id="sound">Lyd på</button><button id="book" title="Tårnbånd">Bånd</button><button id="speed">1×</button><button id="menu" title="Pause og hjelp">Ⅱ</button></nav>
 <div id="tip" class="plate"></div><aside><button id="left" title="Roter (Q)">↶</button><button id="right" title="Roter (E)">↷</button><button id="tilt" title="Vipp kamera (W/S)">◩</button><button id="plus">+</button><button id="minus">-</button><button id="fit" title="Vis hele kartet">⛶</button><button id="home" title="Til borgen">⌂</button></aside><div id="note" class="plate"></div><footer><button id="go"></button></footer>
-<dialog id="info"><h2></h2><p></p><button id="back">Fortsett</button><button id="again">Ny runde</button></dialog>
+<canvas id="mini" title="Klikk for å flytte kameraet" hidden></canvas>
+<div id="scout" hidden><span id="summary"></span><button id="explore">Utforsk</button></div>
+<div id="inspect" class="plate" hidden><div id="details"></div><button id="target"></button><button id="up"></button><button id="sell"></button><button id="close">✕</button></div>
+<div id="command" hidden><button id="ice">❄ Frostnatt</button><button id="storm">☄ Ildregn</button><button id="follow">Følg kamp</button></div><div id="boss" hidden></div><dialog id="info"><h2></h2><p></p><button id="back">Fortsett</button><button id="again">Ny runde</button></dialog>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d'),tau=Math.PI*2,cos=Math.cos,sin=Math.sin,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -99,7 +109,7 @@ function land(){
  }
  line('#6b5936',4,A.x,A.y+1,B.x,B.y+1)
  }
- let base=pick(a.h>14?['#a9b667','#acb861','#94ac58']:['#94a747','#849f46','#91a850','#8fa44d']);
+ let base=pick(a.h>14?['#a9b667','#acb861','#94ac58']:['#8f9f45','#7d9844','#829e49','#879c48']);
  face(a.road?'#adad58':base,...ring);c.strokeStyle=base;c.lineWidth=1;c.stroke();
  if(cam.z>.35){
  let k=cam.z>.7?47:15;
@@ -109,6 +119,11 @@ function land(){
  }
  }
  }
+ for(let {a,p} of seen)if(a.feature||a===keep){
+ let size=a===keep?67:a.feature==='wood'?36:23;
+ c.save();c.translate(p.x,p.y);c.rotate(yaw+.32);c.scale(1,.5);
+ let g=c.createRadialGradient(size*.5,0,0,size*.5,0,size*1.43);g.addColorStop(0,'#132b1d8f');g.addColorStop(1,'#132b1d00');oval(size*.5,0,size*1.43,size*1.43,g);c.restore()
+ }
  let roads=seen.filter(o=>o.a.next);
  for(let [w,col] of [[32,'#755d32a1'],[27,'#b48045'],[22,'#dea966'],[16,'#e9ba78']])for(let {a,p} of roads){let q=mapPoint(a.next);line(col,w,p.x,p.y,q.x,q.y)}
  if(cam.z>.36)for(let {a,p} of roads){let q=mapPoint(a.next);seed=a.seed;for(let j=0;j<25;j++){let v=interp(p,q,rand());oval(v.x+rand()*14-7,v.y+rand()*12-6,rand()*3+.6,1,pick(['#ffecb3aa','#98613477']))}}
@@ -116,9 +131,16 @@ function land(){
  c=ctx;
  }
  c.save();c.resetTransform();c.drawImage(layer,0,0);c.restore();
+ for(let port of ports){let p=mapPoint(port.end);for(let i of [-1,1])spark(p.x+18*i,p.y-27,3+sin(10*clock+i), '#ff8f25')}
  for(let {p,a} of seen){
  if(chosen>=0&&clear(a)&&roadsNear(a)){
  let r=dirs.map((_,i)=>interp(p,vertex(a,i,a.h*1.55),.89));face(a===hover?'#ffdfa681':'#f6ffc134',...r);c.strokeStyle='#fff6cbcc';c.lineWidth=1.6;c.stroke();tag(p.x,p.y,a.h?'+'+Math.round(a.h*2.7):'+','#fff9de',16)
+ }
+ }
+ if(phase==='expand'||phase==='build'){
+ for(let port of ports){
+ let a=port.end,n=0;
+ while(a.next&&n<8){let start=mapPoint(a),end=mapPoint(a.next),p=interp(start,end,(clock*.9)%1);c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(end.y-start.y,end.x-start.x));line('#fff6b8b3',2,-4,-4,1,0,-4,4);c.restore();a=a.next;n++}
  }
  }
  let active=focus||(hover&&clear(hover)&&chosen>=0?hover:null);
@@ -128,12 +150,15 @@ function land(){
  for(let b of links(active,i)){let q=project(b.x,b.y,b.h*1.55+55);line('#ffe77a',3,p.x,p.y-36,q.x,q.y)}
  }
  let objects=seen.filter(o=>o.a.feature||o.a===keep||o.a.tower).concat(units.filter(f=>f.next).map(f=>({a:f,p:mapPoint(f),mob:true}))).sort((a,b)=>a.p.depth-b.p.depth);
+ const mobiles=objects.filter(o=>o.mob);
  for(let {a,p,mob} of objects){
  c.save();c.translate(p.x,p.y);seed=a.seed||3;
- if(mob){monster({...a,x:0,y:0,next:{x:mapPoint(a.next).x-p.x}})}
+ if(mob){if(a.ice>0||frost>0){oval(0,0,20,9,'#7dfcff66');c.strokeStyle='#b8faff';c.lineWidth=1;c.stroke()}monster({...a,x:0,y:0,next:{x:mapPoint(a.next).x-p.x}})}
  else{
+ if(a!==keep&&mobiles.some(o=>o.p.depth<p.depth&&p.y-o.p.y>-10&&p.y-o.p.y<78&&Math.abs(p.x-o.p.x)<34))c.globalAlpha=.38;
+ if(chosen>=0&&a.feature&&hover&&clear(hover)){let q=project(hover.x,hover.y,hover.h*1.55);if(Math.abs(q.x-p.x)<47&&q.y<p.y&&q.y>p.y-95)c.globalAlpha=.26}
  c.save();c.rotate(yaw*.3);oval(10,3,a===keep?78:33,a===keep?24:11,'#1d301d42');c.restore();
- if(a===keep)castle();
+ if(a===keep){castle();c.save();c.globalAlpha=.4+.15*sin(clock*6);spark(-35,7,7,'#ff9e29');c.restore()}
  else if(a.tower){tower(a);if(a.tower.links.size)tag(21,-59,'◆','#fff5a5',16)}
  else if(a.feature==='wood'){if(rand()<.5)c.scale(-1,1);paint(1,0,14,63+rand()*20,67+rand()*32)}
  else if(a.feature==='stone')paint(3,0,13,65,50);
@@ -142,10 +167,15 @@ function land(){
  c.restore()
  }
  if(hover&&clear(hover)&&chosen>=0){let p=project(hover.x,hover.y,hover.h*1.55);c.save();c.translate(p.x,p.y);c.globalAlpha=.7;tower({tower:{i:chosen,lv:1}});c.restore()}
- renderShots()
+ renderShots();
+ for(let o of rain){
+ let p=mapPoint(o.target),v=o.life/.44;oval(p.x,p.y,166,166*sin(pitch),'#ff852430');c.strokeStyle='#ffcb80';c.lineWidth=2;c.stroke();
+ for(let j=-2;j<=2;j++){let x=p.x+48*j-105*v,y=p.y-320*v+sin(j*4)*22;poly('#ff8316be',x-33,y-105,x+9,y-5,x-8,y+3);spark(x,y,11,'#ff690d')}
+ }
+ for(let o of labelsFx){let p=mapPoint(o);c.save();c.globalAlpha=Math.min(1,o.life*3);c.shadowColor='#211203';c.shadowBlur=4;tag(p.x,p.y-65+o.life*34,o.text,'#ffe076',clamp(14/cam.z,12,33));c.restore()}
 }
 function houseSprite(){paint(2,0,14,70,59)}
-function turn(angle,tilt=0){
+function turn(angle,tilt=0){follow=false;
  let x=cam.x*cos(yaw)+cam.y/sin(pitch)*sin(yaw),y=(-cam.x*sin(yaw)+cam.y/sin(pitch)*cos(yaw))/K;
  yaw+=angle;pitch=clamp(pitch+tilt,.4,1.17);let p=project(x,y);goal=cam={x:p.x,y:p.y,z:cam.z};dirty=true;hover=null
 }
@@ -267,7 +297,7 @@ let flights=[];
 const arcs=[24,18,98,32,0,49,10,25],speeds=[640,450,350,535,1600,380,440,495];
 function fire(a,f){
  const t=a.tower,i=t.i;
- t.shots++;t.cd=kinds[i][4]/(i===5&&t.links.has('56')?1.35:1);
+ sound(i);t.shots++;t.cd=kinds[i][4]/(i===5&&t.links.has('56')?1.35:1);
  t.angle=Math.atan2((f.y-a.y)*K,f.x-a.x);t.kick=.16;
  let duration=clamp(d2(a,f)/speeds[i],i===4?.075:i===2?.38:.16,.7);
  let reserve=i===6?0:kinds[i][3]*[0,1,1.9,3.45][t.lv];
@@ -364,7 +394,7 @@ function renderShots(){
  }
 }
 function impact(a,f,shot){
- const t=a.tower,i=t.i,has=id=>t.links.has(id),dmg=kinds[i][3]*[0,1,1.9,3.45][t.lv];
+ const t=a.tower,i=t.i,has=id=>t.links.has(id),dmg=(hasRelic(0)?1.12:1)*kinds[i][3]*[0,1,1.9,3.45][t.lv];
 
  let hit=(u,m=1)=>{u.hp-=dmg*m*(u.mark>0?1.2:1)};
  let circle=(radius,m)=>{for(let u of units)if(u!==f&&d2(u,f)<radius)hit(u,m);fx.push({x:f.x,y:f.y,tx:f.x,ty:f.y,i,life:.26,radius})};
@@ -388,31 +418,166 @@ function impact(a,f,shot){
  }
  }
 }
-function range(a,i){return kinds[i][2]+a.h*2.7}
+function range(a,i){return kinds[i][2]+(hasRelic(1)?18:0)+a.h*2.7}
+const shore=new Image();shore.src='sea.png';
+const slot='ravnefjord.run.2',labels=['Først','Sterkest','Raskest'],relics=[
+ ['⚔','Smedens ed','Alle tårn gjør 12 % mer skade.'],
+ ['◎','Høydesyn','Alle tårn får 18 ekstra i rekkevidde.'],
+ ['✦','Ravnegull','Du får 95 gull nå og 12 ekstra etter hver bølge.'],
+ ['♥','Borgvakt','Reparer 5 liv og få 1 liv etter hver bølge. Maks 20.'],
+ ['❄','Lang vinter','Frostnatt varer 2 sekunder lenger.'],
+ ['☄','Glør','Ildregn får ett ekstra angrep per bølge.']
+];
+let rain=[],boons=[],gifts=[],kills=0,earned=0,frost=0,spells=[1,1],follow=false,labelsFx=[],miniData=null,damageFlash=0,mute=false,audioCtx,hiss,noiseTime=0,hoverPort=null;
+const hasRelic=i=>boons.includes(i);
+function checkpoint(){
+ if(typeof localStorage==='undefined'||phase==='end')return;
+ try{
+ const id=a=>a?key(a.q,a.r):null;
+ const cells=[...world.values()].map(a=>[a.q,a.r,a.seed,a.h,a.feature,a.road||false,id(a.next),a.tower?[a.tower.i,a.tower.lv,a.tower.aim||0]:null]);
+ localStorage.setItem(slot,JSON.stringify({cells,tiles,ports:ports.map(p=>({...p,end:id(p.end)})),wave,lives,gold,phase,boons,gifts,kills,earned,yaw,pitch}))
+ }catch{}
+}
+function restore(){
+ try{
+ const state=JSON.parse(localStorage.getItem(slot));if(!state||!['expand','build'].includes(state.phase))return false;
+ let map=new Map(),list=[];
+ for(let [q,r,seed,h,feature,road,next,t] of state.cells){
+ let a={...loc(q,r),seed,h,feature,road,next};if(t){a.tower={i:t[0],lv:t[1],aim:t[2],shots:0,angle:0,cd:0};list.push(a)}
+ map.set(key(q,r),a)
+ }
+ for(let a of map.values())a.next=map.get(a.next)||null;
+ if(!map.has('0,0')||!state.ports.every(p=>map.has(p.end)))return false;
+ world=map;built=list;keep=world.get('0,0');ports=state.ports.map(p=>({...p,end:map.get(p.end)}));
+ ({tiles,wave,lives,gold,phase,boons,gifts,kills,earned,yaw,pitch}=state);connect();dirty=true;fit();cam={...goal};ui();tell('Spillet er hentet fra siste byggepause');return true
+ }catch{return false}
+}
+function unlock(){
+ if(mute||typeof AudioContext==='undefined')return;
+ if(!audioCtx){audioCtx=new AudioContext();hiss=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*.6),audioCtx.sampleRate);let samples=hiss.getChannelData(0);for(let j=0;j<samples.length;j++)samples[j]=Math.random()*2-1}
+ if(audioCtx.state==='suspended')audioCtx.resume()
+}
+function sound(type){
+ if(!audioCtx||mute)return;
+ let now=audioCtx.currentTime;if(type<8&&now<noiseTime)return;
+ noiseTime=now+.06;
+ const bass=type===2||type===10,building=type===8,src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),g=audioCtx.createGain(),len=bass?.46:building?.18:.105;
+ src.buffer=hiss;filter.type=bass?'lowpass':'bandpass';filter.Q.value=building?6:1.4;
+ filter.frequency.setValueAtTime(bass?520:building?1150:1200+type*680,now);filter.frequency.exponentialRampToValueAtTime(bass?65:building?370:480,now+len);
+ g.gain.setValueAtTime(bass?.28:building?.19:.042,now);g.gain.exponentialRampToValueAtTime(.0001,now+len);
+ src.connect(filter).connect(g).connect(audioCtx.destination);src.start();src.stop(now+len)
+}
+window.addEventListener('pointerdown',unlock);
+$('#sound').onclick=()=>{mute=!mute;$('#sound').textContent=mute?'Lyd av':'Lyd på';if(!mute){unlock();sound(8)}};
+function giftScreen(){
+ if(!gifts.length||typeof document.createTextNode!=='function')return;
+ $('#info').className='rewards';
+ dialog('Velg en gave','Bølge '+(wave-1)+' er vunnet. Velg én bonus for resten av runden.<div id="gifts">'+gifts.map(i=>'<button data-gift="'+i+'"><span>'+relics[i][0]+'</span>'+relics[i][1]+'<small>'+relics[i][2]+'</small></button>').join('')+'</div>');
+ $('#back').hidden=$('#again').hidden=true;
+ $('#gifts').onclick=e=>{let b=e.target.closest('button');if(!b)return;let i=+b.dataset.gift;if(!gifts.includes(i))return;boons.push(i);if(i===2)gold+=95;if(i===3)lives=Math.min(20,lives+5);gifts=[];$('#info').close();sound(8);ui();checkpoint()}
+}
+function completeWave(){
+ let reward=50+(hasRelic(2)?12:0);gold+=reward;earned=reward;
+ if(hasRelic(3))lives=Math.min(20,lives+1);
+ if(wave%3===0){let pool=relics.map((_,i)=>i).filter(i=>!hasRelic(i));gifts=[];while(gifts.length<3&&pool.length)gifts.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])}
+ wave++;phase='expand';follow=false;hoverPort=null;frost=0;plan();fit();ui();checkpoint();giftScreen()
+}
+function remain(f){let n=f.next,d=n?d2(f,n):0;while(n&&n.next){d+=76;n=n.next}return d}
+function cast(i){
+ if(phase!=='fight'||!spells[i]||!units.length)return;
+ spells[i]--;sound(10);
+ if(!i){frost=hasRelic(4)?5:3;tell('Frostnatt · Alle fiender bremset')}
+ else{
+ let target=units.reduce((a,b)=>remain(a)<remain(b)?a:b);rain.push({target,life:.44});
+ goal={...mapPoint(target),z:Math.max(.75,cam.z)};
+
+ }
+ commands()
+}
+$('#ice').onclick=()=>cast(0);$('#storm').onclick=()=>cast(1);
+$('#follow').onclick=()=>{follow=!follow;commands()};
+function commands(){
+ for(let [i,id] of ['#ice','#storm'].entries()){
+ let b=$(id);b.disabled=!spells[i]||!units.length;
+ let html=(i?'☄ Ildregn':'❄ Frostnatt')+'<small>'+(spells[i]?(i?'I front':'Alle')+' · '+spells[i]:'Brukt')+'</small>';
+ if(b.innerHTML!==html)b.innerHTML=html
+ }
+ $('#follow').classList.toggle('on',follow)
+}
+function watch(){
+ if(phase!=='fight')return;
+ commands();
+ let lead=units.find(u=>u.i===3)||units[0],boss=$('#boss');boss.hidden=!lead||lead.i!==3;
+ if(!boss.hidden&&boss.dataset.hp!==String(lead.hp)){boss.dataset.hp=lead.hp;boss.innerHTML=['','Steinklo','Glødetann','Fjellkongen'][wave/5]+' · '+Math.ceil(lead.hp)+' liv<i style="width:'+clamp(100*lead.hp/lead.max,0,100)+'%"></i>';}
+ if(follow&&lead&&!rain.length){let p=mapPoint(lead);if(Math.abs(goal.x-p.x)*goal.z>W*.21||Math.abs(goal.y-p.y)*goal.z>H*.17||goal.z<.55)goal={x:p.x,y:p.y-25,z:clamp(W/960,.61,1.4)}}
+}
+function tip(){
+ if(phase!=='fight')return;
+ let left=queue+units.length,total=8+wave*2;
+ if($('#tip').dataset.count===wave+'-'+left&&$('#tip').querySelector('progress'))return;$('#tip').dataset.count=wave+'-'+left;$('#tip').innerHTML='<strong>'+left+' fiender igjen</strong> · '+kills+' felt<progress max="'+total+'" value="'+(total-left)+'"></progress>'
+}
+function refund(a){let t=a.tower,base=kinds[t.i][1];for(let n=1;n<t.lv;n++)base+=Math.ceil(kinds[t.i][1]*n*.78);return Math.floor(base*.75)}
+function inspect(){
+ $('#inspect').hidden=!focus||phase!=='build';if($('#inspect').hidden)return;
+ let t=focus.tower,k=kinds[t.i];
+ $('#details').innerHTML='<b>'+k[0]+' · '+t.lv+'/3</b><small>'+Math.round(k[3]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1))+' skade · '+Math.round(range(focus,t.i))+' rekkevidde · '+t.links.size+' bånd</small>';
+ $('#up').textContent=t.lv===3?'Maks':'Oppgrader ◆ '+price(focus);$('#up').disabled=t.lv===3||price(focus)>gold;
+ $('#sell').textContent='Selg +'+refund(focus);$('#target').textContent='Mål · '+labels[t.aim||0]
+}
+$('#target').onclick=()=>{if(!focus)return;let t=focus.tower;t.aim=((t.aim||0)+1)%3;inspect();checkpoint()};
+$('#up').onclick=()=>{if(focus)build(focus)};
+$('#close').onclick=()=>{focus=null;inspect()};
+$('#sell').onclick=()=>{if(!focus||phase!=='build')return;
+ gold+=refund(focus);built=built.filter(a=>a!==focus);delete focus.tower;focus=null;connect();ui();checkpoint();sound(8)};
+$('#explore').onclick=()=>$('#go').click();
+function radar(){
+ const el=$('#mini');if(el.hidden)return;
+ let w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
+ if(el.width!==w*2||el.height!==h*2){el.width=w*2;el.height=h*2}
+ let g=el.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);
+ let xs=geometry.map(o=>o.p.x),ys=geometry.map(o=>o.p.y),l=Math.min(...xs),t=Math.min(...ys),r=Math.max(...xs),b=Math.max(...ys);
+ let z=Math.min((w-15)/(r-l+1),(h-15)/(b-t+1)),x=w/2-(l+r)*z/2,y=h/2-(t+b)*z/2;miniData={x,y,z};
+ g.lineCap='round';for(let {a,p} of geometry){if(!a.next)continue;let q=mapPoint(a.next);g.beginPath();g.moveTo(x+p.x*z,y+p.y*z);g.lineTo(x+q.x*z,y+q.y*z);g.lineWidth=3;g.strokeStyle='#c7a673';g.stroke()}
+ function dot(a,col,size){let p=mapPoint(a);g.fillStyle=col;g.beginPath();g.arc(x+p.x*z,y+p.y*z,size,0,tau);g.fill()}
+ for(let a of built)dot(a,'#75efec',1.8);
+ for(let p of ports)dot(p.end,'#ef9866',3);
+ for(let f of units)dot(f,'#ff4747',f.i===3?4:2);
+ dot(keep,'#ffdf80',4);g.strokeStyle='#d1fff6aa';g.lineWidth=1;g.strokeRect(x+(cam.x-W/2/cam.z)*z,y+(cam.y-H/2/cam.z)*z,W*z/cam.z,H*z/cam.z)
+}
+$('#mini').onclick=e=>{if(!miniData)return;let {x,y,z}=miniData;follow=false;goal={x:(e.offsetX-x)/z,y:(e.offsetY-y)/z,z:Math.max(cam.z,.82)}};
 function start(){
+ if(phase==='build'){checkpoint();rain=[];spells=[1,hasRelic(5)?2:1];frost=0;for(let a of built){a.tower.cd=0;a.tower.shots=0}}
  if(phase!=='build')return;if(![...world.values()].some(a=>a.tower))return tell('Velg et tårn og bygg på et lyst felt først');
- phase='fight';chosen=-1;hover=null;queue=8+wave*2;countdown=.1;focus=null;fit();if(goal.z<.48)goal={...cam};ui()
+ phase='fight';chosen=-1;hover=null;queue=8+wave*2;countdown=.1;focus=null;fit();follow=goal.z<.71;if(follow)goal={...cam};ui()
 }
 function tick(dt){
- fx=fx.filter(a=>(a.life-=dt)>0);if(phase!=='fight')return;
- if(queue&&(countdown-=dt)<=0){
- let a=ports[(8+wave*2-queue)%ports.length].end,i=queue===1&&wave%5===0?3:queue%4===0?1:wave>2&&queue%3===0?2:0,hp=(25+wave*6+wave*wave*1.65)*[1,.76,1.6,5][i];
+ damageFlash=Math.max(0,damageFlash-dt);labelsFx=labelsFx.filter(o=>(o.life-=dt)>0);fx=fx.filter(a=>(a.life-=dt)>0);if(phase!=='fight')return;
+ frost=Math.max(0,frost-dt);if(queue&&(countdown-=dt)<=0){
+ let a=ports[(8+wave*2-queue)%ports.length].end,i=queue===1&&wave%5===0?3:queue%4===0?1:wave>2&&queue%3===0?2:0,hp=(25+wave*6+wave*wave*1.65)*[1,.76,1.6,5+wave*.14][i]*(wave>6?1+(wave-6)*.018:1);
  units.push({x:a.x,y:a.y,i,hp,max:hp,next:a.next,ice:0,walk:0,v:[78,116,58,48][i]+wave*2});queue--;countdown=.78-wave*.016
  }
  for(let f of units){
- f.mark=(f.mark||0)-dt;f.stop=(f.stop||0)-dt;if(f.stop>0)continue;let d=d2(f,f.next),m=dt*f.v*((f.ice-=dt)>0?.48:1);f.walk+=m*.13;
- if(m>=d){f.x=f.next.x;f.y=f.next.y;f.next=f.next.next;if(!f.next){lives=Math.max(0,lives-(f.i===3?5:1));f.gone=true;ui()}}
+ f.mark=(f.mark||0)-dt;f.stop=(f.stop||0)-dt;if(f.stop>0)continue;let d=d2(f,f.next),m=dt*f.v*(frost>0?.32:1)*(f.i===3&&wave>=10&&f.hp<f.max*.4?1.25:1)*((f.ice-=dt)>0?.48:1);f.walk+=m*.13;
+ if(m>=d){f.x=f.next.x;f.y=f.next.y;f.next=f.next.next;if(!f.next){lives=Math.max(0,lives-(f.i===3?5:1));f.gone=true;damageFlash=.43;sound(10);ui()}}
  else {f.x+=(f.next.x-f.x)*m/d;f.y+=(f.next.y-f.y)*m/d}
  }
  if(!lives){flights=[];units=units.filter(f=>!f.gone);return finish(false)}
+ rain=rain.filter(o=>{
+ if((o.life-=dt)>0)return true;
+ let target=o.target;sound(10);fx.push({x:target.x,y:target.y,life:.26,radius:166,i:2});
+ for(let u of units)if(!u.gone&&d2(target,u)<=166){u.hp-=35+wave*6+wave*wave*.69;fx.push({x:u.x,y:u.y,life:.32,i:2,burst:true})}
+ return false});
  advanceShots(dt);
+ for(let f of units)f.remaining=remain(f);
+ units.sort((a,b)=>a.remaining-b.remaining);
  for(let a of built){
  let t=a.tower;t.kick=Math.max(0,(t.kick||0)-dt);if((t.cd-=dt)>0)continue;
- let i=t.i,f=units.find(u=>!u.gone&&u.hp>(u.pending||0)&&d2(a,u)<=range(a,i));if(!f)continue;
+ let i=t.i,candidates=units.filter(u=>!u.gone&&u.hp>(u.pending||0)&&d2(a,u)<=range(a,i)),f=candidates[0];
+ if(t.aim)candidates.forEach(u=>{if(t.aim===1?u.hp>f.hp:u.v>f.v)f=u});if(!f)continue;
  fire(a,f)
  }
- units=units.filter(f=>{if(f.gone)return false;if(f.hp<=0){gold+=f.i===3?25:3;ui();return false}return true});
- if(!queue&&!units.length&&!flights.length){if(wave===15)return finish(true);wave++;gold+=50;phase='expand';plan();fit();ui()}
+ units=units.filter(f=>{if(f.gone)return false;if(f.hp<=0){let reward=f.i===3?25:3;gold+=reward;kills++;labelsFx.push({x:f.x,y:f.y,life:.73,text:'+'+reward});ui();return false}return true});
+ if(!queue&&!units.length&&!flights.length&&!rain.length){if(wave===15)return finish(true);completeWave()}
 }
 
 let built=[],sea;
@@ -424,30 +589,42 @@ function resize(){
  for(let i=0;i<19;i++){let x=rand()*W,y=rand()*H,k=rand()*.75+.3;oval(x,y,57*k,13*k,'#90c2b04a');oval(x,y,49*k,9*k,'#48706a');for(let j=0;j<8;j++)rock(x+rand()*66*k-33*k,y+rand()*8,k*rand()*19);for(let j=0;j<5;j++)pine(x+rand()*50*k-25*k,y-2,k*(rand()*.55+.3));oval(x,y-8,48*k,26*k,'#28647322')}
  c=ctx;fit()
 }
-function fit(){
+function fit(){follow=false;
  let all=[...world.values()].map(mapPoint),xs=all.map(a=>a.x),ys=all.map(a=>a.y),l=Math.min(...xs)-75,r=Math.max(...xs)+75,t=Math.min(...ys)-100,b=Math.max(...ys)+85;
  goal={x:(l+r)/2,y:(t+b)/2,z:clamp(Math.min((W-44)/(r-l),(H-(H<550?102:194))/(b-t)),.09,2.2)}
 }
-function zoom(z,x=W/2,y=H/2){
+function zoom(z,x=W/2,y=H/2){follow=false;
  z=clamp(z,.09,3.3);goal={x:cam.x+(x-W/2)*(1/cam.z-1/z),y:cam.y+(y-H/2)*(1/cam.z-1/z),z}
 }
 function toScreen(a){return {x:W/2+(a.x-cam.x)*cam.z,y:H/2+(a.y-cam.y)*cam.z}}
 function marker(p){let a=screenPoint(p.end),b=screenPoint(p.pos),d=Math.hypot(b.x-a.x,b.y-a.y);return{x:clamp(a.x+(b.x-a.x)/d*49,45,W-75),y:clamp(a.y+(b.y-a.y)/d*49,H<550?94:147,H-157)}}
 function draw(){
- c.setTransform(dpr,0,0,dpr,0,0);c.drawImage(sea,0,0,W,H);
+ c.setTransform(dpr,0,0,dpr,0,0);c.drawImage(shore.naturalWidth?shore:sea,0,0,W,H);
+ for(let j=0;j<6;j++){
+ let x=(clock*29+j*41)%(W+300)-160,y=H*.24+sin(j*45)*36+sin(clock*.62+j)*6;
+ let wing=sin(clock*4+j)*4;line('#10292eb0',1.8,x-7,y-wing,x-3,y-1,x,y+2,x+4,y-1,x+7,y-wing)
+ }
  for(let j=0;j<120;j++){let x=(j*371.1+clock*6)%W,y=(j*757.4)%H;line('#c2f3e731',1.5,x,y,x+8+7*sin(j+clock*2),y)}
  
  c.save();c.translate(W/2,H/2);c.scale(cam.z,cam.z);c.translate(-cam.x,-cam.y);
  land();c.restore();
  if(phase==='expand'){
  for(let p of ports){
+ if(hoverPort===p){
+ let a=screenPoint(p.end),b=screenPoint(p.pos);c.save();c.setLineDash([7,6]);c.lineDashOffset=-clock*15;
+ line('#ffdfa6ee',3,a.x,a.y,b.x,b.y);for(let dir of p.plan){let d=screenPoint(position(p.pos,dir));line('#ffdfa6ee',3,b.x,b.y,(d.x+b.x)*.5,(d.y+b.y)*.5)}c.restore()
+ }
  let a=screenPoint(p.end),{x,y}=marker(p);line('#f7d58b',2,a.x,a.y,x,y);c.shadowBlur=16;c.shadowColor='#ebbe54';oval(x,y,23+sin(clock*3)*1.5,23+sin(clock*3)*1.5,'#ffe0a1');c.shadowBlur=0;oval(x,y,20,20,'#183938');tag(x,y-1,'+','#ffe5a3',34);
  let s=p.plan.length===2?'Veiskille':p.plan.length?'Utvid':'Blindvei';oval(x,y+37,43,13,'#10252bfa');tag(x,y+37,s,'#ffedc2',13)
  }
  }
+ if(frost>0){c.fillStyle='#68ddff1a';c.fillRect(0,0,W,H);for(let j=0;j<90;j++)oval((j*317+clock*50)%W,(j*87+clock*105)%H,1.8,2,'#c8faffaa')}
+ if(damageFlash>0){c.fillStyle='rgba(236,50,23,'+damageFlash*.5+')';c.fillRect(0,0,W,H)}
+ radar();if(phase==='fight')tip();
  let vignette=c.createRadialGradient(W*.5,H*.47,H*.28,W*.5,H*.5,Math.hypot(W,H)*.54);vignette.addColorStop(0,'#04162400');vignette.addColorStop(1,'#03141e77');c.fillStyle=vignette;c.fillRect(0,0,W,H);
  let note=clock<expires?flash:focus?upgradeLabel(focus):chosen>=0?kinds[chosen][6]+'  ·  Høyde gir ekstra rekkevidde':'';
  if(clock>=expires&&hover&&chosen>=0&&clear(hover)){let names=[...new Set(links(hover,chosen).map(b=>pairs[pair(chosen,b.tower.i)][0]))];if(names.length)note='◆ '+names.join(' + ')}
+ if(focus)note='';if(phase==='expand'&&hoverPort&&ports.includes(hoverPort))note=hoverPort.plan.length===2?'To nye veier åpnes':hoverPort.plan.length?'Forleng denne veien':'Denne inngangen stenges';
  if($('#note').textContent!==note)$('#note').textContent=note
 }
 function roadsNear(a){if(a.v!==tiles.length){a.v=tiles.length;a.min=Math.min(...[...world.values()].filter(b=>b.road).map(b=>d2(a,b)))}return a.min<=range(a,chosen)}
@@ -457,16 +634,16 @@ function price(a){return Math.ceil(kinds[a.tower.i][1]*a.tower.lv*.78)}
 function upgradeLabel(a){let t=a.tower;return kinds[t.i][0]+' · Nivå '+t.lv+(t.lv===3?' · Maksnivå':' · Trykk igjen for '+price(a)+' gull')}
 function build(a){
  if(a.tower){
- if(focus===a&&a.tower.lv<3){let amount=price(a);if(gold<amount)return tell('Mangler '+(amount-gold)+' gull');gold-=amount;a.tower.lv++;focus=null}
+ if(focus===a&&a.tower.lv<3){let amount=price(a);if(gold<amount)return tell('Mangler '+(amount-gold)+' gull');gold-=amount;a.tower.lv++;sound(8);tell('Nivå '+a.tower.lv);focus=null}
  else {focus=a;chosen=-1}
  }else if(clear(a)&&chosen>=0){
- if(!roadsNear(a))return tell('Veien er utenfor rekkevidde');if(gold<kinds[chosen][1])return tell('Ikke nok gull');gold-=kinds[chosen][1];a.tower={i:chosen,lv:1,cd:0,angle:0,shots:0};built.push(a);connect();chosen=-1;focus=null
+ if(!roadsNear(a))return tell('Veien er utenfor rekkevidde');if(gold<kinds[chosen][1])return tell('Ikke nok gull');gold-=kinds[chosen][1];a.tower={i:chosen,lv:1,cd:0,angle:0,shots:0};built.push(a);connect();sound(8);if(a.tower.links.size)tell('◆ '+[...a.tower.links].map(id=>pairs[id][0]).join(' + '));chosen=-1;focus=null
  }else focus=null;
- ui()
+ ui();checkpoint()
 }
 function expand(p){
  if(phase!=='expand'||!ports.includes(p))return;
- let a=grow(p);phase='build';chosen=wave===1?0:-1;focus=null;ui();
+ let a=grow(p);phase='build';sound(8);checkpoint();chosen=wave===1?0:-1;focus=null;ui();
  if(wave===1)fit();else goal={...mapPoint(a),z:clamp(Math.min(W/950,H/660),.46,1.5)}
 }
 function find(x,y){
@@ -478,10 +655,10 @@ let drag=null;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={orbit:e.button===2,x:e.clientX,y:e.clientY,start:{...cam},moved:false}};
 cv.onpointermove=e=>{
  let x=e.clientX,y=e.clientY;
- if(drag){let dx=x-drag.x,dy=y-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){if(drag.orbit){turn(dx*.008,dy*.004);drag.x=x;drag.y=y;return}let a=drag.start;cam=goal={x:a.x-dx/a.z,y:a.y-dy/a.z,z:a.z};hover=null;return}}
- hover=find(x,y);cv.style.cursor=hover||ports.some(p=>Math.hypot(x-marker(p).x,y-marker(p).y)<35)?'pointer':'grab'
+ if(drag){let dx=x-drag.x,dy=y-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){follow=false;if(drag.orbit){turn(dx*.008,dy*.004);drag.x=x;drag.y=y;return}let a=drag.start;cam=goal={x:a.x-dx/a.z,y:a.y-dy/a.z,z:a.z};hover=null;return}}
+ hoverPort=phase==='expand'?ports.find(p=>Math.hypot(x-marker(p).x,y-marker(p).y)<34):null;hover=find(x,y);cv.style.cursor=hover||ports.some(p=>Math.hypot(x-marker(p).x,y-marker(p).y)<35)?'pointer':'grab'
 };
-cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>hover=null;
+cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>hover=hoverPort=null;
 cv.onpointerup=e=>{
  if(!drag||drag.moved||drag.orbit){drag=null;return}drag=null;
  let x=e.clientX,y=e.clientY;
@@ -490,35 +667,41 @@ cv.onpointerup=e=>{
  let a=find(x,y);if(a)build(a);else{chosen=-1;focus=null;ui()}
 };
 cv.onwheel=e=>{e.preventDefault();zoom(goal.z*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)};
-$('#plus').onclick=()=>zoom(goal.z*1.35);$('#minus').onclick=()=>zoom(goal.z/1.35);$('#fit').onclick=fit;$('#home').onclick=()=>goal={x:0,y:0,z:1.45};
+$('#plus').onclick=()=>zoom(goal.z*1.35);$('#minus').onclick=()=>zoom(goal.z/1.35);$('#fit').onclick=fit;$('#home').onclick=()=>{follow=false;goal={x:0,y:0,z:1.45}};
 $('#speed').onclick=()=>$('#speed').textContent=(rate=rate===1?2:rate===2?4:1)+'×';
 $('#go').onclick=()=>{if(phase==='expand'){if(ports.length===1)expand(ports[0]);else fit()}else start()};
 let buttons=kinds.map(([name,cost,,,,color],i)=>{
  let b=document.createElement('button');b.innerHTML='<i style="background-image:url('+(i<4?'art':'extra')+'.png);background-position:'+((i%4)*100/3)+'% '+(i<4?'100%':'0%')+'"></i><span>'+name+'<small><em>◆ '+cost+'</em> gull</small></span>';
- b.onclick=()=>{if(phase!=='build')return;focus=null;chosen=chosen===i?-1:i;expires=0;ui()};$('footer').insertBefore(b,$('#go'));return b
+ if(b.dataset)b.dataset.n=i+1;b.title=kinds[i][6]+' · '+kinds[i][3]+' skade · '+kinds[i][2]+' rekkevidde';b.onclick=()=>{if(phase!=='build')return;focus=null;hover=null;chosen=chosen===i?-1:i;expires=0;ui()};$('footer').insertBefore(b,$('#go'));return b
 });
 function ui(){
+ $('#scout').hidden=phase!=='expand';$('footer').hidden=phase!=='build';$('#mini').hidden=tiles.length<3;$('#command').hidden=phase!=='fight';$('#boss').hidden=true;inspect();
+ $('#explore').textContent=ports.length===1?'Utforsk →':'Vis utganger';$('#summary').textContent=wave===1?'Velg en vei ut fra borgen':'Bølge '+(wave-1)+' vunnet  ·  +'+earned+' gull';
  $('#stats').innerHTML='<span style="color:#ff9582">♥ '+lives+'</span><em>◆ '+gold+'</em><span>Bølge '+wave+' / 15</span>';
  $('#tip').textContent=phase==='expand'?(ports.length>1?'Velg én utgang  ·  Veiskille gir to nye veier':'Utvid ved + for å avdekke nytt land'):phase==='build'?(chosen<0?'Velg et tårn eller oppgrader et du har':'Bygg på et lyst felt langs veien'):(wave%5===0?'Høvdingen angriper':'Forsvar Ravnefjord');
- $('#go').textContent=phase==='expand'?(ports.length===1?'Utforsk  →':'Vis utganger'):phase==='build'?'Start bølge '+wave:'I kamp';$('#go').disabled=phase==='fight';
- buttons.forEach((b,i)=>{b.disabled=phase!=='build';b.classList.toggle('on',chosen===i)})
+ $('#go').textContent=phase==='expand'?(ports.length===1?'Utforsk  →':'Vis utganger'):phase==='build'?'Start bølge '+wave:'I kamp';$('#go').disabled=phase==='fight'||(phase==='build'&&!built.length);
+ if(phase==='fight')tip();
+ if(phase==='build')$('#tip').innerHTML='<strong>'+(8+2*wave)+' fiender'+(wave%5===0?' · Høvding':'')+'</strong> fra '+ports.length+(ports.length===1?' vei':' veier')+'<small>'+(chosen<0?'Velg tårn eller trykk på et du har':'Bygg på et lyst felt')+'</small>';
+ buttons.forEach((b,i)=>{b.classList.toggle('poor',gold<kinds[i][1]);b.disabled=phase!=='build';b.classList.toggle('on',chosen===i)})
 }
-function dialog(title,msg,end=false){$('#info h2').textContent=title;$('#info p').innerHTML=msg;$('#back').hidden=end;$('#info').showModal()}
-function finish(win){phase='end';dialog(win?'Ravnefjord står!':'Borgen falt','Bølge '+wave+' av 15 · '+tiles.length+' områder · '+built.length+' tårn',true)}
-$('#menu').onclick=()=>dialog('Ravnefjord','Velg én utgang per bølge. Et veiskille gir to nye angrepsveier. Alle åpne veier sender fiender mot borgen.<br><br>Velg et tårn og bygg på et opplyst felt. Høyden gir ekstra rekkevidde. Trykk to ganger på et tårn for å oppgradere.<br><br>Høyredra for å rotere og vippe kameraet, eller bruk Q/E og W/S. Venstredra for å flytte kartet. Rull for å zoome. ⛶ viser hele kartet. Hver femte bølge har en høvding.');
-$('#info').oncancel=e=>{if(phase==='end')e.preventDefault()};$('#back').onclick=()=>$('#info').close();$('#again').onclick=()=>{$('#info').close();init()};
+function dialog(title,msg,end=false){$('#again').hidden=false;$('#info h2').textContent=title;$('#info p').innerHTML=msg;$('#back').hidden=end;$('#info').showModal()}
+function finish(win){phase='end';try{localStorage.removeItem(slot)}catch{};dialog(win?'Ravnefjord står!':'Borgen falt','Bølge '+wave+' av 15 · '+tiles.length+' områder · '+built.length+' tårn<br>'+kills+' fiender felt · '+boons.length+' gaver · '+lives+' liv igjen',true)}
+$('#menu').onclick=()=>dialog('Ravnefjord',(boons.length?'<b>Gaver</b><br>'+boons.map(i=>relics[i][1]+' · '+relics[i][2]).join('<br>')+'<br><br>':'')+'Velg én utgang per bølge. Et veiskille gir to nye angrepsveier. Alle åpne veier sender fiender mot borgen.<br><br>Velg et tårn og bygg på et opplyst felt. Høyden gir ekstra rekkevidde. Trykk på et tårn for å oppgradere, endre mål eller selge. Under kamp bremser Frostnatt alle fiender. Ildregn treffer gruppen nærmest borgen. Spillet lagres lokalt mellom bølgene.<br><br>Høyredra for å rotere og vippe kameraet, eller bruk Q/E og W/S. Venstredra for å flytte kartet. Rull for å zoome. ⛶ viser hele kartet. Hver femte bølge har en høvding.');
+$('#info').oncancel=e=>{if(phase==='end'||gifts.length)e.preventDefault()};$('#back').onclick=()=>$('#info').close();$('#again').onclick=()=>{if(phase!=='end'&&!confirm('Starte på nytt og erstatte den lagrede runden?'))return;$('#info').close();init();checkpoint()};
 function init(){
- yaw=-.26;pitch=.66;
+ yaw=-.26;pitch=.66;boons=[];gifts=[];rain=[];kills=earned=0;labelsFx=[];hoverPort=null;damageFlash=0;follow=false;frost=0;rate=1;$('#speed').textContent='1×';
  world=new Map;tiles=[];ports=[];built=[];units=[];fx=[];flights=[];wave=1;lives=20;gold=220;focus=hover=null;chosen=-1;expires=0;phase='expand';grow(null);resize();cam={...goal};ui()
 }
+if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='fight'&&!$('#info').open)$('#menu').click()});
 let last=performance.now();
 function frame(now){
  let dt=Math.min(.075,(now-last)/1000);last=now;
  if(!$('#info').open){
  clock+=dt;for(let k of ['x','y','z'])cam[k]+=(goal[k]-cam[k])*(1-Math.exp(-dt*8));
- for(let i=0;i<rate;i++)tick(dt);draw()
+ for(let i=0;i<rate;i++)tick(dt);watch();draw()
  }
  requestAnimationFrame(frame)
 }
-init();window.onresize=resize;requestAnimationFrame(frame)
+init();window.onresize=resize;if(restore())giftScreen();
+ window.addEventListener('keydown',e=>{if($('#info').open||e.repeat)return;if(e.code==='Escape'){chosen=-1;focus=null;ui()}if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('#menu').click()}if(phase==='build'&&/^[1-8]$/.test(e.key))buttons[+e.key-1].click()});requestAnimationFrame(frame)
 </script></html>
