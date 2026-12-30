@@ -10,7 +10,6 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import {state} from './save.js';
 import {CHARS,CHAR} from './chars.js';
 
@@ -145,70 +144,23 @@ export function outline(obj){
   return obj;
 }
 
-const rigs=new Map(),loading=new Map();
-/** Loads the animated (Hyper3D) characters that are actually picked. */
-export function loadChars(ids){
-  return Promise.all(ids.filter(id=>CHAR[id]?.file).map(id=>{
-    if(!loading.has(id))loading.set(id,loader.loadAsync(`assets/chars/${CHAR[id].file}.glb`).then(g=>{
-      g.scene.updateMatrixWorld(true);
-      const box=new THREE.Box3().setFromObject(g.scene,true);
-      rigs.set(id,{scene:g.scene,clips:g.animations,height:box.max.y-box.min.y,minY:box.min.y});
-    }).catch(e=>{loading.delete(id);throw e}));
-    return loading.get(id);
-  }));
-}
-function toyRig(hat,color){
-  const rig=model('char'),tm=new THREE.Color(color),mats=new Map();
-  for(let i=0;i<8;i++){const h=rig.getObjectByName('hat'+i);if(!h)continue;if(i!==hat)h.parent.remove(h);else h.visible=true}
-  rig.traverse(o=>{
-    if(!o.isMesh)return;const n=o.material.name;
-    if(n==='rp_team'||n==='rp_teamdark'){
-      if(!mats.has(n)){const m=o.material.clone();m.color.copy(tm);if(n==='rp_teamdark')m.color.multiplyScalar(.6);mats.set(n,m)}
-      o.material=mats.get(n);
-    }
-    o.visible=true;
-  });
-  return rig;
-}
-
-/** A playable character: idle, run, air, hit, victory, defeat. Toys animate procedurally, heroes use their clips. */
+export async function loadChars(){}
 export class Toon{
-  constructor(idx,scale=1,char='toy'+idx%8){
+  constructor(idx,scale=1,char='club'+idx%8){
     this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);
-    const c=CHAR[char]||CHARS[idx%8],src=c.file&&rigs.get(c.id);
-    if(c.mask!=null){this.parts=clubRig(this.body,c.mask,COLORS[idx%8],c.unlock)}else if(src){
-      const m=cloneRig(src.scene),k=2.12/src.height;m.scale.multiplyScalar(k);m.position.y=-src.minY*k;
-      m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
-      this.body.add(m);this.mixer=new THREE.AnimationMixer(m);
-      this.acts=Object.fromEntries(src.clips.map(a=>[a.name,this.mixer.clipAction(a)]));
-      this.play('Idle_Neutral',0);this.mixer.update(idx*.37);
-    }else{
-      const rig=toyRig(c.hat??idx%8,COLORS[idx]);this.parts={};
-      for(const n of ['c_head','c_body','c_armL','c_armR','c_legL','c_legR'])this.parts[n.slice(2)]=rig.getObjectByName(n);
-      outline(rig);rig.scale.setScalar(.9);this.body.add(rig);
-    }
+    const c=CHAR[char]||CHARS[idx%8];
+    this.parts=clubRig(this.body,c.mask,COLORS[idx%8],c.unlock);
     this.root.scale.setScalar(scale);
     this.t=idx*1.7;this.mode='idle';this.run=0;this.air=false;this.sq=0;this.sqv=0;this.hitT=0;this.fall=0;
   }
   squash(v){this.sqv+=v}
   hit(){this.hitT=.55;this.twist=5;this.squash(-5)}
-  play(name,fade=.15){
-    const next=this.acts[name];if(!next||next===this.cur)return;
-    const once=name==='Death'||name==='HitRecieve';
-    next.reset();next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);next.clampWhenFinished=once;
-    next.fadeIn(fade).play();this.cur?.fadeOut(fade);this.cur=next;
-  }
   update(dt){
     this.t+=dt;
     this.sqv+=(-this.sq*700-this.sqv*18)*dt;this.sq+=this.sqv*dt;
     const sq=THREE.MathUtils.clamp(this.sq,-.35,.35);
     this.body.scale.set(1-sq*.5,1+sq,1-sq*.5);
     if(this.hitT>0)this.hitT-=dt;
-    if(this.mixer){
-      this.play(this.mode==='defeat'?'Death':this.hitT>0?'HitRecieve':this.mode==='victory'?'Wave':this.air?'Roll':this.run>.05?'Run':'Idle_Neutral');
-      this.body.position.y=this.mode==='victory'?Math.abs(Math.sin(this.t*6))*.4:0;
-      this.mixer.update(dt);return;
-    }
     const P=this.parts,t=this.t;this.twist=(this.twist||0)*Math.exp(-5*dt);
     let sw=0,al=0,ar=0,az=.12,bob=Math.sin(t*3)*.025,tilt=0;
     if(this.air){al=ar=-.6;az=1.1;sw=.5}
@@ -220,6 +172,9 @@ export class Toon{
     this.body.position.y=bob+this.fall*.3;
     P.legL.rotation.x=sw;P.legR.rotation.x=-sw;
     P.armL.rotation.set(al,0,-az);P.armR.rotation.set(ar,0,az);
+    const blink=1-.94*Math.pow(Math.max(0,Math.cos(t*1.87)),510);
+    P.eyes.forEach(eye=>eye.scale.y=blink);
+    P.ears.forEach((ear,i)=>ear.rotation.x=.09*Math.sin(t*3+i)+this.run*.29*Math.sin(t*13));
     P.head.rotation.set(Math.sin(t*2.2)*.04,Math.sin(t*.9)*.12*(this.run>.05?0:1),0);
   }
 }
@@ -234,8 +189,7 @@ export async function portraits(color='#ff4f6d'){
   scene.add(new THREE.HemisphereLight('#fff','#7a6a90',1.9));const d=new THREE.DirectionalLight('#ffe8c0',2);d.position.set(2,4,4);scene.add(d);
   CHARS.forEach((c,i)=>{
     const t=new Toon(i%8,1,c.id);t.update(.016);scene.add(t.root);
-    // heroes are tall and slim: frame head and torso so faces are readable
-    if(c.file){cam.position.set(.55,1.7,3);cam.lookAt(0,1.45,0)}else{cam.position.set(.9,1.7,5);cam.lookAt(0,1.08,0)}
+
     r.render(scene,cam);
     portraitCache.set(c.id,r.domElement.toDataURL());scene.remove(t.root);
   });

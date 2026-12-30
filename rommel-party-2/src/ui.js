@@ -85,9 +85,7 @@ export function pickChar(slots,n,i,done){
   const taken=new Map(slots.slice(0,n).map((p,j)=>[p.char,j]));taken.delete(slots[i].char);
   const card=c=>`<button class="btn ${slots[i].char===c.id?'on':''}" data-c="${c.id}" style="--c:${COLORS[i]}" ${taken.has(c.id)||c.unlock>profile.stats.matches?'disabled':''}><img src="${faces.get(c.id)}" alt=""><span>${c.name}</span>${c.unlock>profile.stats.matches?'<small>🔒 '+c.unlock+' spill</small>':''}${taken.has(c.id)?`<small>${esc(slots[taken.get(c.id)].name)}</small>`:''}</button>`;
   const s=screen(`<h2>${esc(slots[i].name)}: velg figur</h2>
-    <p class="sub">Klubbgjengen</p><div class="chars">${CHARS.filter(c=>c.mask!=null&&!c.unlock).map(card).join('')}</div><p class="sub">VIP · ${profile.stats.matches} fullførte spill</p><div class="chars">${CHARS.filter(c=>c.unlock).map(card).join('')}</div><p class="sub">Eventyrere</p><div class="chars">${CHARS.filter(c=>c.file).map(card).join('')}</div>
-    <p class="sub">Lekefigurer</p><div class="chars">${CHARS.filter(c=>!c.file&&c.mask==null).map(card).join('')}</div>
-    <button class="btn" data-a="back">Tilbake</button>`,'wide');
+    <p class="sub">Klubbgjengen</p><div class="chars">${CHARS.filter(c=>c.mask!=null&&!c.unlock).map(card).join('')}</div><p class="sub">VIP · ${profile.stats.matches} fullførte spill</p><div class="chars">${CHARS.filter(c=>c.unlock).map(card).join('')}</div><button class="btn" data-a="back">Tilbake</button>`,'wide');
   bind(s,{back:done});
   s.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{sfx('reveal');slots[i].char=b.dataset.c;done()});
 }
@@ -96,7 +94,7 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
   const defaults=Array.from({length:8},(_,i)=>'club'+i);
   const slots=Array.from({length:8},(_,i)=>({name:NAMES[i],kind:i<humans?'human':'bot',char:CHAR[saved[i]]?saved[i]:defaults[i],color:COLORS[i]}));
   // never let two players share a figure
-  const used=new Set();for(const p of slots){if(used.has(p.char))p.char=CHARS.find(c=>!used.has(c.id)&&!saved.includes(c.id))?.id||CHARS.find(c=>!used.has(c.id)).id;used.add(p.char)}
+  const used=new Set();for(const p of slots){if(used.has(p.char))p.char=CHARS.find(c=>!c.unlock&&!used.has(c.id)&&!saved.includes(c.id))?.id||CHARS.find(c=>!used.has(c.id)).id;used.add(p.char)}
   const render=()=>{
     const s=screen(`<h2>${esc(title)}</h2>
       <div class="row"><label>Spillere <select id="n">${Array.from({length:max-min+1},(_,i)=>min+i).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>

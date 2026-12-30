@@ -5,10 +5,12 @@ function cloth(){
  const g=c.getContext('2d'),grad=g.createRadialGradient(768,480,20,768,480,780);
  grad.addColorStop(0,'#148878');grad.addColorStop(.75,'#07584e');grad.addColorStop(1,'#022c30');
  g.fillStyle=grad;g.fillRect(0,0,1536,960);
- for(let i=0;i<35000;i++){
+ for(let i=0;i<110000;i++){
   g.fillStyle=i%2?'#00172022':'#efffd614';g.fillRect(Math.random()*1536,Math.random()*960,2,2)
  }
  g.translate(768,480);
+ const shading=g.createRadialGradient(0,0,310,0,0,480);shading.addColorStop(0,'#00000000');shading.addColorStop(.90,'#0000000f');shading.addColorStop(1,'#020511cc');g.save();g.scale(1.6,1);g.fillStyle=shading;g.fillRect(-480,-480,960,960);g.restore();
+ g.font='32px Georgia';g.textAlign='center';g.fillStyle='#eacc866b';g.fillText('♠     ♥     ♣     ♦',0,326);
  for(const r of [.978,.963,.55,.54]){
   g.beginPath();g.ellipse(0,0,768*r,480*r,0,0,Math.PI*2);
   g.strokeStyle=r>.6?'#ead288':'#f4dca563';g.lineWidth=r===.978?5:2;g.stroke()
@@ -21,16 +23,20 @@ function cloth(){
 export function mountTable(root,e){
  const space=root.querySelector('.floor'),previous=getStage()?.tableBack||getStage();
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-8,8,5,-5,.1,80);
- camera.position.set(0,16,12);camera.lookAt(0,0,0);
+ camera.position.set(0,12,16);camera.lookAt(0,0,0);
+ scene.environment=previous?.scene.environment||null;scene.environmentIntensity=.55;
  scene.background=new T.Color(0x130d22);
- scene.add(new T.HemisphereLight(0xffefd9,0xb898ff,1.65));
+ scene.add(new T.HemisphereLight(0xffefd9,0xb898ff,1.12));
  const key=new T.DirectionalLight(0xffdfb0,2.15);key.position.set(-4,9,4);scene.add(key);
+ key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+ Object.assign(key.shadow.camera,{left:-11,right:11,top:10,bottom:-10,near:.2,far:35});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.035;key.shadow.bias=-.0006;
+ const fill=new T.PointLight(0xffc484,72,19);fill.position.set(-3,5,-4);scene.add(fill);
  const rim=new T.PointLight(0xfb4167,55,14);rim.position.set(4,3,-4);scene.add(rim);
  const resources=new Set(),actors=[],pads=[],piles=[],felt=cloth();resources.add(felt);
  function mesh(parent,geo,color,x,y,z,metalness=0){
   const mat=new T.MeshStandardMaterial({color,metalness,roughness:.46});
   resources.add(mat);resources.add(geo);
-  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m
+  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m
  }
  function disk(obj,r,h,col,x,y,z,metal=0){
   return mesh(obj,new T.CylinderGeometry(r,r,h,r>3?128:32),col,x,y,z,metal)
@@ -39,37 +45,91 @@ export function mountTable(root,e){
   const o=disk(scene,r,h,col,0,y,0,m);o.scale.z=.62;return o
  }
  const gold=0xeeb656;
- oval(6.49,.58,-.55,0x3f1524);oval(6.51,.06,-.39,gold,.56);
- oval(6.56,.26,-.21,0x722637);oval(6.57,.045,-.095,gold,.55);
- oval(6.42,.13,-.055,0x491622);oval(6.04,.1,-.021,gold,.45);
- const top=oval(5.96,.04,.03,0xffffff);top.material.map=felt;
- // Cylinder cap UVs are circular, with negative Z at the top.
- for(let i=0;i<44;i++){
-  const a=i*Math.PI/22;
-  disk(scene,.043,.018,gold,6.25*Math.cos(a),.019,3.875*Math.sin(a),.4)
+ // Continuous elliptical rails with a stitched leather cushion and a separate walnut racetrack.
+ const tau=2*Math.PI;
+ function finish(wood){
+  const c=document.createElement('canvas');c.width=1024;c.height=256;
+  const g=c.getContext('2d');g.fillStyle=wood?'#78381f':'#301920';g.fillRect(0,0,1024,256);
+  for(let i=0;i<50000;i++){
+   g.fillStyle=i%2?'#ffcd9e19':'#0e051433';
+   g.fillRect(Math.random()*1024,Math.random()*256,wood?7:2,1.6)
+  }
+  if(wood)for(let j=0;j<320;j++){
+   g.beginPath();g.strokeStyle=j%3?'#2308113d':'#ef9a5626';g.lineWidth=Math.random()*2;
+   for(let x=0;x<=1024;x+=4)g.lineTo(x,j*.84+6*Math.sin(x*.013+j*.047)+2*Math.cos(x*.025+j*.009));g.stroke()
+  }
+  else{
+   g.strokeStyle='#100813';g.lineWidth=5;
+   for(let i=0;i<1024;i+=256){g.beginPath();g.moveTo(i,0);g.lineTo(i,256);g.stroke()}
+   g.setLineDash([7,5]);g.lineWidth=2;g.strokeStyle='#cba88e';
+   for(const y of [74,179]){g.beginPath();g.moveTo(0,y);g.lineTo(1024,y);g.stroke()}
+  }
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.repeat.x=wood?6:4;
+  resources.add(map);return map
+ }
+ function trim(rx,rz,y,w,h,color,metal=.1,texture=null){
+  const geo=new T.BufferGeometry(),pos=[],uv=[],idx=[];
+  for(let i=0;i<=160;i++)for(let j=0;j<=24;j++){
+   const a=i*tau/160,b=j*tau/24-Math.PI/2,d=Math.cos(b),k=i*25+j;
+   pos.push((rx+d*w)*Math.cos(a),y+h*Math.sin(b),(rz+d*w)*Math.sin(a));uv.push(i/160,j/24);
+   if(i&&j)idx.push(k-26,k-25,k,k-26,k,k-1)
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+  const o=mesh(scene,geo,color,0,0,0,metal);o.material.side=T.DoubleSide;o.material.roughness=metal>.4?.24:.43;
+  if(texture){o.material.map=texture;o.material.bumpMap=texture;o.material.bumpScale=.08}
+  return o
+ }
+ oval(6.95,.73,-.49,0x321624);
+ oval(6.98,.055,-.34,gold,.68);
+ oval(6.87,.16,-.12,0x260e1b);
+ trim(6.14,3.81,-.055,.59,.12,0xffffff,.1,finish(true));
+ trim(6.76,4.19,.074,.33,.28,0xffffff,.04,finish(false));
+ for(const r of [5.69,6.48,7.04])trim(r,r*.62,r>7?-.04:.061,.039,.043,gold,.66);
+ const top=oval(5.69,.04,.03,0xffffff);top.material.map=felt;top.material.roughness=.96;
+ for(let i=0;i<10;i++){
+  const a=(i+.5)*tau/10,x=6.08*Math.cos(a),z=3.77*Math.sin(a);
+  disk(scene,.23,.064,gold,x,.087,z,.75);
+  disk(scene,.194,.012,0x100d17,x,.122,z,.25);
+  const lip=mesh(scene,new T.TorusGeometry(.215,.023,8,32),0xffdd92,x,.128,z,.66);lip.rotation.x=Math.PI/2;
+ }
+ const carpet=mesh(scene,new T.PlaneGeometry(100,100),0x331127,0,-2.23,0);carpet.rotation.x=-Math.PI/2;
+ const dark=disk(scene,7.23,.02,0x170b19,0,-2.19,.4);dark.scale.z=.68;
+ for(let i=-12;i<=12;i++){
+  const drape=disk(scene,1,15,i%2?0x54132e:0x421129,i*1.36,2,-9.6);
+  if(i%3===0){
+   disk(scene,.059,13,gold,i*1.36,3,-8.36,.5);
+   for(const y of [1,1.45,1.9]){
+    const lamp=mesh(scene,new T.SphereGeometry(.155,16,10),gold,i*1.36,y,-8.1);
+    lamp.material.emissive.set(0xffb95e);lamp.material.emissiveIntensity=2
+   }
+  }
  }
  const buttons=[...space.querySelectorAll('[data-side]')];
+ const seated=e.teams.flat(),scale=seated.length<=4?1.77:seated.length<=6?1.56:1.34;
+ const arc=seated.length<=2?1.54:seated.length<=4?2.93:3.82;
+ const angle=i=>arc*(i/(seated.length-1)-.5);
  const spots=e.teams.map((team,i)=>{
-  const a=i*2*Math.PI/e.teams.length+(e.teams.length===4?Math.PI/4:0);
-  const x=4.43*Math.cos(a),z=2.63*Math.sin(a);
-  const pad=disk(scene,.84,.028,0x0a3638,x,.075,z);
-  pad.scale.x=team.length>1?1.68:1.12;
-  const ring=mesh(scene,new T.TorusGeometry(.84,.032,8,48),0xffce60,x,.105,z);
-  ring.rotation.x=-Math.PI/2;ring.scale.x=pad.scale.x;pads.push(ring);
+  const a=angle(seated.indexOf(team[0])+(team.length-1)*.5);
+  const x=4.72*Math.sin(a),z=-2.8*Math.cos(a);
+  const ring=mesh(scene,new T.TorusGeometry(.38,.023,8,48),0xffce60,x*.86,.085,z*.75);
+  ring.rotation.x=-Math.PI/2;pads.push(ring);
   return {x,z}
  });
  function populate(){
   if(!space.isConnected)return;
-  e.teams.forEach((team,i)=>team.forEach((id,j)=>{
-   const avatar=new Toon(id,team.length>2?.44:.62,e.players[id].char);
-   const {x,z}=spots[i];avatar.root.position.set(x+(j-(team.length-1)/2)*.68,.105,z);
-   avatar.root.rotation.y=-x*.11;scene.add(avatar.root);actors.push(avatar)
-  }))
+  seated.forEach((id,i)=>{
+   const a=angle(i),avatar=new Toon(id,scale,e.players[id].char);
+   const x=7.36*Math.sin(a),z=-4.85*Math.cos(a);
+   const seat=mesh(scene,new T.SphereGeometry(1,24,16),0x691d39,x*1.095,-.35,z*1.14);
+   seat.scale.set(scale*.74,1.78,.53);seat.rotation.y=-a*.72;
+   avatar.root.position.set(x,-.78*scale,z);
+   avatar.root.rotation.y=-a*.72;scene.add(avatar.root);actors.push(avatar)
+  })
  }
- loadChars(e.teams.flat().map(id=>e.players[id].char)).catch(()=>{}).then(populate);
+ loadChars(seated.map(id=>e.players[id].char)).then(populate);
  function pile(side,id,amount,index,count){
   const {x,z}=spots[side],obj=new T.Group();scene.add(obj);obj.scale.y=.01;
-  obj.position.set(x*.69+(index-(count-1)/2)*.42,.08,z*.68);
+  obj.position.set(x*.86+(index-(count-1)/2)*.44,.08,z*.75);
   const h=Math.min(8,Math.ceil(amount/15));
   for(let n=0;n<h;n++){
    disk(obj,.218,.075,e.players[id].color,0,n*.083,0);
@@ -90,19 +150,19 @@ export function mountTable(root,e){
   })
  }
  function layout(){
-  const b=space.getBoundingClientRect(),unit=Math.min(b.width/13.55,b.height/7.25);
+  const b=space.getBoundingClientRect(),unit=Math.min(b.width/17.7,b.height/9.7);
   if(!unit)return;
   camera.left=-(b.left+b.width/2)/unit;camera.right=camera.left+innerWidth/unit;
-  camera.top=(b.top+b.height/2)/unit;camera.bottom=camera.top-innerHeight/unit;camera.updateProjectionMatrix();
+  camera.top=(b.top+b.height/2)/unit+1.35;camera.bottom=camera.top-innerHeight/unit;camera.updateProjectionMatrix();
   buttons.forEach((btn,i)=>{
    btn.style.left=b.width/2+spots[i].x*unit+'px';
-   btn.style.top=b.height/2+(spots[i].z*.8+.47)*unit+'px';
-   btn.style.width=Math.min(unit*(e.teams[i].length>1?4:2.55),b.width*.3)+'px'
+   btn.style.top=b.height/2+(spots[i].z*.6+.49+1.35)*unit+'px';
+   btn.style.width=Math.min(unit*(e.teams[i].length>1?4:1.97),b.width*.3)+'px'
   })
  }
  const stage={tableBack:previous,scene,camera,update(dt){
-  actors.forEach(a=>a.update(dt));
-  piles.forEach(o=>{o.position.y=Math.min(.15,o.position.y+dt*.8);o.scale.y=Math.min(1,(o.scale.y||0)+dt*5)})
+  actors.forEach(a=>{a.update(dt);a.parts.head.rotation.x-=.23});
+  piles.forEach(o=>{o.position.y=Math.min(.108,o.position.y+dt*.8);o.scale.y=Math.min(1,(o.scale.y||0)+dt*5)})
  }};
  const obs=new ResizeObserver(layout);obs.observe(space);
  const parent=root.parentElement;
@@ -110,7 +170,7 @@ export function mountTable(root,e){
   if(space.isConnected)return;
   watcher.disconnect();obs.disconnect();window.removeEventListener('resize',layout);
   if(getStage()===stage)setStage(previous);
-  resources.forEach(r=>r.dispose())
+  key.shadow.dispose();resources.forEach(r=>r.dispose())
  });
  watcher.observe(parent,{childList:true,subtree:true});
  setStage(stage);layout();window.addEventListener('resize',layout);

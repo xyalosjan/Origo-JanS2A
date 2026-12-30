@@ -146,3 +146,10 @@
 #screen .showActions .btn.big[data-a=party]{background:linear-gradient(#ffe891,#ffb44b);box-shadow:0 5px #a44829}
 #screen .panel:not(.casino):not(.showHome){background:linear-gradient(135deg,#391a32f7,#14142afc);border-color:#b98046}
 @media(prefers-reduced-motion:reduce){#screen .p0 img,.place{animation:none}}
+
+#screen:has(.casino){background:radial-gradient(ellipse at 50% 46%,transparent 50%,#0b0512bc 98%)}
+.casino header{text-shadow:0 2px 5px #080212}
+.casino .floor button{font-size:clamp(10px,1vw,17px);border-radius:7px;background:linear-gradient(#351923,#130e18);border-color:#c59960}
+.casino .floor button[aria-pressed=true]{background:linear-gradient(#fff4b7,#dfac55)}
+.casino .felt{background:linear-gradient(145deg,#301b28,#171222);box-shadow:inset 0 0 0 3px #221322}
+@media(max-width:600px){.casino .floor button{font-size:10px}}
