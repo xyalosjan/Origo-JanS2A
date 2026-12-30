@@ -178,31 +178,32 @@ function landscape(c,zone,arena=false){
  const poly=(col,...p)=>{x.fillStyle=col;x.beginPath();for(let j=0;j<p.length;j+=2)x.lineTo(p[j],p[j+1]);x.closePath();x.fill()};
  const disk=(a,b,r,color)=>{x.fillStyle=color;x.beginPath();x.arc(a,b,r,0,Math.PI*2);x.fill()};
  const aura=(a,b,r,color)=>{let gr=x.createRadialGradient(a,b,0,a,b,r);gr.addColorStop(0,color);gr.addColorStop(1,color.slice(0,7)+'00');disk(a,b,r,gr)};
- x.save();x.scale(w/1000,h/500);
+ const span=arena?500*w/h:1000;
+ x.save();x.scale(w/span,h/500);
  const grad=x.createLinearGradient(0,0,0,500);
- [night,sky,dusk,night].forEach((v,i)=>grad.addColorStop([0,.34,.57,1][i],v));x.fillStyle=grad;x.fillRect(0,0,1000,500);
- for(let j=0;j<390;j++){x.globalAlpha=rng()*.82;disk(rng()*1000,245*rng(),rng()*1.3,'#dcffff')}
+ [night,sky,dusk,night].forEach((v,i)=>grad.addColorStop([0,.34,.57,1][i],v));x.fillStyle=grad;x.fillRect(0,0,span,500);
+ for(let j=0;j<.39*span;j++){x.globalAlpha=rng()*.82;disk(rng()*span,245*rng(),rng()*1.3,'#dcffff')}
  x.globalAlpha=1;
- const sx=arena?500:673;
+ const sx=arena?span/2:673;
  aura(sx,220,345,dusk+'aa');aura(sx,211,153,sun+'a8');
- x.save();x.translate(sx,211);x.scale(1,w/(2*h));
+ x.save();x.translate(sx,211);if(!arena)x.scale(1,w/(2*h));
  disk(0,0,87,sun);
  for(let j=0;j<4;j++){x.strokeStyle=sun+'55';x.lineWidth=j?1:2;x.beginPath();x.arc(0,0,98+j*j*8,0,6.29);x.stroke()}
  x.rotate(-.34);x.strokeStyle=sun+'95';x.beginPath();x.ellipse(0,0,354,47,0,0,6.29);x.stroke();disk(226,36,4,'#ffffff');x.restore();
- for(let j=0;j<86;j++){const a=rng()*1100,b=115+rng()*156;poly(sun+'24',a,b,a-170*rng(),b+3,a-12,b+4)}
+ for(let j=0;j<.086*span;j++){const a=rng()*(span+100),b=115+rng()*156;poly(sun+'24',a,b,a-170*rng(),b+3,a-12,b+4)}
  for(let layer=0;layer<5;layer++){
   let a=-80,b=280;
   const col=['#626082','#414d76','#24395c','#112642','#07172b'][layer];
-  while(a<1050){
-   const t=a+20+rng()*78,u=270+layer*34-(30+layer*14)*rng()-Math.abs(t-sx)*.16+Math.sin(t*.025)*18;
+  while(a<span+50){
+   const t=a+20+rng()*78,u=270+layer*34-(30+layer*14)*rng()-Math.min(500,Math.abs(t-sx))*.16+Math.sin(t*.025)*18;
    poly(col,a-1,b,t,u,t,501,a-1,501);
    if((t<sx)===(b>u))poly((layer<2?sun:ice)+'32',a,b,t,u,t-12,u+36,a+(t-a)*.56,b+23);
    if(layer<3)poly('#ffeacc47',a,b,t,u,t-10,u+11,a+12,b+3);
    a=t;b=u
   }
  }
- for(let i=0;i<90;i++){
-  const a=rng()*1000,b=342+rng()*88-Math.abs(a-sx)*.12,d=4+rng()*22;
+ for(let i=0;i<.09*span;i++){
+  const a=rng()*span,b=342+rng()*88-Math.min(500,Math.abs(a-sx))*.12,d=4+rng()*22;
   x.fillStyle='#0b1930';x.fillRect(a,b,d,500-b);
   x.fillStyle=ice+'70';x.fillRect(a+2,b+4,2,7+rng()*12);
   if(i%5===0){x.fillRect(a+d/2,b-23,1,24);disk(a+d/2,b-23,2,sun)}
@@ -281,13 +282,13 @@ function bgFor(){
  if(backdrop?.key===key)return backdrop.art;
  const art=mkc(W,H,x=>{
   let horizon=Math.min(H*.52,W*.54);
-  const sky=document.createElement('canvas');sky.width=1200;sky.height=600;landscape(sky,zone,true);
+  const sky=document.createElement('canvas');sky.width=Math.min(6000,Math.round(W*1.7));sky.height=Math.round(sky.width*horizon/W);landscape(sky,zone,true);
   x.fillStyle='#071323';x.fillRect(0,0,W,H);x.drawImage(sky,0,0,W,horizon);
   const shade=x.createLinearGradient(0,0,0,horizon);
   shade.addColorStop(0,'#03081ada');shade.addColorStop(.43,'#050d216b');shade.addColorStop(1,'#071323');
   x.fillStyle=shade;x.fillRect(0,0,W,horizon);
   const tone=skies[zone][4];x.save();x.translate(cx,cy);
-  const glow=x.createRadialGradient(0,0,0,0,0,W*.62);
+  const glow=x.createRadialGradient(0,0,0,0,0,Math.min(W*.62,H*1.08));
   glow.addColorStop(0,tone+'40');glow.addColorStop(1,tone+'00');
   x.fillStyle=glow;x.fillRect(-W,-H,W*2,H*2);
   for(let j=-11;j<=11;j++)for(let i=-Math.ceil(W/124)-1;i<=Math.ceil(W/124)+1;i++){
@@ -300,6 +301,8 @@ function bgFor(){
   }
   x.restore()
  });
+ art.setAttribute('aria-hidden','true');art.style.pointerEvents='none';
+ if(backdrop)backdrop.art.replaceWith(art);else cv.before(art);
  backdrop={key,art};return art
 }
 function tower(){
@@ -341,7 +344,7 @@ function tower(){
  g.restore()
 }
 const MOTES=Array.from({length:34},(_,i)=>({x:(i*97%100)/100,y:(i*53%100)/100,v:6+(i*7%12),s:1+(i%3)}));
-function draw(){const h=run?hue(run.ch):215;g.clearRect(0,0,W,H);g.drawImage(bgFor(h),0,0,W,H);if(!run)return;const r=run;g.save();if(r.shake>.4)g.translate((Math.random()-.5)*r.shake,(Math.random()-.5)*r.shake);
+function draw(){g.clearRect(0,0,W,H);if(!run)return;bgFor();const r=run;g.save();if(r.shake>.4)g.translate((Math.random()-.5)*r.shake,(Math.random()-.5)*r.shake);
 g.globalCompositeOperation='lighter';for(const m of MOTES){g.globalAlpha=.25;g.fillStyle='#bfe6ff';const y=(m.y*H+clock*m.v)%H;g.fillRect(m.x*W+Math.sin(clock*.4+m.s)*6,y,m.s,m.s)}g.globalAlpha=1;g.globalCompositeOperation='source-over';
 for(const q of holes){const k=Math.max(0,Math.min(1,q.t*3,(q.dur-q.t)*3));g.save();g.translate(q.x,q.y);g.globalCompositeOperation='lighter';g.globalAlpha=.75*k;g.drawImage(glow('#9a4bff'),-q.r*1.9,-q.r*1.9,q.r*3.8,q.r*3.8);g.globalCompositeOperation='source-over';g.rotate(clock*2.6);const cs=['#ffd9a8','#ff9ad0','#b48cff','#7fb2ff'];for(let i=0;i<4;i++){g.beginPath();g.ellipse(0,0,q.r*(1-i*.14),q.r*(.52-i*.07),i*.8,0,6.283);g.strokeStyle=cs[i];g.globalAlpha=k*(.85-i*.15);g.lineWidth=3.2-i*.5;g.stroke()}g.rotate(-clock*2.6);g.globalAlpha=k;g.beginPath();g.arc(0,0,q.r*.4,0,6.283);g.fillStyle='#000';g.fill();g.strokeStyle='#e8d9ff';g.lineWidth=2;g.stroke();g.restore()}
 for(const e of enemies){const d=e,sp=eSpr(e),S=sp.width/2;g.save();g.translate(e.x,e.y);if(e.t===4){g.globalCompositeOperation='lighter';g.globalAlpha=.5+Math.sin(clock*4)*.15;g.drawImage(glow(e.col),-e.r*2.4,-e.r*2.4,e.r*4.8,e.r*4.8);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
@@ -369,10 +372,23 @@ g.restore();
 $('gHp').style.width=Math.max(0,r.hp/r.max*100)+'%';$('gXp').style.width=r.xp/r.need*100+'%';$('gT').textContent=fmt(r.time);$('gW').textContent='Bølge '+Math.max(1,r.wave)+'/10 · Nv '+r.lvl;
 const bb=$('bossbar'),bo=enemies.find(e=>e.t===4&&e.hp>0);bb.style.display=bo?'flex':'none';if(bo)bb.querySelector('b').textContent=BT[bo.bt].n.toUpperCase();if(bo)bb.querySelector('i').style.width=Math.max(0,bo.hp/bo.max*100)+'%';sbar()}
 function sbar(){const ids=['mg',...Object.keys(run.sk)],key=ids.map(i=>i+(i==='mg'?mgl():lv(i))).join();if(key===sbar.k)return;sbar.k=key;$('sbar').innerHTML=ids.map(i=>{const s=SK.find(x=>x.id===i),l=i==='mg'?mgl():lv(i);return `<div class="sb" style="--c:${SKC[i]}">${svg(s.i,'#fff')}<em>${l}</em></div>`}).join('')}
+function resolutionLabel(){
+ const b=cv.getBoundingClientRect(),ratio=b.width/b.height;
+ const profile=ratio>=3.2?'Superultrabred':ratio>=2.1?'Ultrabred':desktopArena.matches?'Bredskjerm':'Kompakt';
+ return 'Auto · '+cv.width+' × '+cv.height+' px · '+profile
+}
+let displayWidth=0,displayHeight=0,displayDensity=0;
 function resize(){
  const b=$('stage').getBoundingClientRect();
  if(!b.width||!b.height)return;
- const z=desktopArena.matches?Math.min(b.height/960,b.width*.61/1010):(innerWidth>=800?.8:1),d=desktopArena.matches?Math.min(2,devicePixelRatio||1,Math.sqrt(4500000/(b.width*b.height))):Math.min(2,Math.max(1.5,devicePixelRatio||1));
+ // CSS pixels control layout, device pixels control sharpness, world units control combat.
+ const wide=desktopArena.matches;
+ const z=wide?Math.min(b.height/960,b.width*.61/1010):(innerWidth>=800?.8:1);
+ const density=window.devicePixelRatio||1;
+ const d=Math.min(wide?density:Math.max(1.5,Math.min(2,density)),8192/Math.max(b.width,b.height),Math.sqrt((wide?7680*2160:5200000)/(b.width*b.height)));
+ displayWidth=innerWidth;displayHeight=innerHeight;displayDensity=density;
+ const width=Math.round(b.width*d),height=Math.round(b.height*d);
+ if(cv.width===width&&cv.height===height&&W===b.width/z&&H===b.height/z)return;
  const oldX=cx,oldY=cy;
  W=b.width/z;H=b.height/z;cx=W/2;cy=H*.57;
  if(run&&mode!=='menu'&&(cx!==oldX||cy!==oldY)){
@@ -383,11 +399,26 @@ function resize(){
    if(Number.isFinite(o.ty))o.ty+=cy-oldY
   }
  }
- cv.width=Math.round(b.width*d);cv.height=Math.round(b.height*d);
- g.setTransform(cv.width/W,0,0,cv.height/H,0,0)
+ if(cv.width!==width)cv.width=width;
+ if(cv.height!==height)cv.height=height;
+ g.setTransform(width/W,0,0,height/H,0,0);
+ const status=$('gtResolution');if(status)status.textContent=resolutionLabel()
 }
 window.addEventListener('resize',resize);
+window.visualViewport?.addEventListener('resize',resize);
+document.addEventListener('fullscreenchange',resize);
+desktopArena.addEventListener?.('change',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('stage'));
+// Moving a window between monitors can change density without changing CSS dimensions.
+function watchDensity(){
+ const mq=matchMedia('(resolution: '+(window.devicePixelRatio||1)+'dppx)');
+ mq.addEventListener?.('change',()=>{watchDensity();resize()},{once:true})
+}
+watchDensity();
+// Catch late OS scaling updates and embedded browsers that coalesce resize events.
+setInterval(()=>{
+ if(mode!=='menu'&&(innerWidth!==displayWidth||innerHeight!==displayHeight||window.devicePixelRatio!==displayDensity))resize()
+},250);
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(mode==='play'&&!paused)for(let i=0;i<speed&&mode==='play';i++)update(dt);if(run&&mode!=='menu')draw();requestAnimationFrame(frame)}
 $('bBook').innerHTML=svg('book','#fff');$('bFf').innerHTML=svg('ff','#fff');$('bPs').innerHTML=svg('pause','#fff');
 $('bBook').onclick=()=>act('book');$('bFf').onclick=()=>{speed=speed===1?2:1;$('bFf').style.background=speed===2?'#3a6a66':'#0006'};$('bPs').onclick=()=>{if(mode==='play'){paused=!paused;ban(paused?'PAUSE':'')}};

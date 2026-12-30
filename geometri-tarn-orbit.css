@@ -243,3 +243,25 @@ body .uc,.sheet .us,.sheet .ust,.sheet .gtres>div,body #gtTip{background-color:#
  #view .tab .slots .cell:not(.lock):hover,#view .tab .ch:hover{filter:brightness(1.28);outline:1px solid #8affff}
  #home nav:has(+ #view[data-page=chips]),#home nav:has(+ #view[data-page=skills]){position:sticky!important;top:0!important;background:#0b1424f5!important}
 }
+
+/* Keep the instruments inside a comfortable sightline on panoramic monitors. */
+@media(min-width:1000px) and (min-aspect-ratio:6/5){
+ body{--rail:clamp(185px,min(17vw,30dvh),350px);--inset:max(var(--edge),50vw - 94dvh)}
+ body #gtL.on{left:var(--inset)}
+ body #gtR.on{right:var(--inset)}
+ #stage .hud{padding-inline:var(--inset)}
+ #sheet #gtResolution{font-size:13px;color:#86e4ff;font-variant-numeric:tabular-nums}
+}
+@media(min-width:1800px) and (min-height:1200px) and (min-aspect-ratio:6/5){
+ #stage #pcDock{transform:translateX(-50%) scale(1.22);transform-origin:center bottom}
+ #stage #sbar{bottom:calc(var(--edge) + 86px);transform:scale(1.25);transform-origin:center bottom}
+ body #gtL.on,body #gtR.on{font-size:clamp(16px,1.25dvh,21px)}
+ #stage #pcMission{font-size:clamp(17px,1.4dvh,25px)}
+ #stage #bossbar{top:90px}
+}
+
+@media(min-aspect-ratio:21/9) and (min-width:1000px) and (max-height:850px){
+ body #gtL.on,body #gtR.on{font-size:12px;top:78px;gap:8px;max-height:calc(100dvh - 152px)}
+ body #gtL section,body #gtR section{padding:11px}
+ body{--edge:14px}
+}
