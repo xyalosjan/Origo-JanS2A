@@ -14,7 +14,7 @@ import {GAMES,ROTATION} from './minigames/games.js';
 
 export function createOnline(app){
   const net=createNet(),esc=ui.esc;
-  let members=[],me='host',inGame=false,count=4,rounds=8,pending=new Map(),askNo=0,mgNo=0,game=null,netIn={};
+  let members=[],me='host',inGame=false,count=8,rounds=8,pending=new Map(),askNo=0,mgNo=0,game=null,netIn={};
   // guest side
   let seen={},queue=Promise.resolve(),frames=new Map(),ends=new Map(),endWait=new Map();
   const isHost=()=>net.role==='host';
@@ -51,7 +51,7 @@ export function createOnline(app){
     choosePool(GAMES,pool=>{
       const cfg={players:roster(),rounds};
       cup(cfg,pool,(group,id)=>app.runMinigame(group,id,hostMinigame(group,id,true),true),()=>{crew=null;if(isHost())lobby()},roundRoom)
-    },lobby)
+    },lobby,count)
   }
   function leave(){session++;active?.finish();active=null;crew=null;if(!net.role&&!inGame){net.browse(false);return}net.browse(false);net.reset();members=[];inGame=false;game=null;pending.clear()}
   function fail(msg){session++;active?.finish();net.browse(false);net.reset();ui.closeAsk();ui.error('Nettspill',esc(msg))}
@@ -111,7 +111,7 @@ export function createOnline(app){
   function lobby(){if(!isHost())return;inGame=false;net.locked=false;count=Math.max(count,members.length,2);app.showMenuScene();sync();draw(members,count,rounds,roomCode(net.id))}
   function draw(list,n,r,code){
     const host=isHost(),slots=list.map((m,i)=>({...m,color:COLORS[i]})),mine=slots.findIndex(m=>m.id===me);
-    const s=ui.screen(`<h2>Rom ${esc(code)}</h2><p class="sub">${host?'Andre velger «Finn spill» og blir med. Trykk start når alle er inne.':'Venter på at verten starter …'}</p>
+    const s=ui.screen(`<h2>Rom ${esc(code)} · ${slots.length}/8</h2><p class="sub">${host?'Andre velger «Finn spill» og blir med. Trykk start når alle er inne.':'Venter på at verten starter …'}</p>
       <div class="res">${slots.map(m=>`<div class="rr"><span><span style="color:${m.color}">●</span> ${esc(m.name)}${m.id===me?' (deg)':''}</span><small>${CHAR[m.char]?.name}</small></div>`).join('')}</div>
       <div class="row"><button class="btn" id="fig">Velg figur</button>${host?`<label>Spillere <select id="n">${[2,3,4,5,6,7,8].filter(v=>v>=list.length).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
       <label>Runder <select id="r">${[3,6,8,10,12].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>

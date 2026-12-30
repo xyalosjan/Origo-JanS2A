@@ -8,7 +8,7 @@ import {setItems} from './items.js';
 import {BoardView} from './view3d.js';
 import {initGfx,setStage,onFrame,wait,speed,mobile,loadChars,portraits,freeze,COLORS} from './gfx.js';
 import {GAMES,ROTATION} from './minigames/games.js';
-import {SEATS,seatCount,setCapture,initTouch} from './input.js';
+import {configureSeats,seatLabel,seatCount,setCapture,initTouch} from './input.js';
 import {CHARS} from './chars.js';
 import {createOnline} from './online.js';
 
@@ -24,6 +24,7 @@ function seatsFor(players){
   return players.map(p=>{if(p.kind!=='human')return null;const i=humans.indexOf(p);return i<seatCount()?i:null});
 }
 async function runMinigame(players,id,net,cupGame=false){
+  if(net)configureSeats(1);
   if(online?.isHost()&&!net)net=online.hostMinigame(players,id);
   await loadChars(players.map(p=>p.char));
   let Cls=id===Lounge.id?Lounge:GAMES.find(g=>g.id===id);
@@ -37,7 +38,7 @@ async function runMinigame(players,id,net,cupGame=false){
   $('hud').hidden=true;ui.banner('');setStage(game);music('mini');
   game.stage0='intro';
   const off=onFrame(()=>{$('mgtime').textContent=Math.max(0,Math.ceil(Cls.time-game.t))});
-  await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?SEATS[p.seat]?.name||'Håndkontroll':p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
+  await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
   ui.hideScreen();
   $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+Cls.controls;
   const bar=onFrame(()=>ui.mgBar(game.actors,game));
@@ -142,16 +143,16 @@ async function toMenu(){
   ui.menu({party:setupCup,online:()=>online.open(),board:setupBoard,minigame:setupMinigame,
     settings:()=>ui.settings(state,persist,()=>music('menu'),toMenu),howto:()=>ui.howto(toMenu)});
 }
-const remember=cfg=>{state.settings.chars=cfg.players.map(p=>p.char);persist()};
+const remember=cfg=>{configureSeats(cfg.players.filter(p=>p.kind==="human").length);state.settings.chars=cfg.players.map(p=>p.char);persist()};
 function setupCup(){
-  ui.setup({title:'Kuppkveld',min:2,max:8,count:4,humans:1,rounds:6,saved:state.settings.chars,onBack:toMenu,
+  ui.setup({title:'Kuppkveld',min:2,max:8,count:8,humans:1,rounds:6,saved:state.settings.chars,onBack:toMenu,
     onStart:cfg=>{
       if(cfg.players.filter(p=>p.kind==='human').length>seatCount()){
         ui.screen('<h2>For mange lokale spillere</h2><p>Koble til flere kontrollere eller velg flere roboter.</p><button class="btn" id="retry">Tilbake</button>');
         $('retry').onclick=setupCup;return
       }
       remember(cfg);
-      choosePool(GAMES,pool=>cup(cfg,pool,(group,id)=>runMinigame(group,id,null,true),toMenu),setupCup)
+      choosePool(GAMES,pool=>cup(cfg,pool,(group,id)=>runMinigame(group,id,null,true),toMenu),setupCup,cfg.players.length)
     }})
 }
 function setupBoard(){

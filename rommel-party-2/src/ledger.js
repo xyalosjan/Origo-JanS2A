@@ -10,17 +10,23 @@ export function shuffle(list){
  return pool
 }
 export function roster(list){
+ if(list.length<2||list.length>8)throw Error('Velg 2–8 plasser.');
  let seat=0;
  return list.map((p,id)=>({...p,id,seat:p.kind==='human'?seat++:null,debt:0,chips:100,crowns:0,hits:0,wins:0,streak:0,starts:0}))
 }
-export function event(list,n,game,total){
+export function event(list,n,game,total,format="mix"){
  let field=shuffle(list),mode='Alle mot alle';
- if(n%3===2&&list.length>2){
+ const duel=format==='duel'||format==='mix'&&n%3===2&&list.length>2;
+ const teamsRound=(format==='teams'||format==='mix'&&n%3===0)&&list.length>=4;
+ if(duel){
   mode='Duell';
   const fair=(a,b)=>a.starts-b.starts;
   const lead=field.filter(p=>p.kind==='human').sort(fair)[0]||field.sort(fair)[0];
   field=[lead,field.filter(p=>p!==lead).sort(fair)[0]]
- }else if(n%3===0&&list.length>=4&&list.length%2===0)mode='Lagkamp';
+ }else if(teamsRound){
+  mode='Lagkamp';
+  if(field.length%2)field.sort((a,b)=>a.starts-b.starts).pop()
+ }
  const teams=mode==='Lagkamp'?[field.filter((_,i)=>i%2===0),field.filter((_,i)=>i%2===1)]:field.map(p=>[p]);
  for(const p of field)p.starts++;
  return {n,total,mode,game:game.title,goal:game.goal,teams:teams.map(t=>t.map(p=>p.id)),players:list.map(({id,name,char,color,chips,crowns,debt,net,streak,wins})=>({id,name,char,color,chips,crowns,debt,net,streak,wins}))}

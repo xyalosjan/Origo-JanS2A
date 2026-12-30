@@ -52,11 +52,19 @@ used.add('ShiftLeft');
 export const setCapture=v=>{capture=v;held.clear();release();touch.x=touch.z=0;touch.jump=touch.act=false};
 export const touch={x:0,z:0,jump:false,act:false};
 const pads=()=>[...(navigator.getGamepads?.()||[])].filter(Boolean);
-export const seatCount=()=>Math.min(8,Math.max(4,pads().length));
+export const seatCount=()=>Math.min(8,4+pads().length);
+let mixed=false,assigned=[];
+export function configureSeats(people){
+ mixed=people>4;
+ assigned=pads().map(p=>p.index)
+}
+export function seatLabel(seat){
+ return SEATS[seat]?.name||'Kontroller '+(seat-3)+' · A hopp · X handling'
+}
 export function read(seat,out){
   const s=SEATS[seat];let x=0,z=0,jump=false,act=false;
   if(s){x=(held.has(s.right)?1:0)-(held.has(s.left)?1:0);z=(held.has(s.down)?1:0)-(held.has(s.up)?1:0);jump=held.has(s.jump);act=held.has(s.act)}
-  const g=pads()[seat];
+  const g=mixed?(seat<4?null:pads().find(p=>p.index===assigned[seat-4])):pads()[seat];
   if(seat===0&&shiftRuns)act=act||held.has('ShiftLeft');
   if(g){const ax=g.axes[0]||0,az=g.axes[1]||0;if(Math.hypot(ax,az)>.25){x=ax;z=az}jump=jump||g.buttons[0]?.pressed;act=act||g.buttons[2]?.pressed||g.buttons[1]?.pressed}
   if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump;act=act||touch.act}

@@ -15,7 +15,7 @@ export function ballot(e,id,seconds=0){
  return new Promise(resolve=>{
   let side=Math.max(0,e.teams.findIndex(t=>t.includes(id))),amount=0,clock;
   const s=screen(`<header><div>${tag(e)}<h2>${esc(e.game)}</h2><small>${esc(e.goal)}</small></div>
-  <div class="wallet">${face(p)}<b>${esc(p.name)}</b><span>◉ ${p.chips} · ♛ ${p.crowns}${p.debt?" · Lån "+p.debt:""}</span></div></header>
+  <div class="wallet">${face(p)}<b>${esc(p.name)} · ${e.teams.flat().includes(id)?"Deltaker":"Tilskuer"}</b><span>◉ ${p.chips} · ♛ ${p.crowns}${p.debt?" · Lån "+p.debt:""}</span></div></header>
   ${floor(e)}
   <footer><div class="felt"><div class="potline">♛ Jackpot · <output id="pot"></output> <span>Odds ×${(odds(e)/10).toFixed(1).replace('.',',')}</span></div>
    <label>Innsats <output id="amt"></output><input type="range" aria-label="Innsats" min="0" max="${p.chips+credit(p)}" value="0"></label>
@@ -73,9 +73,9 @@ export function standings(data,next,exit){
  if(next)s.querySelector('#advance').onclick=next;
  if(exit)s.querySelector('#return').onclick=exit
 }
-export function choosePool(games,go,back){
+export function choosePool(games,go,back,size=8){
  const enabled=new Set(games.map(g=>g.id));
- const s=screen('<div class="eyebrow">Kuppkveld</div><h2>Velg konkurranser</h2><p class="sub">Slå av spill du vil hoppe over. Alle mot alle, dueller og lagkamp veksler automatisk. Lag krever 4, 6 eller 8 spillere.</p><div class="row"><label><input id="lounge" type="checkbox" checked> Start i 3D-klubben</label><button class="btn" id="fresh">Bare nye</button><button class="btn" id="all">Alle spill</button></div><div class="pool">'+games.map(g=>'<button aria-pressed="true" data-game="'+g.id+'">'+esc(g.title)+'</button>').join('')+'</div><p class="sub">Start med 100 brikker. Første krone koster 140, deretter øker prisen med 40. Halve innsatsen legges også i en bonuspott. Ved treff deler dere potten etter innsats. Uten treff øker neste jackpot. Finalen gir 100 ekstra i potten. Lån trekkes automatisk. Restgjeld kan koste en krone i finalen. Kun lekepenger.</p><div class="row"><button class="btn" id="out">Tilbake</button><button class="btn big" id="run">Start kvelden</button></div>','cup wide');
+ const s=screen('<div class="eyebrow">Kuppkveld</div><h2>Velg konkurranser</h2><p class="sub">Velg kamptype og minispill. Tilskuere kan tippe. Ved oddetall bytter dere på å stå over i lagkamp.</p><div class="row"><label>Kamptype <select id="format"><option value="mix">Blandet</option><option value="ffa">Alle mot alle</option><option value="duel">Duell · 1 mot 1</option>'+(size>=4?'<option value="teams">Lagkamp · '+Math.floor(size/2)+' mot '+Math.floor(size/2)+'</option>':'')+'</select></label></div><div class="row"><label><input id="lounge" type="checkbox" checked> Start i 3D-klubben</label><button class="btn" id="fresh">Bare nye</button><button class="btn" id="all">Alle spill</button></div><div class="pool">'+games.map(g=>'<button aria-pressed="true" data-game="'+g.id+'">'+esc(g.title)+'</button>').join('')+'</div><p class="sub">Start med 100 brikker. Første krone koster 140, deretter øker prisen med 40. Halve innsatsen legges også i en bonuspott. Ved treff deler dere potten etter innsats. Uten treff øker neste jackpot. Finalen gir 100 ekstra i potten. Lån trekkes automatisk. Restgjeld kan koste en krone i finalen. Kun lekepenger.</p><div class="row"><button class="btn" id="out">Tilbake</button><button class="btn big" id="run">Start kvelden</button></div>','cup wide');
  const start=s.querySelector('#run');
  s.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.game;if(enabled.has(k))enabled.delete(k);else enabled.add(k);
@@ -83,7 +83,7 @@ export function choosePool(games,go,back){
  });
  function filter(from){enabled.clear();s.querySelectorAll('[data-game]').forEach((b,i)=>{b.setAttribute('aria-pressed',i>=from);if(i>=from)enabled.add(b.dataset.game)});start.disabled=!enabled.size}
  s.querySelector('#fresh').onclick=()=>filter(12);s.querySelector('#all').onclick=()=>filter(0);
- start.onclick=()=>{const pool=games.filter(g=>enabled.has(g.id));pool.lounge=s.querySelector('#lounge').checked;go(pool)};s.querySelector('#out').onclick=back
+ start.onclick=()=>{const pool=games.filter(g=>enabled.has(g.id));pool.format=s.querySelector("#format").value;pool.lounge=s.querySelector('#lounge').checked;go(pool)};s.querySelector('#out').onclick=back
 }
 export async function cup(cfg,pool,play,back,room){
  const list=roster(cfg.players.map((p,id)=>({...p,color:COLORS[id]})));
@@ -93,7 +93,7 @@ export async function cup(cfg,pool,play,back,room){
  if(pool.lounge)await play(list,'clubhouse');
  for(let n=1;n<=cfg.rounds;n++){
   if(!deck.length){deck=shuffle(pool);if(deck.length>1&&deck.at(-1)===previous)deck.unshift(deck.pop())}
-  const game=previous=deck.pop(),e=event(list,n,game,cfg.rounds);
+  const game=previous=deck.pop(),e=event(list,n,game,cfg.rounds,pool.format);
   e.golden=n%4===0||n===cfg.rounds;
   if(n>1&&!e.golden&&n%2===0)e.target=[...list].filter(p=>e.teams.flat().includes(p.id)).sort((a,b)=>b.crowns-a.crowns||b.chips-a.chips)[0].id;
   e.carry=carry+(n===cfg.rounds?100:0);

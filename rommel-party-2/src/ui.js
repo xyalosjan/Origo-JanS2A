@@ -1,3 +1,4 @@
+import {seatCount} from './input.js';
 import {state as profile} from './save.js';
 import {sfx} from './audio.js';
 import {CHARS,CHAR} from './chars.js';
@@ -99,8 +100,8 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
     const s=screen(`<h2>${esc(title)}</h2>
       <div class="row"><label>Spillere <select id="n">${Array.from({length:max-min+1},(_,i)=>min+i).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
       ${rounds_on?`<label>Runder <select id="r">${[3,6,8,10,12,15].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
-      <p class="sub">Trykk på bildet for å bytte figur. Velg én menneskelig spiller for å spille alene.</p>
-      <button class="btn" id="useClub">Velg hele klubbgjengen</button><div class="slots">${slots.slice(0,n).map((p,i)=>`<div class="slot" style="--c:${p.color}">
+      <p class="sub">Maks 8. Spiller 1–4 deler tastatur. Spiller 5–8 bruker hver sin kontroller. Trykk på bildet for å bytte figur.</p>
+      <p id="devices" role="status"></p><button class="btn" id="useClub">Velg hele klubbgjengen</button><div class="slots">${slots.slice(0,n).map((p,i)=>`<div class="slot" style="--c:${p.color}">
         <button class="face" data-f="${i}" aria-label="Velg figur for ${esc(p.name)}">${face(p)}</button>
         <div class="line"><input data-n="${i}" value="${esc(p.name)}" maxlength="12" aria-label="Navn"><select data-k="${i}"><option value="human" ${p.kind==='human'?'selected':''}>Menneske</option><option value="bot" ${p.kind==='bot'?'selected':''}>Robot</option></select></div>
         <small>${CHAR[p.char].name}</small></div>`).join('')}</div>
@@ -115,6 +116,11 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
     s.querySelectorAll('[data-n]').forEach(e=>e.oninput=()=>slots[+e.dataset.n].name=e.value.trim()||NAMES[+e.dataset.n]);
     s.querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>slots[+e.dataset.k].kind=e.value);
     bind(s,{back:onBack,go:()=>{
+      const people=slots.slice(0,n).filter(p=>p.kind==='human').length;
+      if(people>seatCount()){
+        s.querySelector('#devices').textContent='Mangler '+(people-seatCount())+' kontrollere. Koble til og trykk på en knapp, eller velg flere roboter.';
+        return
+      }
       // players added later may collide with a chosen figure
       const seen=new Set();for(const p of slots.slice(0,n)){if(seen.has(p.char))p.char=CHARS.find(c=>!seen.has(c.id)).id;seen.add(p.char)}
       onStart({players:slots.slice(0,n).map(({name,kind,char,color})=>({name,kind,char,color})),rounds:r});
