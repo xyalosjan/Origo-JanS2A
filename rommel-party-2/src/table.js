@@ -106,7 +106,29 @@ export function mountTable(root,e){
  }
  const buttons=[...space.querySelectorAll('[data-side]')];
  const seated=e.teams.flat(),scale=seated.length<=4?1.77:seated.length<=6?1.56:1.34;
- const arc=seated.length<=2?1.54:seated.length<=4?2.93:3.82;
+ const arc=seated.length<=2?1.54:seated.length<=4?2.93:seated.length<=6?3.7:4.1;
+ const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ let selectedSide=-1,hover=-1,elapsed=0;
+ const ray=new T.Raycaster(),cursor=new T.Vector2();
+ function sideAt(ev){
+  cursor.set(ev.clientX/innerWidth*2-1,1-ev.clientY/innerHeight*2);
+  ray.setFromCamera(cursor,camera);
+  const hit=ray.intersectObjects(actors.map(a=>a.root),true)[0];
+  if(!hit)return -1;
+  let o=hit.object;
+  while(o&&o.userData.side==null)o=o.parent;
+  return o?.userData.side??-1
+ }
+ if(!buttons[0]?.disabled){
+  space.onpointermove=ev=>{
+   const btn=ev.target.closest('[data-side]');
+   hover=btn?Number(btn.dataset.side):sideAt(ev);
+   space.style.cursor=hover>=0?'pointer':'';
+   buttons.forEach((b,i)=>b.classList.toggle('watch',hover===i))
+  };
+  space.onpointerleave=()=>{hover=-1;buttons.forEach(b=>b.classList.remove('watch'))};
+  space.onclick=ev=>{if(ev.target===space)buttons[sideAt(ev)]?.click()}
+ }
  const angle=i=>arc*(i/(seated.length-1)-.5);
  const spots=e.teams.map((team,i)=>{
   const a=angle(seated.indexOf(team[0])+(team.length-1)*.5);
@@ -119,34 +141,68 @@ export function mountTable(root,e){
   if(!space.isConnected)return;
   seated.forEach((id,i)=>{
    const a=angle(i),avatar=new Toon(id,scale,e.players[id].char);
-   const x=7.36*Math.sin(a),z=-4.85*Math.cos(a);
+   const x=7.54*Math.sin(a),z=-4.97*Math.cos(a);
+   const cushion=disk(scene,.61*scale,.28,0x631d39,x,-.42*scale,z);
+   cushion.scale.z=.94;disk(scene,.59*scale,.07,gold,x,-.42*scale-.13,z,.56);
+   disk(scene,.155,1.48,0x462130,x,-1.45,z,.38);
+   disk(scene,.6,.12,gold,x,-2.1,z,.62);
+   avatar.id=id;avatar.look=0;avatar.pitch=0;avatar.cheer=0;
+   avatar.root.userData.side=e.teams.findIndex(team=>team.includes(id));
    const seat=mesh(scene,new T.SphereGeometry(1,24,16),0x691d39,x*1.095,-.35,z*1.14);
    seat.scale.set(scale*.74,1.78,.53);seat.rotation.y=-a*.72;
-   avatar.root.position.set(x,-.78*scale,z);
-   avatar.root.rotation.y=-a*.72;scene.add(avatar.root);actors.push(avatar)
+   avatar.root.position.set(x,-.68*scale,z);
+   avatar.root.rotation.y=-a*.77;scene.add(avatar.root);actors.push(avatar)
   })
  }
  loadChars(seated.map(id=>e.players[id].char)).then(populate);
- function pile(side,id,amount,index,count){
-  const {x,z}=spots[side],obj=new T.Group();scene.add(obj);obj.scale.y=.01;
-  obj.position.set(x*.86+(index-(count-1)/2)*.44,.08,z*.75);
-  const h=Math.min(8,Math.ceil(amount/15));
-  for(let n=0;n<h;n++){
-   disk(obj,.218,.075,e.players[id].color,0,n*.083,0);
-   disk(obj,.22,.016,0xfff1cb,0,n*.083+.021,0)
+ // Reuse chip meshes even when dragging the stake slider every frame.
+ const stacks=new Map();
+ function stack(id){
+  if(stacks.has(id))return stacks.get(id);
+  const root=new T.Group(),pieces=[];scene.add(root);
+  const color=e.players[id].color;
+  const geom=new T.CylinderGeometry(.226,.226,.082,32);
+  const colors=[];
+  for(let j=0;j<geom.attributes.position.count;j++){
+   const u=geom.attributes.uv.getX(j),side=j<66;
+   const col=new T.Color(side&&Math.cos(u*tau*8)>.28?'#fff6df':color);
+   colors.push(col.r,col.g,col.b)
   }
-  disk(obj,.165,.012,0xffd27b,0,h*.083-.04,0,.42);
-  piles.push(obj)
+  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.41});
+  resources.add(mat);resources.add(geom);
+  for(let j=0;j<8;j++){
+   const m=new T.Mesh(geom,mat);root.add(m);m.position.y=.045+j*.086;
+   m.rotation.y=j*1.72;m.castShadow=true;pieces.push(m)
+  }
+  const cap=disk(root,.151,.012,0xffedbb,0,0,0,.26);
+  const inset=disk(root,.123,.014,color,0,0,0);
+  const mark=mesh(root,new T.BoxGeometry(.1,.012,.1),gold,0,0,0,.35);mark.rotation.y=.785;
+  const result={root,pieces,cap,inset,mark,id,start:new T.Vector3(),end:new T.Vector3(),time:0};
+  stacks.set(id,result);piles.push(result);return result
  }
  function show(bets,selected){
-  for(const o of piles){
-   scene.remove(o);for(const m of o.children)for(const r of [m.geometry,m.material]){resources.delete(r);r.dispose()}
-  }
-  piles.length=0;
-  spots.forEach((_,i)=>{
+  selectedSide=selected;
+  const reveal=selected===-1;
+  for(const p of piles)if(!bets[p.id]?.amount)p.root.visible=false;
+  spots.forEach(({x,z},i)=>{
    const ids=e.players.filter(p=>bets[p.id]?.side===i&&bets[p.id].amount);
    pads[i].material.color.set(i===selected||ids.length?0xffdf76:0x548d81);
-   ids.forEach((p,j)=>pile(i,p.id,bets[p.id].amount,j,ids.length))
+   ids.forEach((player,j)=>{
+    const id=player.id,p=stack(id),amount=bets[id].amount,h=Math.min(8,Math.ceil(amount/15));
+    const cols=Math.min(4,ids.length),row=Math.floor(j/4),width=Math.min(cols,ids.length-row*4);
+    const dest=new T.Vector3(x*.86+(j%4-(width-1)/2)*.49,.063,z*.75-row*.51);
+    if(p.side!==i||!p.root.visible||p.end.distanceTo(dest)>.001){
+     const a=angle(seated.indexOf(id));
+     if(p.side!=null&&p.root.visible)p.start.copy(p.root.position);
+     else if(seated.includes(id))p.start.set(5.4*Math.sin(a),.24,-3.2*Math.cos(a));
+     else p.start.set(0,.25,3);
+     p.end.copy(dest);p.time=calm?1:reveal?-.114*id:0;p.side=i;
+     p.root.position.copy(p.start)
+    }
+    p.root.visible=true;p.pieces.forEach((m,n)=>m.visible=n<h);
+    p.cap.position.y=h*.086;p.inset.position.y=h*.086+.009;p.mark.position.y=h*.086+.022;
+   })
   })
  }
  function layout(){
@@ -161,8 +217,35 @@ export function mountTable(root,e){
   })
  }
  const stage={tableBack:previous,scene,camera,update(dt){
-  actors.forEach(a=>{a.update(dt);a.parts.head.rotation.x-=.23});
-  piles.forEach(o=>{o.position.y=Math.min(.108,o.position.y+dt*.8);o.scale.y=Math.min(1,(o.scale.y||0)+dt*5)})
+  elapsed+=dt;
+  let target=hover>=0?hover:selectedSide;
+  for(const p of piles){
+   if(!p.root.visible)continue;
+   p.time+=dt;
+   const u=T.MathUtils.clamp(p.time/.44,0,1);
+   p.root.position.lerpVectors(p.start,p.end,1-(1-u)**3);
+   p.root.position.y+=Math.sin(Math.PI*u)*.37;
+   p.root.rotation.y=u*1.15;
+   if(p.time>0&&p.time<.65&&selectedSide===-1)target=p.side
+  }
+  for(const a of actors){
+   a.update(dt);
+   const parts=a.parts,spot=spots[target],own=a.root.userData.side;
+   const delta=spot?Math.atan2(spot.x-a.root.position.x,spot.z-a.root.position.z)-a.root.rotation.y:0;
+   const k=1-Math.exp(-7*dt);
+   a.look+=(T.MathUtils.clamp(delta,-.64,.64)-a.look)*k;
+   const pile=stacks.get(a.id),sending=pile?.root.visible&&!calm?Math.max(0,1-Math.abs(pile.time-.18)*3.8):0;
+   const happy=!calm&&selectedSide===-1&&own===target;
+   a.cheer+=((happy?1:0)-a.cheer)*k;
+   parts.legL.rotation.x=parts.legR.rotation.x=-1.03;
+   parts.armL.rotation.x=-1.42-.61*a.cheer;
+   parts.armR.rotation.x=-1.45-.51*sending-.8*a.cheer;
+   parts.armR.rotation.z=.19+.29*sending;
+   parts.head.rotation.y+=a.look;parts.head.rotation.x-=.19-.12*sending;
+   parts.head.rotation.z=.1*a.cheer;
+   a.body.position.y+=.13*a.cheer+.035*sending;
+   if(own===target&&!calm)parts.head.rotation.x+=.05*Math.sin(elapsed*7)
+  }
  }};
  const obs=new ResizeObserver(layout);obs.observe(space);
  const parent=root.parentElement;

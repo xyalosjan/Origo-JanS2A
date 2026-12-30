@@ -32,7 +32,7 @@ export function ballot(e,id,seconds=0){
    s.querySelector('#lock b').textContent=amount?(amount>p.chips?'Lån '+(amount-p.chips)+' og sats '+amount:'Lås innsats · '+amount):'Stå over';
    s.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.side===side));
    s.querySelectorAll('[data-chips]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chips===amount));
-   s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount:credit(p)?'Skyv forbi saldo for å låne opptil 50 med en krone som sikkerhet.':'Velg et navn på bordet og legg ut brikker.'
+   s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount:credit(p)?'Skyv forbi saldo for å låne opptil 50 med en krone som sikkerhet.':'Trykk på en figur eller et navn og velg innsats.'
   }
   const finish=()=>{clearInterval(clock);resolve({side,amount})};
   const lock=s.querySelector('#lock');lock.onclick=()=>{sfx('click');finish()};
