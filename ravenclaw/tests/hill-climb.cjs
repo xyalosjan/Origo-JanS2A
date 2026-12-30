@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const count=+(process.argv[2]||6),first=+(process.argv[3]||1),dt=+(process.argv[4]||.05);
 const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').split('<script>')[1].split('init();window')[0];
-const Image=class{},window={addEventListener(){}},document={createElement:()=>({}),querySelector:()=>({insertBefore(){},getContext(){}})};
+const Image=class{},window={addEventListener(){}},document={createElement:()=>({}),querySelector:()=>({insertBefore(){},getContext(){},close(){}})};
 function study(){
  if(!process.env.LOOSE)process.env.LOOSE='1';
  ui=dialog=fit=resize=inspect=checkpoint=giftScreen=()=>{};
@@ -61,9 +61,7 @@ function study(){
    start();let previous=lives;
    for(let frame=0;phase==='fight'&&frame<15000;frame++)tick(dt);
    assert(phase!=='fight');hp.push(lives);losses.push(previous-lives);if(lives===0)break;
-   if(gifts.length){
-    let boon=[0,1,2,3,4,5].find(n=>gifts.includes(n));boons.push(boon);if(boon===2)gold+=95;if(boon===3)lives=Math.min(20,lives+5);gifts=[]
-   }
+   while(gifts.length)claimLoot(1)
   }
   return {hp,losses,upgrades,turn,wave,lives}
  }

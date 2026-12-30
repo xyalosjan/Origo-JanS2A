@@ -22,24 +22,43 @@ for(let run=0;run<300;run++){
  }
 }
 checkpoint=baseSave;checkpoint();let biomes=Array.from(world.values(),a=>a.zone);init();assert(restore());assert.deepEqual(Array.from(world.values(),a=>a.zone),biomes);
-for(wave=1;wave<=15;wave++){
+for(wave=1;wave<=150;wave++){
  let team=Array.from({length:waveSize()},(_,i)=>foeIndex(i+1));
  assert.equal(team.filter(t=>t===3).length,wave%5===0?1:0);assert(team.every(i=>health(i)>0));
 }
 const seen=new Set();
-for(wave=1;wave<=15;wave++){
+for(wave=1;wave<=150;wave++){
  let counts=new Map(countArmy());
  for(let n=1;n<=waveSize();n++){
  let j=family(n);seen.add(j);assert.equal(species[j][1],foeIndex(n));counts.set(j,counts.get(j)-1);assert(stamina(j)>0)
  }
  assert([...counts.values()].every(v=>v===0))
 }
-assert.equal(seen.size,11);
+assert.equal(seen.size,24);
 let ice={shield:2,hp:100};damage(ice,10,{});damage(ice,10,{});damage(ice,10,{});assert.equal(ice.hp,78);
 init();veteran=true;let p=ports[0];expand(p,draft(p,1));gold=500;chosen=0;
 const a=[...world.values()].find(a=>clear(a)&&roadsNear(a));build(a);build(a);build(a);build(a);build(a);assert.equal(a.tower.lv,3);
 const base=range(a,0),cooldown=interval(a.tower);$('#up').onclick();assert(range(a,0)>base&&interval(a.tower)>cooldown);
 $('#up').onclick();assert(range(a,0)<base&&interval(a.tower)<cooldown);
 checkpoint();init();assert(restore());assert(veteran);assert.equal(built[0].tower.style,2);
-console.log('4500 choices, unique exits, biome saves, 11 monsters, shields, tower modes, veteran save OK')
+init();expand(ports[0],draft(ports[0],1));gold=800;chosen=0;
+const pad=[...world.values()].find(a=>clear(a)&&roadsNear(a));build(pad);focus=pad;
+const oldPower=power(pad.tower),oldTime=interval(pad.tower),oldRange=range(pad,0);
+for(let i=0;i<3;i++)tune(i);
+assert(power(pad.tower)>oldPower&&interval(pad.tower)<oldTime&&range(pad,0)>oldRange);
+init();assert(restore());assert.deepEqual(built[0].tower.tuning,[1,1,1]);
+for(let w of [5,10,15,20,25,30,35,60,100,150]){
+ wave=w;phase='build';start();queue=1;tick(.15);
+ assert.equal(units.length,1);const bossUnit=units[0];assert.equal(bossUnit.i,3);assert.equal(species[bossUnit.breed][1],3);
+ bossUnit.hp*=.4;tick(.03);assert(bossUnit.raged);
+ bossUnit.hp=0;for(let n=0;n<30&&phase==='fight';n++)tick(.06);
+ assert.equal(wave,w+1);assert(estate().chest);assert.equal(gifts[2].value,2);
+ init();assert(restore());assert(estate().chest);
+ const id=gifts[2].id,before=aug(id);claimLoot(2);assert.equal(aug(id),before+2);
+ if(w%3===0){assert.equal(gifts.length,3);claimLoot(1)}
+ assert.equal(gifts.length,0);
+}
+wave=20;phase='build';start();queue=1;tick(.15);units[0].gone=true;flights=[];tick(.1);assert(!estate().chest);assert.equal(gifts.length,0);
+console.log('Boss rotation, drops, escapes, double rewards, 150 waves and saved tuning OK');
+console.log('4500 choices, unique exits, biome saves, 24 enemies, shields, tower modes, veteran save OK')
 `)
