@@ -1,4 +1,4 @@
-import {ballot,standings,choosePool,cup} from './cup.js';
+import {reveal,ballot,standings,choosePool,cup} from './cup.js';
 import {valid} from './ledger.js';
 // Online play: "Opprett spill" / "Finn spill". The host runs the rules; guests mirror events
 // on the board and replay the host's inputs in the minigames.
@@ -36,6 +36,7 @@ export function createOnline(app){
       net.send({k:'tips',id,e})
     },
     async collect(){await active.promise;active=null;if(!isHost())throw Error('Nettrommet er lukket.')},
+    reveal(e,bets){net.send({k:'reveal',e,bets})},
     show(data){net.send({k:'cash',data})}
   };
   function receive(d,from){
@@ -208,6 +209,7 @@ export function createOnline(app){
       net.send({k:'bet',id:d.id,bet});
       ui.screen('<h2>Tips låst</h2><p class="sub">Venter på de andre …</p>')
     });
+    if(d.k==='reveal')return later(()=>{reveal(d.e,d.bets)});
     if(d.k==='cash')return later(()=>standings(d.data));
     if(d.k==='board')return later(async()=>{inGame=true;seen={};await loadChars(d.cfg.players.map(p=>p.char));app.mirror(d.cfg)});
     if(d.k==='fx')return later(async()=>{

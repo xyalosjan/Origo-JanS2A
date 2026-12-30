@@ -23,12 +23,14 @@ export function event(list,n,game,total){
  }else if(n%3===0&&list.length>=4&&list.length%2===0)mode='Lagkamp';
  const teams=mode==='Lagkamp'?[field.filter((_,i)=>i%2===0),field.filter((_,i)=>i%2===1)]:field.map(p=>[p]);
  for(const p of field)p.starts++;
- return {n,total,mode,game:game.title,goal:game.goal,teams:teams.map(t=>t.map(p=>p.id)),players:list.map(({id,name,char,color,chips,crowns,net})=>({id,name,char,color,chips,crowns,net}))}
+ return {n,total,mode,game:game.title,goal:game.goal,teams:teams.map(t=>t.map(p=>p.id)),players:list.map(({id,name,char,color,chips,crowns,net,streak,wins})=>({id,name,char,color,chips,crowns,net,streak,wins}))}
 }
 export function valid(e,p,b){
  return Number.isInteger(b?.side)&&!!e.teams[b.side]&&Number.isInteger(b.amount)&&b.amount>=0&&b.amount<=p.chips
 }
-export function profit(e,amount){return Math.floor(amount*Math.min(3,1+(e.teams.length-2)*.4))}
+export function odds(e){return Math.min(40,20+(e.teams.length-2)*4)}
+export function profit(e,amount,streak=0){return amount?Math.floor(amount*(odds(e)-10)/10)+Math.min(3,streak)*10:0}
+export function poolSize(e,bets){return (e.carry||0)+bets.reduce((sum,b)=>sum+Math.floor(b.amount/2),0)}
 export function settle(list,e,bets,rank){
  const ids=e.teams.flat();
  if(rank.length!==ids.length||!ids.every(id=>rank.includes(id)))throw Error('Ugyldig resultat');
@@ -39,15 +41,25 @@ export function settle(list,e,bets,rank){
   return {i,points:places.reduce((sum,r)=>sum+ids.length-r,0),best:Math.min(...places)}
  }).sort((a,b)=>b.points-a.points||a.best-b.best);
  const win=sides[0].i;
+ const pool=poolSize(e,bets);
+ const total=bets.reduce((s,b)=>s+(b.side===win?b.amount:0),0);
+ // Largest remainder allocation keeps every chip accounted for.
+ const shares=bets.map((b,i)=>({i,weight:b.side===win?b.amount:0}));
+ const prizes=shares.map(b=>total?Math.floor(pool*b.weight/total):0);
+ if(total){
+  const rest=pool-prizes.reduce((s,v)=>s+v,0);
+  shares.sort((a,b)=>(pool*b.weight%total)-(pool*a.weight%total)).slice(0,rest).forEach(b=>prizes[b.i]++)
+ }
  const ledger=list.map((p,i)=>{
   const b=bets[i],won=e.teams[win].includes(p.id),hit=b.amount>0&&b.side===win;
+  const netBet=hit?profit(e,b.amount,p.streak)+prizes[i]:-b.amount;
   p.streak=hit?p.streak+1:0;
   if(won)p.wins++;if(hit)p.hits++;
-  const change=20+(won?35:0)+(hit?profit(e,b.amount)+Math.min(3,p.streak-1)*10:-b.amount);
+  const change=20+(won?35:0)+netBet;
   p.chips+=change;
   const before=p.crowns;
   while(p.chips>=price(p)){p.chips-=price(p);p.crowns++}
-  return {...p,change,hit,won,earned:p.crowns-before,bet:b}
+  return {...p,change,netBet,bonus:prizes[i],hit,won,earned:p.crowns-before,bet:b}
  });
- return {...e,win,sides,ledger:order(ledger)}
+ return {...e,win,pool,carryOver:total?0:pool,sides,ledger:order(ledger)}
 }

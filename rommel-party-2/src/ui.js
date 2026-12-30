@@ -43,7 +43,7 @@ export function menu(h){
   <h1>Rømmel<br><span>Party 2</span></h1>
   <div class="ribbon">KUPPKVELD</div></div>
   <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 12 minispill</div>
-  <h2>Hvem satser du på?</h2><p>Tipp med brikker, kast deg ut i arenaen og samle flest kroner.</p>
+  <h2>Hvem satser du på?</h2><p>Sats brikker på vennene dine, vinn jackpoten og samle flest kroner.</p>
   <button class="btn big" data-a="party">Spill lokalt <small>Alene eller sammen</small></button>
   <button class="btn big" data-a="online">Spill på nett <small>Opprett eller finn rom</small></button>
   <div class="duo"><button class="btn" data-a="minigame">Minispill</button><button class="btn" data-a="board">Klassisk brett</button></div>
@@ -54,7 +54,7 @@ export function error(title,detail){
   screen(`<h2>${esc(title)}</h2><p>${detail}</p><button class="btn" onclick="location.reload()">Last inn på nytt</button>`,'err');
 }
 export function howto(back){
-  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker. Alle får 20, også tilskuerne. Riktige tips gir gevinst, feil tips koster innsatsen.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
+  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker. Alle får 20, også tilskuerne. Ved treff får du innsatsen ganger oddsen, avrundet ned, og opptil 30 ekstra for treff på rad. Bom koster innsatsen.</li><li>Huset legger halvparten av hver innsats (avrundet ned) i en ekstra jackpot. De som treffer deler den etter innsats. Ved null treff går potten videre til neste runde eller utløper i finalen. Brikkene har ingen pengeverdi.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
   <li><b>Mål:</b> Flest pokaler når siste runde er ferdig. Gå til den gylne ruta med 3 nøkler for å kjøpe en.</li>
   <li><b>Tur:</b> Bruk eventuelt én gjenstand, kast terningen og gå. I veiskiller velger du retning.</li>
   <li><b>Ruter:</b> gul = nøkkel, oransje = gjenstand, brun = kiste, turkis = butikk, rød = fare, grønn = helse, lilla = duell.</li>
