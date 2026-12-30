@@ -115,6 +115,18 @@ body.within> :not(canvas:first-child,#court){visibility:hidden}
 .lootBox:before{content:"";display:block;background:#feca74;height:5px;margin-top:17px}.lootBox i{position:absolute;background:#482039;left:26px;top:12px;width:15px;height:18px;border:4px solid #ffda75}
 @keyframes treasure{from{transform:translateY(-30px) rotate(-12deg);opacity:.4}70%{transform:rotate(6deg)}}
 @media(max-width:620px){#gifts{flex-direction:column}#gifts button{min-height:65px;padding:6px}#gifts button span{font-size:20px;display:inline;margin-right:7px}}
+#gifts button{padding:16px 10px;border-radius:9px;min-width:0}
+#gifts button b{display:block;font:600 18px Georgia;margin:9px 0;color:#fff0ce}
+#gifts button[data-gift]{--tint:#ffd478;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#27354a,#101c2b);border-color:#86633c}
+#gifts button[data-gift="1"]{--tint:#7dedd0;background:linear-gradient(#204444,#101c2b);border-color:#589584}
+#gifts button[data-gift="2"]{--tint:#b8a6ff;background:linear-gradient(#332d52,#101c2b);border-color:#71619d}
+#gifts button[data-gift] small:first-child{font:bold 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--tint)}
+#gifts button[data-gift] small:last-child{color:#d5dbe1;line-height:1.45}
+#gifts button span.sigil{color:var(--tint);display:grid;place-items:center;width:62px;height:62px;margin:16px auto 6px;border-radius:50%;border:1px solid;box-shadow:inset 0 0 0 4px #0e1b2c,inset 0 0 0 5px #bedcee38;background:#0a1523}
+#gifts button[data-gift]:hover{border-color:var(--tint)}
+.ranks{display:flex;gap:3px;margin:14px 0}.ranks i{height:6px;background:#465462;flex:1}.ranks .full{background:#6dd6b0}.ranks .next{background:#fdd38a}
+.bossIntel{padding:12px;background:#372b2b;border-left:3px solid #ffb877;margin-bottom:12px}.bossIntel small{display:block;color:#fbd5a8}
+@media(max-width:620px),(max-height:590px){#gifts button span.sigil{display:none}#gifts button{padding:8px}#gifts button b{margin:4px;font-size:16px}.ranks{margin:6px}}
 </style>
 <canvas></canvas><nav><div class="plate" id="brand"><svg width="38" height="34" viewBox="0 0 40 36"><path fill="#dfb96e" d="M1 1L18 7L24 4L32 6L39 12L29 11L26 21L13 35L15 23L6 28L12 19L3 16L15 15L4 10L17 12Z"/><path fill="#172930" d="M22 8L28 8L25 10Z"/></svg><div><b>RAVENCLAW</b><small>R A V N E F J O R D</small></div></div><div class="plate" id="stats"></div><button id="door" title="Borggården (B)">Borg</button><button id="models" title="Se modellene i 3D">3D</button><button id="sound">Lyd på</button><button id="book" title="Tårnbånd">Bånd</button><button id="speed">1×</button><button id="menu" title="Pause og hjelp">Ⅱ</button></nav>
 <button id="forecast" hidden></button><div id="tip" class="plate"></div><aside><button id="left" title="Roter (Q)">↶</button><button id="right" title="Roter (E)">↷</button><button id="tilt" title="Vipp kamera (W/S)">◩</button><button id="plus">+</button><button id="minus">-</button><button id="fit" title="Vis hele kartet">⛶</button><button id="home" title="Til borgen">⌂</button></aside><div id="note" class="plate"></div><footer><button id="go"></button></footer>
@@ -1265,7 +1277,7 @@ function renderModels(objects){
   if(mob){
    let w=a.i===3?31:16;c.scale(clamp(.82/cam.z,.72,1.8),clamp(.82/cam.z,.72,1.8));
    if(a.hp<a.max||a.i===3){line('#241712',5,-w,-6,w,-6);line(a.ice>0?'#80f9ff':a.i===3?'#ffad4b':'#ff6959',3,-w,-6,w*(2*clamp(a.hp/a.max,0,1)-1),-6)}
-   if(a.elite)tag(0,-28,"★","#ffd473",16);if(a.shield>0)for(let k=0;k<a.shield;k++)oval(-5+k*9,0,3,2,'#79e4fe');
+   if(a.elite)tag(0,-28,"★",guards[escort()]?.[3]||"#ffd473",16);if(a.shield>0)for(let k=0;k<a.shield;k++)oval(-5+k*9,0,3,2,'#79e4fe');
    if(a.mark>0||a.healed>0)tag(0,-18,a.healed>0?'+':'◆',a.healed>0?'#69ffaa':'#ffbc45',15)
   }else if(phase==='build'){
    for(let j=0;j<a.tower.lv;j++){let x=(j-(a.tower.lv-1)/2)*8;oval(x,15,4,4,'#443327');oval(x,15,2.6,2.6,'#ffe38d')}
@@ -1713,8 +1725,8 @@ function impact(a,f,shot,i=a.tower.i){
 }
 const disciplines=['Balansert','Langskudd','Hurtigild'];
 function styleOf(t){return t?.lv===3?t.style||0:0}
-function range(a,i){return ((a.tower?.evo?evoData(a.tower)[2]:kinds[i][2])+(hasRelic(1)?18:0)+a.h*2.7)*[1,1.25,.82][styleOf(a.tower)]*(1+.06*points(a.tower,2))}
-function interval(t){return (t.evo?evoData(t)[1]:kinds[t.i][4]/(t.i===5&&t.links.has("56")?1.35:1))/[1,.86,1.22][styleOf(t)]/(1+.12*points(t,1))/(1+.08*aug(0))}
+function range(a,i){return ((a.tower?.evo?evoData(a.tower)[2]:kinds[i][2])+(hasRelic(1)?18:0)+a.h*2.7)*[1,1.25,.82][styleOf(a.tower)]*(1+.06*points(a.tower,2))*(a.tower?.evo&&hasRelic(11)?1.1:1)}
+function interval(t){return (t.evo?evoData(t)[1]:kinds[t.i][4]/(t.i===5&&t.links.has("56")?1.35:1))/[1,.86,1.22][styleOf(t)]/(1+.12*points(t,1))/(1+.08*aug(0))/(t.evo&&hasRelic(11)?1.2:1)}
 const shore=new Image();shore.src='sea.png';
 const slot='ravnefjord.run.2',labels=['Først','Sterkest','Raskest'],relics=[
  ['⚔','Smedens ed','Alle tårn gjør 12 % mer skade.'],
@@ -1722,7 +1734,13 @@ const slot='ravnefjord.run.2',labels=['Først','Sterkest','Raskest'],relics=[
  ['✦','Ravnegull','Du får 95 gull nå og 12 ekstra etter hver bølge.'],
  ['♥','Borgvakt','Reparer 5 liv og få 1 liv etter hver bølge. Maks 20.'],
  ['❄','Lang vinter','Frostnatt varer 2 sekunder lenger.'],
- ['☄','Glør','Ildregn får ett ekstra angrep per bølge.']
+ ['☄','Glør','Ildregn får ett ekstra angrep per bølge.'],
+ ['♜','Steinklos klo','35 % mer skade mot fiender under 30 % liv.'],
+ ['♢','Glødetanns jaktmerke','Merkede fiender tar 30 % mer skade.'],
+ ['❄','Fjellkongens segl','Frostnatt kan brukes to ganger per bølge.'],
+ ['♛','Askekronen','Treff bryter to skjoldlag og gjør full skade gjennom skjold.'],
+ ['⚓','Dypets anker','Fiendene går 30 % saktere de siste tre feltene.'],
+ ['☀','Solringen','Evolusjonstårn får 20 % høyere skuddtakt og 10 % lengre rekkevidde.']
 ];
 let rain=[],boons=[],gifts=[],kills=0,earned=0,frost=0,spells=[1,1],follow=false,labelsFx=[],miniData=null,damageFlash=0,mute=false,audioCtx,hiss,noiseTime=0,hoverPort=null;
 const hasRelic=i=>boons.includes(i);
@@ -3147,14 +3165,30 @@ function tune(i){
  gold-=p;t.tuning??=[0,0,0];t.tuning[i]++;t.invested=(t.invested||0)+p;
  sound(8);ui();checkpoint();tuningMenu()
 }
+function medallion(g,icon){
+ const paths=[
+ 'M12 25L19 10L21 24L30 7L29 24L40 12L36 32L24 41L13 36Z M17 31L25 35L32 30',
+ 'M7 10L22 15L24 25L27 15L41 10L35 27L24 40L13 27Z M14 20L20 24M34 20L28 24',
+ 'M24 5V43M8 14L40 34M8 34L40 14M18 10L24 16L30 10M18 38L24 32L30 38M10 21L17 20L16 13M38 27L31 28L32 35',
+ 'M7 14L17 23L24 8L31 23L41 14L36 33H12ZM12 38H36M21 27L24 24L27 27L24 30Z',
+ 'M24 16V41M17 23H31M24 41Q9 37 8 26L14 29M24 41Q39 37 40 26L34 29M24 6A5 5 0 1 1 23.99 6',
+ 'M24 12A12 12 0 1 1 23.99 12M24 5V9M24 39V43M5 24H9M39 24H43M11 11L14 14M34 34L37 37M11 37L14 34M34 14L37 11M24 17L29 24L24 31L19 24Z'
+ ];
+ const path=g.type==='Gull'?'M8 17Q24 25 40 17V32Q24 43 8 32ZM8 24Q24 33 40 24M8 17Q24 4 40 17M15 21V35M33 21V35':g.type==='Gjenstand'?paths[g.id-6]:null;
+ return '<span class="sigil">'+(path?'<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>':icon)+'</span>'
+}
+function statCard(t,i){
+ const [name,bonus,max]=mods[i],n=points(t,i),p=tuneCost(t,i);
+ const next={...t,tuning:mods.map((_,j)=>points(t,j)+(j===i?1:0))};
+ const value=u=>i===0?Math.round(power(u)):i===1?(1/interval(u)).toFixed(2).replace('.',','):Math.round(range({...focus,tower:u},u.i));
+ const bars=Array.from({length:max},(_,j)=>'<i class="'+(j<n?'full':j===n?'next':'')+'"></i>').join('');
+ return '<button data-tune="'+i+'" '+(n>=max||p>gold?'disabled':'')+'><small>'+name+' · '+n+'/'+max+'</small><b>'+value(t)+(n===max?'':' → '+value(next))+'</b><div class="ranks">'+bars+'</div><small>'+(n===max?'Maksnivå':p>gold?'Mangler '+(p-gold)+' gull':'◆ '+p+' gull')+'</small></button>'
+}
 function tuningMenu(){
  if(!focus||phase!=='build')return;
  const t=focus.tower;
  $('#info').className='rewards';
- dialog(towerName(t)+' · '+gold+' gull','Velg en egenskap. Oppgraderingene varer ut runden.<div id="gifts">'+mods.map(([name,bonus,max],i)=>{
-  let n=points(t,i),p=tuneCost(t,i);
-  return '<button data-tune="'+i+'" '+(n>=max||p>gold?'disabled':'')+'><small>'+n+' / '+max+'</small>'+name+'<span>+'+(n*bonus)+' %</span><small>'+(n===max?'Maksnivå':'+'+bonus+' % · '+p+' gull')+'</small></button>'
- }).join('')+'</div>'+Math.round(power(t))+' skade · '+(1/interval(t)).toFixed(2)+' skudd/s · '+Math.round(range(focus,t.i))+' rekkevidde');
+ dialog(towerName(t)+' · '+gold+' gull','Velg en egenskap. Oppgraderingene varer ut runden.<div id="gifts">'+mods.map((_,i)=>statCard(t,i)).join('')+'</div>'+Math.round(power(t))+' skade · '+(1/interval(t)).toFixed(2)+' skudd/s · '+Math.round(range(focus,t.i))+' rekkevidde');
  $('#again').hidden=true;$('#back').textContent='Ferdig';
  $('#gifts').onclick=e=>{let b=e.target.closest('[data-tune]');if(b)tune(+b.dataset.tune)}
 }
@@ -3168,10 +3202,47 @@ const runeList=[
  ['⚔','Samklang','Evolusjonstårn gjør 15 % mer skade.']
 ];
 const aug=i=>estate().runes?.[i]||0;
+const bossOrder=[8,9,10,21,22,23];
+const bossRelic=j=>6+bossOrder.indexOf(j);
+const bossAdvice=[
+ 'Bruk Frostnatt når Steinklo går berserk.',
+ 'Ta ulvene tidlig før Glødetann gir dem fart.',
+ 'Prioriter skade når Fjellkongen blir immun mot frost.',
+ 'Raske treff bryter skjoldene til Askejarlen.',
+ 'Samle områdeskade der Dypets vokter helbreder flokken.',
+ 'Bruk frost før Solformørkelsen har mistet halve livet.'
+];
+const guards=[
+ ['Jernfølge','Elitene starter med fire ekstra skjoldlag.','Bruk tårn med høy skuddtakt.','#85d8ff'],
+ ['Blodjakt','Elitene løper 35 % raskere under halv helse.','Legg frost ved utgangen.','#ff8164'],
+ ['Livsbånd','Elitene helbreder én gang ved halv helse.','Konsentrer skaden om én fiende om gangen.','#77e4b6']
+];
+function escort(w=wave){
+ if(w<16)return -1;
+ const chapter=Math.floor((w-16)/5);
+ return (chapter+Math.floor(chapter/6))%3
+}
+function bossPreview(){
+ const j=family(1),index=bossOrder.indexOf(j);
+ if(index<0)return '';
+ const item=bossRelic(j);
+ return '<div class="bossIntel"><strong>'+species[j][0]+'</strong><br>'+bossAdvice[index]+(hasRelic(item)?'':'<small>Kisten kan gi '+relics[item][1]+' · '+relics[item][2]+'</small>')+'</div>'
+}
+function escortPower(u){
+ if(!u.elite)return 1;
+ const id=escort();
+ if(id===1&&u.hp<u.max*.5)return 1.35;
+ if(id===2&&!u.mended&&u.hp>0&&u.hp<u.max*.5){
+  u.mended=true;u.hp=Math.min(u.max,u.hp+.2*u.max);u.healed=.45;
+  fx.push({x:u.x,y:u.y,i:6,radius:42,life:.26})
+ }
+ return 1
+}
 function treasure(boss){
- const pool=relics.map((_,i)=>i).filter(i=>!hasRelic(i));
+ const unique=boss?bossRelic(estate().slainBoss):-1;
+ const pool=relics.slice(0,6).map((_,i)=>i).filter(i=>!hasRelic(i));
  return [{type:'Gull',name:'Krigskasse',icon:'◆',value:(boss?150:65)+wave*3},
- {type:'Gjenstand',id:pool.length?pick(pool):-1},
+ {type:'Gjenstand',id:unique>=6&&!hasRelic(unique)?unique:pool.length?pick(pool):-1},
  {type:'Augment',id:Math.floor(rand()*runeList.length),value:boss?2:1}]
 }
 function lootCard(g){
@@ -3179,7 +3250,7 @@ function lootCard(g){
  if(g.type==='Gull')return [g.icon,g.name,'Få '+g.value+' gull nå.'];
  if(g.type==='Gjenstand')return g.id<0?['✦','Brynestein','Alle tårn får 12 % ekstra skade.']:relics[g.id];
  let [icon,name,desc]=runeList[g.id];
- return [icon,name+(g.value===2?' ×2':''),desc+(g.value===2?' Dobbel effekt.':'')]
+ return [icon,name+(g.value===2?' ×2':''),desc.replace(/\d+/,n=>String(+n*g.value))+(aug(g.id)?' · Nivå '+aug(g.id)+' → '+(aug(g.id)+g.value):'')]
 }
 function claimLoot(index){
  if(!Number.isInteger(index)||index<0||index>=gifts.length)return;
@@ -3200,7 +3271,7 @@ function giftScreen(){
  dialog(chest?'Bosskiste · '+species[estate().slainBoss][0]:'Bølge '+(wave-1)+' fullført',
  (chest?'<div class="lootBox"><i></i></div>Velg én skatt fra kisten.':'Velg én belønning.')+' Bonuser gjelder ut runden.<div id="gifts">'+gifts.map((g,i)=>{
   const [icon,name,desc]=lootCard(g);
-  return '<button data-gift="'+i+'"><small>'+(g.type||'Gjenstand')+'</small><span>'+icon+'</span>'+name+'<small>'+desc+'</small></button>'
+  return '<button data-gift="'+i+'"><small>'+(g.type==='Gjenstand'&&g.id>=6?'Bossrelikvie':g.type||'Gjenstand')+'</small>'+medallion(g,icon)+'<b>'+name+'</b><small>'+desc+'</small></button>'
  }).join('')+'</div>');
  $('#back').hidden=$('#again').hidden=true;
  $('#gifts').onclick=e=>{let b=e.target.closest('[data-gift]');if(b)claimLoot(+b.dataset.gift)}
@@ -3218,7 +3289,9 @@ function beginLog(){
  built.forEach((a,j)=>a.tower.log=combat.rows[j])
 }
 function damage(u,amount,row){
- if(u.hp>0&&amount>0){amount*=(u.elite||u.i===3?1+.2*aug(1):1)*(u.ice>0||frost>0?1+.18*aug(2):1);u.wound=.13;if(u.shield>0){amount*=.6;u.shield--}}
+ if(u.hp>0&&amount>0){amount*=(u.elite||u.i===3?1+.2*aug(1):1)*(u.ice>0||frost>0?1+.18*aug(2):1);if(hasRelic(6)&&u.hp<u.max*.3)amount*=1.35;
+ if(hasRelic(7)&&u.mark>0)amount*=1.3;
+ u.wound=.13;if(u.shield>0){if(hasRelic(9))u.shield=Math.max(0,u.shield-2);else{amount*=.6;u.shield--}}}
  const dealt=Math.min(Math.max(0,u.hp),amount);
  if(row)row.damage+=dealt;else if(combat)combat.fire+=dealt;
  u.hp-=amount
@@ -3372,7 +3445,7 @@ const species=[
 ];
 function family(n){
  const i=foeIndex(n);
- if(i===3)return [8,9,10,21,22,23][(wave/5-1)%6];
+ if(i===3)return bossOrder[(wave/5-1)%bossOrder.length];
  if(wave>=12&&(n+wave)%3===0){
   const pair=[[17,20],[15,19],[16,18]][i];
   return pair[(n+Math.floor(wave/3))%2]
@@ -3397,11 +3470,13 @@ function icon(j){
 }
 function forecast(){
  let army=countArmy();
- return '<strong>'+threats[formation()]+'</strong><div>'+army.map(([j,n])=>'<span title="'+species[j][0]+'">'+icon(j)+n+'</span>').join('')+'</div>'
+ const guard=guards[escort()];
+ return '<strong>'+(wave%5===0?species[family(1)][0]:threats[formation()])+'</strong>'+(guard?'<small style="display:block;color:'+guard[3]+'">★ '+guard[0]+'</small>':'')+'<div>'+army.map(([j,n])=>'<span title="'+species[j][0]+'">'+icon(j)+n+'</span>').join('')+'</div>'
 }
 function intelligence(){
  const lines=countArmy().map(([j,count])=>'<section>'+icon(j)+'<div>'+species[j][0]+' × '+count+'<small>'+Math.ceil(stamina(j))+' liv · '+species[j][4]+'</small></div></section>').join('');
- $('#info').className='briefing';dialog('Bølge '+wave+' · '+threats[formation()],'<div class="roster">'+lines+'</div>'+forecastTips[formation()]+'<br><br>'+ports.map((p,j)=>'Inngang '+(j+1)+' · '+Math.ceil((waveSize()-j)/ports.length)+' fiender').join('<br>'));
+ const g=guards[escort()];
+ $('#info').className='briefing';dialog('Bølge '+wave+' · '+threats[formation()],bossPreview()+(g?'<p style="color:'+g[3]+'">★ '+g[0]+' · '+g[1]+' '+g[2]+'</p>':'')+'<div class="roster">'+lines+'</div>'+forecastTips[formation()]+'<br><br>'+ports.map((p,j)=>'Inngang '+(j+1)+' · '+Math.ceil((waveSize()-j)/ports.length)+' fiender').join('<br>'));
  $('#again').hidden=true
 }
 function beastStep(f,dt){
@@ -3438,14 +3513,14 @@ $('#mode').onclick=()=>{
 function health(i){return (veteran?(1+.25*Math.max(0,wave-6)/9)*(i===3?1.16:1):1)*(25+wave*6+wave*wave*1.65)*[1,.76,1.6,5+wave*.14][i]*(wave>6?1+(wave-6)*.018:1)*[1,1,.96,.84,1][formation()]}
 function hustle(){
  if(phase!=='fight'||!autoMarch||queue||!units.length||flights.length||rain.length||frost>0)return false;
- return !built.some(a=>units.some(u=>d2(a,u)<range(a,a.tower.i)+140))
+ return !built.some(a=>{const r=range(a,a.tower.i)+140;return units.some(u=>d2(a,u)<r)})
 }
 let autoMarch=true,fast=false;
 $('#march').onclick=()=>{autoMarch=!autoMarch;$('#march').classList.toggle('on',autoMarch);$('#march').textContent=autoMarch?'Hurtigmarsj på':'Hurtigmarsj av'};
 $('#forecast').onclick=intelligence;
 
 function start(){
- if(phase==='build'){checkpoint();expires=0;rain=[];spells=[1,hasRelic(5)?2:1];frost=0;for(let a of built){a.tower.cd=0;a.tower.shots=0}}
+ if(phase==='build'){checkpoint();expires=0;rain=[];spells=[hasRelic(8)?2:1,hasRelic(5)?2:1];frost=0;for(let a of built){a.tower.cd=0;a.tower.shots=0}}
  if(phase!=='build')return;if(![...world.values()].some(a=>a.tower))return tell('Velg et tårn og bygg på et lyst felt først');
  beginLog();phase='fight';chosen=-1;hover=null;queue=waveSize();fast=false;countdown=.1;focus=null;fit();follow=goal.z<.71;if(follow)goal={...cam};ui()
 }
@@ -3453,9 +3528,10 @@ function tick(dt){
  damageFlash=Math.max(0,damageFlash-dt);labelsFx=labelsFx.filter(o=>(o.life-=dt)>0);fx=fx.filter(a=>(a.life-=dt)>0);if(phase!=='fight')return;
  frost=Math.max(0,frost-dt);if(queue&&(countdown-=dt)<=0){
  let a=ports[(waveSize()-queue)%ports.length].end,i=foeIndex(queue),breed=family(queue),hp=stamina(breed);
- let elite=wave>=2&&i!==3&&queue%9===0;if(elite)hp*=1.45;units.push({x:a.x,y:a.y,i,breed,elite,shield:breed===18?4:breed===13?3:breed===4?2:0,pulse:2.5,age:0,hp,max:hp,next:a.next,ice:0,walk:0,v:([78,116,58,48][i]+Math.min(94,wave*2))*species[breed][3]});queue--;countdown=Math.max(.24,.78-wave*.016)*(formation()===3?.61:formation()===2?1.12:1)
+ let elite=wave>=2&&i!==3&&queue%9===0;if(elite)hp*=1.45;units.push({x:a.x,y:a.y,i,breed,elite,shield:(breed===18?4:breed===13?3:breed===4?2:0)+(elite&&escort()===0?4:0),pulse:2.5,age:0,hp,max:hp,next:a.next,ice:0,walk:0,v:([78,116,58,48][i]+Math.min(94,wave*2))*species[breed][3]});queue--;countdown=Math.max(.24,.78-wave*.016)*(formation()===3?.61:formation()===2?1.12:1)
  }
  for(let f of units){
+ if(f.hp<=0||f.gone)continue;
  if(f.embers&&f.hp>0){let b=f.embers;damage(f,b.dps*Math.min(dt,b.time),b.row);if((b.time-=dt)<=0)delete f.embers;if(f.hp<=0)continue}
  if(f.i===3&&f.hp<f.max*.5&&!f.raged){f.raged=true;sound(10);fx.push({x:f.x,y:f.y,life:.26,i:2,radius:125});
  if(f.breed===8){f.v*=1.35;tell('Steinklo går berserk!')}
@@ -3464,7 +3540,12 @@ function tick(dt){
  if(f.breed===21){f.shield+=6;tell('Askejarlen smir seks skjold!')}
  if(f.breed===22){f.pulse=0;tell('Tidevannet stiger!')}
  if(f.breed===23){f.ice=0;f.stop=0;tell('Solformørkelsen bryter frosten!')}}
- f.mark=(f.mark||0)-dt;f.stop=(f.stop||0)-dt;if(f.stop>0)continue;let d=d2(f,f.next),m=dt*f.v*beastStep(f,dt)*(frost>0?(f.raged&&(f.breed===10||f.breed===23)||f.breed===6)?.8:.32:1)*(f.i===3&&wave>=10&&f.hp<f.max*.4?1.25:1)*((f.ice-=dt)>0&&!(f.raged&&(f.breed===10||f.breed===23))?f.breed===6?.74:.48:1);f.walk+=m*.13;
+ f.mark=(f.mark||0)-dt;f.resolve=Math.max(0,(f.resolve||0)-dt);f.stop=f.resolve?0:(f.stop||0)-dt;if(f.stop>0){
+  if(wave<16||(!f.elite&&f.i!==3))continue;
+  f.held=(f.held||0)+dt;
+  if(f.held<.65)continue;
+  f.stop=0;f.resolve=1.25;f.held=0
+ }else f.held=0;let d=d2(f,f.next),m=dt*f.v*escortPower(f)*(hasRelic(10)&&remain(f)<=228?.7:1)*beastStep(f,dt)*(frost>0?(f.raged&&(f.breed===10||f.breed===23)||f.breed===6)?.8:.32:1)*(f.i===3&&wave>=10&&f.hp<f.max*.4?1.25:1)*((f.ice-=dt)>0&&!(f.raged&&(f.breed===10||f.breed===23))?f.breed===6?.74:.48:1);f.walk+=m*.13;
  if(m>=d){f.x=f.next.x;f.y=f.next.y;f.next=f.next.next;if(!f.next){if(combat)combat.losses++;lives=Math.max(0,lives-(f.i===3?5:1));f.gone=true;damageFlash=.43;sound(10);ui()}}
  else {f.x+=(f.next.x-f.x)*m/d;f.y+=(f.next.y-f.y)*m/d}
  }
@@ -3479,16 +3560,23 @@ function tick(dt){
  units.sort((a,b)=>a.remaining-b.remaining);
  for(let a of built){
  let t=a.tower;t.kick=Math.max(0,(t.kick||0)-dt);
+ const radius=range(a,t.i),rr=radius*radius;
+ const reaches=u=>!u.gone&&(a.x-u.x)**2+((a.y-u.y)*1.605)**2<=rr;
  if((t.cd-=dt)>0){
-  let target=units.find(u=>!u.gone&&u.hp>0&&d2(a,u)<=range(a,t.i));
+  let target=units.find(u=>u.hp>0&&reaches(u));
   if(target&&t.kick===0)t.angle=turnTowards(t.angle,Math.atan2((target.y-a.y)*K,target.x-a.x),dt*5);
   continue
  }
- let i=t.i,candidates=units.filter(u=>!u.gone&&u.hp>(u.pending||0)&&d2(a,u)<=range(a,i)),f=candidates[0];
- if(t.aim)candidates.forEach(u=>{if(t.aim===1?u.hp>f.hp:u.v>f.v)f=u});if(!f)continue;
+ let f;
+ for(let u of units){
+  if(u.hp<=(u.pending||0)||!reaches(u))continue;
+  if(!f||(t.aim===1?u.hp>f.hp:u.v>f.v))f=u;
+  if(!t.aim)break
+ }
+ if(!f)continue;
  fire(a,f)
  }
- units=units.filter(f=>{if(f.gone)return false;if(f.hp<=0){if(f.i===3){estate().bosses++;combatDrop=f.breed;labelsFx.push({x:f.x,y:f.y,life:1.8,text:"◆ Bosskiste"})}else if(f.elite)estate().elites++;let reward=(f.i===3?25:3)+aug(3);gold+=reward;kills++;labelsFx.push({x:f.x,y:f.y,life:.73,text:'+'+reward});ui();return false}return true});
+ let changedGold=false;units=units.filter(f=>{if(f.gone)return false;if(f.hp<=0){if(f.i===3){estate().bosses++;combatDrop=f.breed;labelsFx.push({x:f.x,y:f.y,life:1.8,text:"◆ Bosskiste"})}else if(f.elite)estate().elites++;let reward=(f.i===3?25:3)+aug(3);gold+=reward;kills++;labelsFx.push({x:f.x,y:f.y,life:.73,text:'+'+reward});changedGold=true;return false}return true});if(changedGold)ui();
  if(!queue&&!units.length&&!flights.length&&!rain.length){completeWave()}
 }
 

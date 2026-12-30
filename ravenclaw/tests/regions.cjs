@@ -59,6 +59,18 @@ for(let w of [5,10,15,20,25,30,35,60,100,150]){
  assert.equal(gifts.length,0);
 }
 wave=20;phase='build';start();queue=1;tick(.15);units[0].gone=true;flights=[];tick(.1);assert(!estate().chest);assert.equal(gifts.length,0);
+init();
+for(const [idx,breed] of bossOrder.entries()){
+ estate().slainBoss=breed;gifts=treasure(true);
+ assert.equal(gifts[1].id,idx+6);claimLoot(1);assert(hasRelic(idx+6));assert(treasure(true)[1].id<6)
+}
+let armored={hp:100,max:100,shield:3};damage(armored,10);assert.equal(armored.hp,90);assert.equal(armored.shield,1);
+let weak={hp:20,max:100,mark:1};damage(weak,10);assert(Math.abs(weak.hp-2.45)<.001);
+assert.deepEqual([15,16,21,26,31].map(escort),[-1,0,1,2,0]);
+let spearman={elite:true,hp:35,max:100};wave=21;assert.equal(escortPower(spearman),1.35);wave=26;escortPower(spearman);escortPower(spearman);assert.equal(spearman.hp,55);
+const fusedProbe={i:0,evo:'01',lv:1,links:new Set()};
+assert(Math.abs(interval(fusedProbe)-evoData(fusedProbe)[1]/1.2)<1e-8);
+console.log('Boss relics and elite traits OK');
 console.log('Boss rotation, drops, escapes, double rewards, 150 waves and saved tuning OK');
 console.log('4500 choices, unique exits, biome saves, 24 enemies, shields, tower modes, veteran save OK')
 `)
