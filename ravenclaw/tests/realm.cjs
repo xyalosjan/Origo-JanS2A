@@ -25,7 +25,12 @@ for(const id of blueprints){
  [a,b].forEach((v,i)=>v.tower={i:+id[i],lv:i+1,angle:0,shots:0});connect();
  assert(fuse(a,b));assert(!b.tower);assert.equal(built.length,1);assert.equal(a.tower.evo,id);assert.equal(a.tower.lv,1);
  units=[{x:0,y:0,i:0,hp:9999,max:9999,ice:0}];
- for(let i=0;i<2;i++){fire(a,units[0]);assert.equal(flights[0].i,+id[i]);advanceShots(1)}
+ for(let i=0;i<2;i++){
+  fx=[];fire(a,units[0]);assert.equal(flights.length,1);assert.equal(flights[0].evolution,id);
+  assert.equal(flights[0].duration,evoData(a.tower)[3]);advanceShots(1);
+  assert.equal(flights.length,0);assert.equal(fx.filter(v=>v.evolution===blueprints.indexOf(id)).length,1)
+ }
+ for(let lv=1;lv<=3;lv++){stage.begin();evolvedModel(stage.m,{...a.tower,lv,kick:.08},1);assert(stage.triangles>60)}
  assert(units[0].hp<9999);assert(Number.isFinite(interval(a.tower)))
 }
 checkpoint();assert(restore());assert.equal(built[0].tower.evo,blueprints.at(-1));

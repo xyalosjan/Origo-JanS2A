@@ -9,8 +9,8 @@ document.querySelector=s=>{const el=oldQuery(s);el.classList.toggle=()=>{};retur
 init();visit();assert.equal(lane,0);
 const reachable=new Set([0]);
 for(const id of reachable)for(const next of lanes[id][2])reachable.add(next);
-assert.equal(reachable.size,10);assert.equal(new Set(lanes.flatMap(l=>l[1].map(p=>p[0]))).size,18);
-stepTo(1);stepTo(8);returnStep();assert.equal(lane,1);returnStep();assert.equal(lane,0);
+assert.equal(reachable.size,6);assert.equal(new Set(lanes.flatMap(l=>l[1].map(p=>p[0]))).size,18);
+stepTo(6);assert.equal(lane,6);returnStep();assert.equal(lane,0);stepTo(1);stepTo(2);returnStep();assert.equal(lane,1);returnStep();assert.equal(lane,0);
 wave=10;gold=6000;estate().stock=[5000,5000,5000];
 for(let n of reachable){
  stepTo(n);
@@ -24,5 +24,5 @@ for(let n of reachable){
 }
 assert.equal(siteMap.filter(v=>v.b).length,18);
 leave();init();assert(restore());mapSites();assert.equal(siteMap.filter(v=>v.b).length,18);
-console.log('All ten locations reachable, 18 sites, interiors, return paths and saves OK')
+console.log('Six districts and courtyard reachable, 18 sites, interiors, return paths and saves OK')
 `);

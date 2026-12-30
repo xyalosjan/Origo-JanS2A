@@ -101,6 +101,13 @@ body.within> :not(canvas:first-child,#court){visibility:hidden}
 #court #confirmBuild{white-space:normal;min-width:152px}
 @media(max-width:980px){#court #wards{top:74px;right:auto;left:50%;transform:translateX(-50%);width:auto}#court #rations{top:112px}#court #wards button{font-size:12px;padding:6px 9px}}
 @media(max-width:740px){#court #hall{top:auto}#court .way i{font-size:20px;width:35px;height:32px}#court .way span,#court .sign{font-size:12px;padding:5px 7px}#court .sign small{font-size:10px}#court #roadBack{bottom:9px;font-size:13px}#court #rations{font-size:10px}}
+#court .trailNav{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
+#court .trailNav button{background:#0c1729ed;border:1px solid #b5975b;border-radius:24px;padding:12px 23px;white-space:nowrap;font-size:16px;color:#ffe3a6}
+#court .trailNav button:hover{background:#344560}
+#court .sign small{display:none}#court .sign{padding:8px 12px;font-size:13px}
+#court #wards{top:auto;bottom:18px;right:13px}#court.indoors #wards{display:none}
+#court #rations{top:88px}
+@media(max-width:1000px){#court #wards{top:69px;bottom:auto;right:auto}#court #rations{top:106px}#court .sign{font-size:11px;padding:6px}#court .trailNav button{font-size:13px;padding:10px 16px}}
 </style>
 <canvas></canvas><nav><div class="plate" id="brand"><svg width="38" height="34" viewBox="0 0 40 36"><path fill="#dfb96e" d="M1 1L18 7L24 4L32 6L39 12L29 11L26 21L13 35L15 23L6 28L12 19L3 16L15 15L4 10L17 12Z"/><path fill="#172930" d="M22 8L28 8L25 10Z"/></svg><div><b>RAVENCLAW</b><small>R A V N E F J O R D</small></div></div><div class="plate" id="stats"></div><button id="door" title="Borggården (B)">Borg</button><button id="models" title="Se modellene i 3D">3D</button><button id="sound">Lyd på</button><button id="book" title="Tårnbånd">Bånd</button><button id="speed">1×</button><button id="menu" title="Pause og hjelp">Ⅱ</button></nav>
 <button id="forecast" hidden></button><div id="tip" class="plate"></div><aside><button id="left" title="Roter (Q)">↶</button><button id="right" title="Roter (E)">↷</button><button id="tilt" title="Vipp kamera (W/S)">◩</button><button id="plus">+</button><button id="minus">-</button><button id="fit" title="Vis hele kartet">⛶</button><button id="home" title="Til borgen">⌂</button></aside><div id="note" class="plate"></div><footer><button id="go"></button></footer>
@@ -192,7 +199,7 @@ function land(){
  let base=groundColor(a);
  face(a.road?'#adad58':base,...ring);c.strokeStyle=base;c.lineWidth=1;c.stroke();
  if(cam.z>.35){
- let k=cam.z>.7?47:15;
+ let k=cam.z>.7?19:7;
  for(let j=0;j<k;j++){let ang=rand()*tau,d=rand()**.5*37,x=p.x+cos(ang)*d,y=p.y+sin(ang)*d*sin(pitch);
  oval(x,y,1+rand()*4,1+rand(),pick(['#dcee812e','#3b702632','#edcd6347','#47722e32']));
  if(j%6===0){line('#456f30aa',1.3,x-2,y-3,x,y,x+2,y-4);if(rand()<.42)oval(x,y-3,1.6,1.1,'#ffe997')}
@@ -338,15 +345,15 @@ function draft(port,zone){
   });
   const others=options.filter(i=>!outlet.includes(i));
   if(others.length)outlet[0]=others[(zone-1)%others.length];
-  if(zone===2&&wave>2&&ports.length<5&&outlet.length===1&&options.length>1&&wave%2===0){
+  if(zone===2&&wave>2&&ports.length<2&&outlet.length===1&&options.length>1&&wave%2===0){
    const second=options.find(i=>i!==outlet[0]);if(second!==undefined)outlet.push(second)
   }
  }
  for(let q=-4;q<=4;q++)for(let r=-4;r<=4;r++)if(Math.abs(q+r)<=4){
   let a=loc(tile.q+q,tile.r+r);a.zone=zone;a.seed=Math.floor(roll()*4294967295);let u=roll();
   a.h=zone===1?(u<.22?0:u<.46?9:u<.76?18:27):(u<.53?0:u<.83?9:u<.96?18:27);
-  a.feature=roll()<.23?'wood':roll()<(zone===2?.28:.13)?'stone':null;
-  if(!port&&Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=1){a.h=0;a.feature=(q===1||r===-1)?'village':null}
+  a.feature=roll()<.16?'wood':roll()<(zone===2?.19:.085)?'stone':null;
+  if(!port&&Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=1){a.h=0;a.feature=null}
   cells.set(key(a.q,a.r),a)
  }
  const get=(q,r)=>cells.get(key(tile.q+q,tile.r+r)),center=get(0,0);
@@ -420,7 +427,7 @@ function plan(){
  let order=possible.filter(i=>[0,1,5].includes((i-p.dir+6)%6));
  let first=pick(order.length?order:possible);
  p.plan=first===undefined?[]:[first];
- if((wave===2||wave===5||Math.random()<.23)&&ports.length<5){
+ if((wave===4||wave===10)&&ports.length<2){
  let extra=possible.filter(j=>!p.plan.includes(j)&&Math.abs(j-first)!==1&&Math.abs(j-first)!==5);
  if(extra.length)p.plan.push(pick(extra))
  }
@@ -491,7 +498,8 @@ const stage=(()=>{
   const z=p[3];
   if(lens){
    const v=vista(p[0],p[2],-p[1]),shade=vista(p[0]+z*.46,p[2]-z*.27,-p[1]-z);
-   const fog=clamp((-p[2]-140)/950,0,.32);if(!roomOpen&&!pane){r*=.59;g*=.69;b*=.87}
+   const outdoors=!roomOpen&&!pane,fog=clamp((-p[2]-130)/820,0,.49);
+   if(outdoors){const light=views[lane][6];r*=light[0];g*=light[1];b*=light[2]}
    buf[n++]=v.x-W*.5;buf[n++]=v.y-H*.5;buf[n++]=v.q*250;
    buf[n++]=r*(1-fog)+.20*fog;buf[n++]=g*(1-fog)+.29*fog;buf[n++]=b*(1-fog)+.42*fog;buf[n++]=opacity;
    buf[n++]=shade.x-v.x;buf[n++]=shade.y-v.y;return
@@ -503,7 +511,7 @@ const stage=(()=>{
   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];
   const X=uy*vz-uz*vy,Y=uz*vx-ux*vz,Z=ux*vy-uy*vx;
   const area=X*X+Y*Y+Z*Z;if(area<1e-10)return;
-  const inv=(Z<0?-1:1)/Math.sqrt(area),up=(-Y*cp+Z*sp)*inv;
+  const inv=((lens&&Math.abs(Y)>Math.abs(Z)?Y>0:Z<0)?-1:1)/Math.sqrt(area),up=(-Y*cp+Z*sp)*inv;
   const side=Y*sp+Z*cp;
   const sun=Math.max(0,(-.49*(X*cy+side*sy)+.32*(-X*sy+side*cy))*inv+.81*up);
   let rgb=cache.get(col);
@@ -1058,7 +1066,7 @@ function beastModel(m,j,walk,time,f){
  if(fox)m.glow(-26,sway,z+7,5,'#ff8b22')
 }
 function citadel(m,t){
- const roof='#a63424',stone='#bda886',dark='#52473c',light='#decaa5',gold='#ffc155';
+ const roof='#1a3152',stone='#646e80',dark='#202537',light='#9ba8b7',gold='#fac373';
  m.tube(0,0,0,78,72,8,dark,8);m.tube(0,0,8,73,70,5,stone,8);
  function turret(x,y,r,h){
   m.tube(x,y,10,r*1.1,r,h-10,stone,8);
@@ -1068,8 +1076,8 @@ function citadel(m,t){
    m.box(x+u*r*1.06,y+v*r*1.06,h-14,1.1,r*.14,7,gold,a)
   }
   m.tube(x,y,h-6,r,r*1.19,5,light);
-  m.tube(x,y,h-1,r*1.24,r*1.24,3,dark);
-  for(let j=0;j<3;j++)m.tube(x,y,h+2+j*.65*r,r*(1.37-j*.43),r*(.82-j*.41),.73*r,j===1?'#c0401d':roof);
+  m.tube(x,y,h-1,r*1.24,r*1.24,3,'#bc8747');
+  for(let j=0;j<3;j++)m.tube(x,y,h+2+j*.65*r,r*(1.37-j*.43),r*(.82-j*.41),.73*r,j===1?'#314e73':roof);
   m.rod(x,y,h+1.9*r,x,y,h+2.45*r,1.4,gold,5,.1)
  }
  for(let i=0;i<6;i++){
@@ -1092,14 +1100,14 @@ function citadel(m,t){
  m.rod(-6,0,136,-6,0,156,1.1,gold);
  for(let j=0;j<8;j++){
   const flag=(n,h)=>[-6-n*3.6,Math.sin(t*4-n*.7)*n*.43,155-h+Math.sin(t*4-n*.55)*n*.23];
-  m.tri(...flag(j,0),...flag(j,12),...flag(j+1,0),'#bf231b');
-  m.tri(...flag(j,12),...flag(j+1,12),...flag(j+1,0),'#e0321d')
+  m.tri(...flag(j,0),...flag(j,12),...flag(j+1,0),'#1c385e');
+  m.tri(...flag(j,12),...flag(j+1,12),...flag(j+1,0),'#285080')
  }
 }
 function kickOf(t){return t.kick>0?sin(clamp(1-t.kick/.16,0,1)*Math.PI):0}
 function unitScale(f){return [1,.94,1.1,.86,1.27,1,1,1.03,1.72,1.62,1.79][f.breed]||1}
 function scenery(m,a,t,entry=false){
- const {box:B,tube:T,rod:R,ball:S,tri:F}=m,z=a.zone||0,snow=z===1,fall=z===2,oak='#67402b',pine=snow?'#326261':'#234e37',roof=snow?'#c4e3e9':fall?'#4b6579':'#b74321';
+ const {box:B,tube:T,rod:R,ball:S,tri:F}=m,z=a.zone||0,snow=z===1,fall=z===2,oak='#67402b',pine=snow?'#326261':'#234e37',roof=snow?'#c4e3e9':fall?'#4b6579':'#32445a';
  let state=a.seed>>>0;const rnd=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
  if(entry){
   T(0,0,0,21,19,2,'#433038',10);T(0,0,2,16,16,1,'#281e2a',10);
@@ -1189,7 +1197,7 @@ function renderModels(objects){
 function turnTowards(a,b,step){return a+clamp(Math.atan2(sin(b-a),cos(b-a)),-step,step)}
 let visualStep=.016;
 function muzzle(a){
- if(a.tower.evo){let t=a.tower,y=t.shots%2?-11:11;return {x:a.x+15*cos(t.angle)-y*sin(t.angle),y:a.y+(15*sin(t.angle)+y*cos(t.angle))/K,z:a.h*1.55+70+(t.lv-1)*4}}
+ if(a.tower.evo){let t=a.tower,[,,,,,x,z]=evoData(t);return {x:a.x+x*cos(t.angle),y:a.y+x*sin(t.angle)/K,z:a.h*1.55+z}}
  let t=a.tower,k=kickOf(t);
  const [x,z]=[[27,53],[0,68],[36-7*k,60],[10,56],[0,68],[10,78],[0,60],[5,62]][t.i];
  return {x:a.x+x*cos(t.angle),y:a.y+x*sin(t.angle)/K,z:a.h*1.55+z+(t.lv-1)*4}
@@ -1234,43 +1242,145 @@ function fusionList(a){
  for(let base of a?[a]:built)for(let b of candidatesFor(base)){
   if(!a&&built.indexOf(b)<built.indexOf(base))continue;
   let id=pair(base.tower.i,b.tower.i),n=blueprints.indexOf(id);
-  rows+='<button data-fuse="'+built.indexOf(base)+' '+built.indexOf(b)+'" '+(!unlocked(id)||!afford(forgeCost())||!planning()?'disabled':'')+'>'+forged[n]+' · Nivå '+Math.min(base.tower.lv,b.tower.lv)+'<small>'+towerName(base.tower)+' ('+base.q+', '+base.r+') + '+towerName(b.tower)+' ('+b.q+', '+b.r+')</small><small>'+pairs[id][1]+'</small><em>'+(unlocked(id)?labelsFor(forgeCost()):'Krever runesmie eller Runekunst '+Math.floor(n/4))+'</em></button>'
+  rows+='<button data-fuse="'+built.indexOf(base)+' '+built.indexOf(b)+'" '+(!unlocked(id)||!afford(forgeCost())||!planning()?'disabled':'')+'>'+forged[n]+' · Nivå '+Math.min(base.tower.lv,b.tower.lv)+'<small>'+towerName(base.tower)+' ('+base.q+', '+base.r+') + '+towerName(b.tower)+' ('+b.q+', '+b.r+')</small><small>'+spellsOfIron[n][8]+'</small><em>'+(unlocked(id)?labelsFor(forgeCost()):'Krever runesmie eller Runekunst '+Math.floor(n/4))+'</em></button>'
  }
- return '<p>Begge tårnene blir til ett på første felt. Laveste nivå beholdes. Tårnet veksler mellom begge våpnene, beholder båndet og får 20 % ekstra skade.</p><div class="realmGrid">'+(rows||'Bygg to kompatible tårn innen to felt. Prøv Bueskytter + Isvarde.')+'</div><details><summary>Alle 16 oppskrifter</summary>'+blueprints.map((id,i)=>'<p>'+forged[i]+' · '+kinds[id[0]][0]+' + '+kinds[id[1]][0]+' · '+(unlocked(id)?'Åpen':'Smie eller Runekunst '+Math.floor(i/4))+'</p>').join('')+'</details>'
+ return '<p>Begge tårnene blir til ett på første felt. Laveste nivå beholdes. Det nye våpenet erstatter båndet og får ett eget angrep.</p><div class="realmGrid">'+(rows||'Bygg to kompatible tårn innen to felt. Prøv Bueskytter + Isvarde.')+'</div><details><summary>Alle 16 oppskrifter</summary>'+blueprints.map((id,i)=>'<p>'+forged[i]+' · '+kinds[id[0]][0]+' + '+kinds[id[1]][0]+' · '+(unlocked(id)?'Åpen':'Smie eller Runekunst '+Math.floor(i/4))+'<small>'+spellsOfIron[i][8]+'</small></p>').join('')+'</details>'
 }
 function mergeAction(b){
  const [a,d]=b.dataset.fuse.split(' ').map(i=>built[+i]);return fuse(a,d)
 }
 function power(t,i=t.i){
- return kinds[i][3]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(t.evo?1.2:1)*(1+rankOf(4)*.04+study(2)*.07+estate().banners[i]*.09)
+ if(t.evo)return evoData(t)[0]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(1+rankOf(4)*.04+study(2)*.07+(estate().banners[+t.evo[0]]+estate().banners[+t.evo[1]])*.045);
+ return kinds[i][3]*[0,1,1.9,3.45][t.lv]*(hasRelic(0)?1.12:1)*(1+rankOf(4)*.04+study(2)*.07+estate().banners[i]*.09)
 }
-function evolvedModel(m,t,time){
- const {box:B,tube:T,rod:R,ball:S}=m,bronze='#ba7740',gold='#ffd473',slate='#27344a',base='#53627a',h=58+4*(t.lv-1);
- T(0,0,0,31,28,6,slate,8);T(0,0,6,29,25,4,bronze,8);T(0,0,10,24,17,h-22,base,8);
- for(let j=0;j<8;j++){
-  let u=j*tau/8,x=cos(u),y=sin(u),col=kinds[t.evo[j%2]][5];
-  R(x*24,y*24,8,x*17,y*17,h-12,3,slate,5);
-  R(x*23,y*23,16,x*20,y*20,h-18,1.6,col,4)
- }
- T(0,0,h-14,19,28,8,slate,8);T(0,0,h-6,29,29,4,gold,8);T(0,0,h-2,27,24,4,slate,8);
- for(let j=0;j<2;j++){
-  let i=+t.evo[j],y=j?11:-11,col=kinds[i][5],k=t.shots%2===j?0:kickOf(t)*6;
-  B(-4,y,h+6,25,13,12,bronze);S(-12,y,h+9,8,8,8,col);
-  if(i===0||i===2||i===3||i===7){
-   R(-4,y,h+10,31-k,y,h+10,i===2?7:4,slate,8);
-   R(24-k,y,h+10,31-k,y,h+10,i===2?8:5,col,8);
-   if(i===0)for(let d of [-1,1])R(18,y,h+10,7,y+d*13,h+10,2,gold)
-  }else{
-   T(1,y,h+11,6,9,9,col,5,time);T(1,y,h+20,9,0,15,col,5,time);
-   for(let d of [-1,1])R(-3,y,h+8,d*12,y,h+25,2,gold)
+// One projectile, one impact spell and one firing socket per evolution.
+// damage, interval, reach, flight time, arc, muzzle x & z, accent, effect
+const spellsOfIron=[
+ [31,.72,199,.31,29,31,53,'#82eaff','En ispil knuses og kjøler ned en gruppe i to sekunder.'],
+ [117,1.38,248,.65,124,1,42,'#ff6425','En lavabombe treffer i en sirkel og brenner i tre sekunder.'],
+ [42,.96,195,.39,38,0,60,'#66eeff','En strømvirvel lammer fiender og river av ett skjoldlag.'],
+ [68,1.06,238,.49,48,12,74,'#ee89ff','En dødsravn merker byttet og gjør tredobbel skade under 35 % liv.'],
+ [44,.74,200,.29,20,33,42,'#ffbb5e','En splintbolt sprer skade i en kjegle bak målet.'],
+ [38,.85,191,.38,55,0,70,'#97bcff','En haglkule fryser målet og slår lyn gjennom tre naboer.'],
+ [78,1.04,246,.41,17,0,67,'#b8a3ff','Et roterende segl binder en gruppe i opptil 0,7 sekunder.'],
+ [47,.73,229,.3,13,26,56,'#fb63b8','En skyggepil gjennomborer rekken og straffer sårede fiender.'],
+ [36,.66,208,.24,8,28,57,'#f7ed6c','En lynpil lader ut mot inntil fire nye mål.'],
+ [89,1.23,265,.45,76,0,70,'#52d7ff','En ishammer knuser skjold og gjør dobbel skade mot kalde mål.'],
+ [78,1.27,228,.55,88,33,48,'#46aaff','En magnetgranat eksploderer og lammer fiender i ytterkanten.'],
+ [39,.84,207,.46,32,0,60,'#93f1c1','En fjærstorm merker og bremser hele flokken.'],
+ [42,.92,226,.48,68,10,58,'#c5faff','En isravn merker og fryser byttet. Merkede naboer fryser også.'],
+ [96,1.34,245,.62,142,0,78,'#ffac32','En solrakett svir et stort område og tenner merkede mål.'],
+ [124,1.28,281,.42,5,0,60,'#bf79ff','En avgrunnskule omgår skjold og gjør dobbel skade på høvdinger.'],
+ [56,.97,205,.44,39,0,62,'#ef79bf','En mørk syklon stanser flokken og henretter svake småfiender.']
+];
+const evoData=t=>spellsOfIron[blueprints.indexOf(t.evo)];
+function spellImpact(a,f){
+ const t=a.tower,j=blueprints.indexOf(t.evo),dmg=power(t),enemies=units.filter(v=>!v.gone&&v.hp>0);
+ const hurt=(v,k=1)=>damage(v,dmg*k*(v.mark>0?1.2:1),t.log);
+ const chill=(v,s)=>v.ice=Math.max(v.ice||0,s),mark=v=>v.mark=Math.max(v.mark||0,3);
+ const stun=(v,s)=>v.stop=Math.max(v.stop||0,s*(v.i===3?.25:v.breed===6?.5:1));
+ function burn(v){v.embers={time:3,dps:dmg*.14,row:t.log}}
+ function area(r,apply){for(let v of enemies)if(d2(f,v)<=r)apply(v,v===f?1:.62)}
+ function chain(n,ice){
+  const seen=new Set([f]);let last=f;
+  for(let k=0;k<n;k++){
+   const u=enemies.filter(v=>!seen.has(v)&&d2(v,last)<117).sort((x,y)=>d2(last,x)-d2(last,y))[0];
+   if(!u)break;
+   fx.push({x:last.x,y:last.y,tx:u.x,ty:u.y,i:4,life:.26});hurt(u,.7-k*.09);if(ice)chill(u,1.4);last=u;seen.add(u)
   }
-  m.glow(1,y,h+14,12,col)
  }
- for(let i=0;i<3;i++){let u=time*1.9+i*tau/3;S(24*cos(u),24*sin(u),h+28+sin(u*2)*4,3,3,3,gold)}
+ switch(j){
+ case 0:area(63,(u,k)=>{hurt(u,k===1?1:.38);chill(u,2)});break;
+ case 1:area(92,(u,k)=>{hurt(u,k);burn(u)});break;
+ case 2:area(98,(u,k)=>{if(u.shield>0)u.shield--;hurt(u,k);stun(u,.37)});break;
+ case 3:hurt(f,f.hp<f.max*.35?3:1);mark(f);break;
+ case 4:case 7:{
+  let dx=f.x-a.x,dy=(f.y-a.y)*K,len=Math.hypot(dx,dy)||1;
+  for(let v of enemies){
+   let x=v.x-f.x,y=(v.y-f.y)*K,z=(x*dx+y*dy)/len,r=Math.abs(x*dy-y*dx)/len;
+   if(v===f|| (j===4?z>0&&z<117&&r<16+.56*z:z>=-len&&z<95&&r<20))hurt(v,(v===f?1:.58)*(j===7&&v.hp<v.max*.5?1.65:1))
+  }break}
+ case 5:hurt(f);stun(f,.42);chill(f,2);chain(3,true);break;
+ case 6:area(74,(u,k)=>{hurt(u,k);stun(u,.7)});break;
+ case 8:hurt(f);chain(4,false);break;
+ case 9:area(70,(u,k)=>{u.shield=0;hurt(u,k*(u.ice>0||frost>0?2:1));chill(u,1.6)});break;
+ case 10:area(122,(u,k)=>{hurt(u,k);if(d2(f,u)>52)stun(u,.65)});break;
+ case 11:area(104,(u,k)=>{mark(u);hurt(u,k);chill(u,1.25)});break;
+ case 12:area(140,(u,k)=>{if(u===f||u.mark>0){mark(u);chill(u,2.4);stun(u,.47);hurt(u,k)}});break;
+ case 13:area(116,(u,k)=>{if(u.mark>0)burn(u);hurt(u,k);mark(u)});break;
+ case 14:{const armor=f.shield;f.shield=0;hurt(f,f.i===3?2:1);f.shield=armor;break}
+ case 15:area(95,(u,k)=>{stun(u,.42);if(u.i!==3&&u.hp<u.max*.22){u.shield=0;damage(u,u.hp,t.log)}else hurt(u,k)});break
+ }
+ fx.push({x:f.x,y:f.y,life:.46,evolution:j,angle:Math.atan2((f.y-a.y)*K,f.x-a.x)})
 }
 
+function evolvedModel(m,t,time){
+ const {tube:T,box:B,ball:S,rod:R}=m,j=blueprints.indexOf(t.evo),C=spellsOfIron[j][7],D='#202037',A='#d1994d',W='#edfaff',I='#538abe',P='#695182',L='#835032',k=kickOf(t),u=time*1.8+2*k,h=sin(u)*3;
+ const both=fn=>{fn(-1);fn(1)},orbit=(n,phase,fn)=>{for(let i=0;i<n;i++){let a=i*tau/n+phase;fn(cos(a),sin(a),a,i)}};
+ function gem(x,y,z,r,b,c){T(x,y,z-b,0,r,b,c,5);T(x,y,z,r,0,b,c,5)}
+ function halo(r,z,tilt,col,w,rot=0){
+  const p=a=>[r*cos(a)*cos(rot)-r*sin(a)*sin(tilt)*sin(rot),r*cos(a)*sin(rot)+r*sin(a)*sin(tilt)*cos(rot),z+r*sin(a)*cos(tilt)];
+  for(let i=0;i<16;i++)R(...p(i*tau/16),...p((i+1)*tau/16),w,col,5)
+ }
+ const foot=[I,D,A,P,L,I,P,D,A,I,D,D,I,L,P,D][j];
+ T(0,0,0,27,24,6,foot,8);T(0,0,6,24,21,3,t.lv===3?A:D,8);
+ orbit(4+t.lv*2,0,(x,y)=>gem(x*23,y*23,7,2+t.lv*.55,3+t.lv,t.lv===1?foot:C));
+ switch(j){
+ case 0:
+ T(0,0,8,18,7,40,I,6);
+ both(s=>{R(0,s*14,9,5,s*19,41,7,C,5,0);R(13,0,52,7,s*22,54,5,W,6,3);R(7,s*22,54,-9,s*39,62,4,C,5,0);R(-9,s*39,62,-24+24*k,0,53,1,W)});
+ B(0,0,49,39,10,7,D);R(-23+24*k,0,54,25,0,54,2,C);R(20,0,54,34,0,54,6,C,4,0);break;
+ case 1:
+ T(0,0,8,23,13,16,'#552935');T(0,0,21,15,29,21,D,10);T(0,0,37,29,30,5,A,10);T(0,0,42,26,25,2,C,10);
+ orbit(8,0,(x,y,a,i)=>{R(x*21,y*21,9,x*28,y*28,38,3,'#ac4732');let z=sin(time*4+i)*6;S(x*15,y*15,43+z,6,6,6,C);gem(x*12,y*12,60+z*2,2,4,'#ffcb55')});S(0,0,45+h+18*k,11,11,11,'#ffb633');break;
+ case 2:
+ both(s=>{R(0,s*9,9,0,s*29,40,8,A,6,4);R(0,s*29,40,0,s*32,76,5,D,5,0);gem(0,s*30,52,5,11,C)});
+ halo(23,59,.32,A,3,u);halo(19,59,.32,C,1.6,u);gem(0,0,59,9+6*k,15,C);break;
+ case 3:case 12:{
+ let ice=j===12,z=ice?58:74,col=ice?I:D;
+ if(ice){R(0,0,7,-6,0,43,12,I,5,5);both(s=>R(-4,0,21,0,s*25,49,6,C,5,0))}
+ else{B(0,0,31,14,24,45,P);B(0,0,50,16,40,10,D);B(0,0,56,17,17,14,D);B(8,0,36,2,4,25,A);B(8,0,42,2,15,4,A)}
+ S(-2,0,z,15,9,10,col);S(9,0,z+7,8,7,8,col);R(13,0,z+7,24,0,z+5,4,A,5,0);
+ both(s=>{S(14,s*5,z+9,2,2,2,C);let lift=(ice?2:16)+5*sin(u)+16*k;
+ R(0,0,z,2,s*21,z+lift,6,col);
+ for(let i=0;i<6;i++)R(4-i*2,s*17,z+lift,-i*5,s*(43-3*i),z+lift+(ice?15-i*2:-11-i*2),5,i%2?col:ice?C:P,4,0);
+ R(-9,0,z,-28,s*7,z-10,5,col,5,0)});break}
+ case 4:
+ both(s=>{R(-16,13*s,8,10,9*s,40,5,L);R(16,13*s,8,-10,9*s,40,5,L);R(16,0,41,4,s*34,41,5,L,6,3);R(4,s*34,41,-26+30*k,0,41,1,A);R(0,11*s,22,0,17*s,22,11,D,10);R(0,17*s,22,0,19*s,22,6,A)});
+ B(-2,0,37,55,12,9,L);R(-27+29*k,0,43,25,0,43,3,A);R(19,0,43,36,0,43,8,'#c1ced6',4,0);break;
+ case 5:
+ orbit(6,0,(x,y)=>R(x*15,y*15,7,x*21,y*21,36,9,I,4,0));gem(0,0,33,9,26,C);
+ orbit(6,u*.32,(x,y)=>{R(0,0,69+h,0,x*29,69+h+y*29,3,C);both(s=>R(0,x*16,69+h+y*16,0,x*23-y*s*8,69+h+y*23+x*s*8,2,W))});gem(0,0,69+h,10,12,W);break;
+ case 6:
+ T(0,0,8,20,12,12,P);halo(24,28,1.57,C,1);
+ orbit(5,u*.5,(x,y,a)=>{let z=43+sin(u+a)*10;B(24*x,24*y,z,8,14,30,D,a);B(29*x,29*y,z,2,3,17,C,a);B(29*x,29*y,z+4,2,9,3,C,a)});gem(0,0,64+h,12,24,C);break;
+ case 7:
+ T(0,0,7,20,6,43,D,5);
+ for(let n=-5;n<5;n++){let a=n*.42,b=a+.42;R(-26*cos(a),0,54+30*sin(a),-26*cos(b),0,54+30*sin(b),9-Math.abs(n)*1.55,n%2?P:C,6,9-Math.abs(n+1)*1.55)}
+ both(s=>R(13,0,54+s*26,-16+23*k,0,54,1,W));R(-16+23*k,0,54,27,0,54,3,C,5,0);gem(0,0,54,7,11,C);break;
+ case 8:
+ T(0,0,8,16,11,34,D);B(0,0,42,19,48,8,A);
+ both(s=>{T(0,s*18,46,4,4,25,D);for(let i=0;i<4;i++)T(0,s*18,47+i*5,9,9,3,A);S(0,s*18,73,7,7,7,C);R(0,s*18,70,28,s*4,57,2,C,5,1)});S(25,0,57,5+6*k,5,5,W);break;
+ case 9:{
+ T(0,0,8,25,17,18,I);T(0,0,26,18,20,4,W);let x=23*k-6,z=70-24*k;R(0,0,28,x,0,z,6,L);B(x,0,z,36,19,20,I);both(s=>{B(x+s*18,0,z,8,25,26,C);B(x+s*10,0,z,3,21,22,A)});gem(x,11,z,5,8,W);break}
+ case 10:
+ T(0,0,8,22,17,26,D);S(-6,0,34,18,17,15,A);
+ R(-24-8*k,0,32,32-8*k,0,48,14,D,10,11);for(let i=0;i<7;i++){let x=i*7-15-8*k;R(x,0,39+x*.28,x+4,0,40+x*.28,15,i%2?C:A,10)}R(30-8*k,0,47,34-8*k,0,48,8,C);break;
+ case 11:
+ gem(0,0,31,12,27,D);
+ for(let i=0;i<3;i++){let z=30+i*18,r=13+i*7;halo(r,z,1.32,C,1.5,u+i);orbit(4,u+i,(x,y,a)=>R(x*r,y*r,z,x*r-y*19,y*r+x*19,z+15,6,D,4,0))}break;
+ case 13:
+ both(s=>{B(-8,16*s,30,8,8,47,D);R(-8,16*s,47,0,0,48,3,A);R(0,0,43,0,s*21,16,7,'#ba4226',4,0)});
+ T(0,0,17,11,8,12,C);T(0,0,29+7*k,10,10,32,A);T(0,0,52+7*k,11,11,5,W);T(0,0,61+7*k,11,0,24,C);break;
+ case 14:
+ orbit(7,u*.4,(x,y,a,i)=>gem(x*24,y*24,21+10*sin(a+u),6,14,P));S(0,0,60,21,21,21,'#100e22');halo(29,60,1.08,C,3,u);halo(34,60,1.08,P,1,u);S(19,0,60,4,10,14,C);S(23,0,60,2,3,11,D);break;
+ case 15:
+ T(0,0,7,16,4,60,D,5);gem(0,0,69,8,18,C);
+ orbit(3,u,(x,y)=>{R(x*6,y*6,15,x*29,y*29,61,5,P);R(x*29,y*29,61,x*19-y*20,y*19+x*20,81,7,C,4,3);R(x*19-y*20,y*19+x*20,81,-y*25,x*25,87,4,W,4,0)});break
+ }
+}
 function links(a,i){return built.filter(b=>a!==b&&!a.tower?.evo&&!b.tower.evo&&d2(a,b)<154&&pairs[pair(i,b.tower.i)])}
-function connect(){for(let a of built)a.tower.links=new Set(a.tower.evo?[a.tower.evo]:links(a,a.tower.i).map(b=>pair(a.tower.i,b.tower.i)))}
+function connect(){for(let a of built)a.tower.links=new Set(a.tower.evo?[]:links(a,a.tower.i).map(b=>pair(a.tower.i,b.tower.i)))}
 function book(){
  let active=new Set(built.flatMap(a=>[...a.tower.links]));
  let html='<div class="list">'+Object.entries(pairs).sort().map(([id,[name,effect]])=>'<section class="'+(active.has(id)?'live':'')+'"><b>'+(active.has(id)?'✓ ':'')+name+'</b><small>'+kinds[id[0]][0]+' + '+kinds[id[1]][0]+'</small>'+effect+'<small>↳ '+forged[blueprints.indexOf(id)]+'</small></section>').join('')+'</div>';
@@ -1281,21 +1391,21 @@ $('#book').onclick=book;$('#info').onclose=()=>{if($('#info').open)return;$('#ma
 let flights=[];
 const arcs=[24,18,98,32,0,49,10,25],speeds=[640,450,350,535,1600,380,440,495];
 function fire(a,f){
- const t=a.tower,i=t.evo?+t.evo[t.shots%2]:t.i;
+ const t=a.tower,i=t.i;
  sound(i);t.shots++;if(t.log)t.log.shots++;t.cd=interval(t);
  t.angle=Math.atan2((f.y-a.y)*K,f.x-a.x);t.kick=.16;
- let duration=clamp(d2(a,f)/speeds[i],i===4?.075:i===2?.38:.16,.7);
- let reserve=i===6?0:power(t,i);
+ let duration=t.evo?evoData(t)[3]:clamp(d2(a,f)/speeds[i],i===4?.075:i===2?.38:.16,.7);
+ let reserve=!t.evo&&i===6?0:power(t,i);
  f.pending=(f.pending||0)+reserve;
- flights.push({from:muzzle(a),a,f,i,duration,age:0,reserve,shot:t.shots})
+ flights.push({evolution:t.evo,from:muzzle(a),a,f,i,duration,age:0,reserve,shot:t.shots})
 }
 function advanceShots(dt){
  flights=flights.filter(s=>{
   s.age+=dt;if(s.age<s.duration)return true;
   let {a,f,i,reserve,shot}=s;
   f.pending=Math.max(0,f.pending-reserve);
-  if(!f.gone&&(f.hp>0||i===2||i===6))impact(a,f,shot,i);
-  fx.push({x:f.x,y:f.y,i,life:.32,burst:true});
+  if(!f.gone&&(f.hp>0||!s.evolution&&(i===2||i===6)))impact(a,f,shot,i);
+  if(!s.evolution)fx.push({x:f.x,y:f.y,i,life:.32,burst:true});
   return false
  })
 }
@@ -1365,8 +1475,61 @@ function plumes(i,u,col){
  }
  c.restore()
 }
+function drawSpell(s){
+ const j=blueprints.indexOf(s.evolution),[,,,,arc,,,col]=spellsOfIron[j],u=clamp(s.age/s.duration,0,1),a=project(s.from.x,s.from.y,s.from.z),b=project(s.f.x,s.f.y,21),dx=b.x-a.x,dy=b.y-a.y;
+ const px=v=>a.x+v*dx,py=v=>a.y+v*dy-4*arc*v*(1-v),spin=u*tau,W='#fff8dc',D='#281934';
+ c.save();
+ for(let i=0;i<9;i++){
+  let v=u-i*.027;if(v<=0)break;
+  c.globalAlpha=(9-i)/12;line(col,(9-i)*(j===13||j===1?.99:.52),px(v),py(v),px(Math.max(0,v-.03)),py(Math.max(0,v-.03)))
+ }
+ c.globalAlpha=1;c.translate(px(u),py(u));bloom(0,0,25,col,.7);
+ c.rotate(Math.atan2(dy-4*arc*(1-2*u),dx));
+ switch(j){
+ case 0:case 4:case 8:case 13:
+ line(j===4?'#834226':W,j===13?9:4,-17,0,8,0);
+ poly(col,16,0,2,-7,5,0,2,7);
+ for(let d of [-1,1])poly(col,-8,0,-19,d*7,-16,0);
+ if(j===8)line(col,2,-29,3,-17,-8,-5,5,3,-4,15,0);
+ if(j===13)poly('#ffe474',-16,4,-29-6*sin(spin*6),0,-16,-4);break;
+ case 1:case 10:
+ c.rotate(spin);oval(0,0,12,12,j===1?'#8c301e':D);arcRing(0,0,10,col,3,0,5);arcRing(0,0,7,W,2,2,4,.47);spark(0,0,5,col);break;
+ case 3:case 12:{
+ let wing=11+7*sin(2*spin),ink=j===3?D:W;
+ for(let d of [-1,1]){poly(ink,6,0,1,d*wing,-13,d*(wing+7),-6,d*wing*.6,-12,d*wing*.7,-5,0);line(col,1.4,6,0,1,d*wing,-13,d*(wing+7))}
+ poly(col,12,0,-11,5,-7,0,-11,-5);break}
+ case 5:case 6:case 9:
+ c.rotate(spin*1.5);
+ if(j===9){line('#b07b43',5,-16,0,8,0);poly(col,2,-13,14,-13,14,13,2,13);line(W,3,4,-9,4,9)}
+ else if(j===5){for(let i=0;i<6;i++){c.rotate(tau/6);line(col,3,0,0,14,0);line(W,2,12,-4,8,0,12,4)}}
+ else{arcRing(0,0,13,col,2);line(W,2,0,-10,0,10,8,0,-8,-6,0,10)}break;
+ case 7:arcRing(-4,0,14,col,5,-1.6,3.2);arcRing(-4,0,17,W,1,-1.2,2.4);break;
+ case 11:case 15:
+ c.rotate(spin);for(let i=0;i<3;i++){c.rotate(tau/3);arcRing(0,0,13,col,3,0,1.5);poly(j===11?D:W,5,1,18,0,11,10)}break;
+ default:c.rotate(spin);oval(0,0,9,9,j===14?D:W);arcRing(0,0,11,col,2);arcRing(0,0,18,col,3,0,tau,.32);
+ }
+ c.restore()
+}
+function drawSpellBurst(f){
+ let j=f.evolution,p=project(f.x,f.y),u=clamp(1-f.life/.46,0,1),col=spellsOfIron[j][7],r=[63,92,98,30,108,45,74,90,37,70,122,104,78,116,49,95][j]*Math.sqrt(u);
+ c.save();c.translate(p.x,p.y-9);c.globalAlpha=1-u;
+ bloom(0,0,49,col);spark(0,0,13*(1-u),col);
+ if(j===4||j===7){
+  c.rotate(Math.atan2(sin(f.angle+yaw)*sin(pitch),cos(f.angle+yaw)));for(let d=-2;d<=2;d++){let y=d*r*(j===4?.24:.03);line(col,3,r*.4,y*.4,r,y)}
+ }else{
+  c.scale(1,sin(pitch));arcRing(0,0,r,col,2);
+  for(let i=0;i<8;i++){
+   c.rotate(tau/8);
+   if([2,6,11,14,15].includes(j))arcRing(0,0,r*.8,col,4,u*3,.52);
+   else if(j===1||j===13)oval(r*.65,0,8,8,i%2?col:'#ffda76');
+   else poly(col,r,0,r*.53,-4,r*.41,3)
+  }
+ }
+ c.restore()
+}
 function renderShots(){
  for(let s of flights){
+  if(s.evolution){drawSpell(s);continue}
   const {a,f,i}=s,u=clamp(s.age/s.duration,0,1),col=kinds[i][5],p=project(s.from.x,s.from.y,s.from.z),q=project(f.x,f.y,(f.breed===6?34:23)*unitScale(f));
   
   let dx=q.x-p.x,dy=q.y-p.y,dist=Math.hypot(dx,dy)||1;
@@ -1426,6 +1589,7 @@ function renderShots(){
   c.restore()
  }
  for(let f of fx){
+  if(f.evolution!=null){drawSpellBurst(f);continue}
   if(f.source){let end=project(f.tx,f.ty);end.y-=16;c.globalAlpha=f.life/.12;bolt(origin(f.source),end,kinds[4][5],Math.floor(f.life*65));c.globalAlpha=1;continue}
   let a=project(f.x,f.y),i=f.i,col=kinds[i][5],u=clamp(1-f.life/(f.burst?.32:.26),0,1);
   if(f.radius){
@@ -1441,7 +1605,7 @@ function renderShots(){
  }
 }
 function impact(a,f,shot,i=a.tower.i){
- const t=a.tower,has=id=>t.links.has(id),dmg=power(t,i);if(t.evo)shot=Math.ceil(shot/2);
+ const t=a.tower,has=id=>t.links.has(id),dmg=power(t,i);if(t.evo)return spellImpact(a,f);
 
  let hit=(u,m=1)=>{damage(u,dmg*m*(u.mark>0?1.2:1),t.log)};
  let circle=(radius,m)=>{for(let u of units)if(u!==f&&d2(u,f)<radius)hit(u,m);fx.push({x:f.x,y:f.y,tx:f.x,ty:f.y,i,life:.26,radius})};
@@ -1467,8 +1631,8 @@ function impact(a,f,shot,i=a.tower.i){
 }
 const disciplines=['Balansert','Langskudd','Hurtigild'];
 function styleOf(t){return t?.lv===3?t.style||0:0}
-function range(a,i){return ((a.tower?.evo?Math.max(kinds[i][2],kinds[a.tower.evo[1]][2]):kinds[i][2])+(hasRelic(1)?18:0)+a.h*2.7)*[1,1.25,.82][styleOf(a.tower)]}
-function interval(t){return (t.evo?(kinds[t.i][4]+kinds[t.evo[1]][4])*.25:kinds[t.i][4])/((t.i===5||t.evo?.includes("5"))&&t.links.has('56')?1.35:1)/[1,.86,1.22][styleOf(t)]}
+function range(a,i){return ((a.tower?.evo?evoData(a.tower)[2]:kinds[i][2])+(hasRelic(1)?18:0)+a.h*2.7)*[1,1.25,.82][styleOf(a.tower)]}
+function interval(t){return (t.evo?evoData(t)[1]:kinds[t.i][4]/(t.i===5&&t.links.has("56")?1.35:1))/[1,.86,1.22][styleOf(t)]}
 const shore=new Image();shore.src='sea.png';
 const slot='ravnefjord.run.2',labels=['Først','Sterkest','Raskest'],relics=[
  ['⚔','Smedens ed','Alle tårn gjør 12 % mer skade.'],
@@ -1620,7 +1784,7 @@ function action(label,id,ok=true){
  return '<button data-do="'+id+'" '+(!planning()||!ok?'disabled':'')+'>'+label+'</button>'
 }
 function hiring(){
- return '<p>'+estate().people+' av '+capacity()+' plasser i bruk · '+inactive()+' ledige arbeidere</p>'+action('Ansett · '+hireCost()+' hvete','hire',estate().people<capacity()&&estate().stock[2]>=hireCost())+'<small>Bygg eller oppgrader langhus på gårdstunet for mer plass.</small>'
+ return '<p>'+estate().people+' av '+capacity()+' plasser i bruk · '+inactive()+' ledige arbeidere</p>'+action('Ansett · '+hireCost()+' hvete','hire',estate().people<capacity()&&estate().stock[2]>=hireCost())+'<small>Bygg eller oppgrader langhus i Kornlia for mer plass.</small>'
 }
 function management(i){
  let b=estate().plots[i],q=harvest();
@@ -1693,18 +1857,75 @@ function handleTask(e){
  sound(8);checkpoint();ui();refreshCourt()
 }
 // Sites are keyed by purpose. Saved plot indices stay intact, including older settlements.
+// Each stop has a skyline, a continuous road profile and level building foundations.
 const lanes=[
- ['Kongeveien',[[0,-193,48,1.53,-.61],[2,179,108,1.48,.58]],[1,5,4]],
- ['Kornlia',[[8,-166,116,1.59,-.35],[10,177,64,1.74,.51],[11,-177,-147,1.21,-.51]],[2,8]],
- ['Ravnskogen',[[6,-160,99,1.49,-.42],[4,212,-72,1.8,.65]],[1,3]],
- ['Berghallen',[[7,-200,-39,2.03,-.49],[9,164,82,1.55,.46]],[2,4]],
- ['Smedgata',[[12,-174,96,1.63,-.54],[13,206,-62,1.39,.61]],[3,7]],
- ['Høyporten',[[15,-207,-98,2.24,-.18],[16,179,89,1.27,.49]],[6,9]],
- ['Stjernehagen',[[14,-170,32,1.98,-.29],[17,180,115,1.39,.49]],[5,7]],
- ['Kobberkaia',[[3,-165,110,1.45,-.52],[5,192,-50,1.91,.42]],[8,4]],
- ['Møllebekken',[[1,-155,22,2.02,-.22]],[1,7]],
- ['Domsgården',[],[]]
+ ['Ravneslottet',[[15,-232,-120,1.32,-.2],[14,175,40,1.3,.58],[16,-164,104,1.06,-.8]],[1]],
+ ['Smedjuvet',[[12,-143,83,1.71,-.42],[7,-261,-225,1.3,-.55],[13,177,-62,1.47,.38]],[0,2]],
+ ['Kornlia',[[8,-165,108,1.43,-.42],[10,147,-85,1.58,.39],[11,201,120,.95,.9]],[1,3]],
+ ['Møllefossen',[[6,-201,-56,1.48,-.51],[1,162,19,1.71,.32],[4,-172,143,1,-.74]],[2,4]],
+ ['Gamlebyen',[[0,168,115,1.23,.88],[2,-153,22,1.68,-.59],[17,241,-185,1.35,.26]],[3,5]],
+ ['Kobbervika',[[3,-226,-153,1.41,-.49],[5,-176,96,1.37,-.7],[9,196,77,1.2,.73]],[4]],
+ ['Domsgården',[],[0]]
 ];
+// sky, horizon, mountain, mist, ground, paving, light, road's lateral control points
+const views=[
+ ['#081029','#e1a681','#564568','#b5909b','#414957','#837a74',[.77,.79,.98],[16,-29,0,35,37]],
+ ['#1d172e','#cd633a','#6b3540','#bb6960','#504346','#735749',[1,.72,.59],[-62,14,79,31,-44]],
+ ['#244969','#ffdb89','#787862','#e6b973','#879040','#bb975c',[1,.94,.78],[77,9,-52,32,-111]],
+ ['#082439','#98c3d2','#315566','#91b4c5','#3e6450','#82735d',[.71,.9,.98],[-30,30,-41,-88,-44]],
+ ['#1d1634','#d18990','#604961','#b1819b','#514758','#887574',[.91,.75,.87],[49,26,-10,-68,3]],
+ ['#112440','#ddb0a1','#435675','#8b9db2','#49485a','#836757',[.73,.82,1],[-30,-47,-72,-112,-150]],
+ ['#040b19','#5c7090','#242a47','#57617b','#333949','#495061',[.53,.66,.9],[0,0,0,0,0]]
+];
+const heights=[ [0,38,57,12,-28],[-12,24,12,-13,-4],[-12,-6,14,39,55],[-8,-13,8,32,48],[2,9,0,-16,-26],[8,1,0,0,0],[0,0,0,0,0] ];
+function ridge(arr,y){
+ const q=clamp((275-y)/194,0,3.999),j=Math.floor(q),u=q-j;
+ return arr[j]+(arr[j+1]-arr[j])*u*u*(3-2*u)
+}
+function roadX(y){return ridge(views[lane][7],y)}
+function baseLevel(x,y){
+ if(lane===6)return 0;
+ let z=ridge(heights[lane],y),side=x-roadX(y);
+ let k=clamp((Math.abs(side)-36)/130,0,1);
+ const blend=[.13*Math.abs(x),x<0?Math.abs(x)*.12:-9,10*sin(x*.023+y*.014)-.045*x,x>0?11:30,Math.abs(x)*.1,x>0?1:17][lane];
+ return z+k*(blend+sin(x*.043)*cos(y*.032)*6)
+}
+function level(x,y){
+ let z=baseLevel(x,y);
+ for(let [,a,b,k] of lanes[lane][1]){
+  let d=Math.hypot(x-a,y-b),q=clamp((d-47*k)/44,0,1);
+  if(q<1)z+=(baseLevel(a,b)-z)*(1-q*q*(3-2*q))
+ }
+ if(lane===3&&y>-243)z-=clamp((44-Math.abs(x-74-sin(y*.011)*34))/14,0,1)*Math.max(0,z+15);return z
+}
+function horizon(t){
+ const [top,low,far,near]=views[lane],seed=lane*173.31;
+ const h=lens.h+H*.12;
+ let sky=c.createLinearGradient(0,0,0,h);
+ sky.addColorStop(0,top);sky.addColorStop(1,low);c.fillStyle=sky;c.fillRect(0,0,W,H);
+ const sx=W*[.26,.63,.68,.35,.79,.58,.31][lane],sy=h*[.67,.79,.63,.53,.7,.8,.57][lane];
+ let halo=c.createRadialGradient(sx,sy,2,sx,sy,H*.35);
+ halo.addColorStop(0,lane===2?'#ffe982':'#ffe7dfbf');halo.addColorStop(1,'#fff5d200');c.fillStyle=halo;c.fillRect(0,0,W,h);oval(sx,sy,H*.037,H*.037,'#ffefd2');
+ for(let j=0;j<27;j++){
+  let x=((j*.618*W+5*t)%(W*1.5))-W*.25,y=h*(.31+.59*(.5+.5*sin(j*49+seed)));
+  c.save();c.translate(x,y);c.scale(1,.05+.04*sin(j*8)**2);
+  const g=c.createRadialGradient(0,0,0,0,0,W*.26);g.addColorStop(0,'#ffeeda46');g.addColorStop(1,'#fff3de00');c.fillStyle=g;c.fillRect(-W,-W,2*W,2*W);c.restore()
+ }
+ for(let j=0;j<3;j++){
+  const crag=u=>h*(.93+.13*j)+H*([.12,.19,.053,.15,.09,.065,.11][lane])*(sin(u*14+seed+j*4)*.56+cos(33*u+j*11-seed)*.25+.1*sin(83*u+seed)+.08*cos(142*u+j));
+  for(let i=0;i<120;i++){
+   let x=i*W/120,w=W/120+1,y=crag(i/120),v=crag((i+1)/120);
+   poly(j===0?near:far,x,y,x+w,v,x+w,H,x,H);
+   if(j===1)poly('#fef5e11e',x,y,x+w,v,x+w+W*.055,v+H*.13,x+W*.055,y+H*.13);
+   if((lane===2||lane===3)&&j===2)for(let k=0;k<4;k++){let u=x+k*w/4;poly(far,u-4,y+3,u,y-H*(.01+.032*sin(i*13+k)**2),u+4,y+3)}
+  }
+  if(j<2){c.fillStyle=low+'4f';c.fillRect(0,0,W,H)}
+ }
+ if(lane===5){let sea=c.createLinearGradient(0,h*1.01,0,H);sea.addColorStop(0,'#8396aa');sea.addColorStop(1,'#123552');c.fillStyle=sea;c.fillRect(0,h*1.01,W,H);
+ for(let j=0;j<320;j++){let x=(.5+.5*sin(j*19))*W,y=h*1.02+(j*.733%1)*H*.52;line(Math.abs(x-sx)<W*.06?'#ffe2a373':'#e0f7ff3b',1,x,y,x+9+7*sin(t+j),y)}}
+ for(let i=0;i<5;i++){let x=W*.28+sin(t*.085+i*.058+lane)*W*.23,y=h*.67+14*cos(i*17),k=3+sin(t*4+i)*3;line('#121526',1.6,x-6,y-k,x,y,x+6,y-k)}
+}
+
 const siteNotes=[
  'Salt, korn og tekstiler bytter hender under torghallens markiser. Handel får bedre priser.',
  'Vindmølla maler korn ved bekken. Flere landskap gir flere kunder.',
@@ -1751,9 +1972,9 @@ function refreshCourt(){
  $('#courtGrade').textContent='Ravneborg  ·  Bølge '+wave;
  $('#funds').textContent='◆ '+gold+' gull';
  $('#income').textContent='Minst +'+(harvest()[3]+town.lots.reduce((s,b)=>s+(b?yieldFor(b.kind,b.level,0,1,0):0),0))+' per bølge';
- $('#rations').innerHTML=supplies();$('#wards').innerHTML='<button data-pane="people">Folk</button><button data-pane="market">Handel</button><button data-pane="legacy">Ære '+dynasty.honor+'</button>';
+ $('#rations').innerHTML=supplies();$('#wards').innerHTML=(lane===0&&!visible?'<button data-lane="6">Domsgården</button>':'')+'<button data-pane="people">Folk</button><button data-pane="market">Handel</button><button data-pane="legacy">Ære '+dynasty.honor+'</button>';
  $('#hall').hidden=!visible;$('#plots').hidden=visible||choosing;$('#dock').hidden=!choosing;
- $('#roadBack').hidden=visible||choosing||!trail.length||lanes[lane][2].includes(trail.at(-1));
+ $('#roadBack').hidden=true;
  if(trail.length)$('#roadBack').textContent='↩  '+lanes[trail.at(-1)][0];
  if(visible){roomPanel();return}
  if(choosing){
@@ -1770,12 +1991,11 @@ function refreshCourt(){
   return '<button class="sign '+(b?'built':'')+'" data-site="'+id+'">'+(b?'':'+ ')+siteName(id)+'<small>'+(b?'Gå inn · '+['I','II','III'][b.level-1]:'Bygg her')+'</small></button>'
  }).join('');
  const exits=lanes[lane][2];
- markup+=exits.map((id,k)=>'<button class="way" data-lane="'+id+'"><i>'+(k===0?'↖':k===exits.length-1?'↗':'↑')+'</i><span>'+lanes[id][0]+'</span></button>').join('');
- $('#plots').innerHTML=markup
+ $('#plots').innerHTML=markup+'<div class="trailNav">'+exits.map(id=>'<button data-lane="'+id+'">'+(id<lane?'‹  ':'')+lanes[id][0]+(id>lane?'  ›':'')+'</button>').join('')+'</div>'
 }
 function setupCourt(){
  $('#door').onclick=$('#keepBadge').onclick=visit;$('#exitCourt').onclick=leave;
- $('#wards').onclick=e=>{let b=e.target.closest('[data-pane]');if(b){enterPanel(b.dataset.pane);$('#hall').scrollTop=0;sound(8)}};
+ $('#wards').onclick=e=>{if(e.target.dataset.lane){stepTo(6);return}let b=e.target.closest('[data-pane]');if(b){enterPanel(b.dataset.pane);$('#hall').scrollTop=0;sound(8)}};
  $('#tasks').onclick=handleTask;$('#returnRoom').onclick=()=>selectLot(-1);
  $('#plots').onclick=e=>{
   let b=e.target.closest('button');if(!b)return;
@@ -2076,7 +2296,7 @@ function darkHall(m,t,outer){
    }
    standard(m,d*222,-41,122,48)
   }
-  if(lane!==9){stage.place({x:0,y:-178/K},0,1.52);newHouse(m,6,3,t);return}
+  if(lane!==6){stage.place({x:0,y:-178/K},0,1.52);newHouse(m,6,3,t);return}
   T(0,-52,0,77,73,9,coal,12);T(0,-52,9,72,69,5,stone,12);
   for(let d of [-1,1]){B(d*23,-52,75,9,10,125,wood);R(d*23,-52,55,d*42,-32,15,4,wood);B(d*23,-52,128,12,14,7,metal)}
   B(0,-52,137,60,13,10,wood);B(0,-52,40,46,14,11,wood);
@@ -2409,104 +2629,125 @@ function citizen(m,i,t,hero=false){
  R(1,-9,h+3,1,-9,h+17,1.4,dark);R(1,-14,h+6,1,-4,h+6,1,gold);
  R(1,-9,h+7,1,-9,h+25,2,steel,4,.25);R(0,9,h+1,0,12,h+1,8,gold,10);R(0,12,h+1,0,13,h+1,6,cloth,10)
 }
-function avenue(m,t){
- const {box:B,tube:T,rod:R,ball:S,tri:F}=m,rock='#566070',trim='#998b77',slate='#273149',gold='#da994b',wood='#704934';
- const at=(x,y,d=0,s=1)=>stage.place({x,y:y/K},d,s);
- const rural=[1,2,8].includes(lane),industrial=lane===3||lane===4;
- at(0,0);
- if(lane===9){darkHall(m,t,true);entrance(m,t);return}
- // Outer wall, guard towers and roofline of the next street.
- for(let i=-9;i<=9;i++){
-  let x=i*79,y=-420+Math.abs(i)*9,h=lane===5?127:rural?52:85;
-  B(x,y,h/2,84,38,h,rock);
-  B(x,y+21,h-4,84,9,8,trim);
-  for(let j=-1;j<=1;j++)B(x+j*26,y,h+6,15,34,15,rock);
-  if(i%4===2||i%4===-2){
-   T(x,y,0,41,36,h+60,rock,10);T(x,y,h+49,39,44,10,trim,10);
-   T(x,y,h+58,50,0,78,slate,10);
-   for(let k of [-1,0,1])B(x+k*16,y+34-Math.abs(k)*5,h+27,5,4,17,'#eab966');
-   R(x,y,h+130,x,y,h+164,1.5,gold);
-   F(x,y,h+164,x+36,y+sin(t)*5,h+154,x,y,h+146,'#193765')
+function landscape(m,t){
+ const {box:B,rod:R,ball:S,tube:T,tri:F}=m,rock='#72727b',dark='#2c3445',oak='#825638',gold='#dba352',ice='#a5cbd4';
+ const at=(x,y,angle=0,size=1,z=level(x,y))=>stage.place({x,y:y/K,h:z/1.55},angle,size);
+ at(0,0,0,1,0);
+ if(lane===6){darkHall(m,t,true);entrance(m,t)}
+ const [,,,,base,road]=views[lane];
+ const quad=(a,b,d,e,col)=>{F(...a,...b,...d,col);F(...a,...d,...e,col)};
+ const point=(x,y,z=0)=>[x,y,level(x,y)+z];
+ const colors=[base,base,base,['#505461','#654b46','#9e994a','#567255','#685362','#434557','#414757'][lane]];
+ for(let y=-566;y<390;y+=20){
+  let w=(490-y)*1.34;
+  for(let x=-Math.ceil(w/24)*24;x<w;x+=24){
+   if(lane===5&&(y< -250||x>54&&y<10))continue;
+   quad(point(x,y),point(x+24,y),point(x+24,y+20),point(x,y+20),colors[Math.floor(1.99+1.99*sin(y*35+x*81))])
   }
  }
- if(!rural&&lane!==3&&lane!==7){
-  for(let j=-6;j<=6;j++)if(j){
-   at(j*92,-290+Math.abs(j)*8,sin(j)*.29,1.14+(j*j%3)*.27);
-   newHouse(m,[4,5,10,7][Math.abs(j)%4],1+Math.abs(j)%3,t)
+ if(lane===6)return;
+ // A single curving ribbon. Elevation and turnout locations agree with the foundations.
+ for(let y=-484;y<330;y+=9){
+  let a=roadX(y),b=roadX(y+9),w=lane===0?44:lane===2?26:lane===5?37:32;
+  if(lane===5&&y< -240)continue;
+  const deck=lane===5||lane===3&&y<32&&y>-102;
+  const color=deck?(y%2?'#885d46':'#956944'):road;
+  for(let j=-2;j<=2;j++){
+   const L=(j-.5)*w*.4,U=L+w*.4-.42;
+   quad(point(a+L,y,2.6),point(a+U,y,2.6),point(b+U,y+8.8,2.6),point(b+L,y+8.8,2.6),color)
   }
- }
- if([0,4,5,6].includes(lane)){
-  at(0,-275,0,lane===5?1.3:1);
+  if(lane===0&&y<72&&y>-106)B(a,y+4,level(a,y)+3,89,8,3,rock);
   for(let d of [-1,1]){
-   T(56*d,0,0,25,26,121,rock,8);T(56*d,0,110,30,31,11,trim,8);T(56*d,0,121,35,0,65,slate,8);
-   standard(m,56*d,28,84,29);
-   B(36*d,0,54,13,56,109,rock);
-   for(let j=0;j<6;j++){let a=j*.2618;R(d*32*cos(a),30,58+32*sin(a),d*32*cos(a+.262),30,58+32*sin(a+.262),6,trim,5)}
-  }
-  B(0,0,104,102,55,29,rock);B(0,0,119,106,62,5,trim);
-  B(0,0,31,55,1,64,'#10182c');R(0,0,59,0,2,59,28,'#10182c',16);
-  for(let j=-4;j<=4;j++)B(6*j,18,85,2,2,27,slate);
-  B(0,19,79,56,3,3,slate);
-  if(lane===0){R(0,30,112,0,32,112,24,gold,24);R(0,32,112,0,34,112,21,'#f2ca8b',24);for(let a of [.8,2+t*.05])R(0,36,112,15*cos(a),36,112+15*sin(a),1.7,slate)}
- }
- if(rural||lane===6){
-  for(let i=0;i<20;i++){
-   let d=i%2?1:-1;at(d*(lane===2?32+(i*79)%389:145+((i*79)%397)),-300+((i*39)%104),i,1.15+(i*31%15)*.09);scenery(m,{feature:'wood',seed:18+i},t)
-  }
-  if(lane===1){at(0,-247,0,1.1);newHouse(m,4,1,t)}
-  if(lane===8){at(229,-110,.38,1.87);newHouse(m,4,1,t)}
- }
- if(industrial){
-  for(let k=0;k<(lane===3?28:8);k++){
-   let x=(k%2?1:-1)*(184+(k*29)%390),h=40+(k*37)%112;
-   at(x,-261+Math.abs(x)*.22);S(0,0,18,74,70,h,['#3d4857','#626375','#505469'][k%3],6);
-   if(k%4===1)R(-5,24,h*.55,22,28,h+36,15,'#7ebace',5,.4)
+   let x=a+w*d;
+   if(lane===0||lane===4||deck)R(...point(x,y,3),...point(b+w*d,y+9,3),2,deck?oak:rock,4);
+   if(deck&&Math.abs(y+484)%36===0)T(x,y,level(x,y),3,3,21,oak,6)
   }
  }
- for(let d of [-1,1]){
-  for(let i=0;i<5;i++){
-   const x=d*(345-i*8),y=-158+98*i;
-   at(x,y,d*.96,1.5+i*.10);
-   if(rural||lane===6)scenery(m,{feature:'wood',seed:92+i},t);
-   else if(lane===3)S(0,0,10,54,46,79,rock,6);
-   else newHouse(m,industrial?7:i%2?4:10,1,t)
+ function trees(x,y,size,i){at(x,y,i,size);scenery(m,{feature:'wood',seed:i*873+127,zone:lane===2?2:0},t)}
+ function cliff(x,y,z,w,h,col=rock){
+  at(x,y,0,1,z);T(0,0,-h,w,w*.78,h,col,7,x*.1);T(0,0,-3,w*.78,w*.67,6,col,7,x*.1)
+ }
+ function house(x,y,k,d,id=4){at(x,y,d,k);newHouse(m,id,1,t)}
+ if(lane===0){
+  // The approach climbs to the keep, past a stepped retaining wall.
+  for(let i=-8;i<=8;i++){
+   let x=i*53,y=-267+Math.abs(i)*14;
+   at(x,y,0,1,46);B(0,0,-24,55,27,119,'#565f70');B(0,0,37,57,33,5,rock);
+   for(let j=-1;j<=1;j++)B(j*18,0,43,11,26,10,rock);
+   if(i===-4||i===5){T(0,0,-70,34,29,164,rock,10);T(0,0,88,32,36,9,gold,10);T(0,0,97,39,0,87,'#223252',10);standard(m,0,34,58,34)}
   }
-  at(d*103,92);torch(m,0,0,24,t,!rural&&!industrial);
-  if(lane===0||lane===5){
-   at(d*213,170);T(0,0,0,24,19,60,rock,8);T(0,0,59,23,24,6,trim,8);sentinel(m,0,0,66,-d,t)
+  at(37,-287,Math.PI*.52,1.63,44);citadel(m,t);
+  at(27,-187,0,1,level(27,-187));B(0,0,18,97,71,43,dark);archway(m,0,38,38,25,false);
+  for(let d of [-1,1])for(let j=0;j<4;j++){
+   let y=-86+61*j,x=roadX(y)+d*57;at(x,y);T(0,0,-6,9,8,22,rock,6);torch(m,0,0,20,t,true)
   }
-  if(lane===1||lane===2||lane===3||lane===8){
-   at(0,0);
-   for(let i=0;i<7;i++){
-    let x=d*(63+5*sin(i)),y=94+24*i;
-    B(x,y,10,4,5,22,wood);
-    if(i)for(let z of [7,16])R(x,y,z,d*(63+5*sin(i-1)),y-24,z,1.8,'#ab8258',4)
+ }else if(lane===1){
+  for(let j=0;j<32;j++){
+   let y=-509+(j%16)*47,d=j<16?-1:1,x=d*(161+Math.abs(sin(j*11))*85+Math.max(0,y+175)*.33);
+   cliff(x,y,level(x,y)+77+95*sin(j*55)**2,68,343,[rock,'#514652','#634d49'][j%3])
+  }
+  for(let j=0;j<3;j++){
+   let x=-93+j*117,y=-336+23*j;at(x,y);
+   T(0,0,-35,26,16,151,oak,9);T(0,0,112,19,20,9,dark,9);T(0,0,120,13,13,3,'#ff5816');m.glow(0,0,124,26,'#ff6720');
+   for(let k=0;k<7;k++){let u=(t*14+16*k)%112;S(-u*.42,0,128+u,7+u*.14,9,8+u*.12,'#3b3341',6)}
+  }
+  for(let d of [-1,1]){at(d*79,119);torch(m,0,0,18,t,false)}
+ }else if(lane===2){
+  for(let i=0;i<15;i++)trees(422*cos(i*14),-440+96*sin(i*5),1.2,i);
+  house(-186,-295,1.46,.7);house(-111,-340,1.03,-.3,5);
+  for(let j=0;j<3;j++){
+   at(-58+j*12,1-j*11);R(0,0,9,15,0,9,9,'#ecbb53',9)
+  }
+  for(let i=0;i<18;i++){
+   const y=185-i*21,x=roadX(y)+44;at(x,y);T(0,0,-2,1.8,1.6,20,oak,5);
+   if(i>0){const X=roadX(y+21)+44;for(let z of [8,15])R(0,0,z,X-x,21,z+level(X,y+21)-level(x,y),1.3,oak,4)}
+  }
+  at(0,0,0,1,0);
+  for(let j=0;j<240;j++){
+   const y=-255+j%20*10,x=-40+(j/20|0)*10,z=level(x,y);
+   if(x<roadX(y)+41)continue;
+   F(x-3,y,z-3,x+3,y,z-3,x+sin(t*1.9+y)*3,y,z+15+j%4,'#deb54a')
+  }
+ }else if(lane===3){
+  for(let i=0;i<22;i++){
+   let x=cos(i*31)*356,y=-390+sin(7*i)*100;
+   cliff(x,y,58+65*sin(i)**2,64,218,'#415465');trees(x,y,1.65,i)
+  }
+  at(0,0,0,1,0);
+  for(let i=0;i<14;i++){
+   let x=64+i*4;
+   R(x,-272,154,x,-212,-3,4,i%3?ice:'#52a7c8',5);
+   S(x,-257,112-((t*56+i*8)%110),3,3,7,'#e4ffff',5)
+  }
+  for(let j=0;j<22;j++){
+   let y=-220+j*24,x=74+sin(y*.011)*34;
+   quad([x-26,y,-8],[x+39,y,-8],[x+39,y+26,-8],[x-26,y+26,-8],j%2?'#287c97':'#30869f');
+   let k=y+10+sin(t*3+j)*5;R(x-8,k,-7,x+8,k,-7,1,ice,4)
+  }
+  for(let i=0;i<10;i++)trees((i%2?-1:1)*(243+23*cos(i)),i*27-125,1.58,i)
+ }else if(lane===4){
+  for(let d of [-1,1])for(let i=0;i<8;i++){
+   let y=-480+i*69;
+   house(roadX(y)+d*(105+Math.max(0,y+288)*.48),y,1.32+(i%3)*.19,.93*d,[4,10,5][i%3])
+  }
+  for(let j=0;j<3;j++){
+   let y=-189+j*103,x=roadX(y);at(x,y);for(let i=-4;i<=4;i++){
+    let h=75+i*i*1.6;R(i*24,0,h,(i+1)*24,0,75+(i+1)**2*1.6,.7,oak,4);
+    F(i*24,0,h,i*24+17,0,h+3,i*24+7,0,h-16,i%2?'#a53f3e':gold)
    }
   }
- }
- if(lane===7||lane===8){
-  at(0,0);
-  if(lane===7){
-   for(let d of [-1,1]){R(168*d,-140,0,168*d,-140,145,3,wood);F(d*168,-140,139,d*168,-140,66,d*96,-140,66,'#cab489');F(d*172,-140,130,d*172,-140,56,d*211,-140,56,'#b37450');B(168*d,-140,15,156,36,28,wood)}
+ }else if(lane===5){
+  for(let j=0;j<4;j++){
+   let x=104+j*82,y=-260-57*j;at(x,y,.2+j*.1,1-j*.08,-21);
+   T(0,0,0,39,49,23,oak,8);T(0,0,21,50,50,4,dark,8);
+   R(0,0,0,0,0,159,3,oak);F(-5,0,152,-5,0,44,-62,0,45,'#f7d7a2');F(4,0,127,4,0,36,48,0,36,j%2?dark:'#983e31');
+   F(0,0,159,34,4*sin(t),148,0,0,141,gold)
   }
-  for(let i=-8;i<=8;i++)B(i*12,-94,2,11,50,4,'#965534');
-  for(let d of [-1,1]){
-   for(let i=-3;i<=3;i++)T(i*31,-94+d*24,0,3,3,18,wood);
-   B(0,-94+d*24,18,196,3,3,wood)
-  }
-  if(lane===7){for(let i=0;i<3;i++){T(97+i*17,84,0,8,8,20,wood);T(97+i*17,84,14,9,9,2,slate)}}
+  for(let i=0;i<7;i++){at(28,-214+i*39);T(0,0,-44,6,5,65,oak);T(0,0,13,6,6,3,gold)}
+  for(let i=0;i<4;i++)house(-308,-244+i*106,1.6,.85)
  }
- if(lane===6){at(0,-87);T(0,0,0,35,32,9,trim,12);T(0,0,9,29,29,2,'#4cb3c9',12);T(0,0,10,10,5,17,rock);S(0,0,37+sin(t),10,10,10,'#85deff');m.glow(0,0,37,35,'#71c5ff')}
- if(rural||lane===3){
-  for(let d of [-1,1]){
-   at(103*d,-282);
-   for(let k of [-1,1]){B(k*30,0,40,12,22,82,wood);B(k*30,0,12,15,24,24,rock);R(k*30,0,50,k*12,0,74,4,wood,5)}
-   B(0,0,80,90,27,9,wood);B(0,0,86,92,30,5,slate);
-   B(0,-12,37,51,3,75,'#151a24');torch(m,d*28,14,32,t,false)
-  }
- }
- if(lane===4)for(let d of [-1,1]){at(d*198,-173);T(0,0,-30,19,11,168,'#944932');T(0,0,129,14,15,11,slate);for(let i=0;i<5;i++){let u=(t*19+17*i)%85;S(.35*u,0,145+u,7+u*.11,8,9,'#384557',6)}}
 }
+
 function landmark(m,id,lv,t){
  const {box:B,tube:T,rod:R,ball:S,tri:F}=m,wood='#75452b',gold='#dfa455',stone='#858798',slate='#283551';
  if(id<6)enterprise(m,id,lv,t);else newHouse(m,id-6,lv,t);
@@ -2537,54 +2778,21 @@ function landmark(m,id,lv,t){
 function drawCourt(dt){
  if(roomOpen||pane)return indoor(dt);
  const old=[cam,yaw,pitch],t=(courtClock+=dt),m=stage.m,compact=W<650;
- const head=W<980?148:134,foot=parcel>=0?$('#dock').offsetHeight+24:36;
- const usable=Math.max(185,H-head-foot),f=Math.min(W*.56,usable*1.47);
+ const head=W<980?145:113,foot=parcel>=0?$('#dock').offsetHeight+12:57;
+ const usable=Math.max(186,H-head-foot);
+ let u=clamp((courtClock-entryTime)/.65,0,1),ease=(1-u)**3;
+ const f=Math.min(W*.555,usable*1.26),eye=442+54*ease;
  yaw=pitch=0;cam={x:0,y:0,z:1};
- lens={f,eye:430,h:head+.21*usable,alt:.31*usable*430/f};
- c.setTransform(dpr,0,0,dpr,0,0);nightSky(t);
- const field=[1,2,6,8].includes(lane),quay=lane===7||lane===8;
- let horizon=vista(0,-565).y;
- let g=c.createLinearGradient(0,horizon,0,H);g.addColorStop(0,field?'#45614b':'#555866');g.addColorStop(1,field?'#182b2a':'#171c29');
- c.fillStyle=g;c.fillRect(0,horizon,W,H);
- // Ground and paths share the lens used for the architecture.
- const P=(x,y)=>vista(x,y);
- const area=(col,a,b,d,e)=>poly(col,a.x,a.y,b.x,b.y,d.x,d.y,e.x,e.y);
- for(let j=0;j<570;j++){
-  let x=sin(j*735)*339,y=-270+j*1.02,p=P(x,y);
-  if(p.x<0||p.x>W||p.y>H)continue;
-  oval(p.x,p.y,p.q*(3+(j%8)),p.q*1.3,j%2?'#020c1b2a':'#b4c59723')
- }
- const exits=lanes[lane][2],branches=exits.length||1;
- const track=(x,y,X,Y,width,kind)=>{
-  const steps=35,point=(u,d)=>P(x+(X-x)*u+sin(u*Math.PI)*Math.sign(X)*33+d*(width+6*sin(6*u)),y+(Y-y)*u);
-  for(let j=0;j<steps;j++){
-   const u=j/steps,v=(j+1)/steps;
-   area('#1a15176b',point(u,-1.12),point(u,1.12),point(v,1.12),point(v,-1.12));
-   area(kind?'#796346':'#626877',point(u,-1),point(u,1),point(v,1),point(v,-1));
-   for(let k=0;k<7;k++){
-    let a=-1+k*2/7,b=a+.276;
-    area(['#fff9db15','#1c213d24','#c1e1f017','#17172924'][Math.floor(2+1.99*sin(k*27.27+j*92.86))],point(u,a),point(u,b),point(v-.004,b),point(v-.004,a))
-   }
-  }
- };
- if(lane===9)track(0,375,0,-246,260,false);
- else{
-  for(let k=0;k<branches;k++)track(0,142,(k-(branches-1)/2)*(branches===2?195:126),-265,37,field);
-  track(0,383,0,110,54,field);
-  if(quay){
-   area('#134666',P(-460,-120),P(460,-120),P(460,-68),P(-460,-68));
-   for(let i=0;i<140;i++){let p=P(370*sin(i*63)+sin(t+i)*7,-118+i%48);line('#a5f4ff44',1,p.x,p.y,p.x+9,p.y)}
-  }
- }
- stage.begin();avenue(m,t);streetHits=[];
+ lens={f,eye,h:head+usable*[.34,.21,.25,.27,.23,.23,.22][lane],alt:usable*.314*442/f+ease*17,mid:W/2+ease*W*.039};
+ c.setTransform(dpr,0,0,dpr,0,0);horizon(t);stage.begin();landscape(m,t);streetHits=[];
+ const P=(x,y)=>vista(x,y,level(x,y));
+ const exits=lanes[lane][2];
+
  const placing=parcel>=0,sites=lanes[lane][1];
  for(let [id,x,y,size,rot] of sites){
   let item=siteMap[id],b=item.b,preview=placing&&district===item.d&&parcel===item.i,p=P(x,y);
   const code=b?(item.d?b.kind+6:b.kind):id;
-  const startX=x*.26,near=Math.sign(x)*Math.min(85,Math.abs(x)*.42);
-  area(field?'#938168':'#686877',P(startX,y+56),P(startX+near*.42,y+36),P(x,y-8),P(x,y+34));
-  oval(p.x,p.y,(b||preview?46:23)*p.q*size,7*p.q*size,'#08121a77');
-  stage.place({x,y:y/K},rot,size);
+  stage.place({x,y:y/K,h:level(x,y)/1.55},rot,size);
   if(b||preview)landmark(m,code,b?.level||1,t);
   else{
    const {box:B,rod:R,tube:T,ball:S}=m;
@@ -2604,19 +2812,13 @@ function drawCourt(dt){
    el.style.top=clamp(p.y+(compact&&id===11?-35:21),head+25,H-65)+'px'
   }
  }
- if(!placing)exits.forEach((id,k)=>{
-  let d=k-(branches-1)/2,b=$('[data-lane="'+id+'"]');
-  b.style.left=(W*.5+d*Math.min(W*(branches===2?.23:.105),usable*.34))+'px';
-  b.style.top=(head+usable*(compact?(d===0?.39:.725):(d===0?.448:.553)))+'px'
- });
- if(lane!==9){
-  for(let i=0;i<Math.min(4,estate().people);i++){
-   let u=(t*13+98*i)%360-180;
-   stage.place({x:(i%2?-1:1)*(53+i*6),y:(120-Math.abs(u)*1.42)/K},u<0?1.56:-1.56,.78);citizen(m,i,t)
-  }
+ if(lane!==6){
+  let y=112-Math.abs((t*14)%396-198),x=roadX(y)+9;
+  stage.place({x,y:y/K,h:(level(x,y)+3)/1.55},(t*14)%396<198?1.56:-1.56,.77);citizen(m,1,t)
  }
+
  stage.finishFrame();gloom(t);
- if(lane===9)haunting(t,dt);
+ if(lane===6)haunting(t,dt);
  lens=null;[cam,yaw,pitch]=old
 }
 
@@ -2749,7 +2951,7 @@ function inspect(){
  $('#inspect').hidden=!focus||phase!=='build';if($('#inspect').hidden)return;
  let t=focus.tower,k=kinds[t.i];
  $('#evolve').hidden=!!t.evo;$('#evolve').textContent='Evolver · '+candidatesFor(focus).length;
- $('#details').innerHTML='<b>'+towerName(t)+' · '+t.lv+'/3</b><small>'+Math.round(power(t))+(t.evo?" / "+Math.round(power(t,+t.evo[1])):"")+' skade · '+Math.round(range(focus,t.i))+' rekkevidde · '+t.links.size+' bånd</small>'+(t.lv===3?'<small>'+['Standard fart og rekkevidde','+25 % rekkevidde · −14 % skuddtakt','+22 % skuddtakt · −18 % rekkevidde'][styleOf(t)]+'</small>':'');
+ $('#details').innerHTML='<b>'+towerName(t)+' · '+t.lv+'/3</b><small>'+Math.round(power(t))+' skade · '+Math.round(range(focus,t.i))+' rekkevidde · '+(t.evo?evoData(t)[8]:t.links.size+' bånd')+'</small>'+(t.lv===3?'<small>'+['Standard fart og rekkevidde','+25 % rekkevidde · −14 % skuddtakt','+22 % skuddtakt · −18 % rekkevidde'][styleOf(t)]+'</small>':'');
  $('#up').textContent=t.lv===3?disciplines[styleOf(t)]+' ⇄':'Oppgrader ◆ '+price(focus);$('#up').disabled=t.lv!==3&&price(focus)>gold;
  $('#sell').textContent='Selg +'+refund(focus);$('#target').textContent='Mål · '+labels[t.aim||0]
 }
@@ -2891,6 +3093,7 @@ function tick(dt){
  let elite=wave>=2&&i!==3&&queue%9===0;if(elite)hp*=1.45;units.push({x:a.x,y:a.y,i,breed,elite,shield:breed===13?3:breed===4?2:0,pulse:2.5,age:0,hp,max:hp,next:a.next,ice:0,walk:0,v:([78,116,58,48][i]+wave*2)*species[breed][3]});queue--;countdown=(.78-wave*.016)*(formation()===3?.61:formation()===2?1.12:1)
  }
  for(let f of units){
+ if(f.embers&&f.hp>0){let b=f.embers;damage(f,b.dps*Math.min(dt,b.time),b.row);if((b.time-=dt)<=0)delete f.embers;if(f.hp<=0)continue}
  if(f.i===3&&f.hp<f.max*.5&&!f.raged){f.raged=true;sound(10);fx.push({x:f.x,y:f.y,life:.26,i:2,radius:125});
  if(wave===5){f.v*=1.35;tell('Steinklo går berserk!')}
  if(wave===10){for(let ally of units)if(ally.i===1)ally.v*=1.5;tell('Glødetann øker ulvenes fart!')}
@@ -3037,7 +3240,7 @@ function finish(win,retired=false){
  try{localStorage.removeItem(slot)}catch{}
  $('#info').className='after';dialog(retired?'Tilbake fra felttoget':win?'Ravnefjord står!':'Borgen falt','',true);legacyPage()
 }
-$('#menu').onclick=()=>{$('#march').hidden=false;dialog('Ravnefjord',(boons.length?'<b>Gaver</b><br>'+boons.map(i=>relics[i][1]+' · '+relics[i][2]).join('<br>')+'<br><br>':'')+'Klikk på slottet eller trykk B for å gå inn i borggården. Følg pilene til Kornlia, fordel folk og bygg langhus. Bruk Handel for å bytte varer. I Smedgata kan du bygge en runesmie og gå inn for å utvikle tårn. Ære fra fullførte bølger, høvdinger, eliter og rekord brukes ved rundeslutt.<br><br>Velg én utgang per bølge. Et veiskille gir to nye angrepsveier. Alle åpne veier sender fiender mot borgen.<br><br>Velg et tårn og bygg på et opplyst felt. Høyden gir ekstra rekkevidde. Trykk på et tårn for å oppgradere, endre mål eller selge. På nivå 3 kan du veksle mellom Balansert, Langskudd og Hurtigild før hver bølge. Under kamp bremser Frostnatt alle fiender. Ildregn treffer gruppen nærmest borgen. Spillet lagres lokalt mellom bølgene.<br><br>Høyredra for å rotere og vippe kameraet, eller bruk Q/E og W/S. Venstredra for å flytte kartet. Rull for å zoome. ⛶ viser hele kartet. Hver femte bølge har en høvding. Hurtigmarsj øker farten når fiendene er langt fra alle tårn etter siste innrykk.');
+$('#menu').onclick=()=>{$('#march').hidden=false;dialog('Ravnefjord',(boons.length?'<b>Gaver</b><br>'+boons.map(i=>relics[i][1]+' · '+relics[i][2]).join('<br>')+'<br><br>':'')+'Klikk på slottet eller trykk B for å gå inn i borggården. Følg pilene til Kornlia, fordel folk og bygg langhus. Bruk Handel for å bytte varer. I Smedjuvet kan du bygge en runesmie og gå inn for å utvikle tårn. Ære fra fullførte bølger, høvdinger, eliter og rekord brukes ved rundeslutt.<br><br>Velg én utgang per bølge. Et veiskille gir to nye angrepsveier. Alle åpne veier sender fiender mot borgen.<br><br>Velg et tårn og bygg på et opplyst felt. Høyden gir ekstra rekkevidde. Trykk på et tårn for å oppgradere, endre mål eller selge. På nivå 3 kan du veksle mellom Balansert, Langskudd og Hurtigild før hver bølge. Under kamp bremser Frostnatt alle fiender. Ildregn treffer gruppen nærmest borgen. Spillet lagres lokalt mellom bølgene.<br><br>Høyredra for å rotere og vippe kameraet, eller bruk Q/E og W/S. Venstredra for å flytte kartet. Rull for å zoome. ⛶ viser hele kartet. Hver femte bølge har en høvding. Hurtigmarsj øker farten når fiendene er langt fra alle tårn etter siste innrykk.');
  if(planning()&&wave>1){
   $('#again').hidden=true;
   $('#info p').insertAdjacentHTML('beforeend','<p><button id="retire">Avslutt og hent ære</button></p>');
@@ -3061,7 +3264,7 @@ function showModel(){
  const e=exhibit,i=e.index,evolved=i>=evolutionStart,enemy=i>=8&&!evolved,j=i-8;
  $('#mName').textContent=evolved?forged[i-evolutionStart]:enemy?species[j][0]:kinds[i][0];
  $('#mType').textContent=(evolved?'EVOLUSJON':enemy?j>=8&&j<=10?'HØVDING':'FIENDE':'TÅRN')+'   ·   '+(i+1)+' / '+modelCount;
- $('#mText').textContent=evolved?[...blueprints[i-evolutionStart]].map(k=>kinds[k][0]).join(' + ')+' · '+pairs[blueprints[i-evolutionStart]][1]:enemy?species[j][4]:kinds[i][6];
+ $('#mText').textContent=evolved?[...blueprints[i-evolutionStart]].map(k=>kinds[k][0]).join(' + ')+' · '+spellsOfIron[i-evolutionStart][8]:enemy?species[j][4]:kinds[i][6];
  $('#mLevel').hidden=enemy;$('#mLevel').textContent='Nivå '+e.level+' / 3';
  $('#mSpin').textContent=e.spin?'Stopp rotasjon':'Roter';
 }
@@ -3089,7 +3292,7 @@ function showRoom(dt){
  c.save();c.translate(W/2,H/2);c.scale(z,z);c.translate(0,-cam.y);
  let a={x:0,y:0,h:0,shield:2,raged:false};stage.begin();stage.place(a);
  m.tube(0,0,-8,43,43,6,'#203645',24);m.tube(0,0,-3,43,42,2,'#dcab55',24);m.tube(0,0,-1,42,40,1,'#38545a',24);
- if(evolved)evolvedModel(m,{evo:blueprints[i-evolutionStart],lv:e.level,shots:0,kick:0},t);else if(!enemy)towerModel(m,i,e.level,t,Math.max(0,1-(t%2.5)*5));
+ if(evolved)evolvedModel(m,{evo:blueprints[i-evolutionStart],lv:e.level,shots:0,kick:Math.max(0,.16-t%2.5)},t);else if(!enemy)towerModel(m,i,e.level,t,Math.max(0,1-(t%2.5)*5));
  else{
   stage.place(a,0,[1.52,1.47,1.5,1.26,1.37,1.4,1.25,1.32,1.52,1.36,1.5,1.55,1.5,1.43,1.52][j]);
   if(j>=11)wildModel(m,j,t*5,t,a);else if([1,3,6,7,9].includes(j))beastModel(m,j,t*5,t,a);else warriorModel(m,j,t*5,t,a)
