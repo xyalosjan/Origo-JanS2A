@@ -7,7 +7,7 @@ import * as ui from './ui.js';
 import {sfx} from './audio.js';
 import {state,persist,recordMatch} from './save.js';
 import {BY} from './items.js';
-import {CHARS,CHAR} from './chars.js';
+import {CHARS,CHAR,myLook} from './chars.js';
 import {COLORS,onFrame,loadChars} from './gfx.js';
 import {read} from './input.js';
 import {GAMES,ROTATION} from './minigames/games.js';
@@ -90,13 +90,13 @@ export function createOnline(app){
       else if(k==='msg')hostMsg(a,b);
       else if(k==='error')fail(a);
     };
-    members=[{id:'host',name:myName(),char:CHAR[state.settings.chars?.[0]]?state.settings.chars[0]:'club0'}];me='host';
+    members=[{id:'host',name:myName(),char:myLook()||(CHAR[state.settings.chars?.[0]]&&!CHAR[state.settings.chars[0]].style?state.settings.chars[0]:'club0')}];me='host';
     net.host(myName(),{max:8});
   }
   function join(room){
     net.browse(false);ui.screen('<h2>Kobler til …</h2>');
     net.on=(k,a)=>{
-      if(k==='open')me=a;
+      if(k==='open'){me=a;if(myLook())net.send({k:'char',char:myLook()})}
       else if(k==='msg')guestMsg(a);
       else if(k==='closed')fail('Verten forlot spillet.');
       else if(k==='error')fail(a);
@@ -210,7 +210,7 @@ export function createOnline(app){
       ui.screen('<h2>Tips låst</h2><p class="sub">Venter på de andre …</p>')
     });
     if(d.k==='reveal')return later(()=>{reveal(d.e,d.bets)});
-    if(d.k==='cash')return later(()=>{if(d.data.n===d.data.total)recordMatch(d.data.ledger[0].name);standings(d.data)});
+    if(d.k==='cash')return later(()=>{if(d.data.n===d.data.total)recordMatch(d.data.ledger[0].name);return standings(d.data)});
     if(d.k==='board')return later(async()=>{inGame=true;seen={};await loadChars(d.cfg.players.map(p=>p.char));app.mirror(d.cfg)});
     if(d.k==='fx')return later(async()=>{
       const G=app.getG();if(!G)return;

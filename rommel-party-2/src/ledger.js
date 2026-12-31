@@ -47,13 +47,7 @@ export function settle(list,e,bets,rank){
  const ids=e.teams.flat();
  if(rank.length!==ids.length||!ids.every(id=>rank.includes(id)))throw Error('Ugyldig resultat');
  if(!list.every((p,i)=>valid(e,p,bets[i])))throw Error('Ugyldig tips');
- // Team placement points, then the best single finish breaks a tie.
- const sides=e.teams.map((t,i)=>{
-  const places=t.map(id=>rank.indexOf(id));
-  return {i,points:places.reduce((sum,r)=>sum+ids.length-r,0),best:Math.min(...places)}
- }).sort((a,b)=>b.points-a.points||a.best-b.best);
- // A solo player has to place in the top half, rounded down.
- const win=e.soloCut?(rank.indexOf(e.teams[0][0])<e.soloCut?0:1):sides[0].i;
+ const {sides,win}=marketResult(e,rank);
  const pool=poolSize(e,bets);
  const total=bets.reduce((s,b)=>s+(b.side===win?b.amount:0),0);
  // Largest remainder allocation keeps every chip accounted for.
@@ -82,4 +76,17 @@ export function settle(list,e,bets,rank){
   return {...p,bounty,loan,paid,change,netBet,bonus:prizes[i],hit,won,earned:p.crowns-before,bet:b}
  });
  return {...e,win,pool,carryOver:total?0:pool,sides,ledger:order(ledger)}
+}
+
+export function marketResult(e,rank){
+ const ids=e.teams.flat();
+ // Team placement points, then the best single finish breaks a tie.
+ const sides=e.teams.map((t,i)=>{
+  const places=t.map(id=>rank.indexOf(id));
+  return {i,points:places.reduce((sum,r)=>sum+ids.length-r,0),best:Math.min(...places)}
+ }).sort((a,b)=>b.points-a.points||a.best-b.best);
+ // A solo player has to place in the top half, rounded down.
+ const win=e.soloCut?(rank.indexOf(e.teams[0][0])<e.soloCut?0:1):sides[0].i;
+
+ return {sides,win}
 }

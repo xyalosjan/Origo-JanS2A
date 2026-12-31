@@ -11,7 +11,7 @@ const wrap=d=>Math.atan2(Math.sin(d),Math.cos(d));
 /* Third-person shooter in an old barn. */
 const HALF=12,COVER=[[-5,-4],[-5,-2.8],[5,3],[5,4.2],[-6,6],[6,-6],[0,0],[0,-7.5],[1.2,-7.5],[-1,7.5],[8,0],[-8.5,-1]];
 export class Skytestuen extends MiniGame{
-  static id='shooter';static title='Skytestuen';static goal='Flest treff vinner!';static controls='Klikk for å låse musen: mus sikter, hold venstre for å skyte, WASD går, mellomrom hopper.';static time=50;
+  static id='shooter';static title='Skytestuen';static goal='Slå ut rivaler. Serier uten å bli tatt gir bonus!';static controls='Klikk for å låse musen: mus sikter, hold venstre for å skyte, WASD går, mellomrom hopper.';static time=50;
   build(){
     this.arena('barn',{floor:-.6,r:26});
     this.platform(0,0,0,HALF*2+1,HALF*2+1,'#8a6440',{h:.6});
@@ -61,7 +61,7 @@ export class Skytestuen extends MiniGame{
   }
   onAction(a){
     if(a.down>0)return;
-    a.cool=.32;a.toon.squash(-1.2);sfx('whoosh');
+    a.cool=(a.streak||0)>=2?.255:.32;a.toon.squash(-1.2);sfx('whoosh');
     const fx=Math.sin(a.head),fz=Math.cos(a.head),muzzle=new V(a.pos.x+fx*.6,a.pos.y+1.2,a.pos.z+fz*.6);
     let hit=null,best=1e9,end=null;
     if(a.pitch!=null){
@@ -97,8 +97,10 @@ export class Skytestuen extends MiniGame{
     if(!hit||hit.invul>0)return;
     hit.hp-=34;hit.toon.hit();this.fx.burst(hit.pos.clone().setY(1.2),['#ff3b3b','#ffd0d0'],14,4,4,.8);sfx('hit');
     if(hit.hp<=0){
-      a.score+=100;hit.down=2.2;hit.toon.mode='defeat';hit.invul=0;sfx('die');
-      this.say(`${a.p.name} tok ${hit.p.name}`,a.p.color,hit.pos.clone().setY(2.8),.8);
+      a.streak=(a.streak||0)+1;hit.streak=0;
+      const prize=100+25*Math.min(4,a.streak-1);
+      a.score+=prize;hit.down=2.2;hit.toon.mode='defeat';hit.invul=0;sfx('die');
+      this.say(`${a.p.name} tok ${hit.p.name} +${prize}`,a.p.color,hit.pos.clone().setY(2.8),.8);
     }
   }
   rules(dt){
@@ -141,7 +143,7 @@ export class Skytestuen extends MiniGame{
 /* Paint battle on a floating stone square. */
 const SIZE=16,N=48;
 export class Malekamp extends MiniGame{
-  static id='paint';static title='Malekampen';static goal='Mal mest mulig av banen!';static controls='Løp for å male. Handling lager stor klatt. Ta stjernen for bred pensel.';static time=45;
+  static id='paint';static title='Malekampen';static goal='Mal mest mulig av banen!';static controls='Løp for å male. Handling lager stor klatt. Turkis lader klatten. Stjernen gir bred pensel.';static time=45;
   build(){
     this.arena('space',{floor:-14,r:16});
     this.platform(0,0,0,SIZE,SIZE,'#b9a27c',{h:2.4,trim:'#e8d9b8'});
@@ -155,6 +157,7 @@ export class Malekamp extends MiniGame{
     this.actors.forEach((a,i)=>{const g=(i+.5)/this.actors.length*6.283;a.pos.set(Math.cos(g)*6,0,Math.sin(g)*6);
       const l=prim(new THREE.BoxGeometry(1.7,.3,1.7),a.p.color,{emissive:.9});l.position.set(Math.sign(Math.cos(g))*(SIZE/2+1.6),.1,Math.sin(g)*6);this.scene.add(l)});
     this.own=new Int8Array(N*N).fill(-1);this.count=this.actors.map(()=>0);this.star=null;this.next=7;
+    this.roller=prim(new THREE.TorusGeometry(1.6,.1,8,32),'#7afaff',{emissive:1});this.roller.rotation.x=Math.PI/2;this.scene.add(this.roller);
   }
   stamp(a,r){
     const cell=SIZE/N,cx=(a.pos.x+SIZE/2)/cell,cz=(a.pos.z+SIZE/2)/cell,rc=r/cell;let changed=false;
@@ -169,7 +172,8 @@ export class Malekamp extends MiniGame{
   rules(dt){
     const lim=SIZE/2-.35;
     for(const a of this.actors){a.pos.x=clamp(a.pos.x,-lim,lim);a.pos.z=clamp(a.pos.z,-lim,lim);a.wide=Math.max(0,(a.wide||0)-dt);
-      if(a.pos.y<.25&&a.stun<=0)this.stamp(a,a.wide>0?1.3:.62);a.score=this.count[a.i]}
+      this.roller.position.set(5*Math.sin(this.t*.7),.1,5*Math.cos(this.t*.93));
+      if(a.pos.y<.25&&a.stun<=0){if(a.pos.distanceTo(this.roller.position)<1.6)a.cool=Math.max(0,a.cool-3*dt);this.stamp(a,a.wide>0?1.3:.62)}a.score=this.count[a.i]}
     this.next-=dt;
     if(!this.star&&this.next<=0){this.star=prim(new THREE.OctahedronGeometry(.55),'#ffe24a',{emissive:2});this.star.position.set((this.rand()-.5)*12,.9,(this.rand()-.5)*12);this.scene.add(this.star)}
     if(this.star){this.star.rotation.y+=dt*3;const p=this.star.position,a=this.alive.find(o=>Math.hypot(o.pos.x-p.x,o.pos.z-p.z)<.9);
@@ -198,7 +202,7 @@ export class Malekamp extends MiniGame{
 const W=13,H=11,C=1.35,DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 const POW=[['#ff5a3c','+1 BOMBE'],['#ffd23c','STØRRE SMELL'],['#4fd0ff','FART']];
 export class Bombekrig extends MiniGame{
-  static id='boxes';static title='Bombekrigen';static goal='Spreng kassene og ta ut de andre!';static controls='Handling legger bombe. Plukk opp kraftene i kassene.';static time=80;
+  static id='boxes';static title='Bombekrigen';static goal='Spreng kassene og ta ut de andre!';static controls='Handling legger bombe. Flykt fra rødt! Kortere lunte etter 40 s.';static time=80;
   build(){
     this.arena('cave',{floor:-5,r:15});this.noJump=true;
     const w=W*C,h=H*C;
@@ -227,7 +231,11 @@ export class Bombekrig extends MiniGame{
     if(this.bombs.has(k)||a.laid>=a.max||this.grid[k])return;
     const m=new THREE.Group(),body=prim(new THREE.IcosahedronGeometry(.45,1),'#23181c',{flat:true}),spark=prim(new THREE.OctahedronGeometry(.16),a.p.color,{emissive:3,shadow:false});
     spark.position.y=.58;m.add(body,spark);m.position.set(this.wx(x),.45,this.wz(y));this.scene.add(m);
-    this.bombs.set(k,{x,y,m,t:2.3,range:a.range,from:a});a.laid++;a.cool=.25;sfx('click');
+    const warn=this.reach(x,y,a.range).map(c=>{
+      const mark=prim(new THREE.RingGeometry(.31,.41,4),'#ff392a',{emissive:1,shadow:false});mark.rotation.x=-Math.PI/2;
+      mark.position.set(this.wx(c%W),.085,this.wz(Math.floor(c/W)));this.scene.add(mark);return mark
+    });
+    this.bombs.set(k,{x,y,m,t:this.t>40?1.65:2.3,range:a.range,from:a,warn});a.laid++;a.cool=.25;sfx('click');
   }
   /** Cells a blast from (x,y) reaches. */
   reach(x,y,range){
@@ -237,6 +245,7 @@ export class Bombekrig extends MiniGame{
   }
   blow(k){
     const b=this.bombs.get(k);if(!b)return;
+    for(const o of b.warn){o.removeFromParent();o.geometry.dispose();o.material.dispose()}
     this.bombs.delete(k);b.m.removeFromParent();b.from.laid--;sfx('boom');this.shake.add(.4);
     for(const c of this.reach(b.x,b.y,b.range)){
       const x=c%W,y=Math.floor(c/W),p=new V(this.wx(x),.6,this.wz(y));
@@ -253,7 +262,7 @@ export class Bombekrig extends MiniGame{
   rules(dt){
     const lx=this.wx(W-1)+.2,lz=this.wz(H-1)+.2;
     for(const a of this.actors){a.pos.x=clamp(a.pos.x,-lx,lx);a.pos.z=clamp(a.pos.z,-lz,lz);if(a.fast)a.boost=0,a.pos.x+=a.input.x*dt*a.fast,a.pos.z+=a.input.z*dt*a.fast}
-    for(const [k,b] of [...this.bombs]){b.t-=dt;const s=1+Math.sin(this.t*(8+(2.3-b.t)*8))*.1;b.m.scale.setScalar(s);if(b.t<=0)this.blow(k)}
+    for(const [k,b] of [...this.bombs]){b.t-=dt;for(const o of b.warn){o.visible=b.t<1.1;o.scale.setScalar(1+.3*Math.sin(this.t*18))}const s=1+Math.sin(this.t*(8+(2.3-b.t)*8))*.1;b.m.scale.setScalar(s);if(b.t<=0)this.blow(k)}
     for(let i=this.flames.length-1;i>=0;i--){
       const f=this.flames[i];f.t-=dt;f.m.scale.setScalar(Math.max(.1,f.t/.45));
       for(const a of this.alive){const [x,y]=this.cell(a);if(y*W+x===f.c){if(f.from!==a)f.from.score+=100;this.eliminate(a,'BOOM!')}}

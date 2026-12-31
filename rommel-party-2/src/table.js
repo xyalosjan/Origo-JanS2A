@@ -1,3 +1,4 @@
+import {poolSize} from './ledger.js';
 import {THREE as T,Toon,setStage,getStage,loadChars} from './gfx.js';
 
 function cloth(){
@@ -15,15 +16,15 @@ function cloth(){
   g.beginPath();g.ellipse(0,0,768*r,480*r,0,0,Math.PI*2);
   g.strokeStyle=r>.6?'#ead288':'#f4dca563';g.lineWidth=r===.978?5:2;g.stroke()
  }
- g.textAlign='center';g.fillStyle='#ffe5a2';g.font='bold 68px Georgia';g.fillText('RØMMEL',0,17);
- g.font='bold 23px Georgia';g.fillText('K U P P K V E L D',0,58);
- g.font='66px Georgia';g.fillText('♛',0,-48);
+ g.textAlign='center';g.fillStyle='#ffe5a2';g.font='bold 68px Georgia';g.fillText('',0,17);
+ g.font='bold 23px Georgia';g.fillText('',0,58);
+ g.font='66px Georgia';g.fillText('',0,-48);
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
 export function mountTable(root,e){
  const space=root.querySelector('.floor'),previous=getStage()?.tableBack||getStage();
- const scene=new T.Scene(),camera=new T.OrthographicCamera(-8,8,5,-5,.1,80);
- camera.position.set(0,12,16);camera.lookAt(0,0,0);
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.12,100);
+ camera.position.set(0,8,17);camera.lookAt(0,0,0);
  scene.environment=previous?.scene.environment||null;scene.environmentIntensity=.55;
  scene.background=new T.Color(0x130d22);
  scene.add(new T.HemisphereLight(0xffefd9,0xb898ff,1.12));
@@ -109,32 +110,85 @@ export function mountTable(root,e){
  const arc=seated.length<=2?1.54:seated.length<=4?2.93:seated.length<=6?3.7:4.1;
  const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let selectedSide=-1,hover=-1,elapsed=0;
+ const plaques=[],hitMeshes=[],chips=[];
+ const payout=e.win!=null;
+ // Wooden betting plaques and ceramic denomination chips are actual pickable meshes.
+ function sign(parent,w,h,x,y,z,tilt=0){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);
+  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;resources.add(map);
+  const plaque=new T.Group();plaque.position.set(x,y,z);plaque.rotation.x=tilt;parent.add(plaque);
+  mesh(plaque,new T.BoxGeometry(w+.055,h+.055,.078),gold,0,0,0,.64).castShadow=true;
+  const face=mesh(plaque,new T.PlaneGeometry(w,h),0xffffff,0,0,.041);
+  face.material.map=map;face.material.emissiveMap=map;face.material.emissive.setScalar(.38);
+  let previous='';
+  plaque.print=(title,sub,lit)=>{
+    const k=title+'|'+sub+'|'+lit;if(previous===k)return;previous=k;
+    const H=canvas.height;
+    ctx.fillStyle=lit?'#ffd575':'#161020';ctx.fillRect(0,0,512,H);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=lit?'#351221':'#fff4cf';
+    ctx.font='900 '+Math.floor(H*(sub?.41:.61))+'px Arial';ctx.fillText(title,256,H*(sub?.31:.5),480);
+    if(sub){ctx.fillStyle=lit?'#77132a':'#ffc75a';ctx.font='bold '+Math.floor(H*.35)+'px Arial';ctx.fillText(sub,256,H*.755,485)}
+    map.needsUpdate=true;
+  };
+  return plaque;
+ }
+ const tray=disk(scene,1.12,.12,0x4e1d27,0,.12,.49,.35);
+ disk(scene,1.14,.04,gold,0,.19,.49,.65);
+ disk(scene,1.07,.05,0x381522,0,.23,.49);
+ const potLabel=sign(scene,2.14,.69,0,.54,1.37,-.44);
+ const vault=[];
+ for(let j=0;j<7;j++){
+  const q=tau*j/7,x=Math.sin(q)*.68,z=.49+Math.cos(q)*.68;
+  const tower=new T.Group();scene.add(tower);tower.position.set(x,.26,z);
+  for(let i=0;i<9;i++){
+   const coin=disk(tower,.266,.082,i%3===2?0xb53a36:gold,0,i*.09+.042,0,.52);
+   coin.castShadow=true;
+  }
+  vault.push(tower);
+ }
+ const spot=new T.PointLight(0xffce75,6,4);scene.add(spot);
+ const stakeButtons=[...root.querySelectorAll('[data-chips]')].slice(1);
+ stakeButtons.forEach((button,i)=>{
+   const node=new T.Group(),x=(i-(stakeButtons.length-1)/2)*1.36;
+   scene.add(node);node.position.set(x,.15,2.63-x*x*.043);
+   const col=[0x107965,0x245cb5,0x7341aa,0xc21738][i];
+   for(let k=0;k<=i;k++)disk(node,.52,.085,col,0,k*.09,0).castShadow=true;
+   const coin=disk(node,.53,.12,col,0,.09*i+.06,0);coin.castShadow=true;
+   for(let n=0;n<10;n++)mesh(node,new T.BoxGeometry(.115,.13,.13),0xffedca,.48*Math.sin(n*tau/10),.09*i+.06,.48*Math.cos(n*tau/10)).rotation.y=n*tau/10;
+   const top=sign(node,.78,.41,0,.09*i+.27,0,-.91);
+   node.userData.bet=button;chips.push({node,button,top});hitMeshes.push(node);
+ });
  const ray=new T.Raycaster(),cursor=new T.Vector2();
  function sideAt(ev){
   cursor.set(ev.clientX/innerWidth*2-1,1-ev.clientY/innerHeight*2);
   ray.setFromCamera(cursor,camera);
-  const hit=ray.intersectObjects(actors.map(a=>a.root),true)[0];
+  const hit=ray.intersectObjects(hitMeshes.concat(actors.map(a=>a.root)),true)[0];
   if(!hit)return -1;
   let o=hit.object;
-  while(o&&o.userData.side==null)o=o.parent;
+  while(o&&o.userData.side==null&&!o.userData.bet)o=o.parent;
+  if(o?.userData.bet)return o.userData.bet;
   return o?.userData.side??-1
  }
  if(!buttons[0]?.disabled){
   space.onpointermove=ev=>{
    const btn=ev.target.closest('[data-side]');
-   hover=btn?Number(btn.dataset.side):sideAt(ev);
-   space.style.cursor=hover>=0?'pointer':'';
+   const pick=btn?Number(btn.dataset.side):sideAt(ev);
+   hover=typeof pick==='number'?pick:-1;
+   for(const c of chips)c.over=c.button===pick;
+   space.style.cursor=pick!==-1?'pointer':'';
    buttons.forEach((b,i)=>b.classList.toggle('watch',hover===i))
   };
-  space.onpointerleave=()=>{hover=-1;buttons.forEach(b=>b.classList.remove('watch'))};
-  space.onclick=ev=>{if(ev.target===space)buttons[sideAt(ev)]?.click()}
+  space.onpointerleave=()=>{hover=-1;for(const c of chips)c.over=false;buttons.forEach(b=>b.classList.remove('watch'))};
+  space.onclick=ev=>{if(ev.target===space){const pick=sideAt(ev);(typeof pick==='number'?buttons[pick]:pick)?.click()}}
  }
  const angle=i=>arc*(i/(seated.length-1)-.5);
  const spots=e.teams.map((team,i)=>{
-  const a=angle(seated.indexOf(team[0])+(team.length-1)*.5);
+  const a=e.teams.length===2?(i?1:-1)*.94:angle(seated.indexOf(team[0])+(team.length-1)*.5);
   const x=4.72*Math.sin(a),z=-2.8*Math.cos(a);
   const ring=mesh(scene,new T.TorusGeometry(.38,.023,8,48),0xffce60,x*.86,.085,z*.75);
   ring.rotation.x=-Math.PI/2;pads.push(ring);
+  const plate=sign(scene,e.teams.length>5?1.69:2.24,.68,x*1.04,.5,z*1.1,-.55);
+  plate.userData.side=i;plaques.push(plate);hitMeshes.push(plate);
   return {x,z}
  });
  function populate(){
@@ -184,6 +238,13 @@ export function mountTable(root,e){
  function show(bets,selected){
   selectedSide=selected;
   const reveal=selected===-1;
+  const pot=payout?e.pool:poolSize(e,Object.values(bets));
+  potLabel.print(payout&&e.carryOver?'VIDERE':'JACKPOT','◉ '+pot,true);
+  vault.forEach((v,i)=>v.children.forEach((m,j)=>m.visible=7*j+i<Math.max(2,Math.ceil(pot/6))));
+  spots.forEach((p,i)=>{
+   p.name=e.teams[i].length===1?e.players[e.teams[i][0]].name:e.soloCut?'Resten':'Lag '+(i+1);
+   p.amount=Object.values(bets).reduce((n,b)=>n+(b.side===i?b.amount:0),0);
+  });
   for(const p of piles)if(!bets[p.id]?.amount)p.root.visible=false;
   spots.forEach(({x,z},i)=>{
    const ids=e.players.filter(p=>bets[p.id]?.side===i&&bets[p.id].amount);
@@ -192,12 +253,12 @@ export function mountTable(root,e){
     const id=player.id,p=stack(id),amount=bets[id].amount,h=Math.min(8,Math.ceil(amount/15));
     const cols=Math.min(4,ids.length),row=Math.floor(j/4),width=Math.min(cols,ids.length-row*4);
     const dest=new T.Vector3(x*.86+(j%4-(width-1)/2)*.49,.063,z*.75-row*.51);
-    if(p.side!==i||!p.root.visible||p.end.distanceTo(dest)>.001){
+    if(p.amount!==amount||p.side!==i||!p.root.visible||p.end.distanceTo(dest)>.001){
      const a=angle(seated.indexOf(id));
      if(p.side!=null&&p.root.visible)p.start.copy(p.root.position);
      else if(seated.includes(id))p.start.set(5.4*Math.sin(a),.24,-3.2*Math.cos(a));
      else p.start.set(0,.25,3);
-     p.end.copy(dest);p.time=calm?1:reveal?-.114*id:0;p.side=i;
+     p.amount=amount;p.end.copy(dest);p.time=calm?1:reveal?-.114*id:0;p.side=i;
      p.root.position.copy(p.start)
     }
     p.root.visible=true;p.pieces.forEach((m,n)=>m.visible=n<h);
@@ -205,20 +266,53 @@ export function mountTable(root,e){
    })
   })
  }
+
+ let viewport,pan=0,focus=0;
  function layout(){
-  const b=space.getBoundingClientRect(),unit=Math.min(b.width/17.7,b.height/9.7);
-  if(!unit)return;
-  camera.left=-(b.left+b.width/2)/unit;camera.right=camera.left+innerWidth/unit;
-  camera.top=(b.top+b.height/2)/unit+1.35;camera.bottom=camera.top-innerHeight/unit;camera.updateProjectionMatrix();
+  const b=space.getBoundingClientRect();if(!b.height||!b.width)return;
+  viewport=b;
   buttons.forEach((btn,i)=>{
-   btn.style.left=b.width/2+spots[i].x*unit+'px';
-   btn.style.top=b.height/2+(spots[i].z*.6+.49+1.35)*unit+'px';
-   btn.style.width=Math.min(unit*(e.teams[i].length>1?4:1.97),b.width*.3)+'px'
-  })
+   btn.style.cssText='position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;padding:0';
+   btn.onfocus=()=>hover=i;btn.onblur=()=>hover=-1;
+  });
+ }
+ function lens(dt){
+  if(!viewport)return;
+  const b=viewport,at=payout?e.win:hover>=0?hover:selectedSide;
+  const choice=spots[at],f=1-Math.exp(-dt*4);
+  const closer=calm?0:payout?.83:selectedSide<0?.46:.19;
+  focus+=(closer-focus)*f;
+  pan+=((!calm&&choice?choice.x*.24:0)-pan)*f;
+  const distance=17.8;
+  camera.position.set(pan*1.65,9.4-focus*2.5,15.5-focus*1.8);
+  camera.lookAt(pan*.32,.75,-.34);
+  const span=Math.max(19.2*innerHeight/b.width,9.3*innerHeight/b.height);
+  camera.fov=2*Math.atan(span/(distance*2))*180/Math.PI;
+  camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-b.left-b.width/2,innerHeight/2-b.top-b.height/2,innerWidth,innerHeight);
+  camera.updateMatrixWorld();
+  spot.position.set(choice?choice.x*.86:0,2,choice?choice.z*.75:0);
+  for(const [i,o] of plaques.entries()){
+   const hot=i===at;
+   o.print(spots[i].name,'◉ '+spots[i].amount,hot);
+   o.position.y+=((hot?.74:.48)-o.position.y)*f;
+  }
+  for(const c of chips){
+   const on=c.button.getAttribute('aria-pressed')==='true';
+   c.node.position.y+=((on?.49:c.over?.32:.15)-c.node.position.y)*f;
+   c.top.print(c.button.dataset.chips,'',on);
+  }
+  if(payout&&!e.carryOver){
+   const paid=e.ledger.filter(p=>p.hit);
+   vault.forEach((v,j)=>{
+    const who=paid[j%paid.length];if(!who)return;
+    const a=angle(seated.indexOf(who.id)),k=calm?1:T.MathUtils.smoothstep(elapsed-j*.09,.4,1.65);
+    v.position.set(Math.sin(tau*j/7)*.68*(1-k)+k*Math.sin(a)*5.3,.26+Math.sin(k*Math.PI)*1.9,.49*(1-k)+Math.cos(tau*j/7)*.68*(1-k)-3.12*Math.cos(a)*k);
+   });
+  }
  }
  const stage={tableBack:previous,scene,camera,update(dt){
-  elapsed+=dt;
-  let target=hover>=0?hover:selectedSide;
+  elapsed+=dt;lens(dt);
+  let target=payout?e.win:hover>=0?hover:selectedSide;
   for(const p of piles){
    if(!p.root.visible)continue;
    p.time+=dt;
@@ -226,7 +320,7 @@ export function mountTable(root,e){
    p.root.position.lerpVectors(p.start,p.end,1-(1-u)**3);
    p.root.position.y+=Math.sin(Math.PI*u)*.37;
    p.root.rotation.y=u*1.15;
-   if(p.time>0&&p.time<.65&&selectedSide===-1)target=p.side
+   if(!payout&&p.time>0&&p.time<.65&&selectedSide===-1)target=p.side
   }
   for(const a of actors){
    a.update(dt);
@@ -235,7 +329,7 @@ export function mountTable(root,e){
    const k=1-Math.exp(-7*dt);
    a.look+=(T.MathUtils.clamp(delta,-.64,.64)-a.look)*k;
    const pile=stacks.get(a.id),sending=pile?.root.visible&&!calm?Math.max(0,1-Math.abs(pile.time-.18)*3.8):0;
-   const happy=own>=0&&!calm&&selectedSide===-1&&own===target;
+   const happy=payout?own===e.win&&!calm:own>=0&&!calm&&selectedSide===-1&&own===target;
    a.cheer+=((happy?1:0)-a.cheer)*k;
    parts.legL.rotation.x=parts.legR.rotation.x=-1.03;
    parts.armL.rotation.x=-1.42-.61*a.cheer;

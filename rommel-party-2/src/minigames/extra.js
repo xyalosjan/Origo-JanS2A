@@ -9,7 +9,7 @@ const RAD=13,STEP=.34,MAX=700,LIFE=4.5,RUN=1.05,SPRINT=1.45,TURN=8;
 
 /* 6 · Never stop moving; the glowing trail behind everyone is deadly. */
 export class Lysormene extends MiniGame{
-  static id='trail';static title='Neonslangen';static goal='Vær sistemann i live – hold avstand til lyssporene!';static controls='Du løper av deg selv – styr med WASD. Hold Shift (eller venstreklikk) for å spurte, mellomrom hopper over spor. Sporene forsvinner etter noen sekunder.';static time=60;
+  static id='trail';static title='Neonslangen';static goal='Unngå lysspor. Slipp sprint for å lade energi.';static controls='Du løper av deg selv – styr med WASD. Hold Shift (eller venstreklikk) for å spurte, mellomrom hopper over spor. Sporene forsvinner etter noen sekunder.';static time=60;
   build(){
     this.arena('cave',{floor:-5,r:18});
     this.platform(0,0,0,RAD*2+1,RAD*2+1,'#1d2b33',{round:true,h:1,trim:'#4fd9ff'});this.skirt(RAD+.5,5);
@@ -29,11 +29,15 @@ export class Lysormene extends MiniGame{
   control(a,x,z,dt){
     if(this.stage0==='intro'||this.done)return[0,0];
     if(Math.hypot(x,z)>.2){let d=Math.atan2(x,z)-a.head;d=Math.atan2(Math.sin(d),Math.cos(d));a.head+=clamp(d,-TURN*dt,TURN*dt)}
-    const v=a.input.act?SPRINT:RUN;a.boost=0;a.face=a.head;
+    a.energy=Math.min(1,(a.energy??1)+(a.input.act?-.52:.29)*dt);
+    if(a.energy<=0){a.tired=true;a.energy=0}
+    if(a.energy>.48)a.tired=false;
+    const v=a.input.act&&!a.tired?SPRINT:RUN;a.boost=0;a.face=a.head;
     // the engine clamps input to length 1, so extra speed goes through boost
     if(v>1){a.boost=dt*2;return[Math.sin(a.head)*v/1.8,Math.cos(a.head)*v/1.8]}
     return[Math.sin(a.head)*v,Math.cos(a.head)*v];
   }
+  tally(a){return a.tired?'HVIL':Math.round((a.energy??1)*100)+'%'}
   onAction(a){sfx('whoosh')}
   place(a,q){
     const o=this.dummy,left=clamp(LIFE-(this.t-q.t),0,1);
@@ -95,7 +99,7 @@ export class Lysormene extends MiniGame{
 
 /* 7 · A cracked rock in a sea of lava: dodge the flame balls and do not get knocked in. */
 export class Lavaringen extends MiniGame{
-  static id='lava';static title='Flammekulene';static goal='Ikke bli slått ut i lavaen!';static controls='Hopp over eller unna ildkulene. Handling dytter. Hvert treff slår hardere.';static time=60;
+  static id='lava';static title='Flammekulene';static goal='Ikke bli slått ut i lavaen!';static controls='Hopp over eller unna ildkulene. Handling dytter og sender ildkuler tilbake.';static time=60;
   build(){
     this.arena('lava',{floor:-4,r:13});this.friction=9;
     this.floe=this.platform(0,0,0,17,17,'#5a3a32',{round:true,h:1,trim:'#ffb02e'});this.rockSkirt=this.skirt(8.5,5);
@@ -108,6 +112,10 @@ export class Lavaringen extends MiniGame{
     this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*4.2,0,Math.sin(g)*4.2);a.hits=0});
   }
   onAction(a){
+    for(const b of this.balls)if(a.pos.distanceTo(b.m.position)<2.6){
+      b.vx*=-1.34;b.vz*=-1.34;b.owner=a;b.t=2;
+      a.invul=.28;this.fx.burst(b.m.position.clone(),['#93fffa'],15,4,4);sfx('zap')
+    }
     a.cool=.9;a.toon.squash(-3);sfx('whoosh');
     for(const o of this.alive)if(o!==a&&o.invul<=0){const dx=o.pos.x-a.pos.x,dz=o.pos.z-a.pos.z,d=Math.hypot(dx,dz);if(d<1.9&&(dx*Math.sin(a.yaw)+dz*Math.cos(a.yaw))/(d||1)>.35){this.knock(o,dx/d*10,dz/d*10,4,.4);o.last=a}}
   }
@@ -130,7 +138,7 @@ export class Lavaringen extends MiniGame{
       this.fx.burst(p,['#ffb02e','#ff4f2a'],1,.6,1.2,.9);
       let gone=b.t<=0;
       for(const a of this.alive)if(!gone&&a.invul<=0&&a.pos.y<.9&&Math.hypot(p.x-a.pos.x,p.z-a.pos.z)<.9){
-        gone=true;a.hits++;const k=(8+a.hits*2.2)/Math.hypot(b.vx,b.vz);this.knock(a,b.vx*k,b.vz*k,5,.45);a.invul=.6;sfx('boom');this.fx.burst(p,['#ffe24a','#ff4f2a'],30,6,6,1.2);
+        gone=true;if(b.owner&&b.owner!==a)a.last=b.owner;a.hits++;const k=(8+a.hits*2.2)/Math.hypot(b.vx,b.vz);this.knock(a,b.vx*k,b.vz*k,5,.45);a.invul=.6;sfx('boom');this.fx.burst(p,['#ffe24a','#ff4f2a'],30,6,6,1.2);
       }
       if(gone){b.m.removeFromParent();b.m.geometry.dispose();b.m.material.dispose();this.balls.splice(i,1)}
     }

@@ -28,7 +28,7 @@ function spark(g,a,text,c){
 class Kiln extends MiniGame {
   static id='kiln';static title='Smelteverket';static time=36;
   static goal='Klatre før metallet stiger. Først til gull får +2.';
-  static controls='Styr sidelengs og hopp. Handling skyver rivaler. Fall koster 2 poeng.';
+  static controls='Styr sidelengs og hopp. Handling skyver rivaler. Gull gir fallskjold.';
   build(){
     world(this,'#441939');this.floor=-2;
     this.pool=this.water('#ff4711',-2);this.pool.material.emissiveIntensity=.94;
@@ -86,6 +86,7 @@ class Kiln extends MiniGame {
       if(a.best%4===0){
         const first=!p.claimed;p.claimed=true;
         if(first)a.score+=2;
+        if(!a.guard){a.guard=true;this.fx.burst(a.pos.clone(),[mint],16,4,3)}
         spark(this,a,first?'Først! +2':'Etasje '+a.best,gold);
       }
     }
@@ -94,7 +95,7 @@ class Kiln extends MiniGame {
     const p=this.levels[Math.ceil((this.floor+1.15)/1.2)];
     a.pos.set(p.x+(a.i%4-1.5)*.66,p.y+.15,a.i<4?.68:-.68);
     a.vel.set(0,0,0);a.target=p.level;a.best=Math.max(a.best,p.level);
-    a.score=Math.max(0,a.score-2);a.stun=0;a.invul=.65;a.grounded=false;a.standing=null;
+    if(a.guard){a.guard=false;this.say("REDDET",mint,a.pos.clone().setY(p.y+1),.8)}else a.score=Math.max(0,a.score-2);a.stun=0;a.invul=.65;a.grounded=false;a.standing=null;
     sfx('hit');this.fx.burst(a.pos,[gold,red],20,4,5);
   }
   onFall(a){this.rescue(a)}
@@ -116,7 +117,7 @@ class Kiln extends MiniGame {
 // A travelling course, rendered in the flotilla's frame to keep the whole couch in view.
 class Wake extends MiniGame {
   static id='wake';static title='Korallstrømmen';static time=39;
-  static goal='Kjør gjennom ringene. Gull gir dobbelt. Hopp over røde bommer.';
+  static goal='Kjør gjennom ringene. Midt i ringen lader turbo. Hopp over røde bommer.';
   static controls='Styr i alle retninger. Hopp over bommer. Handling gir turbo i ett sekund.';
   build(){
     world(this,'#ffca9a');this.water('#07789a',-.12);
@@ -191,7 +192,7 @@ class Wake extends MiniGame {
     super.physics(a,dt);
     a.pos.x=clamp(a.pos.x,-7.8,7.8);a.pos.z=clamp(a.pos.z,-3,5);
     a.boat.position.copy(a.pos);a.boat.rotation.set(.05*sin(this.t*6+a.i)+a.vel.y*.028,-a.vel.x*.05,-a.vel.x*.036);
-    a.foam.position.set(a.pos.x,-.07,a.pos.z);a.foam.visible=a.grounded;a.foam.scale.z=a.boost?1.65:1;
+    a.ring.visible=!!a.boost;a.ring.scale.setScalar(1.5);a.foam.position.set(a.pos.x,-.07,a.pos.z);a.foam.visible=a.grounded;a.foam.scale.z=a.boost?1.65:1;
   }
   rules(dt){
     this.travel+=dt*(10+.21*this.t);
@@ -204,7 +205,9 @@ class Wake extends MiniGame {
         if(g.passed.has(a.i)||g.root.position.z<a.pos.z)continue;
         g.passed.add(a.i);
         if(g.hurdle?a.pos.y>.76:Math.hypot(a.pos.x-g.loop.position.x,a.pos.y-.55)<1.92){
-          const pts=(g.double?2:1)*(1+Math.min(3,a.combo++))+(a.boost?2:0);
+          const precision=!g.hurdle&&abs(a.pos.x-g.loop.position.x)<.42;
+          if(precision)a.cool=Math.max(0,a.cool-1.8);
+          const pts=(precision?2:0)+(g.double?2:1)*(1+Math.min(3,a.combo++))+(a.boost?2:0);
           a.score+=pts;spark(this,a,'+'+pts,g.double?gold:mint);
         }else{
           a.combo=0;
@@ -222,7 +225,7 @@ class Wake extends MiniGame {
 class Bank extends MiniGame {
   static id='bankshot';static title='Bankskudd';static time=45;
   static goal='Spark ballen i et lysende mål. Siste berøring får poengene.';
-  static controls='Løp mot ballen. Hold handling for kraft, slipp for skudd. Sprett på stolpe gir bonus.';
+  static controls='Løp mot ballen. Hold handling for kraft, slipp for skudd. Treff bevegelig støtfanger for bonus.';
   build(){
     world(this,'#190f36');this.bumpers=[];this.goals=[];this.balls=[];
     const s=this.scene;
@@ -295,6 +298,7 @@ class Bank extends MiniGame {
     }
   }
   rules(dt){
+    this.bumpers.forEach((m,i)=>{m.position.z=(i%2?1:-1)*(3.1+1.3*sin(this.t*1.75+i))});
     this.goals.forEach((g,i)=>g.position.z=(i?1:-1)*2.85*sin(this.t*.95));
     if(this.t>=(this.actors.length>5?12:25)&&!this.balls[1].active){
       const b=this.balls[1];b.active=b.m.visible=true;b.v.z=6;this.say('DOBBEL BALL',gold);

@@ -1,15 +1,15 @@
 import {seatCount} from './input.js';
 import {state as profile} from './save.js';
 import {sfx} from './audio.js';
-import {CHARS,CHAR} from './chars.js';
+import {CHARS,CHAR,myLook} from './chars.js';
 import {COLORS} from './gfx.js';
 export const $=id=>document.getElementById(id);
 export const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 export const NAMES=['Jan','Kari','Ola','Nora','Per','Lise','Truls','Mia'];
 const LEVELS=[['Lett',.3],['Normal',.6],['Vanskelig',.82],['Nådeløs',1]];
-let faces=new Map();
+let faces=new Map();export const savePortrait=(id,img)=>faces.set(id,img);
 export const setFaces=m=>faces=m;
-export const face=(p,size='')=>`<img src="${faces.get(p.char)||''}" alt="" style="--c:${p.color}">`;
+export const face=(p,size='')=>`<img src="${faces.get(p.char)||faces.get('club'+CHAR[p.char]?.mask)||''}" alt="" style="--c:${p.color}">`;
 
 export function screen(html,cls=''){const s=$('screen');s.innerHTML=`<div class="panel ${cls}">${html}</div>`;s.hidden=false;return s}
 export function hideScreen(){const s=$('screen');s.hidden=true;s.innerHTML=''}
@@ -45,18 +45,18 @@ export function menu(h){
   <h1>Rømmel<br><span>Party 2</span></h1>
   <div class="ribbon">KUPPKVELD</div></div>
   <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 33 minispill</div>
-  <h2>Hvem satser du på?</h2><p>Sats brikker på vennene dine, vinn jackpoten og samle flest kroner.</p>
-  <button class="btn big" data-a="party">Spill lokalt <small>Alene eller sammen</small></button>
+  <h2>Hvem tar potten?</h2><p>Sats brikker på vennene dine, vinn jackpoten og samle flest kroner.</p>
+  <button class="btn big" data-a="party">Til spillebordet <small>Lokalt · 2–8 plasser</small></button>
   <button class="btn big" data-a="online">Spill på nett <small>Opprett eller finn rom</small></button>
   <div class="duo"><button class="btn" data-a="minigame">Minispill</button><button class="btn" data-a="board">Klassisk brett</button></div>
-  <div class="duo"><button data-a="howto">Spilleregler</button><button data-a="settings">Innstillinger</button></div></div>`,'showHome');
+  <button class="btn" data-a="wardrobe">Garderobe · Min figur</button><div class="duo"><button data-a="howto">Spilleregler</button><button data-a="settings">Innstillinger</button></div></div>`,'showHome');
   bind(s,h)
 }
 export function error(title,detail){
   screen(`<h2>${esc(title)}</h2><p>${detail}</p><button class="btn" onclick="location.reload()">Last inn på nytt</button>`,'err');
 }
 export function howto(back){
-  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker, 70 i gullrunder. Slå den markerte rivalen i dusørrunder for 30 ekstra. Finalepotten får 100 ekstra. Alle får 20, også tilskuerne. Ved treff får du innsatsen ganger oddsen, avrundet ned, og opptil 30 ekstra for treff på rad. Bom koster innsatsen.</li><li>Huset legger halvparten av hver innsats (avrundet ned) i en ekstra jackpot. De som treffer deler den etter innsats. Ved null treff går potten videre til neste runde eller utløper i finalen. Brikkene har ingen pengeverdi.</li><li>Har du en krone kan du låne opptil 50 ved å dra forbi saldoen. Alt over 20 går til nedbetaling. I finalen innløses en krone ved behov, og du beholder resten av verdien.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
+  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker, 70 i gullrunder. Slå den markerte rivalen i dusørrunder for 30 ekstra. Finalepotten får 100 ekstra. Alle får 20, også tilskuerne. Ved treff får du innsatsen ganger oddsen, avrundet ned, og opptil 30 ekstra for treff på rad. Bom koster innsatsen.</li><li>Huset åpner med 25 brikker hver runde og legger halvparten av hver innsats (avrundet ned) i en ekstra jackpot. De som treffer deler den etter innsats. Ved null treff går potten videre til neste runde eller utløper i finalen. Brikkene har ingen pengeverdi.</li><li>Har du en krone kan du låne opptil 50 ved å dra forbi saldoen. Alt over 20 går til nedbetaling. I finalen innløses en krone ved behov, og du beholder resten av verdien.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
   <li><b>Mål:</b> Flest pokaler når siste runde er ferdig. Gå til den gylne ruta med 3 nøkler for å kjøpe en.</li>
   <li><b>Tur:</b> Bruk eventuelt én gjenstand, kast terningen og gå. I veiskiller velger du retning.</li>
   <li><b>Ruter:</b> gul = nøkkel, oransje = gjenstand, brun = kiste, turkis = butikk, rød = fare, grønn = helse, lilla = duell.</li>
@@ -84,16 +84,16 @@ export function settings(state,persist,onChange,back){
 /** Character picker: every player gets their own figure. */
 export function pickChar(slots,n,i,done){
   const taken=new Map(slots.slice(0,n).map((p,j)=>[p.char,j]));taken.delete(slots[i].char);
-  const card=c=>`<button class="btn ${slots[i].char===c.id?'on':''}" data-c="${c.id}" style="--c:${COLORS[i]}" ${taken.has(c.id)||c.unlock>profile.stats.matches?'disabled':''}><img src="${faces.get(c.id)}" alt=""><span>${c.name}</span>${c.unlock>profile.stats.matches?'<small>🔒 '+c.unlock+' spill</small>':''}${taken.has(c.id)?`<small>${esc(slots[taken.get(c.id)].name)}</small>`:''}</button>`;
+  const card=c=>`<button class="btn ${slots[i].char===c.id?'on':''}" data-c="${c.id}" style="--c:${COLORS[i]}" ${taken.has(c.id)||c.unlock>profile.stats.matches?'disabled':''}><img src="${faces.get(c.id)||faces.get('club'+c.mask)}" alt=""><span>${c.name}</span>${c.unlock>profile.stats.matches?'<small>🔒 '+c.unlock+' spill</small>':''}${taken.has(c.id)?`<small>${esc(slots[taken.get(c.id)].name)}</small>`:''}</button>`;
   const s=screen(`<h2>${esc(slots[i].name)}: velg figur</h2>
-    <p class="sub">Klubbgjengen</p><div class="chars">${CHARS.filter(c=>c.mask!=null&&!c.unlock).map(card).join('')}</div><p class="sub">VIP · ${profile.stats.matches} fullførte spill</p><div class="chars">${CHARS.filter(c=>c.unlock).map(card).join('')}</div><button class="btn" data-a="back">Tilbake</button>`,'wide');
+    <p class="sub">Klubbgjengen</p><div class="chars">${myLook()?card(CHAR[myLook()]):""}${CHARS.filter(c=>c.mask!=null&&!c.unlock).map(card).join('')}</div><p class="sub">VIP · ${profile.stats.matches} fullførte spill</p><div class="chars">${CHARS.filter(c=>c.unlock).map(card).join('')}</div><button class="btn" data-a="back">Tilbake</button>`,'wide');
   bind(s,{back:done});
   s.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{sfx('reveal');slots[i].char=b.dataset.c;done()});
 }
 export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack,rounds_on=true}){
   let n=count,r=rounds;
   const defaults=Array.from({length:8},(_,i)=>'club'+i);
-  const slots=Array.from({length:8},(_,i)=>({name:NAMES[i],kind:i<humans?'human':'bot',char:CHAR[saved[i]]?saved[i]:defaults[i],color:COLORS[i]}));
+  const slots=Array.from({length:8},(_,i)=>({name:NAMES[i],kind:i<humans?'human':'bot',char:i===0&&myLook()?myLook():CHAR[saved[i]]&&!CHAR[saved[i]].style?saved[i]:defaults[i],color:COLORS[i]}));
   // never let two players share a figure
   const used=new Set();for(const p of slots){if(used.has(p.char))p.char=CHARS.find(c=>!c.unlock&&!used.has(c.id)&&!saved.includes(c.id))?.id||CHARS.find(c=>!used.has(c.id)).id;used.add(p.char)}
   const render=()=>{

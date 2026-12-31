@@ -38,27 +38,28 @@ class Summit extends MiniGame{
 }
 export class Fyrvakt extends Summit{
  static id='fyr';static theme='cave';static title='Fyrvakt';static time=32;
- static goal='Hold deg i lyssirkelen lengst mulig.';
+ static goal='Hold lyssirkelen. Kjernen gir dobbelt.';
  static controls='Løp etter fyret. Handling dytter rivaler. Fall koster to poeng.';
  build(){
   super.build();
   this.beacon=new THREE.Group();this.scene.add(this.beacon);
   const lamp=prim(new THREE.TorusGeometry(2.15,.095,8,56),'#ffe373',{emissive:1});
   lamp.rotation.x=Math.PI/2;this.beacon.add(lamp);
+  this.inner=prim(new THREE.TorusGeometry(.85,.06,8,36),'#72ffeb',{emissive:1});this.inner.rotation.x=Math.PI/2;this.inner.position.y=.08;this.beacon.add(this.inner);
   const pool=prim(new THREE.CylinderGeometry(2.1,2.1,.025,48),'#be7929');this.beacon.add(pool);
   this.star=prim(new THREE.OctahedronGeometry(.47),'#ffdc46',{emissive:.8});this.beacon.add(this.star)
  }
  rules(dt){
   this.beacon.position.set(5.1*Math.sin(this.t*.66),.07,4.5*Math.sin(this.t*.92));
   this.star.position.y=2.9+.2*Math.sin(this.t*4);this.star.rotation.y+=dt*3;
-  for(const a of this.alive)if(Math.hypot(a.pos.x-this.beacon.position.x,a.pos.z-this.beacon.position.z)<=2.15)a.score+=dt*5
+  for(const a of this.alive)if(Math.hypot(a.pos.x-this.beacon.position.x,a.pos.z-this.beacon.position.z)<=2.15)a.score+=dt*(a.pos.distanceTo(this.beacon.position)<.85?10:5)
  }
  bot(a){this.seek(a,this.beacon.position)}
 }
 export class Myntkupp extends Summit{
  static id='kupp';static theme='canyon';static title='Myntkupp';static time=35;
  static goal='Hent gull og lever det i hvelvet i midten.';
- static controls='Bær opptil tre mynter. Handling dytter rivaler. Du mister lasten hvis du faller.';
+ static controls='Full sekk med tre gir fem poeng. Handling dytter rivaler. Du mister lasten hvis du faller.';
  build(){
   super.build();
   this.platform(0,.12,0,3.6,3.6,'#45d6a0',{round:true,trim:'#fcfcef'});
@@ -82,7 +83,8 @@ export class Myntkupp extends Summit{
   }
   for(const a of this.alive){
    if(a.load&&Math.hypot(a.pos.x,a.pos.z)<1.85){
-    a.score+=a.load;a.load=0;sfx('key');
+    const amount=a.load===3?5:a.load;
+    this.say('+'+amount,a.p.color,a.pos.clone().setY(2),.9);a.score+=amount;a.load=0;sfx('key');
     this.fx.burst(a.pos.clone().setY(1),['#ffda56','#ffffff'],22,4,6,1)
    }
    a.bag.visible=!!a.load;a.bag.position.copy(a.pos);a.bag.position.y+=1.85;a.bag.scale.setScalar(.55+a.load*.28)
@@ -90,7 +92,7 @@ export class Myntkupp extends Summit{
  }
  bot(a){
   const near=this.coins.filter(m=>m.visible).sort((x,y)=>a.pos.distanceTo(x.position)-a.pos.distanceTo(y.position))[0];
-  this.seek(a,a.load>=2||!near||this.t>32&&a.load?new V():near.position)
+  this.seek(a,a.load>=3||!near||this.t>32&&a.load?new V():near.position)
  }
  tally(a){return a.score+' (+'+a.load+')'}
  describe(a){return a.score+' levert'}

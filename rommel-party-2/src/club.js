@@ -1,3 +1,4 @@
+import {colors} from './chars.js';
 import * as T from 'three';
 // Swept cross sections: height, horizontal radius, depth, forward offset, lateral offset.
 const cache=new Map(),paints=new Map(),ink='#211728',cream='#fff1cd',brass='#efa843';
@@ -60,11 +61,12 @@ function line(o,c,points,r){
  const key=JSON.stringify([points,r]);if(!cache.has(key))cache.set(key,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),14,r,6,false));
  return part(o,c,0,0,0,1,1,1,cache.get(key))
 }
-export function clubRig(body,k,accent,vip){
+export function clubRig(body,k,accent,vip,look){
+ if(look)accent=colors[look.tie];
  const fur=furs[k],head=joint(body,0,1.455,0),parts={head,eyes:[],ears:[]};
  const suit=['#322845','#19454a','#52223a','#325686','#254351','#772737','#4d2767','#19414e'][k];
  if(vip)accent=['#fac538','#ff4074','#65edff','#57409d','#feb532','#48d7ba','#905bfd','#e88157'][k];
- const jacket=vip?accent:suit;
+ const jacket=look?colors[look.suit]:vip?accent:suit;
  part(head,facePaint(k),0,0,0,1,1,1,pear);
  part(body,jacket,0,0,0,1,1,1,form([[.34,0,0],[.4,.366,.308],[.56,.475,.393],[.76,.459,.37],[1.01,.403,.297],[1.109,.325,.251],[1.19,.18,.18],[1.2,0,0]]));
  part(body,cream,0,1.032,.276,.204,.244,.09);
@@ -107,17 +109,25 @@ export function clubRig(body,k,accent,vip){
  part(head,k===4?brass:ink,0,-.006,.591,k===4?.193:.108,.068,.071);
  part(body,brass,0,1.035,.42,.046,.054,.032);
  for(const y of [.68,.552])part(body,brass,0,y,.396,.034,.034,.023);
- if(k===0||k===2){
+ if(look?look.hat===1:k===0||k===2){
   const hat=joint(head,0,.53,0);hat.rotation.z=k?.2:-.1;
   part(hat,ink,0,0,0,1,1,1,form([[0,0,0],[.015,.47,.39],[.055,.459,.379],[.08,.313,.263],[.288,.319,.293],[.349,.324,.289],[.37,0,0]],32));
   part(hat,accent,0,.139,0,1,1,1,form([[-.058,.318,.28],[0,.322,.289],[.053,.319,.28]],28))
- }else if(k===1||k===5){
+ }else if(look?look.hat===2:k===1||k===5){
   for(let i=-2;i<=2;i++)part(head,brass,i*.113,.637,.085,.079,.191,.066,form([[-.6,.95,.95],[0,.9,.9],[.89,.18,.18],[1,0,0]],10));
   part(head,brass,0,.574,0,.337,.088,.31)
- }else if(k===4||k===7){
+ }else if(look?look.hat===3:k===4||k===7){
   part(head,accent,0,.459,0,.497,.244,.434);part(head,accent,0,.431,.373,.443,.04,.322)
  }
- if(vip){
+ if(look?.hat===4){
+  for(const s of [-1,1]){
+   part(head,ink,s*.54,.08,.04,.149,.25,.245);
+   part(head,accent,s*.63,.08,.04,.099,.21,.195);
+   part(head,brass,s*.718,.08,.04,.02,.1,.1);
+  }
+  line(head,ink,[[-.57,.07,0],[-.51,.46,0],[0,.66,0],[.51,.46,0],[.57,.07,0]],.058);
+ }
+ if(vip||look?.glasses){
   for(const s of [-1,1]){
    part(head,brass,s*.214,.124,.598,.2,.143,.04);
    part(head,'#261d47',s*.214,.124,.622,.18,.12,.039);

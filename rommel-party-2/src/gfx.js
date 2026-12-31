@@ -149,7 +149,7 @@ export class Toon{
   constructor(idx,scale=1,char='club'+idx%8){
     this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);
     const c=CHAR[char]||CHARS[idx%8];
-    this.parts=clubRig(this.body,c.mask,COLORS[idx%8],c.unlock);
+    this.parts=clubRig(this.body,c.mask,COLORS[idx%8],c.unlock,c.style);
     this.root.scale.setScalar(scale);
     this.t=idx*1.7;this.mode='idle';this.run=0;this.air=false;this.sq=0;this.sqv=0;this.hitT=0;this.fall=0;
   }
@@ -181,13 +181,15 @@ export class Toon{
 
 /** Portrait images (data URLs) for the character picker, rendered once with a small separate renderer. */
 const portraitCache=new Map();
-export async function portraits(color='#ff4f6d'){
-  if(portraitCache.size===CHARS.length)return portraitCache;
+export async function portraits(color='#ff4f6d',extra=null){
+  
+  if(portraitCache.size>=CHARS.length&&(!extra||portraitCache.has(extra)))return portraitCache;
   await loadChars(CHARS.map(c=>c.id));
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(192,192);r.toneMapping=THREE.ACESFilmicToneMapping;
   const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,50);cam.position.set(.9,1.7,5);cam.lookAt(0,1.08,0);
   scene.add(new THREE.HemisphereLight('#fff','#7a6a90',1.9));const d=new THREE.DirectionalLight('#ffe8c0',2);d.position.set(2,4,4);scene.add(d);
-  CHARS.forEach((c,i)=>{
+  (extra?[...CHARS,CHAR[extra]]:CHARS).forEach((c,i)=>{
+    if(portraitCache.has(c.id))return;
     const t=new Toon(i%8,1,c.id);t.update(.016);scene.add(t.root);
 
     r.render(scene,cam);

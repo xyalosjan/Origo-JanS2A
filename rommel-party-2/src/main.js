@@ -1,5 +1,6 @@
+import {wardrobe} from './wardrobe.js';
 import {Lounge} from './minigames/night.js';
-import {choosePool,cup} from './cup.js';
+import {choosePool,cup,watchTable} from './cup.js';
 import {state,persist,recordMatch} from './save.js';
 import {sfx,music} from './audio.js';
 import * as ui from './ui.js';
@@ -9,7 +10,7 @@ import {BoardView} from './view3d.js';
 import {initGfx,setStage,onFrame,wait,speed,mobile,loadChars,portraits,freeze,COLORS} from './gfx.js';
 import {GAMES,ROTATION} from './minigames/games.js';
 import {configureSeats,seatLabel,seatCount,setCapture,initTouch} from './input.js';
-import {CHARS} from './chars.js';
+import {CHARS,myLook} from './chars.js';
 import {createOnline} from './online.js';
 
 const $=ui.$;
@@ -41,7 +42,8 @@ async function runMinigame(players,id,net,cupGame=false){
   await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
   ui.hideScreen();
   $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+Cls.controls;
-  const bar=onFrame(()=>ui.mgBar(game.actors,game));
+  const market=cupGame?watchTable(game):null;
+  const bar=onFrame(()=>{ui.mgBar(game.actors,game);market?.()});
   for(const n of [3,2,1]){ui.count(n);sfx('countdown');await wait(.6)}
   ui.count('KJØR!');sfx('go');
   game.stage0='play';game.start();setCapture(true);$('touch').hidden=!(mobile&&list.some(p=>p.seat===0));
@@ -60,7 +62,7 @@ async function runMinigame(players,id,net,cupGame=false){
   let out;
   if(net?.guest){out=await net.result(list);await wait(1.5)}
   else{await new Promise(res=>{const stop=onFrame(()=>{if(game.done&&game.finishT>(Cls===Lounge?.2:2.6)){stop();res()}})});out=game.getResults();net?.finish(out)}
-  tools.remove();off();bar();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
+  tools.remove();off();bar();$('liveBook')?.remove();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
   if(!cupGame)await ui.mgResults(Cls,out,auto,net?3500:2200);
   ui.hideScreen();$('mghud').hidden=true;
   setStage(view||menuView);game.dispose();mg=null;
@@ -140,7 +142,7 @@ async function showMenuScene(){
 async function toMenu(){
   online?.leave();G=null;view?.dispose();view=null;ui.hud(null);ui.banner('');ui.closeAsk();
   await showMenuScene();music('menu');
-  ui.menu({party:setupCup,online:()=>online.open(),board:setupBoard,minigame:setupMinigame,
+  ui.menu({wardrobe:()=>wardrobe(toMenu),party:setupCup,online:()=>online.open(),board:setupBoard,minigame:setupMinigame,
     settings:()=>ui.settings(state,persist,()=>music('menu'),toMenu),howto:()=>ui.howto(toMenu)});
 }
 const remember=cfg=>{configureSeats(cfg.players.filter(p=>p.kind==="human").length);state.settings.chars=cfg.players.map(p=>p.char);persist()};
@@ -193,7 +195,8 @@ async function boot(){
     const [items,boards]=await Promise.all([get('items'),get('boards')]);
     setItems(items.items);BOARDS=boards.boards;
     await initGfx($('gl'));
-    ui.setFaces(await portraits());
+    ui.setFaces(await portraits(undefined,myLook()));
+    window.S2A?.onChange(async()=>{const id=myLook();if(id)ui.setFaces(await portraits(undefined,id))});
     initTouch($('touch'));
     const overview=()=>{if(view)view.overview=!view.overview};
     $('cam').onclick=overview;addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&e.target.tagName!=='INPUT'&&!mg)overview()});

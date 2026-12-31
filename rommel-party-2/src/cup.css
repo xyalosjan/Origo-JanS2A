@@ -161,3 +161,38 @@
 .casino .formline{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;font-size:clamp(11px,.94vw,16px);color:#fff2d4;padding:4px;background:linear-gradient(90deg,transparent,#150e1ae6,transparent)}
 .formline b{color:#ffd375}
 @media(max-height:560px){.casino .formline{display:none}}
+
+/* Open book and round settlement */
+.potHero,.cashout>div,#liveBook{text-align:center;font-variant-numeric:tabular-nums}
+.potHero{align-self:center;display:flex;align-items:center;gap:1em;padding:.28em 1.6em;color:#ffdfa2;border:1px solid #c98f44;border-radius:3em;background:linear-gradient(#3a1d2d,#190e1a);box-shadow:0 5px 28px #0006}
+.potHero b{font:900 clamp(20px,2vw,38px) Georgia;color:#fff1a5}
+.potHero small,.cashout small{font-size:11px;letter-spacing:.08em}
+.casino .floor button small{display:block;font-weight:900;color:#ffdb78}
+.casino .floor button[aria-pressed=true] small{color:#533400}
+#screen .casino .stakes button[data-chips]:not(:first-child){aspect-ratio:1;border-radius:50%;min-width:0;width:clamp(45px,4.4vw,78px);padding:3px;border:4px dashed #fff2cb;background:radial-gradient(circle,#16604f 55%,#36ad87 58%,#12574c 65%);color:white;box-shadow:0 4px 0 #0c0818,0 6px 10px #0007;font-size:clamp(12px,1vw,17px)}
+#screen .casino .stakes button:nth-child(3){filter:hue-rotate(69deg)}
+#screen .casino .stakes button:nth-child(4){filter:hue-rotate(135deg)}
+#screen .casino .stakes button[data-chips]:last-child:not(:first-child){background:radial-gradient(circle,#9a243c 55%,#ff7868 58%,#72172d 65%);filter:none;font-size:clamp(10px,.85vw,15px)}
+#screen .casino .stakes button[aria-pressed=true]{outline:3px solid #ffe786;outline-offset:3px;transform:translateY(-4px)}
+.cashout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:12px;background:linear-gradient(105deg,#123330,#0a161f);border:1px solid #d6a653;border-radius:16px}
+.cashout strong{display:block;color:#66ffbd;font-size:clamp(20px,2vw,32px)}
+.cashout div:first-child strong{color:#ffdb72}
+.cashout>div{animation:collect .42s ease-out}
+@keyframes collect{from{opacity:.1;transform:translateY(10px)}}
+#liveBook{position:absolute;left:12px;top:76px;background:linear-gradient(145deg,#21101ef0,#0a1425df);color:#fff5df;border:1px solid #dfb468;border-radius:14px;padding:10px 13px;max-width:19vw;pointer-events:none;font:700 clamp(11px,.95vw,17px) system-ui;box-shadow:0 6px 16px #0004}
+#liveBook header{color:#fdda8a;letter-spacing:.08em;font-size:.78em}
+#liveBook header b{font-size:1.65em;letter-spacing:0}
+#liveBook section{display:grid;gap:3px;text-align:left;margin-top:6px;font-size:.86em}
+#liveBook span{padding:3px 6px;opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#liveBook span b{color:#ffda81}
+#liveBook .ahead{opacity:1;background:#10584e;color:#83ffdc;border-radius:6px}
+@media(max-width:850px),(max-height:560px){#liveBook{top:64px;padding:5px;max-width:31vw}#liveBook section,#liveBook small,.potHero small{display:none}.potHero{font-size:12px}.potHero b{font-size:16px}#screen .casino .stakes button[data-chips]:not(:first-child){width:42px;font-size:10px;border-width:2px}}
+@media(prefers-reduced-motion:reduce){.cashout>div{animation:none}}
+
+.atelier{display:grid;grid-template-columns: minmax(180px,1fr) 1.35fr;align-items:center;gap:18px}
+.atelier canvas{width:100%;display:block;border-radius:32px;background:radial-gradient(ellipse at 50% 84%,#ffc06766,transparent 38%),radial-gradient(#80455a,#201128)}
+.atelier fieldset{border:0;padding:6px;text-align:left;margin:4px 0}
+.atelier legend{color:#f9cd83;font-weight:900}
+.atelier button{font:inherit;font-size:15px;border-radius:12px;border:1px solid #cea56b;background:#20102b;color:white;min-width:36px;min-height:36px;margin:4px;cursor:pointer;vertical-align:middle}
+.atelier button[aria-pressed=true]{outline:3px solid #ffda7e;outline-offset:1px}
+@media(max-width:620px){.atelier{grid-template-columns:1fr}.atelier canvas{max-width:190px;margin:auto}}
