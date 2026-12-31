@@ -47,7 +47,7 @@ async function runMinigame(players,id,net,cupGame=false){
   await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
   ui.hideScreen();
   $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+Cls.controls;
-  const market=cupGame?watchTable(game):null;
+  const market=cupGame===true?watchTable(game):null;
   const bar=onFrame(()=>{ui.mgBar(game.actors,game);market?.()});
   for(const n of [3,2,1]){ui.count(n);sfx('countdown');await wait(.6)}
   ui.count('KJØR!');sfx('go');
@@ -196,14 +196,31 @@ async function startBoard(cfg){
 }
 function setupMinigame(){
   ui.setup({title:'Minispill',min:2,max:8,count:4,humans:1,rounds_on:false,rounds:0,saved:state.settings.chars,onBack:toMenu,
-    onStart:cfg=>{remember(cfg);ui.pickMinigame(GAMES,id=>playMg(cfg,id),setupMinigame)}});
+    onStart:cfg=>{remember(cfg);ui.pickMinigame(GAMES,(id,five)=>five?fiveGames(cfg,id):playMg(cfg,id),setupMinigame)}});
+}
+async function fiveGames(cfg,id){
+ const plan=ui.seriesPlan(GAMES,id);
+ const players=cfg.players.map((p,i)=>({...p,id:i,color:COLORS[i]}));
+ const table=players.map(p=>({...p,wins:0,points:0}));
+ for(let round=0;round<=plan.length;round++){
+   if(!await ui.seriesTable(plan,round,table))return ui.pickMinigame(GAMES,(n,five)=>five?fiveGames(cfg,n):playMg(cfg,n),setupMinigame);
+   ui.hideScreen();
+   if(round===plan.length)return fiveGames(cfg,GAMES[Math.floor(Math.random()*GAMES.length)].id);
+   const result=await runMinigame(players,plan[round].id,null,'series');
+   result.forEach(({player},i)=>{
+     const p=table[player.id];
+     p.place=i;p.gain=players.length-i+(i===0?2:0);
+     p.points+=p.gain;if(!i)p.wins++;
+   });
+   music('menu');
+ }
 }
 async function playMg(cfg,id){
   ui.hideScreen();
   const players=cfg.players.map((p,i)=>({...p,id:i,color:COLORS[i]}));
   await runMinigame(players,id);
   const s=ui.screen('<h2>En runde til?</h2><div class="row"><button class="btn big" id="a">Spill igjen</button><button class="btn" id="o">Annet minispill</button><button class="btn" id="m">Meny</button></div>');
-  s.querySelector('#a').onclick=()=>playMg(cfg,id);s.querySelector('#o').onclick=()=>ui.pickMinigame(GAMES,n=>playMg(cfg,n),toMenu);s.querySelector('#m').onclick=toMenu;
+  s.querySelector('#a').onclick=()=>playMg(cfg,id);s.querySelector('#o').onclick=()=>ui.pickMinigame(GAMES,(n,five)=>five?fiveGames(cfg,n):playMg(cfg,n),toMenu);s.querySelector('#m').onclick=toMenu;
 }
 
 async function boot(){

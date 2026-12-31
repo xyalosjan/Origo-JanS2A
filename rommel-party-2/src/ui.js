@@ -131,9 +131,26 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
 
 /** Bottom score cards during a minigame. */
 export function mgBar(actors,game){
-  const el=$('mgbar');if(!actors){el.innerHTML='';el.dataset.last='';return}
-  const html=actors.map(a=>`<div class="sc ${a.alive?'':'out'}" style="--c:${a.p.color}">${face(a.p.ref||a.p)}<b>${esc(String(game.tally(a)))}</b><small>${esc(a.p.name)}${a.p.ref?.backing?' · ◉ '+a.p.ref.backing:''}</small></div>`).join('');
-  if(html!==el.dataset.last){el.innerHTML=html;el.dataset.last=html}
+ const el=$('mgbar');
+ if(!actors){el.replaceChildren();delete el.dataset.game;return}
+ if(!el.childElementCount){
+   el.dataset.game=game.constructor.id;
+   el.innerHTML=actors.map(a=>'<div class="sc" style="--c:'+a.p.color+'">'+face(a.p.ref||a.p)+'<b></b><small>'+esc(a.p.name)+(a.p.ref?.backing?' · ◉ '+esc(a.p.ref.backing):'')+'</small><i></i></div>').join('');
+ }
+ const order=game.standings(),lead=order.length>1&&game.rank(order[0])>game.rank(order[1])?order[0]:null;
+ actors.forEach((a,i)=>{
+   const row=el.children[i],label=row.querySelector('b'),value=String(game.tally(a));
+   if(label.textContent!==value)label.textContent=value;
+   row.classList.toggle('out',!a.alive);row.classList.toggle('frontRunner',lead===a);
+   const meter=row.lastElementChild;
+   if(a.cool>0&&a.alive){
+     a.hudMax=Math.max(a.hudMax||0,a.cool);
+     meter.style.transform='scaleX('+(1-a.cool/a.hudMax).toFixed(2)+')';
+     meter.className='charging';
+   }else if(a.hudMax){
+     a.hudMax=0;meter.style.transform='';meter.className='charged';
+   }
+ });
 }
 export function hud(G){
   const h=$('hud');if(!G){h.hidden=true;$('log').innerHTML='';return}
@@ -196,13 +213,37 @@ const shelves=[
  ['Kamp','bankshot shooter lob spear boomerang take throne rim'],
  ['Sanking','keys kupp fyr chain chase skyloot catch paint risk']
 ];
+export function seriesPlan(list,first){
+ const pick=pool=>pool[Math.floor(Math.random()*pool.length)];
+ const plan=[list.find(g=>g.id===first)];
+ const groups=shelves.map(([,ids])=>list.filter(g=>ids.split(' ').includes(g.id)));
+ const rest=groups.filter(g=>!g.includes(plan[0])&&g.length);
+ while(rest.length)plan.push(pick(rest.splice(Math.floor(Math.random()*rest.length),1)[0]));
+ plan.push(pick(list.filter(g=>!plan.includes(g))));
+ return plan;
+}
+export function seriesTable(plan,round,table){
+ const done=round===plan.length;
+ const sorted=table.slice().sort((a,b)=>b.points-a.points||b.wins-a.wins||a.place-b.place);
+ const winners=sorted.filter(p=>p.points===sorted[0].points&&p.wins===sorted[0].wins);
+ if(done)sfx('win');
+ const html='<div class="five"><small>FEMKAMP  /  '+round+' AV 5</small><h2>'+ (done?esc(winners.map(p=>p.name).join(' & '))+' vinner!':round?'Sammenlagt':'Fem spill. Én pokal.')+'</h2>'+
+ '<div class="route">'+plan.map((g,i)=>'<span class="'+(i===round?'next':i<round?'played':'')+'">'+(i<round?'✓ ':i+1+'. ')+esc(g.title)+'</span>').join('')+'</div>'+
+ (round?'<div class="res">'+sorted.map((p,i)=>'<div class="rr '+(winners.includes(p)?'f':'')+'"><span>'+face(p)+esc(p.name)+'</span><span>'+p.wins+' seire · +'+p.gain+' &nbsp; <b>'+p.points+' p</b></span></div>').join('')+'</div>':'')+
+ '<p>Sisteplass gir 1 poeng. Hver plass opp gir ett til. Seier gir 2 ekstra. Flest seire avgjør ved poenglikhet.</p><div class="row"><button class="btn" data-stop>'+(done?'Minispill':round?'Avslutt serien':'Tilbake')+'</button><button class="btn big" data-play>'+(done?'Ny femkamp':'Spill '+esc(plan[round].title))+'</button></div></div>';
+ const s=screen(html);
+ return new Promise(resolve=>{
+   s.querySelector('[data-play]').onclick=()=>resolve(true);
+   s.querySelector('[data-stop]').onclick=()=>resolve(false);
+ });
+}
 export function pickMinigame(list,onPick,onBack){
  const last=list.find(c=>c.id===profile.settings.lastPick);
  let active=last||list.find(c=>c.id==='wake')||list[0],group='Alle';
  const s=screen(`<div class="catalog"><div class="row"><button data-return>‹ Tilbake</button><strong>Minispill</strong><button data-shuffle>Tilfeldig</button></div>
  <nav>${['Alle',...shelves.map(g=>g[0])].map(g=>'<button data-group="'+g+'">'+g+'</button>').join('')}</nav>
  <div class="library"></div></div>
- <div class="demo" aria-live="polite"><div class="demoFrame"></div><div class="demoCopy"><small></small><h2></h2><b></b><p></p><button class="btn big">Spill nå</button></div></div>`,'arcade');
+ <div class="demo" aria-live="polite"><div class="demoFrame"></div><div class="demoCopy"><small></small><h2></h2><b></b><p></p><div class="launchPair"><button class="btn big">Spill nå</button><button class="btn" data-five>Femkamp</button></div></div></div>`,'arcade');
  const library=s.querySelector('.library'),frame=s.querySelector('.demoFrame'),copy=s.querySelector('.demoCopy'),prior=getStage();
  let stage,game,timer,closed=false;
  function release(){
@@ -258,6 +299,7 @@ export function pickMinigame(list,onPick,onBack){
    b?.click();b?.scrollIntoView({block:'nearest'})
  };
  s.querySelector('[data-return]').onclick=()=>{closed=true;release();onBack()};
+ copy.querySelector('[data-five]').onclick=()=>{closed=true;release();profile.settings.lastPick=active.id;onPick(active.id,true)};
  copy.querySelector('button').onclick=()=>{closed=true;release();profile.settings.lastPick=active.id;onPick(active.id)};
  draw();
 }

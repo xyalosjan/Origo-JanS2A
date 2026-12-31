@@ -235,3 +235,21 @@
  .clubTools{top:50px}
 }
 @media(max-height:540px){.catalog nav{margin:5px 0}.demoCopy{padding-top:7px;padding-bottom:7px}#screen .demoCopy h2{font-size:20px}.demoCopy small{display:none}}
+
+.launchPair{position:absolute;right:3%;top:50%;transform:translateY(-50%);display:grid;gap:7px}
+#screen .demoCopy .launchPair .btn{position:static;transform:none;margin:0;padding:8px 13px}
+.launchPair [data-five]{color:#a8ffeb;background:#17393d;border-color:#62c8bc;font-size:15px}
+.five{width:min(680px,80vw);margin:auto}
+.five>small{color:#84ebd5;font:800 13px system-ui;letter-spacing:.17em}
+.five .route{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:15px auto}
+.route span{padding:7px 10px;color:#f8edde;background:#ffffff17;border-radius:9px;font-size:14px}
+.route .played{color:#78dcca}.route .next{background:#ffda90;color:#311329}
+.five p{font-size:15px}.five .rr b{color:#ffdf92}
+#mgbar .sc{position:relative}
+#mgbar .sc i{position:absolute;bottom:-2px;left:0;width:100%;height:4px;border-radius:5px;transform-origin:left}
+#mgbar .charging{background:#64ffe3;box-shadow:0 0 8px #57efdb}
+#mgbar .charged{animation:charged .45s ease-out}
+@keyframes charged{from{background:white;box-shadow:0 0 15px 4px #60ffee}}
+#mgbar .frontRunner:before{content:'♛';position:absolute;top:-19px;left:50%;transform:translateX(-50%);color:#ffdf89;background:#31192a;border:1px solid #f4bf69;border-radius:9px;font: bold 16px/18px system-ui;padding:0 5px}
+@media(max-width:760px){#screen .demoCopy .launchPair .btn{padding:6px;font-size:13px}.launchPair{right:2%;gap:4px}}
+@media(max-height:550px){.five .route{margin:4px}.five .rr{padding:2px}.five p{margin:4px}}

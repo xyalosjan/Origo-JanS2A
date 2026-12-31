@@ -104,7 +104,7 @@ class Hammerloypa extends MiniGame{
 
 /* 2 · Arena: roll as a giant snowball and ram the others off the shrinking floe. */
 class Snoballkrigen extends MiniGame{
-  static id='snow';static title='Snøkulerull';static goal='Tre liv på isen. Dytt rivalene over kanten!';static controls='Handling gir rulleturbo. Turkise ringer lader turbo og gir fart.';static time=60;
+  static id='snow';static title='Snøkulerull';static goal='Tre liv på isen. Dytt rivalene over kanten!';static controls='Styr og trykk handling for turbo. Turkise ringer lader den straks.';static time=60;
   build(){
     this.arena('ice',{floor:-6,r:14});this.friction=2.1;
     this.streams=[-1,1].map(sign=>{
@@ -114,18 +114,30 @@ class Snoballkrigen extends MiniGame{
     ring(this.scene,'ice','pine',60,19,30,0,.8,1.8);ring(this.scene,'ice','mesa',22,21,27,-6,1.5,1.9);
     this.floe=this.platform(0,0,0,19,19,'#4f86b4',{round:true,h:1,trim:'#e4f2ff'});this.rockSkirt=this.skirt(9.5,6);
     this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.lives=3;a.pos.set(Math.cos(g)*6.5,0,Math.sin(g)*6.5);a.yaw=Math.atan2(-a.pos.x,-a.pos.z);a.toon.root.rotation.y=a.yaw;
-      a.ball=prim(new THREE.IcosahedronGeometry(.82,1),'#c3d4e6',{flat:true,rough:.9});this.scene.add(a.ball)});
+      a.ball=prim(new THREE.IcosahedronGeometry(.82,1),'#c3d4e6',{flat:true,rough:.9});this.scene.add(a.ball);
+      if(a.p.seat!=null){
+        const arrow=a.pointer=new THREE.Group();
+        for(const sign of [-1,1]){
+          const bar=prim(new THREE.BoxGeometry(.16,.09,.76),'#7cfff1',{emissive:.65});
+          bar.position.set(sign*.24,0,1.53);bar.rotation.y=-sign*.78;arrow.add(bar);
+        }
+        this.scene.add(arrow);
+      }
+    });
   }
-  onAction(a){a.cool=1.6;a.vel.x+=Math.sin(a.yaw)*11;a.vel.z+=Math.cos(a.yaw)*11;a.toon.squash(-4);sfx('whoosh');this.fx.burst(a.pos.clone().setY(a.pos.y+.4),['#fff','#cdefff'],16,3,3,.9)}
+  onAction(a){
+    const {x,z}=a.input;
+    if(Math.hypot(x,z)>.2)a.yaw=Math.atan2(x,z);
+    a.cool=1.6;a.vel.x+=Math.sin(a.yaw)*11;a.vel.z+=Math.cos(a.yaw)*11;a.toon.squash(-4);sfx('whoosh');this.fx.burst(a.pos.clone().setY(a.pos.y+.4),['#fff','#cdefff'],16,3,3,.9)}
   onTouch(a,b){
     const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d,hit=(a.vel.x-b.vel.x)*nx+(a.vel.z-b.vel.z)*nz;
     if(hit<=.5||a.invul>0||b.invul>0)return;
     const sa=a.vel.x*nx+a.vel.z*nz,sb=-(b.vel.x*nx+b.vel.z*nz),win=sa>=sb?a:b,lose=win===a?b:a,dir=win===a?1:-1;
     lose.vel.x+=nx*dir*hit*1.25;lose.vel.z+=nz*dir*hit*1.25;win.vel.x-=nx*dir*hit*.45;win.vel.z-=nz*dir*hit*.45;
-    if(hit>6){lose.stun=.3;lose.vel.y=3.5;lose.grounded=false;lose.last=win;this.shake.add(.3);sfx('hit');this.fx.burst(lose.pos.clone().setY(1),['#fff','#cdefff'],24,5,5)}
+    if(hit>6){lose.stun=.3;lose.vel.y=3.5;lose.grounded=false;lose.last=win;lose.hitTime=this.t;this.shake.add(.3);sfx('hit');this.fx.burst(lose.pos.clone().setY(1),['#fff','#cdefff'],24,5,5)}
   }
   onFall(a){
-    if(a.last?.alive)a.last.score++;
+    if(a.last&&this.t-a.hitTime<3)a.last.score++;
     if(--a.lives<=0){this.eliminate(a,'PLASK!');return}
     a.last=null;a.vel.set(0,0,0);a.pos.set(2*Math.cos(a.i*2.4),2,2*Math.sin(a.i*2.4));
     a.invul=1.15;a.stun=a.boost=a.cool=0;
@@ -146,7 +158,12 @@ class Snoballkrigen extends MiniGame{
   view(dt){
     super.view(dt);
     this.fx.burst(new V((Math.random()-.5)*26,9,(Math.random()-.5)*20),['#ffffff'],1,.6,.2,.45);
-    for(const a of this.actors){const b=a.ball;if(!b)continue;b.visible=a.alive;if(!a.alive)continue;b.position.set(a.pos.x,a.pos.y+.55,a.pos.z);b.rotation.x+=a.vel.z*dt*1.2;b.rotation.z-=a.vel.x*dt*1.2;a.tag.position.y=a.pos.y+2.9}
+    for(const a of this.actors){const b=a.ball;if(!b)continue;if(a.pointer){
+      a.pointer.visible=a.alive&&a.cool<=0&&a.stun<=0;
+      a.pointer.position.set(a.pos.x,Math.max(.16,a.pos.y+.16),a.pos.z);
+      a.pointer.rotation.y=a.yaw;
+    }
+    b.visible=a.alive;if(!a.alive)continue;b.position.set(a.pos.x,a.pos.y+.55,a.pos.z);b.rotation.x+=a.vel.z*dt*1.2;b.rotation.z-=a.vel.x*dt*1.2;a.tag.position.y=a.pos.y+2.9}
   }
   bot(a){
     const foes=this.alive.filter(o=>o!==a);if(!foes.length)return;
