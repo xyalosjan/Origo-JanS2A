@@ -1,8 +1,9 @@
+import {awards} from './awards.js?v=velvet15';
 import {seatCount} from './input.js';
 import {state as profile} from './save.js';
 import {sfx,silentPreview} from './audio.js';
 import {CHARS,CHAR,myLook} from './chars.js';
-import {COLORS,getStage,setStage} from './gfx.js';
+import {applyVideo,COLORS,getStage,setStage} from './gfx.js';
 export const $=id=>document.getElementById(id);
 export const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 export const NAMES=['Jan','Kari','Ola','Nora','Per','Lise','Truls','Mia'];
@@ -69,6 +70,8 @@ export function howto(back){
 export function settings(state,persist,onChange,back){
   const st=state.settings;
   const s=screen(`<h2>Innstillinger</h2><div class="form">
+  <label><span>Grafikk</span><select id="s-video">${[['auto','Automatisk'],['high','Høy detaljgrad'],['fast','Ytelse']].map(([id,label])=>'<option value="'+id+'" '+((st.video||'auto')===id?'selected':'')+'>'+label+'</option>').join('')}</select></label>
+  <label><span>Vis FPS og oppløsning</span><input type="checkbox" id="s-fps" ${st.showFps?'checked':''}></label>
   <label><span>Lydeffekter</span><input type="checkbox" id="s-sfx" ${st.sfx?'checked':''}></label>
   <label><span>Musikk</span><input type="checkbox" id="s-mus" ${st.music?'checked':''}></label>
   <label><span>Skjermrystelse</span><input type="checkbox" id="s-shake" ${st.shake!==false?'checked':''}></label>
@@ -76,7 +79,7 @@ export function settings(state,persist,onChange,back){
   <label><span>Robotnivå</span><select id="s-bot">${LEVELS.map(([n,v])=>`<option value="${v}" ${Math.abs(v-st.botSkill)<.05?'selected':''}>${n}</option>`).join('')}</select></label>
   <p class="sub">${state.stats.matches} kamper spilt.</p></div>
   <button class="btn" data-a="back">Lagre og tilbake</button>`);
-  const upd=()=>{st.sfx=$('s-sfx').checked;st.music=$('s-mus').checked;st.shake=$('s-shake').checked;st.volume=+$('s-vol').value;st.botSkill=+$('s-bot').value;persist();onChange()};
+  const upd=()=>{st.video=$('s-video').value;st.showFps=$('s-fps').checked;applyVideo();st.sfx=$('s-sfx').checked;st.music=$('s-mus').checked;st.shake=$('s-shake').checked;st.volume=+$('s-vol').value;st.botSkill=+$('s-bot').value;persist();onChange()};
   s.querySelectorAll('input,select').forEach(e=>e.onchange=upd);
   bind(s,{back});
 }
@@ -213,6 +216,15 @@ const shelves=[
  ['Kamp','bankshot shooter lob spear boomerang take throne rim'],
  ['Sanking','keys kupp fyr chain chase skyloot catch paint risk']
 ];
+function recordLine(id){
+ const s=profile.stats.arcade?.[id];
+ return s?'Spiller 1 på denne enheten · '+s.wins+' av '+s.games+' vunnet · Beste seiersrekke '+s.best:'';
+}
+export function arcadeEnd(game,out){
+ const close=awards(out.map(o=>o.player));
+ const s=screen('<small>'+esc(game.title)+'</small><h2>'+esc(out[0].player.name)+' vinner!</h2><div class="res">'+out.map(({player:p,score},i)=>'<div class="rr '+(i?'':'f')+'"><span>'+(i+1)+'. '+face(p)+esc(p.name)+'</span><b>'+esc(score)+'</b></div>').join('')+'</div><p>'+recordLine(game.id)+'</p><div class="row"><button class="btn big" data-pick="again">Spill igjen</button><button class="btn" data-pick="other">Annet minispill</button><button class="btn" data-pick="menu">Meny</button></div>','stageEnd');
+ return new Promise(resolve=>s.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{close();resolve(b.dataset.pick)}));
+}
 export function seriesPlan(list,first){
  const pick=pool=>pool[Math.floor(Math.random()*pool.length)];
  const plan=[list.find(g=>g.id===first)];
@@ -229,10 +241,12 @@ export function seriesTable(plan,round,table){
  if(done)sfx('win');
  const html='<div class="five"><small>FEMKAMP  /  '+round+' AV 5</small><h2>'+ (done?esc(winners.map(p=>p.name).join(' & '))+' vinner!':round?'Sammenlagt':'Fem spill. Én pokal.')+'</h2>'+
  '<div class="route">'+plan.map((g,i)=>'<span class="'+(i===round?'next':i<round?'played':'')+'">'+(i<round?'✓ ':i+1+'. ')+esc(g.title)+'</span>').join('')+'</div>'+
- (round?'<div class="res">'+sorted.map((p,i)=>'<div class="rr '+(winners.includes(p)?'f':'')+'"><span>'+face(p)+esc(p.name)+'</span><span>'+p.wins+' seire · +'+p.gain+' &nbsp; <b>'+p.points+' p</b></span></div>').join('')+'</div>':'')+
+ (round?'<div class="res">'+sorted.map((p,i)=>'<div class="rr '+(winners.includes(p)?'f':'')+'"><span>'+face(p)+esc(p.name)+'</span><span>'+p.wins+(p.wins===1?' seier · +':' seire · +')+p.gain+' &nbsp; <b>'+p.points+' p</b></span></div>').join('')+'</div>':'')+
  '<p>Sisteplass gir 1 poeng. Hver plass opp gir ett til. Seier gir 2 ekstra. Flest seire avgjør ved poenglikhet.</p><div class="row"><button class="btn" data-stop>'+(done?'Minispill':round?'Avslutt serien':'Tilbake')+'</button><button class="btn big" data-play>'+(done?'Ny femkamp':'Spill '+esc(plan[round].title))+'</button></div></div>';
- const s=screen(html);
- return new Promise(resolve=>{
+ const close=round&&winners.length===1?awards(sorted):null;
+ const s=screen(html,close?'stageEnd':'');
+ return new Promise(finish=>{
+   const resolve=value=>{close?.();finish(value)};
    s.querySelector('[data-play]').onclick=()=>resolve(true);
    s.querySelector('[data-stop]').onclick=()=>resolve(false);
  });
@@ -243,7 +257,7 @@ export function pickMinigame(list,onPick,onBack){
  const s=screen(`<div class="catalog"><div class="row"><button data-return>‹ Tilbake</button><strong>Minispill</strong><button data-shuffle>Tilfeldig</button></div>
  <nav>${['Alle',...shelves.map(g=>g[0])].map(g=>'<button data-group="'+g+'">'+g+'</button>').join('')}</nav>
  <div class="library"></div></div>
- <div class="demo" aria-live="polite"><div class="demoFrame"></div><div class="demoCopy"><small></small><h2></h2><b></b><p></p><div class="launchPair"><button class="btn big">Spill nå</button><button class="btn" data-five>Femkamp</button></div></div></div>`,'arcade');
+ <div class="demo" aria-live="polite"><div class="demoFrame"></div><div class="demoCopy"><small></small><h2></h2><b></b><p></p><div class="record"></div><div class="launchPair"><button class="btn big">Spill nå</button><button class="btn" data-five>Femkamp</button></div></div></div>`,'arcade');
  const library=s.querySelector('.library'),frame=s.querySelector('.demoFrame'),copy=s.querySelector('.demoCopy'),prior=getStage();
  let stage,game,timer,closed=false;
  function release(){
@@ -282,6 +296,7 @@ export function pickMinigame(list,onPick,onBack){
    copy.querySelector('small').textContent='3D-DEMO  ·  '+g.time+' SEK  ·  '+shelves.find(row=>row[1].split(' ').includes(g.id))[0].toUpperCase();
    copy.querySelector('h2').textContent=g.title;
    copy.querySelector('b').textContent=g.goal;copy.querySelector('p').textContent=g.controls;
+   copy.querySelector('.record').textContent=recordLine(g.id);
    clearTimeout(timer);timer=setTimeout(preview,105);
  }
  function draw(){

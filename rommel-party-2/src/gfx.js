@@ -28,9 +28,9 @@ export const mobile=matchMedia('(pointer:coarse)').matches;
 const LensShader={uniforms:{tDiffuse:{value:null},amount:{value:0}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`uniform sampler2D tDiffuse;uniform float amount;varying vec2 v;
-  void main(){vec2 d=v-.5;float r=dot(d,d);vec2 o=d*(.0016+amount*.012)*r*2.;
+  void main(){vec2 d=v-.5;float r=dot(d,d);vec2 o=d*(amount*.009)*r*2.;
   vec3 c=vec3(texture2D(tDiffuse,v+o).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v-o).b);
-  c*=1.-smoothstep(.18,.62,r)*.42;gl_FragColor=vec4(c,1.);}`};
+  c*=1.-smoothstep(.18,.62,r)*.27;gl_FragColor=vec4(c,1.);}`};
 
 const HEROES=['pr_statue_lo','pr_mushroom_lo','pr_crystal_lo','pr_crates_lo','pr_column_lo','pr_glowplant_lo','sh_chance','sh_cauldron'];
 const heroSrc=new Map();
@@ -41,8 +41,8 @@ export function hero(name,height){
   m.scale.multiplyScalar(k);m.position.set(-c.x*k,-b.min.y*k,-c.z*k);g.add(m);return g;
 }
 export async function initGfx(canvas){
-  renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.75));
+  renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(1);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;
   const draco=new DRACOLoader().setDecoderPath('vendor/addons/libs/draco/gltf/');
@@ -65,9 +65,45 @@ export async function initGfx(canvas){
   addEventListener('resize',resize);resize();
   requestAnimationFrame(loop);
 }
+let lastSize='',level=0,elapsed=0,frames=0,healthy=0,slowFrames=0,meter;
+export function applyVideo(){
+  level=healthy=slowFrames=elapsed=frames=0;
+  resize();
+  if(meter)meter.hidden=!state.settings.showFps;
+}
 function resize(){
-  renderer.setSize(innerWidth,innerHeight);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);
-  if(current){current.camera.aspect=innerWidth/innerHeight;current.camera.updateProjectionMatrix()}
+  const mode=state.settings.video||'auto',fast=mode==='fast',high=mode==='high';
+  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
+  const budget=high?8500000:fast?2100000:mobile?2200000:4800000;
+  const scale=Math.min(devicePixelRatio,high?2:fast?1:mobile?1.25:1.6,Math.sqrt(budget/(w*h)))*(1-.1*level);
+  const key=[mode,w,h,scale].join('/');
+  if(key!==lastSize){
+    lastSize=key;
+    const samples=fast||mobile?0:high?4:2;
+    for(const target of [composer.renderTarget1,composer.renderTarget2]){
+      if(target.samples!==samples){target.samples=samples;target.dispose()}
+    }
+    bloom.enabled=!fast;
+    lens.enabled=!fast;
+    renderer.setPixelRatio(scale);renderer.setSize(w,h);
+    composer.setPixelRatio(scale);composer.setSize(w,h);
+  }
+  if(current){current.camera.aspect=w/h;current.camera.updateProjectionMatrix()}
+}
+function trackFrame(delta){
+  if(document.hidden||delta<=0||delta>250)return;
+  elapsed+=delta;frames++;
+  if(elapsed<1500)return;
+  const fps=1000*frames/elapsed;
+  frames=elapsed=0;
+  if(state.settings.showFps){
+    if(!meter){meter=document.createElement('output');meter.id='renderStats';document.body.append(meter)}
+    meter.hidden=false;meter.textContent=Math.round(fps)+' FPS · '+renderer.domElement.width+' × '+renderer.domElement.height;
+  }
+  if((state.settings.video||'auto')!=='auto')return;
+  healthy=fps>57?healthy+1:0;slowFrames=fps<43?slowFrames+1:0;
+  if(slowFrames>=2&&level<3){level++;slowFrames=0;resize()}
+  else if(healthy>=8&&level>0){level--;healthy=0;resize()}
 }
 /** A stage is {scene,camera,update(dt)}. Only one is rendered at a time. */
 export function setStage(s){current=s;if(s){renderPass.scene=s.scene;renderPass.camera=s.camera;resize()}}
@@ -82,6 +118,7 @@ function step(dt){
 function loop(t){
   requestAnimationFrame(loop);
   if(frozen){last=t;return}
+  if(last&&!norender)trackFrame(t-last);
   const raw=Math.min(.05,(t-last)/1000||.016);last=t;
   let dt=raw;if(slow>0){slow-=raw;dt*=.35}
   for(let i=0;i<speed;i++)step(dt);
@@ -176,6 +213,7 @@ export class Toon{
     P.eyes.forEach(eye=>eye.scale.y=blink);
     P.ears.forEach((ear,i)=>ear.rotation.x=.09*Math.sin(t*3+i)+this.run*.29*Math.sin(t*13));
     P.head.rotation.set(Math.sin(t*2.2)*.04,Math.sin(t*.9)*.12*(this.run>.05?0:1),0);
+    P.animate?.(this,dt);
   }
 }
 

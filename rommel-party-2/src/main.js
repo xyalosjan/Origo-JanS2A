@@ -64,7 +64,7 @@ async function runMinigame(players,id,net,cupGame=false){
     game.camTarget=()=>index<0?game.clubView():{at:game.actors[index].pos.clone(),off:game.camPos.clone().set(0,6.5,9)};
    })
   }
-  let paused=false,overlay;
+  let paused=false,overlay,abort;
   function togglePause(){
     if(game.done||net)return;
     paused=!paused;freeze(paused);setCapture(!paused);
@@ -72,14 +72,28 @@ async function runMinigame(players,id,net,cupGame=false){
     document.exitPointerLock?.();
     overlay=document.createElement('div');overlay.className='breakTime';
     overlay.innerHTML='<div><small>PAUSE</small><h2>'+ui.esc(Cls.title)+'</h2><p>'+ui.esc(Cls.goal)+'</p><p>'+ui.esc(Cls.controls)+'</p><button class="btn big">Fortsett</button></div>';
-    overlay.querySelector('button').onclick=togglePause;document.body.append(overlay)
+    overlay.querySelector('button').onclick=togglePause;
+    if(cupGame==='arcade'){
+      for(const [name,key] of [['Start på nytt','retry'],['Velg minispill','leave']]){
+        const b=document.createElement('button');b.className='btn';b.textContent=name;
+        b.onclick=()=>{abort=key;togglePause()};overlay.firstElementChild.append(b)
+      }
+    }
+    document.body.append(overlay)
   }
   const pauseKey=e=>{if(!e.repeat&&(e.code==='Escape'||e.code==='KeyP'))togglePause()};
   if(!net){action('Ⅱ Pause',togglePause);addEventListener('keydown',pauseKey)}
   let out;
   if(net?.guest){out=await net.result(list);await wait(1.5)}
-  else{await new Promise(res=>{const stop=onFrame(()=>{if(game.done&&game.finishT>(Cls===Lounge?.2:2.6)){stop();res()}})});out=game.getResults();net?.finish(out)}
+  else{await new Promise(res=>{const stop=onFrame(()=>{if(abort||game.done&&game.finishT>(Cls===Lounge?.2:2.6)){stop();res()}})});out=abort||game.getResults();net?.finish(out)}
   removeEventListener("keydown",pauseKey);overlay?.remove();tools.remove();off();bar();$('liveBook')?.remove();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
+  if(!abort&&!net&&(cupGame==='series'||cupGame==='arcade')&&seats.includes(0)){
+    const book=state.stats.arcade??={};
+    const score=book[Cls.id]??={games:0,wins:0,streak:0,best:0};
+    const won=out[0].player.id===players[seats.indexOf(0)].id;
+    score.games++;score.wins+=Number(won);score.streak=won?score.streak+1:0;
+    score.best=Math.max(score.best,score.streak);persist();
+  }
   if(!cupGame)await ui.mgResults(Cls,out,auto,net?3500:2200);
   ui.hideScreen();$('mghud').hidden=true;
   setStage(view||menuView);game.dispose();mg=null;
@@ -218,9 +232,12 @@ async function fiveGames(cfg,id){
 async function playMg(cfg,id){
   ui.hideScreen();
   const players=cfg.players.map((p,i)=>({...p,id:i,color:COLORS[i]}));
-  await runMinigame(players,id);
-  const s=ui.screen('<h2>En runde til?</h2><div class="row"><button class="btn big" id="a">Spill igjen</button><button class="btn" id="o">Annet minispill</button><button class="btn" id="m">Meny</button></div>');
-  s.querySelector('#a').onclick=()=>playMg(cfg,id);s.querySelector('#o').onclick=()=>ui.pickMinigame(GAMES,(n,five)=>five?fiveGames(cfg,n):playMg(cfg,n),toMenu);s.querySelector('#m').onclick=toMenu;
+  const out=await runMinigame(players,id,null,'arcade');
+  music('menu');
+  const pick=out==='retry'?'again':out==='leave'?'other':await ui.arcadeEnd(GAMES.find(g=>g.id===id),out);
+  if(pick==='again')return playMg(cfg,id);
+  if(pick==='other')return ui.pickMinigame(GAMES,(n,five)=>five?fiveGames(cfg,n):playMg(cfg,n),toMenu);
+  return toMenu();
 }
 
 async function boot(){

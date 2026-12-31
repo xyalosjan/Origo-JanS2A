@@ -23,7 +23,7 @@ function form(rows,n=28,steps=3){
  cache.set(key,geo);return geo
 }
 const pear=form([[-.37,0,0],[-.32,.32,.34],[-.19,.54,.48],[-.01,.625,.524],[.16,.59,.52],[.345,.55,.47],[.49,.45,.36],[.58,.285,.235],[.62,0,0]],44,4);
-const ball=new T.SphereGeometry(1,20,14);
+const ball=new T.SphereGeometry(1,16,12);
 function paint(c){
  if(!paints.has(c)){
   const metallic=c===brass;
@@ -134,6 +134,50 @@ export function clubRig(body,k,accent,vip,look){
    part(head,'#91e5ff',s*.214-.038,.159,.659,.073,.015,.01).rotation.z=.55
   }
   part(head,brass,0,.135,.596,.078,.023,.025)
+ }
+ // Tail silhouettes, head posture and moving ears distinguish the cast at distance.
+ const tail=joint(body,0,.53,-.29);
+ if(k===6||k===5||k===2)part(tail,k===6?cream:fur,0,0,-.13,.185,.17,.19);
+ else if(k===4){
+   for(let i=-1;i<=1;i++)part(tail,ink,i*.12,0,-.115,.11,.075,.29).rotation.y=-i*.32;
+ }else{
+   const thick=k<2;
+   for(let i=0;i<6;i++){
+     const r=thick?.115+.066*Math.sin(i*.65):.065;
+     part(tail,k===1&&i>=4?cream:k!==1&&i%2?ink:fur,0,i*i*.019,-.13-i*.116,r,r,r*1.49).rotation.x=.16*i;
+   }
+ }
+ for(const s of [-1,1]){
+   const lapel=part(body,ink,s*.224,.91,.32,.07,.194,.03);lapel.rotation.z=-s*.59;
+   const chain=line(body,brass,[[s*.293,.89,.303],[s*.341,.831,.279],[s*.346,.782,.268]],.009);
+   part(parts[s<0?'armL':'armR'],brass,s*.287,-.402,.11,.035,.035,.034);
+ }
+ const brooch=part(body,brass,.29,.886,.333,.046,.052,.034);
+ part(body,accent,.29,.895,.358,.028,.034,.021);
+ const smile=joint(head,0,-.153,.537);
+ part(smile,'#42172e',0,-.017,0,.082,.048,.015);
+ part(smile,'#ff9090',0,-.04,.012,.05,.024,.01);
+ parts.animate=(actor,dt)=>{
+   const t=actor.t,win=actor.mode==='victory',moving=actor.run;
+   tail.rotation.y=Math.sin(t*(win?12:4))*(.42+moving*.48);
+   tail.rotation.x=Math.sin(t*3)*.13+(actor.air?.55:.06);
+   smile.visible=win||actor.air||actor.hitT>0;
+   head.rotation.z+=win?Math.sin(t*6)*.13:actor.air?-.08:.036*Math.sin(2*t+k);
+   for(let j=0;j<parts.ears.length;j++)parts.ears[j].rotation.x+=actor.hitT>0?.7:actor.air?.45:Math.max(0,Math.sin(t*2.3+j*.2))**18*.18;
+ };
+ // Collapse ornaments sharing a joint into one instanced draw per finish.
+ const joints=[];body.traverse(n=>{if(n.isGroup)joints.push(n)});
+ for(const pivot of joints){
+   for(const metal of [false,true]){
+     const spheres=pivot.children.filter(m=>m.geometry===ball&&(m.material.metalness>0)===metal);
+     if(spheres.length<2)continue;
+     const batch=new T.InstancedMesh(ball,metal?paint(brass):paint('#ffffff'),spheres.length);
+     spheres.forEach((m,i)=>{
+       m.updateMatrix();batch.setMatrixAt(i,m.matrix);if(!metal)batch.setColorAt(i,m.material.color);
+       pivot.remove(m)
+     });
+     batch.castShadow=true;pivot.add(batch)
+   }
  }
  return parts
 }

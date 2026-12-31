@@ -16,7 +16,22 @@ function cloth(){
   g.beginPath();g.ellipse(0,0,768*r,480*r,0,0,Math.PI*2);
   g.strokeStyle=r>.6?'#ead288':'#f4dca563';g.lineWidth=r===.978?5:2;g.stroke()
  }
- g.textAlign='center';g.fillStyle='#ffe5a2';g.font='bold 68px Georgia';g.fillText('',0,17);
+ g.textAlign='center';g.fillStyle='#ffe5a2';g.save();
+ for(let j=0;j<96;j++){
+   g.save();g.scale(1.6,1);g.rotate(j*Math.PI/48);
+   g.fillStyle=j%4?'#ffefa65c':'#ffdf91bd';
+   g.translate(0,448);g.rotate(Math.PI*.25);
+   const edge=j%4?2:5;g.fillRect(-edge,-edge,2*edge,2*edge);g.restore()
+ }
+ g.restore();
+ g.lineWidth=2;g.strokeStyle='#f9e6aa45';
+ for(const sign of [-1,1]){
+   g.save();g.scale(sign,1);
+   for(let j=0;j<5;j++){
+     g.beginPath();g.moveTo(438,0);g.bezierCurveTo(515,-124+j*44,627,-74+j*37,682,0);g.bezierCurveTo(627,74-j*37,515,124-j*44,438,0);g.stroke()
+   }
+   g.restore();
+ }
  g.font='bold 23px Georgia';g.fillText('',0,58);
  g.font='66px Georgia';g.fillText('',0,-48);
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
@@ -86,7 +101,7 @@ export function mountTable(root,e){
  trim(6.14,3.81,-.055,.59,.12,0xffffff,.1,finish(true));
  trim(6.76,4.19,.074,.33,.28,0xffffff,.04,finish(false));
  for(const r of [5.69,6.48,7.04])trim(r,r*.62,r>7?-.04:.061,.039,.043,gold,.66);
- const top=oval(5.69,.04,.03,0xffffff);top.geometry.rotateY(Math.PI/2);top.material.map=felt;top.material.roughness=.96;
+ const top=oval(5.69,.04,.03,0xffffff);top.geometry.rotateY(Math.PI/2);felt.anisotropy=4;top.material.map=felt;top.material.bumpMap=felt;top.material.bumpScale=.018;top.material.roughness=.96;
  for(let i=0;i<10;i++){
   const a=(i+.5)*tau/10,x=6.07*Math.cos(a),z=3.756*Math.sin(a);
   disk(scene,.162,.064,gold,x,.087,z,.75);
@@ -124,7 +139,10 @@ export function mountTable(root,e){
   plaque.print=(title,sub,lit)=>{
     const k=title+'|'+sub+'|'+lit;if(previous===k)return;previous=k;
     const H=canvas.height;
-    ctx.fillStyle=lit?'#ffd575':'#161020';ctx.fillRect(0,0,512,H);
+    const enamel=ctx.createLinearGradient(0,0,0,H);
+    enamel.addColorStop(0,lit?'#fff0b0':'#423349');enamel.addColorStop(1,lit?'#efaa43':'#110d1c');
+    ctx.fillStyle=enamel;ctx.fillRect(0,0,512,H);
+    ctx.strokeStyle=lit?'#8c581d':'#b49363';ctx.lineWidth=3;ctx.strokeRect(7,7,498,H-14);
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=lit?'#351221':'#fff4cf';
     ctx.font='900 '+Math.floor(H*(sub?.41:.61))+'px Arial';ctx.fillText(title,256,H*(sub?.31:.5),480);
     if(sub){ctx.fillStyle=lit?'#77132a':'#ffc75a';ctx.font='bold '+Math.floor(H*.35)+'px Arial';ctx.fillText(sub,256,H*.755,485)}
@@ -146,6 +164,9 @@ export function mountTable(root,e){
   }
   vault.push(tower);
  }
+ // A reflected pool on the felt follows the selected plaque.
+ const halo=mesh(scene,new T.RingGeometry(.76,.795,64),0xffcf73,0,.067,0,.24);
+ halo.rotation.x=-Math.PI/2;halo.material.emissive.set(0xffb344);
  const spot=new T.PointLight(0xffce75,6,4);scene.add(spot);
  const stakeButtons=[...root.querySelectorAll('[data-chips]')].slice(1);
  stakeButtons.forEach((button,i)=>{
@@ -290,6 +311,11 @@ export function mountTable(root,e){
   camera.fov=2*Math.atan(span/(distance*2))*180/Math.PI;
   camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-b.left-b.width/2,innerHeight/2-b.top-b.height/2,innerWidth,innerHeight);
   camera.updateMatrixWorld();
+  halo.visible=!!choice;
+  if(choice){
+    halo.position.set(choice.x,.069,choice.z);
+    halo.scale.set(1.53,1,1);halo.material.emissiveIntensity=calm?.65:.76+.28*Math.sin(elapsed*4);
+  }
   spot.position.set(choice?choice.x*.86:0,2,choice?choice.z*.75:0);
   for(const [i,o] of plaques.entries()){
    const hot=i===at;
@@ -318,7 +344,11 @@ export function mountTable(root,e){
    p.time+=dt;
    const u=T.MathUtils.clamp(p.time/.44,0,1);
    p.root.position.lerpVectors(p.start,p.end,1-(1-u)**3);
-   p.root.position.y+=Math.sin(Math.PI*u)*.37;
+   const flight=Math.sin(Math.PI*Math.min(1,u/.8));
+   const bounce=u>.8?Math.sin((u-.8)*Math.PI*5)*.055:0;
+   p.root.position.y+=flight*.46+bounce;
+   p.root.rotation.z=flight*.15*(p.id%2?1:-1);
+   p.root.rotation.x=bounce*1.5;
    p.root.rotation.y=u*1.15;
    if(!payout&&p.time>0&&p.time<.65&&selectedSide===-1)target=p.side
   }
@@ -347,7 +377,7 @@ export function mountTable(root,e){
   if(space.isConnected)return;
   watcher.disconnect();obs.disconnect();window.removeEventListener('resize',layout);
   if(getStage()===stage)setStage(previous);
-  key.shadow.dispose();resources.forEach(r=>r.dispose())
+  scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});key.shadow.dispose();resources.forEach(r=>r.dispose())
  });
  watcher.observe(parent,{childList:true,subtree:true});
  setStage(stage);layout();window.addEventListener('resize',layout);

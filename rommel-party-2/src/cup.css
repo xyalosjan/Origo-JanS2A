@@ -253,3 +253,19 @@
 #mgbar .frontRunner:before{content:'♛';position:absolute;top:-19px;left:50%;transform:translateX(-50%);color:#ffdf89;background:#31192a;border:1px solid #f4bf69;border-radius:9px;font: bold 16px/18px system-ui;padding:0 5px}
 @media(max-width:760px){#screen .demoCopy .launchPair .btn{padding:6px;font-size:13px}.launchPair{right:2%;gap:4px}}
 @media(max-height:550px){.five .route{margin:4px}.five .rr{padding:2px}.five p{margin:4px}}
+
+#renderStats{position:fixed;bottom:10px;left:10px;font:600 12px monospace;color:#94ffdf;background:#110c1eee;z-index:75;padding:6px 10px;border-radius:7px;pointer-events:none}
+#screen:has(.stageEnd){background:linear-gradient(90deg,transparent 40%,#0c061db0);justify-items:end;padding-right:4vw}
+#screen .panel.stageEnd{width:min(43vw,690px);border-color:#d5ab6f}
+.stageEnd .five{width:auto}
+.stageEnd>small,.record{color:#91f2dd;font:bold 13px system-ui}
+.stageEnd .rr{font-size:clamp(13px,1.1vw,18px);gap:4px}
+.stageEnd .rr span{overflow-wrap:anywhere}
+.stageEnd .rr img{height:32px;width:32px}
+.stageEnd .rr b{color:#ffe4a0}
+#screen .stageEnd p{font-size:14px}
+@media(max-aspect-ratio:23/20){
+ #screen:has(.stageEnd){place-items:end center;padding:10px;background:linear-gradient(transparent 40%,#12081c88)}
+ #screen .panel.stageEnd{max-height:51dvh;width:min(96vw,650px);padding:12px}
+}
+@media(max-height:640px){.stageEnd .rr{padding:1px 4px}.stageEnd .rr img{height:23px;width:23px}.stageEnd .res{gap:2px}.record{display:none}}

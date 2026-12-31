@@ -5,15 +5,15 @@ export const SEATS=[
   {name:'IJKL · U hopp · O handling',up:'KeyI',down:'KeyK',left:'KeyJ',right:'KeyL',jump:'KeyU',act:'KeyO'},
   {name:'Num 8456 · Num 0 hopp · Num 9 handling',up:'Numpad8',down:'Numpad5',left:'Numpad4',right:'Numpad6',jump:'Numpad0',act:'Numpad9'}
 ];
-const held=new Set();
+const held=new Set(),taps=new Set();
 const used=new Set(SEATS.flatMap(s=>[s.up,s.down,s.left,s.right,s.jump,s.act]));
 let capture=false;
-addEventListener('keydown',e=>{held.add(e.code);if(capture&&used.has(e.code))e.preventDefault()});
+addEventListener('keydown',e=>{held.add(e.code);if(capture&&used.has(e.code)){e.preventDefault();if(!e.repeat)taps.add(e.code)}});
 addEventListener('keyup',e=>held.delete(e.code));
 addEventListener('blur',()=>{held.clear();release()});
 // mouse (seat 0): left click = action, right click = jump; a quick click still counts for one frame
 const mouse={act:false,jump:false,al:false,jl:false};
-const release=()=>{mouse.act=mouse.jump=mouse.al=mouse.jl=false};
+const release=()=>{taps.clear();mouse.act=mouse.jump=mouse.al=mouse.jl=false};
 addEventListener('mousedown',e=>{
   if(!capture||e.target.closest?.('button,input,select,#touch'))return;
   if(e.button===0)mouse.act=mouse.al=true;else if(e.button===2)mouse.jump=mouse.jl=true;else return;
@@ -63,11 +63,11 @@ export function seatLabel(seat){
 }
 export function read(seat,out){
   const s=SEATS[seat];let x=0,z=0,jump=false,act=false;
-  if(s){x=(held.has(s.right)?1:0)-(held.has(s.left)?1:0);z=(held.has(s.down)?1:0)-(held.has(s.up)?1:0);jump=held.has(s.jump);act=held.has(s.act)}
+  if(s){x=(held.has(s.right)?1:0)-(held.has(s.left)?1:0);z=(held.has(s.down)?1:0)-(held.has(s.up)?1:0);jump=held.has(s.jump)||taps.has(s.jump);act=held.has(s.act)||taps.has(s.act);taps.delete(s.jump);taps.delete(s.act)}
   const g=mixed?(seat<4?null:pads().find(p=>p.index===assigned[seat-4])):pads()[seat];
   if(seat===0&&shiftRuns)act=act||held.has('ShiftLeft');
   if(g){const ax=g.axes[0]||0,az=g.axes[1]||0;if(Math.hypot(ax,az)>.25){x=ax;z=az}jump=jump||g.buttons[0]?.pressed;act=act||g.buttons[2]?.pressed||g.buttons[1]?.pressed}
-  if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump;act=act||touch.act}
+  if(seat===0){if(touch.x||touch.z){x=touch.x;z=touch.z}jump=jump||touch.jump||taps.has("jump");act=act||touch.act||taps.has("act");taps.delete("act");taps.delete("jump")}
   if(seat===0){act=act||mouse.act||mouse.al;jump=jump||mouse.jump||mouse.jl;mouse.al=mouse.jl=false}
   out.aim=null;
   if(seat===0&&aim){
@@ -85,6 +85,6 @@ export function initTouch(root){
   stick.onpointerup=stick.onpointercancel=end;
   for(const [sel,key] of [['#tjump','jump'],['#tact','act']]){
     const b=root.querySelector(sel);
-    b.onpointerdown=e=>{e.preventDefault();touch[key]=true};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>touch[key]=false;
+    b.onpointerdown=e=>{e.preventDefault();if(capture)taps.add(key);touch[key]=true};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>touch[key]=false;
   }
 }
