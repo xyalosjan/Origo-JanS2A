@@ -144,7 +144,7 @@
 #screen:has(.showHome){background:linear-gradient(110deg,#11072177,#10042133,#130822ab)}
 #screen .showActions{background:linear-gradient(140deg,#351630f2,#110f23ed);border-color:#d89754}
 #screen .showActions .btn.big[data-a=party]{background:linear-gradient(#ffe891,#ffb44b);box-shadow:0 5px #a44829}
-#screen .panel:not(.casino):not(.showHome){background:linear-gradient(135deg,#391a32f7,#14142afc);border-color:#b98046}
+#screen .panel:not(.casino):not(.showHome):not(.arcade){background:linear-gradient(135deg,#391a32f7,#14142afc);border-color:#b98046}
 @media(prefers-reduced-motion:reduce){#screen .p0 img,.place{animation:none}}
 
 #screen:has(.casino){background:radial-gradient(ellipse at 50% 46%,transparent 50%,#0b0512bc 98%)}
@@ -312,3 +312,16 @@
 .raceRibbon i.mine{width:18px;height:18px;border:3px solid white;z-index:1;box-shadow:0 0 7px #150822}
 .raceRibbon:after{content:'⚑';position:absolute;left:103%;top:-11px;color:#ffdd89;text-shadow:0 1px 3px black;font-size:22px}
 @media(max-width:650px){.raceRibbon{left:40%;width:27%}}
+
+.demo{--card:min(90%,760px,78dvh);align-items:center;justify-content:center;overflow:hidden}
+.demoFrame{width:var(--card);aspect-ratio:16/9;flex:0 1 auto;min-height:0;border-radius:18px 18px 0 0;box-shadow:0 0 0 200vmax #150f22;outline:1px solid #b98046}
+.demoCopy{width:var(--card);flex:none;border-radius:0 0 18px 18px;outline:1px solid #b98046;min-height:115px;padding:16px 155px 16px 18px}
+.readyRow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px auto}
+#screen .readyRow .btn{margin:0;padding:9px 14px;font-size:16px}
+#screen .btn:disabled{cursor:default;opacity:.55;transform:none}
+#screen .confirmed{color:#8defcd;font-weight:800}
+@media(max-width:760px),(max-height:520px){
+ .demo{--card:min(95%,max(340px,64dvh))}
+ .demoCopy{padding:9px 100px 9px 12px;min-height:88px}
+ #screen .demoCopy .launchPair .btn{padding:6px;font-size:13px}
+}

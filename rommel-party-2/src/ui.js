@@ -1,6 +1,6 @@
 import {lensName,demoCamera} from './camera.js?v=focus16';
 import {awards} from './awards.js?v=velvet15';
-import {seatCount} from './input.js';
+import {seatCount,mouseNames,mouseButtons} from './input.js';
 import {state as profile} from './save.js';
 import {sfx,silentPreview} from './audio.js';
 import {CHARS,CHAR,myLook} from './chars.js';
@@ -76,11 +76,16 @@ export function settings(state,persist,onChange,back){
   <label><span>Lydeffekter</span><input type="checkbox" id="s-sfx" ${st.sfx?'checked':''}></label>
   <label><span>Musikk</span><input type="checkbox" id="s-mus" ${st.music?'checked':''}></label>
   <label><span>Skjermrystelse</span><input type="checkbox" id="s-shake" ${st.shake!==false?'checked':''}></label>
+  ${['Handling','Hopp'].map((label,i)=>`<label><span>Mus · ${label}</span><select id="mouse${i}">${mouseNames.map((name,b)=>`<option value="${b}" ${mouseButtons()[i]===b?'selected':''}>${name}</option>`).join('')}</select></label>`).join('')}
   <label><span>Volum</span><input type="range" id="s-vol" min="0" max="1" step=".05" value="${st.volume}"></label>
   <label><span>Robotnivå</span><select id="s-bot">${LEVELS.map(([n,v])=>`<option value="${v}" ${Math.abs(v-st.botSkill)<.05?'selected':''}>${n}</option>`).join('')}</select></label>
   <p class="sub">${state.stats.matches} kamper spilt.</p></div>
   <button class="btn" data-a="back">Lagre og tilbake</button>`);
-  const upd=()=>{st.video=$('s-video').value;st.showFps=$('s-fps').checked;applyVideo();st.sfx=$('s-sfx').checked;st.music=$('s-mus').checked;st.shake=$('s-shake').checked;st.volume=+$('s-vol').value;st.botSkill=+$('s-bot').value;persist();onChange()};
+  const upd=e=>{
+    const a=$('mouse0'),j=$('mouse1'),old=mouseButtons();
+    if(a.value===j.value){if(e.target===a)j.value=old[0];else a.value=old[1]}
+    st.mouseAct=+a.value;st.mouseJump=+j.value;
+    st.video=$('s-video').value;st.showFps=$('s-fps').checked;applyVideo();st.sfx=$('s-sfx').checked;st.music=$('s-mus').checked;st.shake=$('s-shake').checked;st.volume=+$('s-vol').value;st.botSkill=+$('s-bot').value;persist();onChange()};
   s.querySelectorAll('input,select').forEach(e=>e.onchange=upd);
   bind(s,{back});
 }
@@ -127,7 +132,12 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
       }
       // players added later may collide with a chosen figure
       const seen=new Set();for(const p of slots.slice(0,n)){if(seen.has(p.char))p.char=CHARS.find(c=>!seen.has(c.id)).id;seen.add(p.char)}
-      onStart({players:slots.slice(0,n).map(({name,kind,char,color})=>({name,kind,char,color})),rounds:r});
+      const start=()=>onStart({players:slots.slice(0,n).map(({name,kind,char,color})=>({name,kind,char,color})),rounds:r});
+      if(rounds_on&&people>1){
+        const row=screen('<h2>Er alle klare?</h2><div class="readyRow"></div><button class="btn">Tilbake</button>');
+        row.querySelector('button').onclick=render;
+        localReady(row.querySelector('.readyRow'),slots.slice(0,n).filter(p=>p.kind==='human'),start);
+      }else start();
     }});
   };
   render();
@@ -187,11 +197,31 @@ export function choose(p,title,options){
 }
 export function closeAsk(){const a=$('ask');a.hidden=true;a.innerHTML=''}
 
-export function mgIntro(G,players,keys,auto,delay=1500){
+function localReady(box,people,done){
+  let left=people.length;
+  box.innerHTML=people.map(p=>`<button class="btn">${esc(p.name)} · Klar</button>`).join('');
+  box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+    if(b.disabled)return;
+    b.disabled=true;b.textContent='✓ '+people[i].name;sfx('click');
+    if(!--left)done();
+  });
+}
+export function mgIntro(G,players,keys,auto,ready,people){
   return new Promise(res=>{
     const s=screen(`<p class="sub">MINISPILL</p><h2>${esc(G.title)}</h2><p><b>${esc(G.goal)}</b><br>${esc(G.controls)}</p>
       <div class="res">${players.map((p,i)=>`<div class="rr"><span>${face(p)}${esc(p.name)}</span><small>${esc(keys[i])}</small></div>`).join('')}</div>
-      ${auto?'':'<button class="btn big" data-a="go">Klar</button>'}`);
+      <div class="readyRow"></div>
+      ${auto||people.length>1?'':'<button class="btn big" data-a="go">Klar</button>'}`);
+    const box=s.querySelector('.readyRow');
+    if(ready)return res(ready((rows,me,yes)=>{
+      const missing=rows.filter(p=>!p.ready);
+      box.innerHTML=`<span>${rows.length-missing.length}/${rows.length} klare · ${missing.length?'Venter på '+missing.map(p=>esc(p.name)).join(', '):'Alle klare'}</span>`;
+      if(missing.some(p=>p.id===me)){
+        const b=document.createElement('button');b.className='btn';b.textContent='Klar';
+        b.onclick=()=>{b.disabled=true;yes()};box.append(b);
+      }
+    }));
+    if(people.length>1)return localReady(box,people,res);
     if(auto)return setTimeout(res,delay);
     const go=()=>{removeEventListener('keydown',kd);res()},kd=e=>{if(e.code==='Enter'&&!e.repeat){e.preventDefault();sfx('click');go()}};
     addEventListener('keydown',kd);bind(s,{go});
@@ -277,10 +307,10 @@ export function pickMinigame(list,onPick,onBack){
    for(const a of game.actors)a.tag.visible=false;
    let bounds,age=0;const aim=demoCamera(game);
    stage={camera:game.camera,scene:game.scene,update(dt){
-     if(!bounds||bounds.width!==innerWidth||bounds.height!==innerHeight){
-       const b=frame.getBoundingClientRect();
+     const b=frame.getBoundingClientRect();
+     if(!bounds||bounds.width!==innerWidth||bounds.height!==innerHeight||bounds.top!==b.top||bounds.h!==b.height){
        if(!b.width||!b.height)return;
-       bounds={width:innerWidth,height:innerHeight};
+       bounds={width:innerWidth,height:innerHeight,top:b.top,h:b.height};
        const c=game.camera;
        c.setViewOffset(innerWidth,innerHeight,innerWidth*.5-b.left-b.width*.5,innerHeight*.5-b.top-b.height*.5,innerWidth,innerHeight);
        c.zoom=Math.min(b.height/innerHeight,b.width/(1.45*innerHeight));c.updateProjectionMatrix();
@@ -296,7 +326,7 @@ export function pickMinigame(list,onPick,onBack){
    for(const b of library.children)b.setAttribute('aria-pressed',b.dataset.id===g.id);
    copy.querySelector('small').textContent=lensName(g.id).toUpperCase()+'  ·  '+g.time+' SEK  ·  '+shelves.find(row=>row[1].split(' ').includes(g.id))[0].toUpperCase();
    copy.querySelector('h2').textContent=g.title;
-   copy.querySelector('b').textContent=g.goal;copy.querySelector('p').textContent=g.controls;
+   copy.querySelector('b').textContent=g.goal;copy.querySelector('p').textContent=g.controls.replace(/hold venstre(klikk| museknapp)?/i,'hold handling');
    copy.querySelector('.record').textContent=recordLine(g.id);
    clearTimeout(timer);timer=setTimeout(preview,105);
  }

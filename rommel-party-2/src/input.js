@@ -1,3 +1,9 @@
+import {state} from './save.js';
+export const mouseNames=['Venstreklikk','Midtknapp','Høyreklikk','Sideknapp 1','Sideknapp 2'];
+export function mouseButtons(){
+ const {mouseAct:a,mouseJump:j}=state.settings;
+ return Number.isInteger(a)&&Number.isInteger(j)&&mouseNames[a]&&mouseNames[j]&&a!==j?[a,j]:[0,2];
+}
 // Keyboard (4 seats), gamepads and touch for the live minigames.
 export const SEATS=[
   {name:'WASD · F / venstreklikk handling · Mellomrom / høyreklikk hopp',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',act:'KeyF'},
@@ -16,10 +22,12 @@ const mouse={act:false,jump:false,al:false,jl:false};
 const release=()=>{taps.clear();mouse.act=mouse.jump=mouse.al=mouse.jl=false};
 addEventListener('mousedown',e=>{
   if(!capture||e.target.closest?.('button,input,select,#touch'))return;
-  if(e.button===0)mouse.act=mouse.al=true;else if(e.button===2)mouse.jump=mouse.jl=true;else return;
+  if(e.button===mouseButtons()[0])mouse.act=mouse.al=true;else if(e.button===mouseButtons()[1])mouse.jump=mouse.jl=true;else return;
   e.preventDefault();
 });
-addEventListener('mouseup',e=>{if(e.button===0)mouse.act=false;if(e.button===2)mouse.jump=false});
+const blockAux=e=>{if(capture&&mouseButtons().includes(e.button))e.preventDefault()};
+addEventListener('auxclick',blockAux);
+addEventListener('mouseup',e=>{blockAux(e);if(e.button===mouseButtons()[0])mouse.act=false;if(e.button===mouseButtons()[1])mouse.jump=false});
 addEventListener('contextmenu',e=>{if(capture)e.preventDefault()});
 // shooter: third-person mouse aim for seat 0 (pointer lock, like a PC shooter)
 let aim=false,lockFailed=false,skip=0;
@@ -34,12 +42,12 @@ export const setLook=(yaw,pitch=-.12)=>{look.yaw=yaw;look.pitch=pitch};
 const turn=(dx,dy)=>{look.yaw=Math.atan2(Math.sin(look.yaw-dx),Math.cos(look.yaw-dx));look.pitch=Math.max(-.6,Math.min(.45,look.pitch-dy))};
 document.addEventListener('pointerlockchange',()=>{skip=2;if(locked())lockFailed=false});
 document.addEventListener('pointerlockerror',()=>{lockFailed=true});
-addEventListener('mousedown',()=>{
-  if(!aim||!capture||locked())return;
+addEventListener('mousedown',e=>{
+  if(e.target.closest?.('button,input,select,#touch')||!aim||!capture||locked())return;
   try{canvas().requestPointerLock()?.catch?.(()=>{lockFailed=true})}catch(e){lockFailed=true}
 });
 addEventListener('mousemove',e=>{
-  if(!aim||!(locked()||lockFailed))return;
+  if(!capture||!aim||!(locked()||lockFailed))return;
   const dx=e.movementX||0,dy=e.movementY||0;
   if(skip>0){skip--;return}
   if(Math.abs(dx)>380||Math.abs(dy)>380)return;   // browsers sometimes report one huge bogus jump
@@ -59,6 +67,7 @@ export function configureSeats(people){
  assigned=pads().map(p=>p.index)
 }
 export function seatLabel(seat){
+ if(seat===0){const [a,j]=mouseButtons();return 'WASD · F / '+mouseNames[a]+' handling · Mellomrom / '+mouseNames[j]+' hopp'}
  return SEATS[seat]?.name||'Kontroller '+(seat-3)+' · A hopp · X handling'
 }
 export function read(seat,out){

@@ -15,6 +15,40 @@ import {GAMES,ROTATION} from './minigames/games.js';
 export function createOnline(app){
   const net=createNet(),esc=ui.esc;
   let members=[],me='host',inGame=false,count=8,rounds=8,pending=new Map(),askNo=0,mgNo=0,game=null,netIn={};
+  // Readiness packets can arrive before character loading finishes.
+  const waits=new Map();
+  let gate=null,revision=0;
+  function resetVotes(){revision++;members.forEach(m=>m.ready=false)}
+  function cancelReady(){
+    gate=null;for(const q of waits.values())q.resolve?.(false);waits.clear();
+  }
+  function notify(s){
+    const q=waits.get(s.n)||{};
+    q.snapshot=s;waits.set(s.n,q);
+    if(!q.paint)return;
+    q.paint(s.rows,me,()=>isHost()?mark(s.n,me):net.send({k:'mgReady',n:s.n}));
+    if(s.go){waits.delete(s.n);q.resolve(true)}
+  }
+  function readyFor(n){
+    const token=session;
+    return paint=>new Promise(resolve=>{
+      if(token!==session)return resolve(false);
+      const q=waits.get(n)||{};
+      Object.assign(q,{paint,resolve});waits.set(n,q);
+      if(q.snapshot)notify(q.snapshot);
+    })
+  }
+  function publishReady(){
+    if(!gate)return;
+    const rows=members.map(({id,name})=>({id,name,ready:gate.yes.has(id)}));
+    const s={k:'readyState',n:gate.n,rows,go:rows.every(p=>p.ready)};
+    if(s.go)gate=null;
+    net.send(s);notify(s);
+  }
+  function mark(n,id){
+    if(gate?.n!==n||!gate||gate.yes.has(id)||!members.some(m=>m.id===id))return;
+    gate.yes.add(id);publishReady();
+  }
   // guest side
   let seen={},queue=Promise.resolve(),frames=new Map(),ends=new Map(),endWait=new Map();
   const isHost=()=>net.role==='host';
@@ -47,14 +81,14 @@ export function createOnline(app){
     q.waiting.delete(from);if(!q.waiting.size)q.finish()
   }
   function openCup(){
-    begin();
+    if(!begin())return;
     choosePool(GAMES,pool=>{
       const cfg={players:roster(),rounds};
       cup(cfg,pool,(group,id)=>app.runMinigame(group,id,hostMinigame(group,id,true),true),()=>{crew=null;if(isHost())lobby()},roundRoom)
     },lobby,count)
   }
-  function leave(){session++;active?.finish();active=null;crew=null;if(!net.role&&!inGame){net.browse(false);return}net.browse(false);net.reset();members=[];inGame=false;game=null;pending.clear()}
-  function fail(msg){session++;active?.finish();net.browse(false);net.reset();ui.closeAsk();ui.error('Nettspill',esc(msg))}
+  function leave(){session++;cancelReady();active?.finish();active=null;crew=null;if(!net.role&&!inGame){net.browse(false);return}net.browse(false);net.reset();members=[];inGame=false;game=null;pending.clear()}
+  function fail(msg){session++;cancelReady();active?.finish();net.browse(false);net.reset();ui.closeAsk();ui.error('Nettspill',esc(msg))}
 
   /* ---- start screen and room list ---- */
   function open(){
@@ -104,32 +138,39 @@ export function createOnline(app){
     net.join(room,myName());
   }
   function sync(){if(inGame){net.announce({n:members.length,full:true});return}
-    net.send({k:'lobby',members,count,rounds,code:roomCode(net.id)});
+    net.send({k:'lobby',revision,members,count,rounds,code:roomCode(net.id)});
     net.announce({n:members.length,full:inGame});
     if(!inGame&&!ui.$('screen').hidden)draw(members,count,rounds,roomCode(net.id));
   }
-  function lobby(){if(!isHost())return;inGame=false;net.locked=false;count=Math.max(count,members.length,2);app.showMenuScene();sync();draw(members,count,rounds,roomCode(net.id))}
-  function draw(list,n,r,code){
+  function lobby(){if(!isHost())return;resetVotes();inGame=false;net.locked=false;count=Math.max(count,members.length,2);app.showMenuScene();sync();draw(members,count,rounds,roomCode(net.id))}
+  function draw(list,n,r,code,rev=revision){
     const host=isHost(),slots=list.map((m,i)=>({...m,color:COLORS[i]})),mine=slots.findIndex(m=>m.id===me);
-    const s=ui.screen(`<h2>Rom ${esc(code)} · ${slots.length}/8</h2><p class="sub">${host?'Andre velger «Finn spill» og blir med. Trykk start når alle er inne.':'Venter på at verten starter …'}</p>
-      <div class="res">${slots.map(m=>`<div class="rr"><span><span style="color:${m.color}">●</span> ${esc(m.name)}${m.id===me?' (deg)':''}</span><small>${CHAR[m.char]?.name}</small></div>`).join('')}</div>
-      <div class="row"><button class="btn" id="fig">Velg figur</button>${host?`<label>Spillere <select id="n">${[2,3,4,5,6,7,8].filter(v=>v>=list.length).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
+    const s=ui.screen(`<h2>Rom ${esc(code)} · ${slots.length}/8</h2><p class="sub">${slots.filter(m=>m.ready).length}/${slots.length} klare · Alle må trykke Klar før verten kan starte.</p>
+      <div class="res">${slots.map(m=>`<div class="rr"><span><span style="color:${m.color}">●</span> ${esc(m.name)}${m.id===me?' (deg)':''}</span><small>${CHAR[m.char]?.name} · ${m.ready?'<b class="confirmed">✓ Klar</b>':'Venter'}</small></div>`).join('')}</div>
+      <div class="row"><button class="btn big" id="ready">${slots[mine]?.ready?'Angre klar':'Klar'}</button><button class="btn" id="fig">Velg figur</button>${host?`<label>Spillere <select id="n">${[2,3,4,5,6,7,8].filter(v=>v>=list.length).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
       <label>Runder <select id="r">${[3,6,8,10,12].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
       <p class="sub">Ledige plasser fylles med roboter.</p>
       <div class="row"><button class="btn" id="back">Forlat</button>${host?'<button class="btn" id="mini">Start minispill</button><button class="btn big" id="go">Klassisk</button><button class="btn big" id="cupGo">Kuppkveld</button>':''}</div>`,'wide');
     s.querySelector('#back').onclick=()=>app.toMenu();
+    s.querySelector('#ready').onclick=e=>{
+      e.currentTarget.disabled=true;
+      const ready=!slots[mine]?.ready;
+      if(host){members[0].ready=ready;sync()}
+      else net.send({k:'lobbyReady',ready,rev});
+    };
     s.querySelector('#fig').onclick=()=>ui.pickChar(slots,slots.length,mine,()=>{
       const c=slots[mine].char;
-      if(host){members[0].char=freeChar(c,members[0]);sync()}else{net.send({k:'char',char:c});draw(list,n,r,code)}
+      if(host){members[0].ready=false;members[0].char=freeChar(c,members[0]);sync()}else{net.send({k:'char',char:c});draw(list,n,r,code,rev)}
     });
     if(!host)return;
-    s.querySelector('#n').onchange=e=>{count=+e.target.value;sync()};
-    s.querySelector('#r').onchange=e=>{rounds=+e.target.value;sync()};
+    s.querySelector('#n').onchange=e=>{count=+e.target.value;resetVotes();sync()};
+    s.querySelector('#r').onchange=e=>{rounds=+e.target.value;resetVotes();sync()};
+    for(const b of s.querySelectorAll('#go,#mini,#cupGo'))b.disabled=!list.every(m=>m.ready);
     s.querySelector('#cupGo').onclick=openCup;
-    s.querySelector('#go').onclick=()=>{begin();app.startBoard({players:roster(),rounds})};
-    s.querySelector('#mini').onclick=async()=>{begin();const pl=roster().map((p,i)=>({...p,id:i}));await app.runMinigame(pl);if(isHost())lobby()};
+    s.querySelector('#go').onclick=()=>{if(!begin())return;app.startBoard({players:roster(),rounds})};
+    s.querySelector('#mini').onclick=async()=>{if(!begin())return;const pl=roster().map((p,i)=>({...p,id:i}));await app.runMinigame(pl);if(isHost())lobby()};
   }
-  function begin(){inGame=true;net.locked=true;net.announce({full:true})}
+  function begin(){if(!isHost()||inGame||!members.length||!members.every(m=>m.ready))return false;inGame=true;net.locked=true;net.announce({full:true});return true}
   function roster(){
     const list=members.map(m=>({name:m.name,kind:'human',char:m.char,net:m.id}));
     const used=new Set(list.map(p=>p.char));
@@ -140,13 +181,15 @@ export function createOnline(app){
   /* ---- host ---- */
   function hostMsg(d,from){
     const m=members.find(x=>x.id===from);if(!m)return;
+    if(d.k==='mgReady')return mark(d.n,from);
+    if(d.k==='lobbyReady'&&!inGame){if(d.rev===revision)m.ready=d.ready===true;sync();return}
     if(d.k==='bet')return receive(d,from);
-    if(d.k==='char'&&!inGame){m.char=freeChar(String(d.char),m);sync()}
+    if(d.k==='char'&&!inGame){m.ready=false;m.char=freeChar(String(d.char),m);sync()}
     else if(d.k==='ans'){const p=pending.get(d.n);if(p&&p.from===from){pending.delete(d.n);p.res(p.options[d.i]??p.options[0])}}
     else if(d.k==='in'){const r=netIn[from]||(netIn[from]={});r.x=Math.max(-1,Math.min(1,+d.x||0));r.z=Math.max(-1,Math.min(1,+d.z||0));r.jump=!!d.j;r.act=!!d.a;r.aim=Array.isArray(d.aim)&&d.aim.every(Number.isFinite)?d.aim.slice(0,2):null;if(d.j)r.jl=true;if(d.a)r.al=true}
   }
   function gone(id){
-    members=members.filter(m=>m.id!==id);
+    members=members.filter(m=>m.id!==id);publishReady();
     if(active?.waiting.delete(id)&&!active.waiting.size)active.finish();
     const old=crew?.find(p=>p.net===id);if(old){old.net=null;old.kind='bot'}
     const actor=game?.actors.find(a=>a.p.net===id);if(actor){actor.p.net=null;actor.p.kind='bot'}delete netIn[id];
@@ -179,10 +222,10 @@ export function createOnline(app){
   function hostMinigame(players,id,cupGame=false){
     const pool=ROTATION.map(g=>g.id),msg={k:'mg',cupGame,n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
       players:players.map(p=>({id:p.id,name:p.name,color:p.color,char:p.char,kind:p.kind,net:p.net,backing:p.backing}))};
-    netIn={};net.send(msg);
+    netIn={};gate={n:msg.n,yes:new Set()};net.send(msg);publishReady();
     let batch=[],total=0;
     const flush=()=>{if(batch.length){net.send({k:'f',n:msg.n,f:batch});batch=[]}};
-    return{id:msg.id,seed:msg.seed,skill:msg.skill,
+    return{ready:readyFor(msg.n),id:msg.id,seed:msg.seed,skill:msg.skill,
       attach(g){game=g;g.netIn=netIn;g.record=[];g.onStep=dt=>{
         const f={d:dt,i:g.actors.map((a,i)=>g.record[i]||[0,0,0,0,a.yaw])};
         if(++total%30===0)f.c=g.actors.map(a=>[a.pos.x,a.pos.y,a.pos.z,a.score,+a.alive]);
@@ -196,10 +239,11 @@ export function createOnline(app){
   /* ---- guest ---- */
   const later=f=>queue=queue.then(f).catch(e=>console.error(e));
   function guestMsg(d){
+    if(d.k==='readyState')return notify(d);
     if(d.k==='f'){let q=frames.get(d.n);if(!q)frames.set(d.n,q=[]);q.push(...d.f);return}
     if(d.k==='mgEnd'){ends.set(d.n,d.rank);endWait.get(d.n)?.();return}
     if(d.k==='deny')return fail(d.why);
-    if(d.k==='lobby')return later(()=>{inGame=false;app.showMenuScene();draw(d.members,d.count,d.rounds,d.code)});
+    if(d.k==='lobby')return later(()=>{inGame=false;app.showMenuScene();draw(d.members,d.count,d.rounds,d.code,d.revision)});
     if(d.k==='tips')return later(async()=>{
       inGame=true;
       const mine=d.e.players.find(p=>p.net===me),token=session;
@@ -229,13 +273,13 @@ export function createOnline(app){
       inGame=true;ui.hideScreen();
       let q=frames.get(d.n);if(!q)frames.set(d.n,q=[]);
       let off=null,last='';
-      await app.runMinigame(d.players,d.id,{guest:true,id:d.id,seed:d.seed,skill:d.skill,
+      await app.runMinigame(d.players,d.id,{guest:true,ready:readyFor(d.n),id:d.id,seed:d.seed,skill:d.skill,
         attach(g){g.replay=q;game=g;const i={};
-          off=onFrame(()=>{read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act,aim:i.aim},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
+          off=onFrame(()=>{if(g.stage0!=='play')return;read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act,aim:i.aim},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
         result(list){return new Promise(res=>{const done=()=>res(ends.get(d.n).map(r=>{const actor=game.actors.find(a=>a.p.id===r.id);return{actor,player:actor.p.ref,score:r.score}}));ends.has(d.n)?done():endWait.set(d.n,done)})},
         detach(){off?.();game=null;frames.delete(d.n);ends.delete(d.n);endWait.delete(d.n)}
       },d.cupGame);
-      if(!app.getG())ui.screen('<h2>Venter på verten …</h2>');
+      if(net.role==='guest'&&!app.getG())ui.screen('<h2>Venter på verten …</h2>');
     });
   }
   return{open,lobby,leave,isHost,myId:()=>me,ask,hostBoard,hostFx,hostOver,hostMinigame};
