@@ -157,3 +157,7 @@
 .casino .floor button.watch{outline:2px solid #ffdf81;box-shadow:0 0 18px #ffb645aa}
 .casino .floor button{min-height:25px;max-width:220px}
 @media(max-width:600px){.casino .floor button{min-height:18px;font-size:10px;padding:2px 1px}}
+
+.casino .formline{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;font-size:clamp(11px,.94vw,16px);color:#fff2d4;padding:4px;background:linear-gradient(90deg,transparent,#150e1ae6,transparent)}
+.formline b{color:#ffd375}
+@media(max-height:560px){.casino .formline{display:none}}

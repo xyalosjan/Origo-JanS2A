@@ -44,7 +44,7 @@ export function menu(h){
   </svg>
   <h1>Rømmel<br><span>Party 2</span></h1>
   <div class="ribbon">KUPPKVELD</div></div>
-  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 30 minispill</div>
+  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 33 minispill</div>
   <h2>Hvem satser du på?</h2><p>Sats brikker på vennene dine, vinn jackpoten og samle flest kroner.</p>
   <button class="btn big" data-a="party">Spill lokalt <small>Alene eller sammen</small></button>
   <button class="btn big" data-a="online">Spill på nett <small>Opprett eller finn rom</small></button>
@@ -99,7 +99,7 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
   const render=()=>{
     const s=screen(`<h2>${esc(title)}</h2>
       <div class="row"><label>Spillere <select id="n">${Array.from({length:max-min+1},(_,i)=>min+i).map(v=>`<option ${v===n?'selected':''}>${v}</option>`).join('')}</select></label>
-      ${rounds_on?`<label>Runder <select id="r">${[3,6,8,10,12,15].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
+      ${rounds_on?`<label>Runder <select id="r">${[3,6,8,10,12,15,20,30].map(v=>`<option ${v===r?'selected':''}>${v}</option>`).join('')}</select></label>`:''}</div>
       <p class="sub">Maks 8. Spiller 1–4 deler tastatur. Spiller 5–8 bruker hver sin kontroller. Trykk på bildet for å bytte figur.</p>
       <p id="devices" role="status"></p><button class="btn" id="useClub">Velg hele klubbgjengen</button><div class="slots">${slots.slice(0,n).map((p,i)=>`<div class="slot" style="--c:${p.color}">
         <button class="face" data-f="${i}" aria-label="Velg figur for ${esc(p.name)}">${face(p)}</button>
@@ -132,7 +132,7 @@ export function setup({title,min,max,count,humans,rounds,saved=[],onStart,onBack
 /** Bottom score cards during a minigame. */
 export function mgBar(actors,game){
   const el=$('mgbar');if(!actors){el.innerHTML='';el.dataset.last='';return}
-  const html=actors.map(a=>`<div class="sc ${a.alive?'':'out'}" style="--c:${a.p.color}">${face(a.p.ref||a.p)}<b>${esc(String(game.tally(a)))}</b><small>${esc(a.p.name)}</small></div>`).join('');
+  const html=actors.map(a=>`<div class="sc ${a.alive?'':'out'}" style="--c:${a.p.color}">${face(a.p.ref||a.p)}<b>${esc(String(game.tally(a)))}</b><small>${esc(a.p.name)}${a.p.ref?.backing?' · ◉ '+a.p.ref.backing:''}</small></div>`).join('');
   if(html!==el.dataset.last){el.innerHTML=html;el.dataset.last=html}
 }
 export function hud(G){
@@ -191,7 +191,8 @@ export function results(rank,{onAgain,onMenu}){
   bind(s,{again:onAgain,menu:onMenu});
 }
 export function pickMinigame(list,onPick,onBack){
-  const s=screen(`<h2>Velg minispill</h2><div class="menu"><button class="btn big" data-a="r">Tilfeldig</button>${list.map(m=>`<button class="btn" data-m="${m.id}">${esc(m.title)} · <span class="sub">${esc(m.goal)}</span></button>`).join('')}<button class="btn" data-a="back">Tilbake</button></div>`);
+  list=[...list].sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));
+  const s=screen(`<h2>Velg minispill</h2><div class="menu"><button class="btn big" data-a="r">Tilfeldig</button>${list.map(m=>`<button class="btn" data-m="${m.id}">${m.featured?"✦ NY · ":""}${esc(m.title)} · <span class="sub">${esc(m.goal)}</span></button>`).join('')}<button class="btn" data-a="back">Tilbake</button></div>`);
   bind(s,{r:()=>onPick(null),back:onBack});
   s.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sfx('click');onPick(b.dataset.m)});
 }

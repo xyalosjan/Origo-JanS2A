@@ -178,7 +178,7 @@ export function createOnline(app){
   const hostOver=res=>{if(isHost())net.send({k:'over',res:pack(res)})};
   function hostMinigame(players,id,cupGame=false){
     const pool=ROTATION.map(g=>g.id),msg={k:'mg',cupGame,n:++mgNo,id:id||pool[Math.floor(Math.random()*pool.length)],seed:(Math.random()*1e9)|0,skill:state.settings.botSkill,
-      players:players.map(p=>({id:p.id,name:p.name,color:p.color,char:p.char,kind:p.kind,net:p.net}))};
+      players:players.map(p=>({id:p.id,name:p.name,color:p.color,char:p.char,kind:p.kind,net:p.net,backing:p.backing}))};
     netIn={};net.send(msg);
     let batch=[],total=0;
     const flush=()=>{if(batch.length){net.send({k:'f',n:msg.n,f:batch});batch=[]}};

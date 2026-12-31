@@ -105,7 +105,7 @@ export function mountTable(root,e){
   }
  }
  const buttons=[...space.querySelectorAll('[data-side]')];
- const seated=e.teams.flat(),scale=seated.length<=4?1.77:seated.length<=6?1.56:1.34;
+ const seated=[...e.teams.flat(),...e.players.map(p=>p.id).filter(id=>!e.teams.flat().includes(id))],scale=seated.length<=4?1.77:seated.length<=6?1.56:1.34;
  const arc=seated.length<=2?1.54:seated.length<=4?2.93:seated.length<=6?3.7:4.1;
  const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let selectedSide=-1,hover=-1,elapsed=0;
@@ -235,7 +235,7 @@ export function mountTable(root,e){
    const k=1-Math.exp(-7*dt);
    a.look+=(T.MathUtils.clamp(delta,-.64,.64)-a.look)*k;
    const pile=stacks.get(a.id),sending=pile?.root.visible&&!calm?Math.max(0,1-Math.abs(pile.time-.18)*3.8):0;
-   const happy=!calm&&selectedSide===-1&&own===target;
+   const happy=own>=0&&!calm&&selectedSide===-1&&own===target;
    a.cheer+=((happy?1:0)-a.cheer)*k;
    parts.legL.rotation.x=parts.legR.rotation.x=-1.03;
    parts.armL.rotation.x=-1.42-.61*a.cheer;
