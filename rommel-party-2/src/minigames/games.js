@@ -1,3 +1,5 @@
+import {Roofs} from './roofs.js?v=focus16';
+import {Prism} from './prism.js?v=focus16';
 import {FEATURE} from './feature.js';
 import {NIGHT} from './night.js';
 import {Fyrvakt,Myntkupp} from './summit.js';
@@ -414,6 +416,7 @@ class Trollbomba extends MiniGame{
   isOver(){return this.lastStanding(80)}
 }
 
-export const GAMES=[Skytestuen,Snoballkrigen,Lavaringen,Lysormene,Malekamp,Bombekrig,Hammerloypa,Flisminnet,Nokkelregnet,Trollbomba,Fyrvakt,Myntkupp,...FEATURE,...NIGHT];
-/** The random rotation on the board: the six main games. The rest can still be picked in the menu. */
-export const ROTATION=[...GAMES.slice(0,6),...FEATURE];
+Roofs.featured=true;
+export const GAMES=[Roofs,Prism,Skytestuen,Snoballkrigen,Lavaringen,Lysormene,Malekamp,Bombekrig,Hammerloypa,Flisminnet,Nokkelregnet,Trollbomba,Fyrvakt,Myntkupp,...FEATURE,...NIGHT];
+/** The random rotation on the board: the eight main games. The rest can still be picked in the menu. */
+export const ROTATION=[...GAMES.slice(0,8),...FEATURE];

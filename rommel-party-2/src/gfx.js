@@ -18,7 +18,7 @@ export {THREE};
 export const COLORS=['#ff4f6d','#3fa9f5','#5fd35f','#ffb02e','#b77bff','#ffe24a','#2dd4bf','#ff7ac6'];
 let frozen=false;
 /** Test hook: render one frame and stop the loop so a slow (software) browser can take a screenshot. */
-export function freeze(v){frozen=v;if(v&&current)composer.render()}
+export function freeze(v){frozen=v;if(v&&current)drawStage(0)}
 let loader,renderer,composer,renderPass,bloom,lens,kit,envTex,current=null,last=0,slow=0;
 const listeners=new Set();
 export const speed=Math.max(1,+(new URLSearchParams(location.search).get('speed')||1));
@@ -115,6 +115,10 @@ function step(dt){
   for(const f of listeners)f(dt);
   current?.update?.(dt);
 }
+function drawStage(dt){
+ const render=c=>{renderPass.camera=c;try{composer.render()}finally{renderPass.camera=current.camera}};
+ if(!current.drawViews?.(renderer,render,dt))render(current.camera)
+}
 function loop(t){
   requestAnimationFrame(loop);
   if(frozen){last=t;return}
@@ -123,7 +127,7 @@ function loop(t){
   let dt=raw;if(slow>0){slow-=raw;dt*=.35}
   for(let i=0;i<speed;i++)step(dt);
   lens.uniforms.amount.value*=Math.exp(-6*raw);
-  if(current&&!norender)composer.render();
+  if(current&&!norender)drawStage(dt);
 }
 /** Game-time sleep: follows slow motion and the ?speed= test multiplier. */
 export function wait(sec){

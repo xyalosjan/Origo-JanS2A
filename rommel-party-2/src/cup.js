@@ -61,7 +61,15 @@ export function reveal(e,bets){
  sfx('reveal');
  liveBook={e,bets,bank:poolSize(e,bets),sums:totals(e,bets)};
  const sum=bets.reduce((v,b)=>v+b.amount,0);
- const s=screen(`<header>${tag(e)}<h2>${esc(e.game)} · ♛ Jackpot · ${poolSize(e,bets)}</h2><b>${rule(e)} · ◉ ${sum} satset</b></header>
+ const matchup=e.teams.length===2
+  ?'<span>'+teamName(e,0)+'</span><i>mot</i><span>'+e.teams[1].map(id=>esc(e.players[id].name)).join(' + ')+'</span>'
+  :'<span>'+e.teams.map((_,i)=>teamName(e,i)).join(' · ')+'</span>';
+ const s=screen(`<header class="roundIntro">
+   <div>${tag(e)}<h2>${esc(e.game)}</h2><div class="roundPot">♛ Jackpot ${money(liveBook.bank)} · ◉ ${money(sum)} satset</div></div>
+   <div class="roundBrief"><div class="roundNames">${matchup}</div>
+    <div>${esc(e.goal||e.controls||'')}${e.soloCut||e.mode==='Lagkamp'?' · '+rule(e):''}</div></div>
+   <div class="roundClock" aria-label="Kampen starter straks"><div aria-hidden="true">3<br>2<br>1<br>GO</div></div>
+  </header>
  ${floor(e)}
  <div class="boardBets">${e.players.map((p,i)=>{
   const b=bets[i];
@@ -101,7 +109,7 @@ export async function standings(data,next,exit){
 }
 export function choosePool(games,go,back,size=8){
  const enabled=new Set(games.map(g=>g.id));
- const s=screen('<div class="eyebrow">Kuppkveld</div><h2>Velg konkurranser</h2><p class="sub">Flest kroner vinner. Blandet veksler mellom alle mot alle, duell, lag og én mot resten når dere er mange nok. Tilskuere kan tippe. Ved oddetall bytter dere på å stå over i lagkamp.</p><div class="row"><label>Kamptype <select id="format"><option value="mix">Blandet</option><option value="ffa">Alle mot alle</option>'+(size>=3?'<option value="solo">Én mot resten</option>':'')+'<option value="duel">Duell · 1 mot 1</option>'+(size>=4?'<option value="teams">Lagkamp · '+Math.floor(size/2)+' mot '+Math.floor(size/2)+'</option>':'')+'</select></label></div><div class="row"><label><input id="lounge" type="checkbox"> Start i 3D-klubben</label><button class="btn" id="fresh">Tre nye baner</button><button class="btn" id="all">Alle spill</button></div><div class="pool">'+games.map(g=>'<button aria-pressed="true" data-game="'+g.id+'">'+esc(g.title)+'</button>').join('')+'</div><p class="sub">Start med 100 brikker. Første krone koster 140, deretter øker prisen med 40. Huset åpner med 25 hver runde. Halve innsatsen legges også i en bonuspott. Ved treff deler dere potten etter innsats. Uten treff øker neste jackpot. Finalen gir 100 ekstra i potten. Lån trekkes automatisk. Restgjeld kan koste en krone i finalen. Kun lekepenger.</p><div class="row"><button class="btn" id="out">Tilbake</button><button class="btn big" id="run">Start kvelden</button></div>','cup wide');
+ const s=screen('<div class="eyebrow">Kuppkveld</div><h2>Velg konkurranser</h2><p class="sub">Flest kroner vinner. Blandet veksler mellom alle mot alle, duell, lag og én mot resten når dere er mange nok. Tilskuere kan tippe. Ved oddetall bytter dere på å stå over i lagkamp.</p><div class="row"><label>Kamptype <select id="format"><option value="mix">Blandet</option><option value="ffa">Alle mot alle</option>'+(size>=3?'<option value="solo">Én mot resten</option>':'')+'<option value="duel">Duell · 1 mot 1</option>'+(size>=4?'<option value="teams">Lagkamp · '+Math.floor(size/2)+' mot '+Math.floor(size/2)+'</option>':'')+'</select></label></div><div class="row"><label><input id="lounge" type="checkbox"> Start i 3D-klubben</label><button class="btn" id="fresh">Utvalgte baner</button><button class="btn" id="all">Alle spill</button></div><div class="pool">'+games.map(g=>'<button aria-pressed="true" data-game="'+g.id+'">'+esc(g.title)+'</button>').join('')+'</div><p class="sub">Start med 100 brikker. Første krone koster 140, deretter øker prisen med 40. Huset åpner med 25 hver runde. Halve innsatsen legges også i en bonuspott. Ved treff deler dere potten etter innsats. Uten treff øker neste jackpot. Finalen gir 100 ekstra i potten. Lån trekkes automatisk. Restgjeld kan koste en krone i finalen. Kun lekepenger.</p><div class="row"><button class="btn" id="out">Tilbake</button><button class="btn big" id="run">Start kvelden</button></div>','cup wide');
  const start=s.querySelector('#run');
  s.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.game;if(enabled.has(k))enabled.delete(k);else enabled.add(k);

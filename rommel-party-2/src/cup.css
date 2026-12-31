@@ -269,3 +269,46 @@
  #screen .panel.stageEnd{max-height:51dvh;width:min(96vw,650px);padding:12px}
 }
 @media(max-height:640px){.stageEnd .rr{padding:1px 4px}.stageEnd .rr img{height:23px;width:23px}.stageEnd .res{gap:2px}.record{display:none}}
+
+/* The brief replaces the normal header. Keep the projected table in flex flow. */
+.casino header.roundIntro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr) auto;gap:6px 18px;line-height:1.25;overflow-wrap:anywhere;background:linear-gradient(90deg,transparent,#160d1ade 23%,#160d1ade 80%,transparent);padding:4px 0}
+#screen .casino .roundIntro h2{font-size:clamp(16px,2vw,26px)}
+.roundPot{font-size:clamp(11px,1vw,14px);font-weight:bold;color:#ffdc86}
+.roundBrief{text-align:center;font-size:clamp(12px,1.15vw,16px);text-wrap:balance}
+.roundNames{display:flex;align-items:center;justify-content:center;gap:.55em;font-size:1.22em;font-weight:900;line-height:1.12;margin-bottom:4px;color:#ffdd91}
+.roundNames i{font-style:normal;text-transform:uppercase;font-size:.7em;color:#fff5d9}
+.roundNames span+ i+span{color:#9de6cd}
+.roundClock{font-size:clamp(18px,2.2vw,28px);width:2.1em;height:2.1em;line-height:2.1em;text-align:center;overflow:hidden;border-radius:50%;font-weight:1000;background:#ffe296;color:#351525;text-shadow:none;box-shadow:inset 0 0 0 3px #c18a46,0 2px 8px #0008}
+.roundClock div{animation:roundTicks 3.6s step-end forwards}
+@keyframes roundTicks{0%{transform:translateY(0)}27.778%{transform:translateY(-25%)}55.556%{transform:translateY(-50%)}83.333%,100%{transform:translateY(-75%)}}
+@media(prefers-reduced-motion:no-preference){
+ .roundNames span{animation:roundArrival .32s ease-out}
+ .roundNames span:last-child:not(:only-child){--entry:14px}
+ @keyframes roundArrival{from{opacity:0;transform:translateX(var(--entry,-14px))}}
+}
+@media(max-width:650px){
+ .casino header.roundIntro{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ .roundClock{grid-column:2;grid-row:1}
+ .roundBrief{grid-column:1/-1}
+ .roundNames{font-size:13px}
+}
+@media(max-height:540px){
+ .casino header.roundIntro{padding:0;gap:3px 8px}
+ .roundIntro .roundBrief,.roundIntro .roundPot{font-size:11px}
+ .roundIntro .roundNames{margin-bottom:1px}
+}
+
+.seatViews,.cameraPane{position:absolute;inset:0;pointer-events:none}
+.multiCam .cameraPane{box-shadow:inset 0 0 0 2px #150d21}
+.cameraPane span{position:absolute;left:50%;top:6px;transform:translateX(-50%);max-width:70%;padding:4px 12px;color:#fff6de;font:bold clamp(11px,1vw,17px) system-ui;border:1px solid var(--player);border-bottom:3px solid var(--player);background:#160e24e3;border-radius:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scope:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;box-shadow:0 0 2px 1px #180e22;width:9px;height:9px}
+.multiCam #mgkeys,.multiCam #mgbar{display:none}
+.multiCam #liveBook section{display:none}
+.clubTools{flex-wrap:wrap;justify-content:flex-end;max-width:48vw}
+@media(max-width:720px){.cameraPane span{top:30px;font-size:10px;padding:2px 5px}.clubTools .btn{font-size:11px;padding:4px}}
+
+.raceRibbon{position:absolute;top:27px;left:32%;width:36%;height:7px;border-radius:10px;background:linear-gradient(90deg,#11142dcc,#422143dd);outline:2px solid #ffdf9c77}
+.raceRibbon i{position:absolute;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;background:var(--tone);border:2px solid #221830;border-radius:50%}
+.raceRibbon i.mine{width:18px;height:18px;border:3px solid white;z-index:1;box-shadow:0 0 7px #150822}
+.raceRibbon:after{content:'⚑';position:absolute;left:103%;top:-11px;color:#ffdd89;text-shadow:0 1px 3px black;font-size:22px}
+@media(max-width:650px){.raceRibbon{left:40%;width:27%}}

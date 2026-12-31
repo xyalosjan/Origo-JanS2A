@@ -1,3 +1,4 @@
+import {lensName,demoCamera} from './camera.js?v=focus16';
 import {awards} from './awards.js?v=velvet15';
 import {seatCount} from './input.js';
 import {state as profile} from './save.js';
@@ -45,7 +46,7 @@ export function menu(h){
   </svg>
   <h1>Rømmel<br><span>Party 2</span></h1>
   <div class="ribbon">KUPPKVELD</div></div>
-  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 33 minispill</div>
+  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 35 minispill</div>
   <h2>Hvem tar potten?</h2><p>Sats brikker på vennene dine, vinn jackpoten og samle flest kroner.</p>
   <button class="btn big" data-a="party">Til spillebordet <small>Lokalt · 2–8 plasser</small></button>
   <button class="btn big" data-a="online">Spill på nett <small>Opprett eller finn rom</small></button>
@@ -63,7 +64,7 @@ export function howto(back){
   <li><b>Ruter:</b> gul = nøkkel, oransje = gjenstand, brun = kiste, turkis = butikk, rød = fare, grønn = helse, lilla = duell.</li>
   <li><b>Minispill:</b> Etter hver runde spiller alle samtidig. Vinneren får 2 nøkler, nummer to får 1.</li>
   <li><b>Brettet:</b> Klikk, eller bruk tastene 1–9 og mellomrom. C viser oversikten.</li>
-  <li><b>Minispill-taster:</b> 1: WASD, mellomrom, F. 2: piltaster, Enter, høyre Shift. 3: IJKL, U, O. 4: nummertastatur 8456, 0, 9. Håndkontroller virker også.</li></ul>
+  <li><b>Kamera</b> · Trykk C for å bytte mellom eget kamera og oversikt. Takraset og Hammerløypa har også førsteperson. Som tilskuer kan du følge én spiller av gangen.</li><li><b>Minispill-taster:</b> 1: WASD, mellomrom, F. 2: piltaster, Enter, høyre Shift. 3: IJKL, U, O. 4: nummertastatur 8456, 0, 9. Håndkontroller virker også.</li></ul>
   <button class="btn" data-a="back">Tilbake</button>`);
   bind(s,{back});
 }
@@ -211,9 +212,9 @@ export function results(rank,{onAgain,onMenu}){
   bind(s,{again:onAgain,menu:onMenu});
 }
 const shelves=[
- ['Løp','hammer wake zig bounce drift kiln'],
+ ['Løp','roofs hammer wake zig bounce drift kiln'],
  ['Overlevelse','trail lava snow boxes bomb memory beam cross pendulum meteors'],
- ['Kamp','bankshot shooter lob spear boomerang take throne rim'],
+ ['Kamp','prism bankshot shooter lob spear boomerang take throne rim'],
  ['Sanking','keys kupp fyr chain chase skyloot catch paint risk']
 ];
 function recordLine(id){
@@ -253,7 +254,7 @@ export function seriesTable(plan,round,table){
 }
 export function pickMinigame(list,onPick,onBack){
  const last=list.find(c=>c.id===profile.settings.lastPick);
- let active=last||list.find(c=>c.id==='wake')||list[0],group='Alle';
+ let active=last||list.find(c=>c.id==='roofs')||list[0],group='Alle';
  const s=screen(`<div class="catalog"><div class="row"><button data-return>‹ Tilbake</button><strong>Minispill</strong><button data-shuffle>Tilfeldig</button></div>
  <nav>${['Alle',...shelves.map(g=>g[0])].map(g=>'<button data-group="'+g+'">'+g+'</button>').join('')}</nav>
  <div class="library"></div></div>
@@ -274,7 +275,7 @@ export function pickMinigame(list,onPick,onBack){
    const players=Array.from({length:4},(_,i)=>({name:NAMES[i],color:COLORS[i],id:i,kind:'bot',char:i?'club'+i:myLook()||'club0'}));
    silentPreview(()=>{game.init(players);game.introT=3;game.stage0='play';game.start()});
    for(const a of game.actors)a.tag.visible=false;
-   let bounds,age=0;
+   let bounds,age=0;const aim=demoCamera(game);
    stage={camera:game.camera,scene:game.scene,update(dt){
      if(!bounds||bounds.width!==innerWidth||bounds.height!==innerHeight){
        const b=frame.getBoundingClientRect();
@@ -284,7 +285,7 @@ export function pickMinigame(list,onPick,onBack){
        c.setViewOffset(innerWidth,innerHeight,innerWidth*.5-b.left-b.width*.5,innerHeight*.5-b.top-b.height*.5,innerWidth,innerHeight);
        c.zoom=Math.min(b.height/innerHeight,b.width/(1.45*innerHeight));c.updateProjectionMatrix();
      }
-     silentPreview(()=>game.update(dt));
+     silentPreview(()=>game.update(dt));aim(dt);
      age+=dt;
      if(age>0&&(game.done&&game.finishT>1.2||age>16)){age=-999;clearTimeout(timer);timer=setTimeout(preview,30)}
    }};
@@ -293,7 +294,7 @@ export function pickMinigame(list,onPick,onBack){
  function select(g){
    active=g;
    for(const b of library.children)b.setAttribute('aria-pressed',b.dataset.id===g.id);
-   copy.querySelector('small').textContent='3D-DEMO  ·  '+g.time+' SEK  ·  '+shelves.find(row=>row[1].split(' ').includes(g.id))[0].toUpperCase();
+   copy.querySelector('small').textContent=lensName(g.id).toUpperCase()+'  ·  '+g.time+' SEK  ·  '+shelves.find(row=>row[1].split(' ').includes(g.id))[0].toUpperCase();
    copy.querySelector('h2').textContent=g.title;
    copy.querySelector('b').textContent=g.goal;copy.querySelector('p').textContent=g.controls;
    copy.querySelector('.record').textContent=recordLine(g.id);

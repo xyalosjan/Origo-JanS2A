@@ -1,3 +1,4 @@
+import {cameras} from './camera.js?v=focus16';
 import {wardrobe} from './wardrobe.js';
 import {Lounge} from './minigames/night.js';
 import {choosePool,cup,watchTable} from './cup.js';
@@ -36,6 +37,7 @@ async function runMinigame(players,id,net,cupGame=false){
   const list=players.map((p,i)=>({id:p.id,name:p.name,color:p.color,char:p.char,net:p.net,seat:seats[i],kind:seats[i]==null&&!(net&&p.net)?'bot':'human',ref:p}));
   const game=new Cls(net?net.seed:(Math.random()*1e9)|0,net?net.skill:state.settings.botSkill);mg=game;
   game.init(list);net?.attach(game);
+  const director=cameras(game,$('mghud'));
   $('hud').hidden=true;ui.banner('');setStage(game);music('mini');
   game.stage0='intro';
   const clock=$('mgtime');
@@ -44,9 +46,11 @@ async function runMinigame(players,id,net,cupGame=false){
     clock.textContent=(game.extraTime?'EKSTRA · ':'')+left;
     clock.classList.toggle('urgent',left<=5||!!game.extraTime);
   });
-  await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
+  const multiShot=Cls.id==='shooter'&&seats.filter(s=>s!=null).length>1;
+  const brief=multiShot?{title:Cls.title,goal:Cls.goal,controls:'Venstre og høyre snur figuren. Gå frem eller tilbake og bruk handling for å skyte.'}:Cls;
+  await ui.mgIntro(brief,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
   ui.hideScreen();
-  $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+Cls.controls;
+  $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+brief.controls;
   const market=cupGame===true?watchTable(game):null;
   const bar=onFrame(()=>{ui.mgBar(game.actors,game);market?.()});
   for(const n of [3,2,1]){ui.count(n);sfx('countdown');await wait(.6)}
@@ -56,14 +60,7 @@ async function runMinigame(players,id,net,cupGame=false){
   const tools=document.createElement('div');tools.className='clubTools';document.body.append(tools);
   function action(label,fn){const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;tools.append(b)}
   if(Cls===Lounge&&!net?.guest)action('Til bordet →',()=>{game.skip=true});
-  if(auto&&seats.every(s=>s==null)){
-   let index=-1;
-   action('Bytt kamera',()=>{
-    index=(index+2)%(game.actors.length+1)-1;
-    if(!game.clubView)game.clubView=game.camTarget.bind(game);
-    game.camTarget=()=>index<0?game.clubView():{at:game.actors[index].pos.clone(),off:game.camPos.clone().set(0,6.5,9)};
-   })
-  }
+  director?.mount(tools);
   let paused=false,overlay,abort;
   function togglePause(){
     if(game.done||net)return;
@@ -86,7 +83,7 @@ async function runMinigame(players,id,net,cupGame=false){
   let out;
   if(net?.guest){out=await net.result(list);await wait(1.5)}
   else{await new Promise(res=>{const stop=onFrame(()=>{if(abort||game.done&&game.finishT>(Cls===Lounge?.2:2.6)){stop();res()}})});out=abort||game.getResults();net?.finish(out)}
-  removeEventListener("keydown",pauseKey);overlay?.remove();tools.remove();off();bar();$('liveBook')?.remove();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
+  removeEventListener("keydown",pauseKey);overlay?.remove();director?.clean();tools.remove();off();bar();$('liveBook')?.remove();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
   if(!abort&&!net&&(cupGame==='series'||cupGame==='arcade')&&seats.includes(0)){
     const book=state.stats.arcade??={};
     const score=book[Cls.id]??={games:0,wins:0,streak:0,best:0};
