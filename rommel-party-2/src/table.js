@@ -294,7 +294,7 @@ export function mountTable(root,e){
   for(const [i,o] of plaques.entries()){
    const hot=i===at;
    o.print(spots[i].name,'◉ '+spots[i].amount,hot);
-   o.position.y+=((hot?.74:.48)-o.position.y)*f;
+   o.position.y+=((hot?1.06:.78)-o.position.y)*f;
   }
   for(const c of chips){
    const on=c.button.getAttribute('aria-pressed')==='true';

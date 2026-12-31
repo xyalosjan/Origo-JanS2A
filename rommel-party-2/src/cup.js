@@ -168,7 +168,7 @@ export function watchTable(game){
  return ()=>{
   if(tick===Math.floor(game.t*6)&&!game.done)return;
   tick=Math.floor(game.t*6);
-  const order=game.actors.slice().sort((a,b)=>game.rank(b)-game.rank(a));
+  const order=game.standings();
   const rank=order.map(a=>a.p.id),cut=e.soloCut||1;
   const {sides,win}=marketResult(e,rank);
   const tied=!game.done&&(e.mode==='Lagkamp'?sides[0].points===sides[1].points:order[cut]&&game.rank(order[cut-1])===game.rank(order[cut]));

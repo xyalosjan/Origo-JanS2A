@@ -91,8 +91,8 @@ class Hammerloypa extends MiniGame{
     const racing=this.alive.filter(a=>!a.finished),humans=racing.filter(a=>a.p.kind==='human'),list=humans.length?humans:racing;
     let front=1e9,back=-1e9;for(const a of list){front=Math.min(front,a.pos.z);back=Math.max(back,a.pos.z)}
     if(!list.length){front=back=this.goal}
-    const z=(front+back)/2,span=clamp(back-front,0,24);
-    return{at:new V(0,0,z-4),off:new V(0,10+span*.55,12+span*.45)};
+    const span=back-front,z=(front+back)/2+span*.12;
+    return{at:new V(0,0,z-2.1),off:new V(0,12.5+span*1.59,11+span*.48)};
   }
   isOver(){
     const humans=this.actors.filter(a=>a.p.kind==='human');
@@ -104,7 +104,7 @@ class Hammerloypa extends MiniGame{
 
 /* 2 · Arena: roll as a giant snowball and ram the others off the shrinking floe. */
 class Snoballkrigen extends MiniGame{
-  static id='snow';static title='Snøkulerull';static goal='Dytt de andre ut fra isflaket!';static controls='Handling gir rulleturbo. Turkise ringer lader turbo og gir fart.';static time=60;
+  static id='snow';static title='Snøkulerull';static goal='Tre liv på isen. Dytt rivalene over kanten!';static controls='Handling gir rulleturbo. Turkise ringer lader turbo og gir fart.';static time=60;
   build(){
     this.arena('ice',{floor:-6,r:14});this.friction=2.1;
     this.streams=[-1,1].map(sign=>{
@@ -113,18 +113,26 @@ class Snoballkrigen extends MiniGame{
     });
     ring(this.scene,'ice','pine',60,19,30,0,.8,1.8);ring(this.scene,'ice','mesa',22,21,27,-6,1.5,1.9);
     this.floe=this.platform(0,0,0,19,19,'#4f86b4',{round:true,h:1,trim:'#e4f2ff'});this.rockSkirt=this.skirt(9.5,6);
-    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*6.5,0,Math.sin(g)*6.5);a.yaw=Math.atan2(-a.pos.x,-a.pos.z);a.toon.root.rotation.y=a.yaw;
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.lives=3;a.pos.set(Math.cos(g)*6.5,0,Math.sin(g)*6.5);a.yaw=Math.atan2(-a.pos.x,-a.pos.z);a.toon.root.rotation.y=a.yaw;
       a.ball=prim(new THREE.IcosahedronGeometry(.82,1),'#c3d4e6',{flat:true,rough:.9});this.scene.add(a.ball)});
   }
   onAction(a){a.cool=1.6;a.vel.x+=Math.sin(a.yaw)*11;a.vel.z+=Math.cos(a.yaw)*11;a.toon.squash(-4);sfx('whoosh');this.fx.burst(a.pos.clone().setY(a.pos.y+.4),['#fff','#cdefff'],16,3,3,.9)}
   onTouch(a,b){
     const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d,hit=(a.vel.x-b.vel.x)*nx+(a.vel.z-b.vel.z)*nz;
-    if(hit<=.5)return;
+    if(hit<=.5||a.invul>0||b.invul>0)return;
     const sa=a.vel.x*nx+a.vel.z*nz,sb=-(b.vel.x*nx+b.vel.z*nz),win=sa>=sb?a:b,lose=win===a?b:a,dir=win===a?1:-1;
     lose.vel.x+=nx*dir*hit*1.25;lose.vel.z+=nz*dir*hit*1.25;win.vel.x-=nx*dir*hit*.45;win.vel.z-=nz*dir*hit*.45;
     if(hit>6){lose.stun=.3;lose.vel.y=3.5;lose.grounded=false;lose.last=win;this.shake.add(.3);sfx('hit');this.fx.burst(lose.pos.clone().setY(1),['#fff','#cdefff'],24,5,5)}
   }
-  onFall(a){if(a.last?.alive)a.last.score++;this.eliminate(a,'PLASK!')}
+  onFall(a){
+    if(a.last?.alive)a.last.score++;
+    if(--a.lives<=0){this.eliminate(a,'PLASK!');return}
+    a.last=null;a.vel.set(0,0,0);a.pos.set(2*Math.cos(a.i*2.4),2,2*Math.sin(a.i*2.4));
+    a.invul=1.15;a.stun=a.boost=a.cool=0;
+    this.say(a.lives+' LIV',a.p.color,a.pos.clone(),.78);sfx('shield');
+  }
+  rank(a){return a.alive?1e6+a.lives*1000+a.score:super.rank(a)}
+  tally(a){return '♥ '+a.lives+' · '+a.score}
   rules(dt){
     this.streams.forEach((m,i)=>{
       const theta=this.t*.89+i*Math.PI,r=this.floe.w*.32;
@@ -149,8 +157,8 @@ class Snoballkrigen extends MiniGame{
     if(a.pos.distanceTo(t.pos)<4&&a.cool<=0&&Math.random()<this.skill*.35){a.yaw=Math.atan2(t.pos.x-a.pos.x,t.pos.z-a.pos.z);a.wish.act=true}
   }
   isOver(){return this.lastStanding(60)}
-  camTarget(){return{at:new V(0,0,.5),off:new V(0,17,11.5)}}
-  describe(a){return `${a.alive?'Overlevde':'Ute'} · ${a.score} utdytt`}
+  camTarget(){return{at:new V(0,0,.5),off:new V(0,23,12).multiplyScalar(.73+.27*this.floe.w/19)}}
+  describe(a){return `${a.lives} liv · ${a.score} utdytt`}
 }
 
 /* 3 · Memory: remember where the colours are before they vanish. */
@@ -260,7 +268,7 @@ class Nokkelregnet extends MiniGame{
     const rich=this.alive.find(o=>o!==a&&o.score>0&&a.pos.distanceTo(o.pos)<1.9);
     if(rich&&Math.random()<this.skill*.4){a.yaw=Math.atan2(rich.pos.x-a.pos.x,rich.pos.z-a.pos.z);a.wish.act=true}
   }
-  camTarget(){return{at:new V(0,0,0),off:new V(0,17,12.5)}}
+  camTarget(){return{at:new V(0,0,0),off:new V(0,20,13.5)}}
   rank(a){return a.score}
   describe(a){return `${a.score} nøkler`}
 }
@@ -322,7 +330,7 @@ class Trollbomba extends MiniGame{
     const l=Math.hypot(x,z);a.wish.x=x/l;a.wish.z=z/l;
     if(d<1.8&&Math.random()<this.skill*.6)a.wish.jump=true;
   }
-  camTarget(){return{at:new V(0,0,0),off:new V(0,15,12)}}
+  camTarget(){return{at:new V(0,0,0),off:new V(0,18.5,13)}}
   isOver(){return this.lastStanding(80)}
 }
 

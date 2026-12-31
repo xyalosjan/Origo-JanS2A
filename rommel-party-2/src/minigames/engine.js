@@ -117,7 +117,16 @@ export class MiniGame{
       const a=L[i],b=L[j],dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
       if(d<R*2&&d>.001&&Math.abs(a.pos.y-b.pos.y)<1.2){const k=(R*2-d)/2/d;a.pos.x-=dx*k;a.pos.z-=dz*k;b.pos.x+=dx*k;b.pos.z+=dz*k;this.onTouch?.(a,b)}
     }
-    if(!this.done){this.rules(dt);if(this.isOver())this.end()}
+    if(!this.done){
+      this.rules(dt);
+      for(const a of this.actors)if(a.score!==a.previousScore){a.previousScore=a.score;a.reached=this.t}
+      if(this.isOver()){
+        const order=this.standings(),tie=order.length>1&&this.rank(order[0])===this.rank(order[1]);
+        if(tie&&this.t>=this.constructor.time&&this.t<this.constructor.time+6&&this.alive.length>1&&!['kiln','wake','clubhouse','hammer'].includes(this.constructor.id)){
+          if(!this.extraTime){this.extraTime=true;this.say('FORLENGELSE','#ffdf71');sfx('reveal')}
+        }else this.end()
+      }
+    }
     this.fx.update(dt);this.view(dt);
     this.onStep?.(dt);
   }
@@ -129,6 +138,8 @@ export class MiniGame{
   }
   view(dt){
     const {at,off}=this.camTarget(),portrait=this.camera.aspect<1?1.6:1;
+    // Keep the horizontal field of view wide enough when a tall window crops the edges.
+    if(!this.done&&!this.constructor.featured)off.multiplyScalar(Math.max(1,1.19/this.camera.aspect/portrait));
     if(this.done){const w=this.getResults()[0].actor;at.copy(w.pos);off.set(Math.sin(this.finishT*.8)*5,3.5,Math.cos(this.finishT*.8)*5)}
     else off.multiplyScalar(portrait*.82);
     // intro swoop
@@ -186,7 +197,8 @@ export class MiniGame{
   }
   rank(a){return a.alive?1e6+a.score*100:a.out*100+a.score}
   describe(a){return a.alive?'Overlevde':`Ute etter ${a.out.toFixed(1)} s`}
-  getResults(){return this.actors.slice().sort((a,b)=>this.rank(b)-this.rank(a)).map(a=>({actor:a,player:a.p.ref,score:this.describe(a),detail:''}))}
+  standings(){return this.actors.slice().sort((a,b)=>this.rank(b)-this.rank(a)||(a.reached??0)-(b.reached??0))}
+  getResults(){return this.standings().map(a=>({actor:a,player:a.p.ref,score:this.describe(a),detail:''}))}
   water(color='#2fa8e0',y=-3){const w=prim(new THREE.PlaneGeometry(300,300),color,{rough:.2,shadow:false,emissive:.12});w.rotation.x=-Math.PI/2;w.position.y=y;this.scene.add(w);return w}
   /** Themed surroundings: mood, liquid or ground far below, cliffs and props all around. */
   arena(theme,{floor=-4,r=17}={}){

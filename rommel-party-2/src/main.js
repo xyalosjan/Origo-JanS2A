@@ -38,7 +38,12 @@ async function runMinigame(players,id,net,cupGame=false){
   game.init(list);net?.attach(game);
   $('hud').hidden=true;ui.banner('');setStage(game);music('mini');
   game.stage0='intro';
-  const off=onFrame(()=>{$('mgtime').textContent=Math.max(0,Math.ceil(Cls.time-game.t))});
+  const clock=$('mgtime');
+  const off=onFrame(()=>{
+    const left=Math.max(0,Math.ceil(Cls.time+(game.extraTime?6:0)-game.t));
+    clock.textContent=(game.extraTime?'EKSTRA · ':'')+left;
+    clock.classList.toggle('urgent',left<=5||!!game.extraTime);
+  });
   await ui.mgIntro(Cls,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?4000:1500);
   ui.hideScreen();
   $('mghud').hidden=false;$('mgtitle').textContent=Cls.title;$('mgtime').textContent=Cls.time;$('mgkeys').textContent=Cls.goal+' '+Cls.controls;
@@ -59,10 +64,22 @@ async function runMinigame(players,id,net,cupGame=false){
     game.camTarget=()=>index<0?game.clubView():{at:game.actors[index].pos.clone(),off:game.camPos.clone().set(0,6.5,9)};
    })
   }
+  let paused=false,overlay;
+  function togglePause(){
+    if(game.done||net)return;
+    paused=!paused;freeze(paused);setCapture(!paused);
+    if(!paused){overlay.remove();return}
+    document.exitPointerLock?.();
+    overlay=document.createElement('div');overlay.className='breakTime';
+    overlay.innerHTML='<div><small>PAUSE</small><h2>'+ui.esc(Cls.title)+'</h2><p>'+ui.esc(Cls.goal)+'</p><p>'+ui.esc(Cls.controls)+'</p><button class="btn big">Fortsett</button></div>';
+    overlay.querySelector('button').onclick=togglePause;document.body.append(overlay)
+  }
+  const pauseKey=e=>{if(!e.repeat&&(e.code==='Escape'||e.code==='KeyP'))togglePause()};
+  if(!net){action('Ⅱ Pause',togglePause);addEventListener('keydown',pauseKey)}
   let out;
   if(net?.guest){out=await net.result(list);await wait(1.5)}
   else{await new Promise(res=>{const stop=onFrame(()=>{if(game.done&&game.finishT>(Cls===Lounge?.2:2.6)){stop();res()}})});out=game.getResults();net?.finish(out)}
-  tools.remove();off();bar();$('liveBook')?.remove();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
+  removeEventListener("keydown",pauseKey);overlay?.remove();tools.remove();off();bar();$('liveBook')?.remove();ui.mgBar(null);setCapture(false);$('touch').hidden=true;net?.detach();
   if(!cupGame)await ui.mgResults(Cls,out,auto,net?3500:2200);
   ui.hideScreen();$('mghud').hidden=true;
   setStage(view||menuView);game.dispose();mg=null;

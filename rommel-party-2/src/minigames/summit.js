@@ -17,7 +17,7 @@ class Summit extends MiniGame{
    a.pos.set(Math.sin(t)*5,.1,Math.cos(t)*5)
   }
  }
- camTarget(){return{at:new V(0,0,0),off:new V(0,17,14)}}
+ camTarget(){return{at:new V(0,0,0),off:new V(0,19,14)}}
  onFall(a){a.pos.set(0,2,0);a.vel.set(0,0,0);a.stun=.55;a.score=Math.max(0,a.score-2)}
  onAction(a){
   a.cool=1.3;

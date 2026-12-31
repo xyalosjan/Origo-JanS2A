@@ -202,7 +202,7 @@ export class Malekamp extends MiniGame{
 const W=13,H=11,C=1.35,DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 const POW=[['#ff5a3c','+1 BOMBE'],['#ffd23c','STØRRE SMELL'],['#4fd0ff','FART']];
 export class Bombekrig extends MiniGame{
-  static id='boxes';static title='Bombekrigen';static goal='Spreng kassene og ta ut de andre!';static controls='Handling legger bombe. Flykt fra rødt! Kortere lunte etter 40 s.';static time=80;
+  static id='boxes';static title='Bombekrigen';static goal='Tre liv. Spreng kassene og unngå kjedereaksjoner!';static controls='Handling legger bombe. Flykt fra rødt! Kortere lunte etter 40 s.';static time=80;
   build(){
     this.arena('cave',{floor:-5,r:15});this.noJump=true;
     const w=W*C,h=H*C;
@@ -221,7 +221,7 @@ export class Bombekrig extends MiniGame{
     props(this.scene,'cave','rock',rocks);
     for(let x=-1;x<=W;x+=2)for(const y of [-1,H]){const t=prim(new THREE.OctahedronGeometry(.2),'#ffb02e',{emissive:3,shadow:false});t.position.set(this.wx(x),1,this.wz(y));this.scene.add(t)}
     ring(this.scene,'cave','grass',40,10.5,13,-.2,1,2);
-    this.actors.forEach((a,i)=>{const [x,y]=spawn[i%8];a.pos.set(this.wx(x),0,this.wz(y));a.max=1;a.range=2;a.laid=0;a.fast=0});
+    this.actors.forEach((a,i)=>{const [x,y]=spawn[i%8];a.pos.set(this.wx(x),0,this.wz(y));a.lives=3;a.max=1;a.range=2;a.laid=0;a.fast=0});
   }
   wx(x){return(x-(W-1)/2)*C}
   wz(y){return(y-(H-1)/2)*C}
@@ -265,7 +265,7 @@ export class Bombekrig extends MiniGame{
     for(const [k,b] of [...this.bombs]){b.t-=dt;for(const o of b.warn){o.visible=b.t<1.1;o.scale.setScalar(1+.3*Math.sin(this.t*18))}const s=1+Math.sin(this.t*(8+(2.3-b.t)*8))*.1;b.m.scale.setScalar(s);if(b.t<=0)this.blow(k)}
     for(let i=this.flames.length-1;i>=0;i--){
       const f=this.flames[i];f.t-=dt;f.m.scale.setScalar(Math.max(.1,f.t/.45));
-      for(const a of this.alive){const [x,y]=this.cell(a);if(y*W+x===f.c){if(f.from!==a)f.from.score+=100;this.eliminate(a,'BOOM!')}}
+      for(const a of this.alive){const [x,y]=this.cell(a);if(y*W+x===f.c&&!a.invul){if(f.from!==a)f.from.score+=50;if(--a.lives===0){this.eliminate(a,'BOOM!')}else{a.invul=1.45;a.toon.hit();this.say(a.lives+' LIV',a.p.color,a.pos.clone().setY(2),.85)}}}
       if(f.t<=0){f.m.removeFromParent();f.m.geometry.dispose();f.m.material.dispose();this.flames.splice(i,1)}
     }
     for(const [k,it] of this.items){
@@ -305,6 +305,7 @@ export class Bombekrig extends MiniGame{
   }
   isOver(){return this.lastStanding(80)}
   camTarget(){return{at:new V(0,0,.6),off:new V(0,18.5,10)}}
-  tally(a){return a.score}
-  describe(a){return `${a.alive?'Overlevde':'Ute'} · ${a.score} poeng`}
+  rank(a){return a.alive?1e6+a.lives*10000+a.score:super.rank(a)}
+  tally(a){return '♥ '+a.lives+' · '+a.score}
+  describe(a){return a.lives+' liv · '+a.score+' poeng'}
 }

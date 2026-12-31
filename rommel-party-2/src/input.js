@@ -1,6 +1,6 @@
 // Keyboard (4 seats), gamepads and touch for the live minigames.
 export const SEATS=[
-  {name:'WASD · Venstreklikk handling · Høyreklikk hopp',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',act:'KeyF'},
+  {name:'WASD · F / venstreklikk handling · Mellomrom / høyreklikk hopp',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',act:'KeyF'},
   {name:'Piltaster · Enter hopp · Høyre Shift handling',up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',jump:'Enter',act:'ShiftRight'},
   {name:'IJKL · U hopp · O handling',up:'KeyI',down:'KeyK',left:'KeyJ',right:'KeyL',jump:'KeyU',act:'KeyO'},
   {name:'Num 8456 · Num 0 hopp · Num 9 handling',up:'Numpad8',down:'Numpad5',left:'Numpad4',right:'Numpad6',jump:'Numpad0',act:'Numpad9'}

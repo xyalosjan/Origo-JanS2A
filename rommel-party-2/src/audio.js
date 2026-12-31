@@ -23,7 +23,10 @@ function tone(f,d,type='square',at=0,vol=1){
   o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.16*vol*state.settings.volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
   o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.02);
 }
+let previewing=false;
+export function silentPreview(fn){previewing=true;try{return fn()}finally{previewing=false}}
 export function sfx(name){
+  if(previewing)return;
   if(!state.settings.sfx)return;
   const s=SFX[name];if(!s)return;
   try{for(const [f,d,t,at] of s)tone(f,d,t,at||0)}catch{}

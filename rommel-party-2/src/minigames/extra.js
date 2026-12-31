@@ -9,7 +9,7 @@ const RAD=13,STEP=.34,MAX=700,LIFE=4.5,RUN=1.05,SPRINT=1.45,TURN=8;
 
 /* 6 · Never stop moving; the glowing trail behind everyone is deadly. */
 export class Lysormene extends MiniGame{
-  static id='trail';static title='Neonslangen';static goal='Unngå lysspor. Slipp sprint for å lade energi.';static controls='Du løper av deg selv – styr med WASD. Hold Shift (eller venstreklikk) for å spurte, mellomrom hopper over spor. Sporene forsvinner etter noen sekunder.';static time=60;
+  static id='trail';static title='Neonslangen';static goal='Ett skjold mot spor. Veggen slår deg ut.';static controls='Du løper av deg selv – styr med WASD. Hold Shift (eller venstreklikk) for å spurte, mellomrom hopper over spor. Sporene forsvinner etter noen sekunder.';static time=60;
   build(){
     this.arena('cave',{floor:-5,r:18});
     this.platform(0,0,0,RAD*2+1,RAD*2+1,'#1d2b33',{round:true,h:1,trim:'#4fd9ff'});this.skirt(RAD+.5,5);
@@ -37,7 +37,7 @@ export class Lysormene extends MiniGame{
     if(v>1){a.boost=dt*2;return[Math.sin(a.head)*v/1.8,Math.cos(a.head)*v/1.8]}
     return[Math.sin(a.head)*v,Math.cos(a.head)*v];
   }
-  tally(a){return a.tired?'HVIL':Math.round((a.energy??1)*100)+'%'}
+  tally(a){return (a.broken?'':'◆ ')+(a.tired?'HVIL':Math.round((a.energy??1)*100)+'%')}
   onAction(a){sfx('whoosh')}
   place(a,q){
     const o=this.dummy,left=clamp(LIFE-(this.t-q.t),0,1);
@@ -65,8 +65,9 @@ export class Lysormene extends MiniGame{
     for(const a of this.alive){
       if(a.pos.y<.55){
         if(Math.hypot(a.pos.x,a.pos.z)>RAD-.25){this.eliminate(a,'KRÆSJ!');continue}
-        const q=this.near(a.pos.x,a.pos.z,a,6);
-        if(q){if(q.o!==a&&q.o.alive)q.o.score++;this.eliminate(a,'ZAPP!');sfx('zap');continue}
+        const q=a.invul>0?null:this.near(a.pos.x,a.pos.z,a,6);
+        if(q&&!a.broken){a.broken=true;a.invul=1.05;this.fx.burst(a.pos.clone(),[a.p.color,'#fff'],20,6,5);sfx('shield');this.say('SKJOLD BRUTT',a.p.color,a.pos.clone().setY(2),.74)}
+        else if(q){if(q.o!==a&&q.o.alive)q.o.score++;this.eliminate(a,'ZAPP!');sfx('zap');continue}
       }
       const d=Math.hypot(a.pos.x-a.drop.x,a.pos.z-a.drop.z);
       if(d>=STEP){
@@ -92,7 +93,7 @@ export class Lysormene extends MiniGame{
     a.wish.act=score>11&&Math.random()<this.skill*.25;
   }
   isOver(){return this.lastStanding(60)}
-  camTarget(){return{at:new V(0,0,.5),off:new V(0,24,13)}}
+  camTarget(){return{at:new V(0,0,.5),off:new V(0,37,9)}}
   describe(a){return `${a.alive?'Overlevde':`Ute etter ${a.out.toFixed(1)} s`} · ${a.score} fanget`}
   dispose(){setShiftRuns(false);for(const a of this.actors)a.trail.material.dispose();super.dispose()}
 }

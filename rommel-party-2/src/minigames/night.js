@@ -62,7 +62,7 @@ class Ring extends MiniGame{
  tally(a){return Math.floor(a.score)}
  describe(a){return this.tally(a)+' poeng'}
  award(a,n){a.score+=n;this.say('+'+n,a.p.color,a.pos.clone().setY(1.9),.64);sfx('key');this.fx.burst(a.pos.clone().setY(1.2),[gold,a.p.color],14,4,5,.5)}
- hurt(a,x,z){if(a.invul>0)return;this.knock(a,x,z,4,.38);a.invul=1.1;a.score=Math.max(0,a.score-4)}
+ hurt(a,x,z){if(a.invul>0)return;this.knock(a,x,z,4,.38);a.invul=1.1;a.score=Math.max(0,a.score-(this.constructor.id==="meteors"?1.25:4))}
 }
 class Sweep extends Ring{
  rank(a){return a.score-(a.hitsTaken||0)*.0001}
@@ -94,9 +94,12 @@ class Toss extends Ring{
  })}
  onAction(a){
   const m=this.shots[a.i];if(m.visible)return;
-  const dir=new V(Math.sin(a.yaw),0,Math.cos(a.yaw));
+  const dir=Math.hypot(a.input.x,a.input.z)>.35?new V(a.input.x,0,a.input.z).normalize():new V(Math.sin(a.yaw),0,Math.cos(a.yaw));
   const target=this.actors.filter(b=>b!==a).sort((b,c)=>dist(b.pos,a.pos)-dist(c.pos,a.pos)).find(b=>b.pos.clone().sub(a.pos).setY(0).normalize().dot(dir)>.76);
-  if(target)dir.copy(target.pos).sub(a.pos).setY(0).normalize();
+  if(target){
+    const lead=dist(target.pos,a.pos)/(this.v===0?17:12);
+    dir.copy(target.pos).addScaledVector(target.vel,Math.min(.23,lead*.65)).sub(a.pos).setY(0).normalize();
+  }
   m.position.copy(a.pos).setY(1);m.visible=true;m.life=0;m.bank=false;m.dir=dir;m.hit=new Set();m.quaternion.setFromUnitVectors(new V(0,1,0),dir);a.cool=.85;sfx('click')
  }
  rules(dt){
@@ -125,9 +128,9 @@ class Toss extends Ring{
  }
  bot(a){
   const b=this.actors.filter(b=>b!==a).sort((b,c)=>dist(a.pos,b.pos)-dist(a.pos,c.pos))[0];
-  const d=this.steer(a,b.pos.x,b.pos.z,1);a.wish.act=!a.cool&&d<12&&Math.random()<.7;
+  const d=this.steer(a,b.pos.x,b.pos.z,.25);a.wish.act=!a.cool&&d<12&&Math.random()<.7;
   if(this.v===1&&d<7){a.wish.x*=-1;a.wish.z*=-1;if(a.pos.length()>6)this.steer(a,0,0)}
-  a.wish.jump=Math.random()<.08
+  if(this.v!==1&&d<3&&!a.wish.act){a.wish.x*= -1;a.wish.z*= -1}a.wish.jump=Math.random()<.08
  }
 }
 class Vault extends Ring{
@@ -175,12 +178,12 @@ class Rain extends Ring{
    p.due=this.t+2.35-this.t*.033+this.rand()*1.5;
    p.point=p.danger&&this.rand()<.7?this.actors[Math.floor(this.rand()*this.actors.length)].pos.clone().setY(0).clampLength(0,7):polar(this.rand()*tau,this.rand()*7)
   }
-  if(this.v!==2)for(const a of this.actors)if(!a.invul)a.score+=dt
+  if(this.v!==2)for(const a of this.actors)if(!a.invul)a.score+=dt*1.7
  }
  bot(a){
   const danger=this.pods.find(p=>p.danger&&p.due-this.t<1&&dist(p.point,a.pos)<2.1);
   const loot=this.pods.filter(p=>!p.danger&&dist(a.pos,p.point)<(p.due-this.t)*6).sort((a,b)=>a.due-b.due)[0];
-  const d=this.go(a,danger?polar(this.t+a.i,4):loot?.point||polar(this.t*.6+a.i,3));a.wish.jump=!!(this.v===2&&d<1&&loot&&loot.due-this.t<.43)
+  const d=this.go(a,danger?polar(this.t+a.i,4):loot?.point||polar(this.t*.6+a.i,3));a.wish.jump=!!(this.v===0&&danger&&danger.due-this.t<.32||this.v===2&&d<1&&loot&&loot.due-this.t<.43)
  }
 }
 class Crown extends Ring{

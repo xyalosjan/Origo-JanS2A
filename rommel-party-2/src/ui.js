@@ -1,8 +1,8 @@
 import {seatCount} from './input.js';
 import {state as profile} from './save.js';
-import {sfx} from './audio.js';
+import {sfx,silentPreview} from './audio.js';
 import {CHARS,CHAR,myLook} from './chars.js';
-import {COLORS} from './gfx.js';
+import {COLORS,getStage,setStage} from './gfx.js';
 export const $=id=>document.getElementById(id);
 export const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 export const NAMES=['Jan','Kari','Ola','Nora','Per','Lise','Truls','Mia'];
@@ -190,9 +190,74 @@ export function results(rank,{onAgain,onMenu}){
   <div class="row"><button class="btn big" data-a="again">Spill igjen</button><button class="btn" data-a="menu">Meny</button></div>`,'wide');
   bind(s,{again:onAgain,menu:onMenu});
 }
+const shelves=[
+ ['Løp','hammer wake zig bounce drift kiln'],
+ ['Overlevelse','trail lava snow boxes bomb memory beam cross pendulum meteors'],
+ ['Kamp','bankshot shooter lob spear boomerang take throne rim'],
+ ['Sanking','keys kupp fyr chain chase skyloot catch paint risk']
+];
 export function pickMinigame(list,onPick,onBack){
-  list=[...list].sort((a,b)=>Number(!!b.featured)-Number(!!a.featured));
-  const s=screen(`<h2>Velg minispill</h2><div class="menu"><button class="btn big" data-a="r">Tilfeldig</button>${list.map(m=>`<button class="btn" data-m="${m.id}">${m.featured?"✦ NY · ":""}${esc(m.title)} · <span class="sub">${esc(m.goal)}</span></button>`).join('')}<button class="btn" data-a="back">Tilbake</button></div>`);
-  bind(s,{r:()=>onPick(null),back:onBack});
-  s.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sfx('click');onPick(b.dataset.m)});
+ const last=list.find(c=>c.id===profile.settings.lastPick);
+ let active=last||list.find(c=>c.id==='wake')||list[0],group='Alle';
+ const s=screen(`<div class="catalog"><div class="row"><button data-return>‹ Tilbake</button><strong>Minispill</strong><button data-shuffle>Tilfeldig</button></div>
+ <nav>${['Alle',...shelves.map(g=>g[0])].map(g=>'<button data-group="'+g+'">'+g+'</button>').join('')}</nav>
+ <div class="library"></div></div>
+ <div class="demo" aria-live="polite"><div class="demoFrame"></div><div class="demoCopy"><small></small><h2></h2><b></b><p></p><button class="btn big">Spill nå</button></div></div>`,'arcade');
+ const library=s.querySelector('.library'),frame=s.querySelector('.demoFrame'),copy=s.querySelector('.demoCopy'),prior=getStage();
+ let stage,game,timer,closed=false;
+ function release(){
+   clearTimeout(timer);
+   if(stage&&getStage()===stage)setStage(prior);
+   game?.dispose();game=null;stage=null
+ }
+ const observer=new MutationObserver(()=>{if(!frame.isConnected){closed=true;release();observer.disconnect()}});
+ observer.observe(s,{childList:true});
+ function preview(){
+   if(closed||!frame.isConnected)return;
+   release();
+   game=new active(104,.7);
+   const players=Array.from({length:4},(_,i)=>({name:NAMES[i],color:COLORS[i],id:i,kind:'bot',char:i?'club'+i:myLook()||'club0'}));
+   silentPreview(()=>{game.init(players);game.introT=3;game.stage0='play';game.start()});
+   for(const a of game.actors)a.tag.visible=false;
+   let bounds,age=0;
+   stage={camera:game.camera,scene:game.scene,update(dt){
+     if(!bounds||bounds.width!==innerWidth||bounds.height!==innerHeight){
+       const b=frame.getBoundingClientRect();
+       if(!b.width||!b.height)return;
+       bounds={width:innerWidth,height:innerHeight};
+       const c=game.camera;
+       c.setViewOffset(innerWidth,innerHeight,innerWidth*.5-b.left-b.width*.5,innerHeight*.5-b.top-b.height*.5,innerWidth,innerHeight);
+       c.zoom=Math.min(b.height/innerHeight,b.width/(1.45*innerHeight));c.updateProjectionMatrix();
+     }
+     silentPreview(()=>game.update(dt));
+     age+=dt;
+     if(age>0&&(game.done&&game.finishT>1.2||age>16)){age=-999;clearTimeout(timer);timer=setTimeout(preview,30)}
+   }};
+   setStage(stage);
+ }
+ function select(g){
+   active=g;
+   for(const b of library.children)b.setAttribute('aria-pressed',b.dataset.id===g.id);
+   copy.querySelector('small').textContent='3D-DEMO  ·  '+g.time+' SEK  ·  '+shelves.find(row=>row[1].split(' ').includes(g.id))[0].toUpperCase();
+   copy.querySelector('h2').textContent=g.title;
+   copy.querySelector('b').textContent=g.goal;copy.querySelector('p').textContent=g.controls;
+   clearTimeout(timer);timer=setTimeout(preview,105);
+ }
+ function draw(){
+   const ids=shelves.find(row=>row[0]===group)?.[1].split(' ');
+   const filtered=list.filter(g=>!ids||ids.includes(g.id));
+   library.innerHTML=filtered.map(g=>'<button data-id="'+g.id+'">'+esc(g.title)+'<small>'+g.time+' s</small></button>').join('');
+   for(const b of library.children)b.onclick=()=>select(list.find(g=>g.id===b.dataset.id));
+   s.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.group===group));
+   select(filtered.includes(active)?active:filtered[0]);library.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+ }
+ s.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{group=b.dataset.group;draw()});
+ s.querySelector('[data-shuffle]').onclick=()=>{
+   const options=Array.from(library.children).filter(b=>b.dataset.id!==active.id);
+   const b=options[Math.floor(Math.random()*options.length)];
+   b?.click();b?.scrollIntoView({block:'nearest'})
+ };
+ s.querySelector('[data-return]').onclick=()=>{closed=true;release();onBack()};
+ copy.querySelector('button').onclick=()=>{closed=true;release();profile.settings.lastPick=active.id;onPick(active.id)};
+ draw();
 }
