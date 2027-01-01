@@ -11,7 +11,7 @@ const games=[
 ].map(([name,genre,url,img,color,metric],i)=>({name,genre,url,img,color,metric,a:i*Math.PI/4}));
 function read(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
-const pref=read('plazaProfile'),session=crypto.randomUUID(),players=new Map(),pos={x:0,y:0,z:-5.7,yaw:0,pitch:.035};
+const pref=read('plazaProfile'),session=crypto.randomUUID(),players=new Map(),pos={x:(Math.random()-.5)*2,y:0,z:-5.8,yaw:0,pitch:.035};
 const clean=s=>String(s||'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,18),num=n=>Math.min(999999999,Math.max(0,Math.trunc(+n)||0));
 let name=clean(pref.name)||'Vandrer '+session.slice(0,4),color=games.find(g=>g.color===pref.color)?.color||games[Math.floor(Math.random()*8)].color;
 let view,near=-1,tab='',activeBoard=-1,connected=false,channel,local;
@@ -34,8 +34,8 @@ function refresh(){
 async function publicScores(){
  if(!window.S2A)return;
  for(const i of [4,2])try{
-  const res=await (i===4?S2A.sb.from('leaderboard').select('username,pts,wins').order('pts',{ascending:false}).order('wins',{ascending:false}).limit(20):S2A.sb.from('saves').select('username,lb:fimbulnatt->lb').limit(1000));
-  if(!res.error&&res.data){globals[i]=res.data.map(o=>[clean(o.username)||'Spiller',num(i===4?o.pts:o.lb?.topKills?.kills)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,20);refresh()}
+  const res=await (i===4?S2A.sb.from('leaderboard').select('username,pts,wins').order('pts',{ascending:false}).order('wins',{ascending:false}).limit(20):fetch("https://hxhuyolaviqrfpherhtg.supabase.co/rest/v1/saves?select=username,lb:fimbulnatt-%3Elb&limit=1000",{headers:{apikey:"sb_publishable_DnFbeQnYffXsDXEGNNgybQ_T_-o9Kja"}}).then(async r=>r.ok?{data:await r.json()}:{error:true}));
+  if(!res.error&&Array.isArray(res.data)){globals[i]=res.data.map(o=>[clean(o.username)||'Spiller',num(i===4?o.pts:o.lb?.topKills?.kills)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,20);refresh()}
  }catch{}
 }
 function node(tag,text,parent=content){let e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
@@ -149,6 +149,6 @@ function tick(now){
 }
 records();connect();publicScores();
 try{
- const {createWorld}=await import('./portal-world.js');
+ const {createWorld}=await import('./portal-world.js?v=2');
  view=createWorld(world,games,pos);refresh();requestAnimationFrame(tick)
 }catch(err){console.error(err);map()}

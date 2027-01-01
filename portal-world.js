@@ -55,7 +55,7 @@ export function createWorld(canvas,games,pos){
    cyl(p,stone,side*2.04,1.65,0,.32,.4,2.32,8);
    for(let y of [.66,2.52,2.75])cyl(p,gold,side*2.04,y,0,.43,.43,.12,8);
    block(p,neon,side*1.76,1.35,.31,.066,2.7,.08);
-   for(let j=0;j<3;j++){let x=side*(2.4+rand()*.55);mesh(p,diamond,neon,x,.28,.55+j*.31,.15,.35+rand()*.56,.18).rotation.z=-side*.29}
+   for(let j=0;j<3;j++){let x=side*(2.35+rand()*.16);mesh(p,diamond,neon,x,.28,.28+j*.18,.15,.35+rand()*.56,.18).rotation.z=-side*.29}
   }
   for(let [radius,tube,col,z] of [[2.04,.34,stone,0],[2.32,.06,gold,.12],[1.77,.085,neon,.27],[2.03,.044,gold,.345]])mesh(p,new T.TorusGeometry(radius,tube,8,48,PI),col,0,2.7,z);
   for(let j=1;j<12;j++){let a=j*PI/12;mesh(p,diamond,j===6?neon:gold,2.06*cos(a),2.7+2.06*sin(a),.38,.1,j===6?.36:.16,.1).rotation.z=a-PI/2}
@@ -70,7 +70,7 @@ export function createWorld(canvas,games,pos){
   for(let j=0;j<3;j++){let o=mesh(p,new T.TorusGeometry(1.6,.021,5,56),neon,0,.045,.46);o.rotation.x=PI/2;o.scale.set(1-j*.17,.59-j*.09,1)}
   glow(p,g.color,0,.16,.4,3.6);
   let board=group(p,3.84,1.64,.85);board.rotation.y=-.39;
-  block(board,deep,0,0,0,2.56,2.35,.19);block(board,gold,0,0,.1,2.48,2.27,.05);block(board,deep,0,-1,0,.4,1.3,.4);
+  block(board,deep,0,0,0,2.56,2.35,.19);block(board,gold,0,0,.1,2.48,2.27,.05);block(board,deep,0,-1.34,-.1,.4,.62,.25);
   const face=paint(540,490,()=>{});mesh(board,flat,face,0,0,.138,2.43,2.22);boards.push(face);
   let emblem=mesh(p,diamond,neon,0,5.56,0,.26,.56,.26);spins.push(emblem);glow(p,g.color,0,5.6,0,1.6)
  }
