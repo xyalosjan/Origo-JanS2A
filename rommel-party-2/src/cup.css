@@ -348,3 +348,5 @@
  .casino.pov .floor button small{display:none}
  .casino.pov .felt{min-width:0}
 }
+
+body:has(#mghud:not([hidden])) #s2aBtn,body:has(.casino) #s2aBtn{display:none!important}

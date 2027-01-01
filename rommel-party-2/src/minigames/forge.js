@@ -8,7 +8,7 @@ export class Smelteverket extends MiniGame{
  static goal='Passer flest valser. Fem på rad gir to ekstra poeng.';
  static controls='Hopp over turkis. Hold handling for å dukke under gull. Gå inn i åpne felt for bonus.';
  build(){
-  this.scene.background=new T.Color('#1c1124');
+  this.scene.background=new T.Color('#1c1124');this.scene.fog=null;
   this.platform(0,0,0,20,10,'#433648',{h:1.4});
   this.water('#ef4419',-1.4);
   const box=(x,y,z,w,h,d,c,l=0)=>{
@@ -100,7 +100,13 @@ export class Smelteverket extends MiniGame{
   if(b.high)w.act=t<.51;
   else w.jump=t<.47&&t>.09&&a.grounded;
  }
- camTarget(){const k=Math.max(1,1.52/(this.camera.aspect||1.6));return {at:new V(0,.85,0),off:new V(0,10.4,18.7).multiplyScalar(k)}}
+ camTarget(){
+  // Hold the lens near the rollers. Fit the 20 m deck at the nearest edge.
+  const aspect=this.camera.view?.enabled?16/9:this.camera.aspect||1.6;
+  const fov=2*Math.atan(Math.max(.41,.71/aspect))*180/Math.PI;
+  if(this.camera.fov!==fov){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
+  return {at:new V(0,.85,0),off:new V(0,12,21).multiplyScalar(aspect<1?1/1.6:1)}
+ }
  describe(a){return a.score+' poeng'}
  dispose(){for(const b of this.bars)for(const p of b.parts||[])p.teeth.dispose();super.dispose()}
 }

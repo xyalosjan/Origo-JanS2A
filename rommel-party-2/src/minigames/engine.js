@@ -137,9 +137,11 @@ export class MiniGame{
     this.fx.update(dt);this.view(dt);
   }
   view(dt){
-    const {at,off}=this.camTarget(),portrait=this.camera.aspect<1?1.6:1;
+    // In the gallery setViewOffset + zoom already frame the 16:9 preview.
+    const aspect=this.camera.view?.enabled?16/9:this.camera.aspect;
+    const {at,off}=this.camTarget(),portrait=aspect<1?1.6:1;
     // Keep the horizontal field of view wide enough when a tall window crops the edges.
-    if(!this.done&&!this.constructor.featured)off.multiplyScalar(Math.max(1,1.19/this.camera.aspect/portrait));
+    if(!this.done&&!this.constructor.featured)off.multiplyScalar(Math.max(1,1.19/aspect/portrait));
     if(this.done){const w=this.getResults()[0].actor;at.copy(w.pos);off.set(Math.sin(this.finishT*.8)*5,3.5,Math.cos(this.finishT*.8)*5)}
     else off.multiplyScalar(portrait*.82);
     // intro swoop
