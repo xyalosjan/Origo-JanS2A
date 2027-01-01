@@ -153,11 +153,11 @@ export function harbor(T,scene){
  function stall(z,c,fish){
   const x=-10.65;wall(x,z,1.85,3.83);shadow(x,z,5,6);
   B(wood,x,.54,z,1.81,1.08,3.74);B(oak,x,1.1,z,2,.13,3.85);
-  for(let j of [-1,1])for(let k of [-1,1])B(dark,x+j*.78,1.43,z+k*1.8,.13,2.86,.13);
+  for(let j of [-1,1])for(let k of [-1,1])B(dark,x+j*.78,1.85,z+k*1.8,.13,3.70,.13);
   for(let j=0;j<9;j++){
    const tone=j%2?ivory:c,Z=z+(j-4)*.47;
-   B(tone,x,2.97,Z,2.77,.11,.47,0,0,-.18);B(tone,x+1.34,2.53,Z,.1,.38,.47);
-   put(cone,tone,x+1.34,2.29,Z,.051,.15,.23,0,0,PI)
+   B(tone,x,3.97,Z,2.77,.11,.47,0,0,-.18);B(tone,x+1.34,3.53,Z,.1,.38,.47);
+   put(cone,tone,x+1.34,3.29,Z,.051,.15,.23,0,0,PI)
   }
   for(let j=-1;j<=1;j++){
    const Z=z+j*1.13;

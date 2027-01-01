@@ -48,7 +48,7 @@ export function pier(api,mode){
 
   if(mode==='market'){
     root.position.set(-10.28,1.535,7.95);root.rotation.y=PI/2;
-    focus(-8.45,2.32,7.95,-10.28,1.66,7.95,fit(53,1.025));
+    focus(-8.39,3.02,7.95,-10.28,1.80,7.95,fit(53,1.025));
     box(root,wood,0,-.02,0,2.81,.081,1.25);
     const trays=[],bell=group(root,.94,.055,.32);
     let elapsed=0,lastSale=-10;
@@ -75,13 +75,13 @@ export function pier(api,mode){
       sync();
     }
     for(let i=0;i<5;i++){
-      const tray=group(root,i%3*.93-.93,.055,i<3?-.314:.31);
+      const tray=group(root,i%3*.93-.93,i<3?.264:.055,i<3?-.314:.31);
       box(tray,iron,0,0,0,.889,.05,.57);
       for(const side of [-1,1]){
         box(tray,wood,side*.42,.075,0,.043,.15,.568);
         box(tray,wood,0,.057,side*.265,.837,.113,.04);
       }
-      const fish=makeFish(tray,i);fish.position.set(0,.133,0);fish.rotation.x=-.83;
+      if(i<3)box(tray,wood,0,-.12,0,.87,.22,.54);const fish=makeFish(tray,i);fish.position.set(0,.133,0);fish.rotation.x=-.83;
       fish.rotation.y=-.15;fish.scale.setScalar(1.17);
       const empty=print(tray,'Tomt',0,.036,0,.41,.165,'#183643','#978572');
       empty.rotation.x=-PI/2;
@@ -172,7 +172,7 @@ export function pier(api,mode){
   }
   for(const o of [grip,bob,...school])o.traverse(child=>{if(child.isMesh)hit(child,press)});
   for(const ring of rings)hit(ring,press);
-  notify('E for å kaste ut · Dra inn to ganger på grønn dupp');
+  notify('E · Kast ut og napp to ganger på grønt');
   function update(t,dt){
     time+=dt;age+=dt;
     if(phase==='cast'&&age>.69)enter('wait');

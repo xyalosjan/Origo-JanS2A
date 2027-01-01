@@ -1,5 +1,5 @@
 import {bank} from './economy.js?v=3';
-import {places} from './tables.js?v=4';
+import {places} from './tables.js?v=5';
 import {nearby} from './nearby.js?v=3';
 const $=id=>document.getElementById(id),world=$('world'),panel=$('panel'),content=$('content');
 const games=[
@@ -216,6 +216,6 @@ function tick(now){
 }
 records();connect();publicScores();
 try{
- const {createWorld}=await import('./quay-view.js?v=4');
+ const {createWorld}=await import('./quay-view.js?v=5');
  view=await createWorld(world,games,pos);view.qualityMode(pref.quality||'auto');refresh();requestAnimationFrame(tick)
 }catch(err){console.error(err);map()}

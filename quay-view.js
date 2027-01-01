@@ -1,6 +1,6 @@
 import * as GL from './rommel-party-2/vendor/three.module.js';
-import {harbor} from './quay.js?v=4'
-import {tables} from './tables.js?v=4'
+import {harbor} from './quay.js?v=5'
+import {tables} from './tables.js?v=5'
 export async function createWorld(canvas,games,pos){let T=GL,gpu;if(navigator.gpu&&location.search.includes('gpu=1'))try{if(await navigator.gpu.requestAdapter()){T=await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js');gpu=new T.WebGPURenderer({canvas,antialias:true});await gpu.init()}}catch{T=GL;gpu=null}
  const r=gpu||new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(66,1,.04,190);
  const PI=Math.PI,tau=PI*2,rand=Math.random,sin=Math.sin,cos=Math.cos;

@@ -1,7 +1,7 @@
 import {cards} from './deck.js?v=4'
 import {reels} from './reels.js?v=4'
 import {roulette} from './roulette.js?v=4'
-import {pier} from './pier.js?v=4'
+import {pier} from './pier.js?v=5'
 import {bank} from './economy.js?v=3'
 
 export const places=[
@@ -106,7 +106,7 @@ export function tables(T,scene,cam,canvas,pos){
   st.game=slot?reels(api):mode==='roulette'?roulette(api):cards(api,mode==='poker')
   st.update=(t,dt)=>{
    st.game.update(t,dt)
-   if(current!==st)return
+   if(current!==st){money.userData.write('◈   HAVLYKTA');return}
    money.userData.write('◈ '+bank.balance()+'   /   '+wager)
    stacks.forEach(({g,ring},i)=>{
     ring.visible=i===chipIndex
@@ -152,7 +152,7 @@ export function tables(T,scene,cam,canvas,pos){
   if(stations.has(mode)){
    current=stations.get(mode);current.pose()
   }else{
-   current=station(mode);const mk=mode==='market',rx=mk?0:0,ry=mk?.61:.81,rz=mk?-.58:-.69,rw=mk?2.66:1.04;box(current.root,mahogany,rx,ry,rz,rw+.04,mk?.22:.115,.026);current.note=print(current.root,'',rx,ry,rz+.014,rw,mk?.20:.107,navy,ivory);let end=print(current.root,'GÅ FRA',mk?1.13:-.63,mk?.85:.81,rz+.017,mk?.44:.20,mk?.16:.11,'#972c32',ivory);current.api.hit(end,leave);current.game=pier(current.api,mode)
+   current=station(mode);const mk=mode==='market',rx=mk?0:-.16,ry=mk?.69:.81,rz=mk?-.58:-.69,rw=mk?2.66:.83;box(current.root,mahogany,rx,ry,rz,rw+.04,mk?.22:.115,.026);current.note=print(current.root,'',rx,ry,rz+.014,rw,mk?.20:.107,navy,ivory);let end=print(current.root,'GÅ FRA',mk?1.13:-.69,mk?.92:.81,rz+.017,mk?.44:.20,mk?.16:.11,'#972c32',ivory);current.api.hit(end,leave);for(const sign of [-1,1])box(current.root,mahogany,rx+sign*rw*.44,ry*.5-(mk?0:.3),rz-.014,.037,ry+(mk?0:.6),.048);current.game=pier(current.api,mode)
    current.update=current.game.update
   }
   document.body.classList.add('playing');canvas.style.cursor='default';entered=clock
