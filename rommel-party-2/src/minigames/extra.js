@@ -5,13 +5,13 @@ import {THREE,prim} from '../gfx.js';
 import {sfx} from '../audio.js';
 
 
-const RAD=13,STEP=.34,MAX=700,LIFE=4.5,RUN=1.05,SPRINT=1.45,TURN=8;
+const RAD=16,STEP=.34,MAX=700,LIFE=4.5,RUN=1.05,SPRINT=1.45,TURN=8;
 
 /* 6 · Never stop moving; the glowing trail behind everyone is deadly. */
 export class Lysormene extends MiniGame{
   static id='trail';static title='Neonslangen';static goal='Ett skjold mot spor. Veggen slår deg ut.';static controls='Du løper av deg selv – styr med WASD. Hold Shift (eller venstreklikk) for å spurte, mellomrom hopper over spor. Sporene forsvinner etter noen sekunder.';static time=60;
   build(){
-    this.arena('cave',{floor:-5,r:18});
+    this.arena('cave',{floor:-5,r:21});
     this.platform(0,0,0,RAD*2+1,RAD*2+1,'#1d2b33',{round:true,h:1,trim:'#4fd9ff'});this.skirt(RAD+.5,5);
     const wall=prim(new THREE.TorusGeometry(RAD,.1,6,72),'#6ffff0',{emissive:2,shadow:false});wall.rotation.x=Math.PI/2;wall.position.y=.15;this.scene.add(wall);
     for(const z of [-1,1]){const rail=prim(new THREE.BoxGeometry(RAD*2,.06,.14),'#59636d',{shadow:false});rail.position.set(0,.02,z*.55);this.scene.add(rail)}
@@ -19,7 +19,7 @@ export class Lysormene extends MiniGame{
     this.grid=new Map();
     const seg=new THREE.BoxGeometry(.2,.34,STEP*1.35),n=this.actors.length;
     this.actors.forEach((a,i)=>{
-      const g=i/n*6.283;a.pos.set(Math.cos(g)*7.5,0,Math.sin(g)*7.5);
+      const g=i/n*6.283;a.pos.set(Math.cos(g)*9.5,0,Math.sin(g)*9.5);
       a.head=g+Math.PI/2;a.head=Math.atan2(-Math.sin(g),Math.cos(g));a.yaw=a.head;a.toon.root.rotation.y=a.head;
       const m=new THREE.InstancedMesh(seg,new THREE.MeshBasicMaterial({color:new THREE.Color(a.p.color).multiplyScalar(2.6),toneMapped:false}),MAX);m.count=0;m.frustumCulled=false;this.scene.add(m);
       a.trail=m;a.drop=a.pos.clone();a.made=0;a.points=[];
@@ -93,7 +93,7 @@ export class Lysormene extends MiniGame{
     a.wish.act=score>11&&Math.random()<this.skill*.25;
   }
   isOver(){return this.lastStanding(60)}
-  camTarget(){return{at:new V(0,0,.5),off:new V(0,37,9)}}
+  camTarget(){return{at:new V(0,0,.5),off:new V(0,46,11)}}
   describe(a){return `${a.alive?'Overlevde':`Ute etter ${a.out.toFixed(1)} s`} · ${a.score} fanget`}
   dispose(){setShiftRuns(false);for(const a of this.actors)a.trail.material.dispose();super.dispose()}
 }
@@ -102,15 +102,15 @@ export class Lysormene extends MiniGame{
 export class Lavaringen extends MiniGame{
   static id='lava';static title='Flammekulene';static goal='Ikke bli slått ut i lavaen!';static controls='Hopp over eller unna ildkulene. Handling dytter og sender ildkuler tilbake.';static time=60;
   build(){
-    this.arena('lava',{floor:-4,r:13});this.friction=9;
-    this.floe=this.platform(0,0,0,17,17,'#5a3a32',{round:true,h:1,trim:'#ffb02e'});this.rockSkirt=this.skirt(8.5,5);
+    this.arena('lava',{floor:-4,r:16});this.friction=9;
+    this.floe=this.platform(0,0,0,21,21,'#5a3a32',{round:true,h:1,trim:'#ffb02e'});this.rockSkirt=this.skirt(10.5,5);
     this.runes=new THREE.Group();this.runes.position.y=.04;this.scene.add(this.runes);
     for(const [a,b] of [[2.6,2.85],[4.1,4.25]]){const m=prim(new THREE.RingGeometry(a,b,48),'#ff3b1f',{emissive:1.6,shadow:false});m.rotation.x=-Math.PI/2;this.runes.add(m)}
     for(let i=0;i<3;i++){const m=prim(new THREE.BoxGeometry(5.4,.03,.14),'#ff3b1f',{emissive:1.6,shadow:false});m.rotation.y=i*1.047;this.runes.add(m)}
-    this.pillars=[0,1,2,3].map(i=>{const g=i*1.571+.785,x=Math.cos(g)*6.6,z=Math.sin(g)*6.6,m=prim(new THREE.CylinderGeometry(.62,.8,3,8),'#6b3a2c',{flat:true});m.position.set(x,1.5,z);this.scene.add(m);
+    this.pillars=[0,1,2,3].map(i=>{const g=i*1.571+.785,x=Math.cos(g)*8.1,z=Math.sin(g)*8.1,m=prim(new THREE.CylinderGeometry(.62,.8,3,8),'#6b3a2c',{flat:true});m.position.set(x,1.5,z);this.scene.add(m);
       const f=prim(new THREE.OctahedronGeometry(.42),'#ffd54a',{emissive:3,shadow:false});f.position.y=1.9;m.add(f);this.solid(x,z,.8,m);return{x,z,f}});
     this.balls=[];this.next=1.5;
-    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*4.2,0,Math.sin(g)*4.2);a.hits=0});
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*5.8,0,Math.sin(g)*5.8);a.hits=0});
   }
   onAction(a){
     for(const b of this.balls)if(a.pos.distanceTo(b.m.position)<2.6){
@@ -123,7 +123,7 @@ export class Lavaringen extends MiniGame{
   onFall(a){if(a.last?.alive)a.last.score++;this.eliminate(a,'SVIDD!')}
   rules(dt){
     this.runes.rotation.y+=dt*.3;
-    const shrink=clamp((this.t-20)/35,0,1),d=17-shrink*5;this.floe.w=this.floe.d=d;this.floe.mesh.scale.set(d/17,1,d/17);this.rockSkirt.scale.set(d/17,1,d/17);
+    const shrink=clamp((this.t-20)/35,0,1),d=21-shrink*8;this.floe.w=this.floe.d=d;this.floe.mesh.scale.set(d/21,1,d/21);this.rockSkirt.scale.set(d/21,1,d/21);
     this.next-=dt;
     if(this.next<=0){
       this.next=Math.max(.35,1.4-this.t*.022);
@@ -157,6 +157,7 @@ export class Lavaringen extends MiniGame{
     if(foe&&Math.random()<this.skill*.25){a.yaw=Math.atan2(foe.pos.x-a.pos.x,foe.pos.z-a.pos.z);a.wish.act=true}
   }
   isOver(){return this.lastStanding(60)}
-  camTarget(){return{at:new V(0,0,.5),off:new V(0,16,11.5)}}
+  camTarget(){return{at:new V(0,0,.5),off:new V(0,26,15).multiplyScalar(.55+.45*this.floe.w/21)}}
   describe(a){return `${a.alive?'Overlevde':`Ute etter ${a.out.toFixed(1)} s`} · ${a.score} utslått`}
 }
+

@@ -1,10 +1,10 @@
 import {THREE as T} from './gfx.js';
 const V=T.Vector3;
 const sprint=new Set(['hammer','roofs','wake']);
-const shared=new Set(['prism','trail','memory','beam','cross','pendulum','lava','bankshot','meteors','boxes']);
+const shared=new Set(['forge','prism','trail','memory','beam','cross','pendulum','lava','bankshot','meteors','boxes']);
 const gates=new Set(['zig','bounce','drift']);
 export function lensName(id){
- return id==='prism'?'Sidekamera':id==='shooter'?'Skulderkamera':shared.has(id)?'Felles oversikt':id==='kiln'?'Klatrekamera':sprint.has(id)?'Følgekamera':'Spillerkamera'
+ return id==='prism'||id==='forge'?'Sidekamera':id==='shooter'?'Skulderkamera':shared.has(id)?'Felles oversikt':id==='kiln'?'Klatrekamera':sprint.has(id)?'Følgekamera':'Spillerkamera'
 }
 function framing(game,a,slot,dt){
  const id=game.constructor.id,cam=slot.camera,aspect=cam.aspect;
@@ -23,7 +23,7 @@ function framing(game,a,slot,dt){
  }else if(id==='prism'){
    at.set(.74*pos.x,1.6+.63*pos.y,0);off.set(0,2.6,13.5)
  }else if(id==='shooter'){
-   const {o,d}=game.aimRay(a,a.head??a.yaw,a.pitch??-.15);if(a.pitch==null){o.x=a.pos.x-d.x*3.4;o.z=a.pos.z-d.z*3.4;o.y=a.pos.y+2.85;o.x=T.MathUtils.clamp(o.x,-11.9,11.9);o.z=T.MathUtils.clamp(o.z,-11.9,11.9)}
+   const {o,d}=game.aimRay(a,a.head??a.yaw,a.pitch??-.15);if(a.pitch==null){o.x=a.pos.x-d.x*3.4;o.z=a.pos.z-d.z*3.4;o.y=a.pos.y+2.85;o.x=T.MathUtils.clamp(o.x,.1-game.half,game.half-.1);o.z=T.MathUtils.clamp(o.z,.1-game.half,game.half-.1)}
    cam.position.copy(o);cam.lookAt(at.copy(o).addScaledVector(d,10));cam.fov=53;cam.updateProjectionMatrix();return
  }else{
    const gate=gates.has(id)&&game.gates?.[a.gate]?.position;

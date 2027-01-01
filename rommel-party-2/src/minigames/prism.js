@@ -2,7 +2,7 @@ import {MiniGame,V,clamp} from './engine.js';
 import {THREE,prim} from '../gfx.js';
 import {sfx} from '../audio.js';
 
-const STEP=1.26, EDGE=10;
+const STEP=1.26, EDGE=13;
 const bands=['#53edff','#50fbc2','#c891ff','#ffdc69'];
 
 export class Prism extends MiniGame{
@@ -27,7 +27,7 @@ export class Prism extends MiniGame{
       const halo=put(new THREE.TorusGeometry(6+i*2,.05,6,4),'#6245ae',0,3,-8,.5);
       halo.rotation.z=i*.12;
     }
-    for(const [x,level,w] of [[0,0,20],[-6,1,7],[6,1,7],[0,2,9],[-4,3,4],[4,3,4]]){
+    for(const [x,level,w] of [[0,0,26],[-7.5,1,9],[7.5,1,9],[0,2,12],[-5,3,5.5],[5,3,5.5]]){
       const p=this.platform(x,level*STEP,0,w,1.05,'#30365a',{h:.32,trim:bands[level]});
       p.mesh.position.z=-.39;
     }
@@ -36,7 +36,7 @@ export class Prism extends MiniGame{
     this.level=-2;this.shots=[];
     for(const a of this.actors){
       const side=a.i%2?1:-1;
-      a.pos.set(side*(6.6-1.75*Math.floor(a.i/2)),0,0);
+      a.pos.set(side*(8.9-2.4*Math.floor(a.i/2)),0,0);
       a.dir=-side;a.face=a.dir*Math.PI/2;
       for(let i=0;i<2;i++){
         const disc=put(new THREE.TorusGeometry(.22,.085,6,12),a.p.color,0,0,0,1.2);
@@ -89,7 +89,7 @@ export class Prism extends MiniGame{
     const side=Math.sign(x)||1,level=clamp(Math.round(y/STEP),0,3);
     const foe=this.alive.filter(b=>b!==a&&Math.abs(b.pos.y-y)<.8)
       .sort((b,c)=>Math.abs(b.pos.x-x)-Math.abs(c.pos.x-x))[0];
-    const target=[side*4.8,side*3,side*3.3,side*4][level];
+    const target=[side*6.1,side*4.35,side*4.45,side*5][level];
     w.z=0;w.x=Math.abs(x-target)>.32?Math.sign(target-x):0;
     const climb=level<3&&(this.level>y-1.5||!foe);
     if(climb&&a.grounded&&!a.jumpHeld&&Math.abs(x-target)<1.15)w.jump=true;
@@ -100,6 +100,7 @@ export class Prism extends MiniGame{
   isOver(){return this.lastStanding(Prism.time)}
   describe(a){return (a.alive?'Overlevde':a.out.toFixed(1)+' s')+' · '+a.score+' treff'}
   // X/Y duel, looking down from +Z. MiniGame.view applies its .82 and portrait multipliers.
-  camTarget(){return {at:new V(0,2.45,0),off:new V(0,3.8,26)}}
+  camTarget(){return {at:new V(0,2.45,0),off:new V(0,3.8,34)}}
 }
+
 

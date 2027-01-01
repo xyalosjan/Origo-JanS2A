@@ -14,8 +14,8 @@ const money=n=>n.toLocaleString('nb-NO');
 const totals=(e,bets)=>e.teams.map((_,side)=>bets.reduce((sum,b)=>sum+(b?.side===side?b.amount:0),0));
 const label=(e,i)=>e.teams[i].length===1?esc(e.players[e.teams[i][0]].name):e.soloCut?'Bordet':'Lag '+(i+1);
 const floor=e=>'<div class="floor">'+e.teams.map((t,i)=>'<button data-side="'+i+'" title="'+teamName(e,i)+'">'+(t.length>1&&!e.soloCut?'Lag '+(i+1)+' · ':'')+teamName(e,i)+'<small></small></button>').join('')+'</div>';
-export function ballot(e,id,seconds=0){
- const p=e.players[id],open=e.open||{};
+export function ballot(e,id,seconds=0,onPose){
+ const p=e.players[id],open={...e.open};
  sfx('reveal');
  return new Promise(resolve=>{
   let side=Math.max(0,e.teams.findIndex(t=>t.includes(id))),amount=0,clock;
@@ -27,16 +27,19 @@ export function ballot(e,id,seconds=0){
   <footer><div class="felt"><div class="potline"><output id="pot"></output> <span>Odds ×${(odds(e)/10).toFixed(1).replace('.',',')}</span></div>
    <label>Innsats <output id="amt"></output><input type="range" aria-label="Innsats" min="0" max="${p.chips+credit(p)}" value="0"></label>
    <div class="stakes">${[...new Set([0,10,25,50,p.chips].filter(a=>a<=p.chips))].map(a=>'<button data-chips="'+a+'">'+(a===0?'Stå over':a===p.chips?'ALT INN · '+a:a)+'</button>').join('')}</div>
-   <p id="gain" aria-live="polite"></p></div><button id="lock" class="btn big"><b>Lås tips</b> <span></span></button></footer>`,'cup casino');
-  const show=mountTable(s,e);
+   <p id="gain" aria-live="polite"></p></div><button id="lock" class="btn big"><b>Lås tips</b> <span></span></button></footer>`,'cup casino pov');
+  const show=mountTable(s,e,{id,onPose,onPlaced(seat,bet){open[seat]=bet;updateTotals({...open,[id]:{side,amount}})}});
   const slider=s.querySelector('input[type=range]');
   slider.oninput=()=>{amount=+slider.value;redraw()};
-  function redraw(){
-   const board={...open,[id]:{side,amount}},placed=Object.values(board),sums=totals(e,placed);
-   show(board,side);
+  function updateTotals(board){
+   const placed=Object.values(board),sums=totals(e,placed);
    s.querySelector('#totalPot').textContent='◉ '+money(poolSize(e,placed));
    s.querySelector('#stakeSum').textContent=money(sums.reduce((n,v)=>n+v,0))+' satset hittil';
    s.querySelectorAll('[data-side]').forEach((b,i)=>b.querySelector('small').textContent='◉ '+sums[i]);
+  }
+  function redraw(){
+   const board={...open,[id]:{side,amount}};
+   show(board,side);updateTotals(board);
    slider.value=amount;
    const sidePlayers=e.teams[side].map(i=>e.players[i]);
    s.querySelector('.formline').innerHTML=sidePlayers.map(q=>'<span>'+esc(q.name)+' <b>♛ '+q.crowns+'</b> · '+q.wins+' seire '+(q.form||[]).join(' ')+'</span>').join('');
@@ -47,7 +50,20 @@ export function ballot(e,id,seconds=0){
    s.querySelectorAll('[data-chips]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chips===amount));
    s.querySelector('#gain').innerHTML=amount?teamName(e,side)+' &nbsp; · &nbsp; Treff <b>+'+profit(e,amount,p.streak)+'</b> + jackpotandel &nbsp; Bom −'+amount+(amount>p.chips?' · Kronen er i fare ved restgjeld i finalen':''):credit(p)?'Skyv forbi saldo for å låne opptil 50 med en krone som sikkerhet.':'Trykk på en figur eller et navn og velg innsats.'
   }
-  const finish=()=>{clearInterval(clock);resolve({side,amount})};
+  let sealed=false;
+  const finish=()=>{
+   if(sealed)return;
+   sealed=true;clearInterval(clock);
+   if(lock.isConnected){
+    redraw();show.lock();
+    s.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+    lock.querySelector('b').textContent=amount?'Satset · '+amount:'Står over';
+    lock.querySelector('span').textContent='';
+    s.querySelector('#gain').textContent=seconds?'Låst · Se rundt mens resten velger':'Låst';
+   }
+   if(seconds)resolve({side,amount});
+   else setTimeout(()=>resolve({side,amount}),amount?1050:350);
+  };
   const lock=s.querySelector('#lock');lock.onclick=()=>{sfx('click');finish()};
   if(seconds){const end=Date.now()+seconds*1000;clock=setInterval(()=>{
    const left=Math.ceil((end-Date.now())/1000);
@@ -133,7 +149,7 @@ export async function cup(cfg,pool,play,back,room){
   if(!e.soloCut&&n>1&&!e.golden&&n%2===0)e.target=[...list].filter(p=>e.teams.flat().includes(p.id)).sort((a,b)=>b.crowns-a.crowns||b.chips-a.chips)[0].id;
   e.carry=carry+25+(n===cfg.rounds?100:0);
   const bets=[];
-  // Bots open publicly. Human picks stay private until the simultaneous reveal.
+  // Bots open publicly. Human picks become visible on confirmation.
   e.open={};
   for(const p of list)if(p.kind==='bot'){
    const favorites=e.teams.map((team,i)=>({i,weight:Math.random()+team.reduce((s,id)=>s+list[id].wins/Math.max(1,list[id].starts),0)/team.length*.55}));
@@ -141,9 +157,12 @@ export async function cup(cfg,pool,play,back,room){
    e.open[p.id]=bets[p.id]={side,amount:Math.min(p.chips,pick([10,25,25,50,p.chips]))};
   }
   if(room)room.start(e,list,bets);
-  for(const p of list)if(p.kind!=='bot'&&(!room||p.net==='host'))bets[p.id]=await ballot(e,p.id,room?24:0);
+  for(const p of list)if(p.kind!=='bot'&&(!room||p.net==='host')){
+   bets[p.id]=await ballot(e,p.id,room?24:0,room?.pose);
+   room?.lock(p.id,bets[p.id]);
+  }
   if(room){
-   screen('<h2>Tips låst</h2><p class="sub">Venter på de andre …</p>','cup');
+   // Keep the camera at the table until reveal.
    await room.collect();
   }
   for(const p of list)if(!valid(e,p,bets[p.id]))bets[p.id]={side:0,amount:0};

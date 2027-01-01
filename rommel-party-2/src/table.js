@@ -11,7 +11,7 @@ function cloth(){
  }
  g.translate(768,480);
  const shading=g.createRadialGradient(0,0,310,0,0,480);shading.addColorStop(0,'#00000000');shading.addColorStop(.90,'#0000000f');shading.addColorStop(1,'#020511cc');g.save();g.scale(1.6,1);g.fillStyle=shading;g.fillRect(-480,-480,960,960);g.restore();
- g.font='32px Georgia';g.textAlign='center';g.fillStyle='#eacc866b';g.fillText('♠     ♥     ♣     ♦',0,326);
+ g.font='32px Georgia';g.textAlign='center';g.fillStyle='#eacc866b';g.fillText('♦   ♣   ♥   ♠',0,326);
  for(const r of [.978,.963,.55,.54]){
   g.beginPath();g.ellipse(0,0,768*r,480*r,0,0,Math.PI*2);
   g.strokeStyle=r>.6?'#ead288':'#f4dca563';g.lineWidth=r===.978?5:2;g.stroke()
@@ -36,7 +36,11 @@ function cloth(){
  g.font='66px Georgia';g.fillText('',0,-48);
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
-export function mountTable(root,e){
+export function tablePose(id,pose){getStage()?.receivePose?.(id,pose)}
+export function mountTable(root,e,view){
+ const pov=Number.isInteger(view?.id)&&!!e.players[view.id],local=pov?view.id:-1;
+ const poses=new Map(),clamp=T.MathUtils.clamp;
+ let yaw=0,pitch=.1,wishYaw=0,wishPitch=.1,nextPose=0,lastPose='',preview={},choiceIndex=-1,locked=false;
  const space=root.querySelector('.floor'),previous=getStage()?.tableBack||getStage();
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.12,100);
  camera.position.set(0,8,17);camera.lookAt(0,0,0);
@@ -110,12 +114,15 @@ export function mountTable(root,e){
  }
  const carpet=mesh(scene,new T.PlaneGeometry(100,100),0x331127,0,-2.23,0);carpet.rotation.x=-Math.PI/2;
  const dark=disk(scene,7.23,.02,0x170b19,0,-2.19,.4);dark.scale.z=.68;
- for(let i=-12;i<=12;i++){
-  const drape=disk(scene,1,15,i%2?0x54132e:0x421129,i*1.36,2,-9.6);
+ const folds=pov?54:25;
+ for(let i=0;i<folds;i++){
+  const a=tau*i/folds,x=pov?Math.cos(a)*12:(i-12)*1.36,z=pov?Math.sin(a)*10.3:-9.6;
+  disk(scene,1,15,i%2?0x54132e:0x421129,x,2,z);
   if(i%3===0){
-   disk(scene,.059,13,gold,i*1.36,3,-8.36,.5);
+   const dx=pov?Math.cos(a):0,dz=pov?Math.sin(a):-1;
+   disk(scene,.059,13,gold,x-1.24*dx,3,z-1.24*dz,.5);
    for(const y of [1,1.45,1.9]){
-    const lamp=mesh(scene,new T.SphereGeometry(.155,16,10),gold,i*1.36,y,-8.1);
+    const lamp=mesh(scene,new T.SphereGeometry(.155,16,10),gold,x-1.5*dx,y,z-1.5*dz);
     lamp.material.emissive.set(0xffb95e);lamp.material.emissiveIntensity=2
    }
   }
@@ -125,6 +132,15 @@ export function mountTable(root,e){
  const arc=seated.length<=2?1.54:seated.length<=4?2.93:seated.length<=6?3.7:4.1;
  const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  let selectedSide=-1,hover=-1,elapsed=0;
+ // Seat positions agree across clients, even when the roster is shuffled.
+ const angle=i=>pov?Math.PI+tau*i/seated.length:arc*(i/(seated.length-1)-.5);
+ const seats=e.players.map(({id})=>{
+  const a=angle(seated.indexOf(id)),x=7.54*Math.sin(a),z=-4.97*Math.cos(a);
+  const base=Math.atan2(-x,-z);
+  const at=(f,y=0,d=0)=>new T.Vector3(x+Math.sin(base)*f-Math.cos(base)*d,y,z+Math.cos(base)*f+Math.sin(base)*d);
+  return {x,z,base,at}
+ });
+ const mine=seats[local],eye=mine?.at(.22,1.96);
  const plaques=[],hitMeshes=[],chips=[];
  const payout=e.win!=null;
  // Wooden betting plaques and ceramic denomination chips are actual pickable meshes.
@@ -154,6 +170,11 @@ export function mountTable(root,e){
  disk(scene,1.14,.04,gold,0,.19,.49,.65);
  disk(scene,1.07,.05,0x381522,0,.23,.49);
  const potLabel=sign(scene,2.14,.69,0,.54,1.37,-.44);
+ if(pov){
+  potLabel.rotation.order='YXZ';potLabel.rotation.y=mine.base+Math.PI;
+  potLabel.position.set(-Math.sin(mine.base)*1.18,.45,.49-Math.cos(mine.base)*1.18);
+  potLabel.scale.setScalar(.71);
+ }
  const vault=[];
  for(let j=0;j<7;j++){
   const q=tau*j/7,x=Math.sin(q)*.68,z=.49+Math.cos(q)*.68;
@@ -172,6 +193,10 @@ export function mountTable(root,e){
  stakeButtons.forEach((button,i)=>{
    const node=new T.Group(),x=(i-(stakeButtons.length-1)/2)*1.36;
    scene.add(node);node.position.set(x,.15,2.63-x*x*.043);
+   if(pov){
+    node.position.copy(mine.at(2.12,.15,x*.57));
+    node.rotation.y=mine.base+Math.PI;node.scale.setScalar(.6)
+   }
    const col=[0x107965,0x245cb5,0x7341aa,0xc21738][i];
    for(let k=0;k<=i;k++)disk(node,.52,.085,col,0,k*.09,0).castShadow=true;
    const coin=disk(node,.53,.12,col,0,.09*i+.06,0);coin.castShadow=true;
@@ -202,19 +227,37 @@ export function mountTable(root,e){
   space.onpointerleave=()=>{hover=-1;for(const c of chips)c.over=false;buttons.forEach(b=>b.classList.remove('watch'))};
   space.onclick=ev=>{if(ev.target===space){const pick=sideAt(ev);(typeof pick==='number'?buttons[pick]:pick)?.click()}}
  }
- const angle=i=>arc*(i/(seated.length-1)-.5);
+ const panel=space.closest('.casino')||space;
+ function steer(ev){
+  if(!pov||!viewport)return;
+  const b=viewport;
+  if(ev.target.closest('[data-chips],.stakes,input[type=range],.felt label')){
+   wishPitch=.71;
+   const index=stakeButtons.indexOf(ev.target.closest('[data-chips]'));
+   wishYaw=index<0?0:-.18*(index-(stakeButtons.length-1)/2);
+  }else if(space.contains(ev.target)&&!ev.target.closest('button')){
+   const x=clamp((ev.clientX-b.left)/b.width*2-1,-1,1),y=clamp((ev.clientY-b.top)/b.height*2-1,-1,1);
+   wishYaw=-1.43*x*Math.abs(x);wishPitch=.1+y*(y>0?.63:.31);
+  }
+ }
+ if(pov){
+  panel.addEventListener('pointermove',steer);
+  panel.addEventListener('pointerdown',steer);
+ }
  const spots=e.teams.map((team,i)=>{
-  const a=e.teams.length===2?(i?1:-1)*.94:angle(seated.indexOf(team[0])+(team.length-1)*.5);
+  const a=!pov&&e.teams.length===2?(i?1:-1)*.94:angle(seated.indexOf(team[0])+(team.length-1)*.5);
   const x=4.72*Math.sin(a),z=-2.8*Math.cos(a);
   const ring=mesh(scene,new T.TorusGeometry(.38,.023,8,48),0xffce60,x*.86,.085,z*.75);
   ring.rotation.x=-Math.PI/2;pads.push(ring);
   const plate=sign(scene,e.teams.length>5?1.69:2.24,.68,x*1.04,.5,z*1.1,-.55);
-  plate.userData.side=i;plaques.push(plate);hitMeshes.push(plate);
+  if(pov){plate.visible=false;ring.visible=false}
+  plate.userData.side=i;plaques.push(plate);if(!pov)hitMeshes.push(plate);
   return {x,z}
  });
  function populate(){
   if(!space.isConnected)return;
   seated.forEach((id,i)=>{
+   if(id===local)return;
    const a=angle(i),avatar=new Toon(id,scale,e.players[id].char);
    const x=7.54*Math.sin(a),z=-4.97*Math.cos(a);
    const cushion=disk(scene,.61*scale,.28,0x631d39,x,-.42*scale,z);
@@ -224,9 +267,15 @@ export function mountTable(root,e){
    avatar.id=id;avatar.look=0;avatar.pitch=0;avatar.cheer=0;
    avatar.root.userData.side=e.teams.findIndex(team=>team.includes(id));
    const seat=mesh(scene,new T.SphereGeometry(1,24,16),0x691d39,x*1.095,-.35,z*1.14);
-   seat.scale.set(scale*.74,1.78,.53);seat.rotation.y=-a*.72;
+   seat.scale.set(scale*.74,1.78,.53);seat.rotation.y=pov?seats[id].base:-a*.72;
    avatar.root.position.set(x,-.68*scale,z);
-   avatar.root.rotation.y=-a*.77;scene.add(avatar.root);actors.push(avatar)
+   if(pov){
+    const label=sign(scene,1.62,.43,x*.83,.41,z*.83,-.16);
+    label.rotation.order='YXZ';label.rotation.y=Math.atan2(eye.x-label.position.x,eye.z-label.position.z);
+    label.userData.side=avatar.root.userData.side;label.print(e.players[id].name,'',false);
+    avatar.label=label;hitMeshes.push(label)
+   }
+   avatar.root.rotation.y=pov?seats[id].base:-a*.77;scene.add(avatar.root);actors.push(avatar)
   })
  }
  loadChars(seated.map(id=>e.players[id].char)).then(populate);
@@ -257,6 +306,15 @@ export function mountTable(root,e){
   stacks.set(id,result);piles.push(result);return result
  }
  function show(bets,selected){
+  preview=bets;choiceIndex=selected;renderBets()
+ }
+ show.lock=()=>{
+  if(!pov||locked)return;
+  locked=true;wishYaw=0;wishPitch=.34;renderBets();
+ };
+ function renderBets(){
+  const bets={...preview},selected=choiceIndex;
+  for(const [id,pose] of poses)if(pose.amount!=null)bets[id]={amount:pose.amount,side:pose.side};
   selectedSide=selected;
   const reveal=selected===-1;
   const pot=payout?e.pool:poolSize(e,Object.values(bets));
@@ -274,12 +332,24 @@ export function mountTable(root,e){
     const id=player.id,p=stack(id),amount=bets[id].amount,h=Math.min(8,Math.ceil(amount/15));
     const cols=Math.min(4,ids.length),row=Math.floor(j/4),width=Math.min(cols,ids.length-row*4);
     const dest=new T.Vector3(x*.86+(j%4-(width-1)/2)*.49,.063,z*.75-row*.51);
-    if(p.amount!==amount||p.side!==i||!p.root.visible||p.end.distanceTo(dest)>.001){
+    const placed=id!==local||locked;
+    if(pov){
+     const seat=seats[id];
+     if(placed)dest.set(1.64*Math.sin(angle(seated.indexOf(id))),.068,.49-1.64*Math.cos(angle(seated.indexOf(id))));
+     else dest.copy(seat.at(2.93,.073));
+    }
+    if(p.placed!==placed||p.amount!==amount||p.side!==i||!p.root.visible||p.end.distanceTo(dest)>.001){
      const a=angle(seated.indexOf(id));
      if(p.side!=null&&p.root.visible)p.start.copy(p.root.position);
      else if(seated.includes(id))p.start.set(5.4*Math.sin(a),.24,-3.2*Math.cos(a));
      else p.start.set(0,.25,3);
-     p.amount=amount;p.end.copy(dest);p.time=calm?1:reveal?-.114*id:0;p.side=i;
+     p.placed=placed;
+     if(pov){
+      p.tier=amount>=e.players[id].chips||amount>=75?2:amount>=25?1:0;
+      if(!placed)p.start.copy(dest);
+      else p.start.copy(seats[id].at(1.62,.48))
+     }
+     p.amount=amount;p.end.copy(dest);p.time=calm||!placed?1:reveal?-.114*id:0;p.side=i;
      p.root.position.copy(p.start)
     }
     p.root.visible=true;p.pieces.forEach((m,n)=>m.visible=n<h);
@@ -293,7 +363,7 @@ export function mountTable(root,e){
   const b=space.getBoundingClientRect();if(!b.height||!b.width)return;
   viewport=b;
   buttons.forEach((btn,i)=>{
-   btn.style.cssText='position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;padding:0';
+   if(!pov)btn.style.cssText='position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;padding:0';
    btn.onfocus=()=>hover=i;btn.onblur=()=>hover=-1;
   });
  }
@@ -304,19 +374,34 @@ export function mountTable(root,e){
   const closer=calm?0:payout?.83:selectedSide<0?.46:.19;
   focus+=(closer-focus)*f;
   pan+=((!calm&&choice?choice.x*.24:0)-pan)*f;
+  if(pov){
+   const k=calm?1:1-Math.exp(-dt*10);
+   yaw+=(wishYaw-yaw)*k;pitch+=(wishPitch-pitch)*k;
+   camera.position.copy(eye);
+   camera.rotation.set(-pitch,mine.base+Math.PI+yaw,0,'YXZ');
+   camera.fov=2*Math.atan(Math.max(.41*innerHeight/b.height,.65*innerHeight/b.width))*180/Math.PI;
+   if(view.onPose&&elapsed>=nextPose){
+    nextPose=elapsed+1/12;
+    const pose={yaw:Math.round(yaw*100)/100,pitch:Math.round(pitch*100)/100};
+    const key=pose.yaw+':'+pose.pitch;
+    if(lastPose!==key){lastPose=key;view.onPose(pose)}
+   }
+  }else{
   const distance=17.8;
   camera.position.set(pan*1.65,9.4-focus*2.5,15.5-focus*1.8);
   camera.lookAt(pan*.32,.75,-.34);
   const span=Math.max(19.2*innerHeight/b.width,9.3*innerHeight/b.height);
   camera.fov=2*Math.atan(span/(distance*2))*180/Math.PI;
+  }
   camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-b.left-b.width/2,innerHeight/2-b.top-b.height/2,innerWidth,innerHeight);
   camera.updateMatrixWorld();
-  halo.visible=!!choice;
+  halo.visible=!!choice&&!pov;
   if(choice){
     halo.position.set(choice.x,.069,choice.z);
     halo.scale.set(1.53,1,1);halo.material.emissiveIntensity=calm?.65:.76+.28*Math.sin(elapsed*4);
   }
-  spot.position.set(choice?choice.x*.86:0,2,choice?choice.z*.75:0);
+  if(pov)spot.position.copy(mine.at(2.1,1.76));
+  else spot.position.set(choice?choice.x*.86:0,2,choice?choice.z*.75:0);
   for(const [i,o] of plaques.entries()){
    const hot=i===at;
    o.print(spots[i].name,'◉ '+spots[i].amount,hot);
@@ -324,7 +409,7 @@ export function mountTable(root,e){
   }
   for(const c of chips){
    const on=c.button.getAttribute('aria-pressed')==='true';
-   c.node.position.y+=((on?.49:c.over?.32:.15)-c.node.position.y)*f;
+   c.node.position.y+=((on?(pov?.24:.49):c.over?(pov?.2:.32):.15)-c.node.position.y)*f;
    c.top.print(c.button.dataset.chips,'',on);
   }
   if(payout&&!e.carryOver){
@@ -336,12 +421,41 @@ export function mountTable(root,e){
    });
   }
  }
- const stage={tableBack:previous,scene,camera,update(dt){
+ function receivePose(id,pose){
+  if(!pov||!Number.isInteger(id)||!e.players[id]||id===local||!pose)return;
+  const {yaw,pitch,amount,side}=pose,old=poses.get(id)||{};
+  const next={...old};
+  if(Number.isFinite(yaw)&&Number.isFinite(pitch)){
+   next.yaw=clamp(yaw,-1.43,1.43);next.pitch=clamp(pitch,-.21,.73)
+  }
+  const confirmed=Number.isInteger(side)&&spots[side]&&Number.isInteger(amount)&&amount>=0;
+  if(confirmed){next.side=side;next.amount=amount}
+  poses.set(id,next);
+  if(confirmed){renderBets();view.onPlaced?.(id,{amount,side})}
+ }
+ function animateStack(p){
+  // Small stacks slide, larger ones arc, all-in bursts fan out then settle in sequence.
+  const t=p.tier,u=clamp(p.time/[.36,.55,.76][t],0,1);
+  const f=Math.sin(u*Math.PI),ease=u*(2-u),height=p.pieces.filter(o=>o.visible).length;
+  p.root.position.lerpVectors(p.start,p.end,ease);
+  p.root.position.y+=f*[.04,.45,.82][t];
+  p.root.rotation.y=ease*[.25,2.5,5.7][t];
+  p.root.rotation.z=f*[0,.22,.45][t];
+  p.pieces.forEach((coin,i)=>{
+   if(!coin.visible)return;
+   const v=t===2?Math.sin(Math.PI*clamp((p.time-i*.021)/.76,0,1)):0;
+   coin.position.set(v*.25*Math.cos(i*2),.045+.086*i+v*i*.1,v*.25*Math.sin(i*2));
+   coin.rotation.x=v*.68;
+  });
+  p.mark.visible=p.cap.visible=p.inset.visible=t!==2||p.time>=.76+(height-1)*.021;
+ }
+ const stage={tableBack:previous,scene,camera,receivePose,update(dt){
   elapsed+=dt;lens(dt);
   let target=payout?e.win:hover>=0?hover:selectedSide;
   for(const p of piles){
    if(!p.root.visible)continue;
    p.time+=dt;
+   if(pov){animateStack(p);continue}
    const u=T.MathUtils.clamp(p.time/.44,0,1);
    p.root.position.lerpVectors(p.start,p.end,1-(1-u)**3);
    const flight=Math.sin(Math.PI*Math.min(1,u/.8));
@@ -365,6 +479,16 @@ export function mountTable(root,e){
    parts.armL.rotation.x=-1.42-.61*a.cheer;
    parts.armR.rotation.x=-1.45-.51*sending-.8*a.cheer;
    parts.armR.rotation.z=.19+.29*sending;
+   if(pov){
+    const peer=poses.get(a.id),glance=Math.sin(a.t*.86)*.26;
+    const desired=peer?.yaw??glance,down=peer?.pitch??(.13+Math.max(0,glance)*1.3);
+    a.pitch+=(down-a.pitch)*k;
+    a.neck=(a.neck||0)+(desired-(a.neck||0))*k;
+    parts.head.rotation.set(a.pitch*.86,a.neck*.78,.026*Math.sin(a.t),'YXZ');
+    a.body.rotation.y+=a.neck*.22;
+    a.label.print(e.players[a.id].name,peer?.amount?'◉ '+peer.amount:'',own===target&&target>=0);
+    continue
+   }
    parts.head.rotation.y+=a.look;parts.head.rotation.x-=.19-.12*sending;
    parts.head.rotation.z=.1*a.cheer;
    a.body.position.y+=.13*a.cheer+.035*sending;
@@ -375,6 +499,10 @@ export function mountTable(root,e){
  const parent=root.parentElement;
  const watcher=new MutationObserver(()=>{
   if(space.isConnected)return;
+  if(pov){
+   panel.removeEventListener('pointermove',steer);
+   panel.removeEventListener('pointerdown',steer);
+  }
   watcher.disconnect();obs.disconnect();window.removeEventListener('resize',layout);
   if(getStage()===stage)setStage(previous);
   scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});key.shadow.dispose();resources.forEach(r=>r.dispose())

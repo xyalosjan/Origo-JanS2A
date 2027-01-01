@@ -1,4 +1,5 @@
 import {reveal,ballot,standings,choosePool,cup} from './cup.js';
+import {tablePose} from './table.js';
 import {valid} from './ledger.js';
 // Online play: "Opprett spill" / "Finn spill". The host runs the rules; guests mirror events
 // on the board and replay the host's inputs in the minigames.
@@ -56,7 +57,22 @@ export function createOnline(app){
 
   // A host owns the ledger. Guests submit one bounded choice per round.
   let session=0,active=null,crew=null,ballotId=0;
+  let viewing=0;
+  // Only the host associates a connection with a seat. Do not forward preview bets.
+  function relayLook(from,d){
+    if(!active||active.id!==d.id||!Number.isFinite(d.yaw)||!Number.isFinite(d.pitch))return;
+    const p=crew.find(v=>v.net===from);if(!p)return;
+    const pose={yaw:Math.max(-1.43,Math.min(1.43,d.yaw)),pitch:Math.max(-.21,Math.min(.73,d.pitch))};
+    if(from!=='host')tablePose(p.id,pose);
+    net.send({k:'look',id:d.id,seat:p.id,...pose},{transient:true,except:from});
+  }
   const roundRoom={
+    pose(pose){if(active)relayLook('host',{...pose,id:active.id})},
+    lock(seat,bet){
+      if(!active)return;
+      tablePose(seat,bet);
+      net.send({k:'placed',id:active.id,seat,amount:bet.amount,side:bet.side})
+    },
     start(e,list,bets){
       crew=list;
       const waiting=new Set(list.filter(p=>p.net&&p.net!=='host').map(p=>p.net));
@@ -69,7 +85,7 @@ export function createOnline(app){
       if(!waiting.size)finish();
       net.send({k:'tips',id,e})
     },
-    async collect(){await active.promise;active=null;if(!isHost())throw Error('Nettrommet er lukket.')},
+    async collect(){const round=active;await round.promise;await new Promise(ok=>setTimeout(ok,1050));if(active===round)active=null;if(!isHost()||active)throw Error('Nettrommet er lukket.')},
     reveal(e,bets){net.send({k:'reveal',e,bets})},
     show(data){net.send({k:'cash',data})}
   };
@@ -78,6 +94,7 @@ export function createOnline(app){
     const p=crew.find(p=>p.net===from);
     if(!p||!valid(q.e,p,d.bet))return;
     q.bets[p.id]={side:d.bet.side,amount:d.bet.amount};
+    roundRoom.lock(p.id,q.bets[p.id]);
     q.waiting.delete(from);if(!q.waiting.size)q.finish()
   }
   function openCup(){
@@ -183,6 +200,7 @@ export function createOnline(app){
     const m=members.find(x=>x.id===from);if(!m)return;
     if(d.k==='mgReady')return mark(d.n,from);
     if(d.k==='lobbyReady'&&!inGame){if(d.rev===revision)m.ready=d.ready===true;sync();return}
+    if(d.k==='look')return relayLook(from,d);
     if(d.k==='bet')return receive(d,from);
     if(d.k==='char'&&!inGame){m.ready=false;m.char=freeChar(String(d.char),m);sync()}
     else if(d.k==='ans'){const p=pending.get(d.n);if(p&&p.from===from){pending.delete(d.n);p.res(p.options[d.i]??p.options[0])}}
@@ -244,16 +262,23 @@ export function createOnline(app){
     if(d.k==='mgEnd'){ends.set(d.n,d.rank);endWait.get(d.n)?.();return}
     if(d.k==='deny')return fail(d.why);
     if(d.k==='lobby')return later(()=>{inGame=false;app.showMenuScene();draw(d.members,d.count,d.rounds,d.code,d.revision)});
+    if(d.k==='look'||d.k==='placed'){
+      if(viewing===d.id)tablePose(d.seat,d.k==='look'?{yaw:d.yaw,pitch:d.pitch}:{amount:d.amount,side:d.side});
+      return;
+    }
     if(d.k==='tips')return later(async()=>{
       inGame=true;
       const mine=d.e.players.find(p=>p.net===me),token=session;
       if(!mine)return;
-      const bet=await ballot(d.e,mine.id,22);
+      viewing=d.id;
+      const bet=await ballot(d.e,mine.id,22,pose=>{
+        if(session===token&&viewing===d.id)net.send({k:'look',id:d.id,...pose},{transient:true})
+      });
       if(token!==session)return;
       net.send({k:'bet',id:d.id,bet});
-      ui.screen('<h2>Tips låst</h2><p class="sub">Venter på de andre …</p>')
+      // Keep showing the table and reporting eye direction until reveal.
     });
-    if(d.k==='reveal')return later(()=>{reveal(d.e,d.bets)});
+    if(d.k==='reveal')return later(()=>{viewing=0;reveal(d.e,d.bets)});
     if(d.k==='cash')return later(()=>{if(d.data.n===d.data.total)recordMatch(d.data.ledger[0].name);return standings(d.data)});
     if(d.k==='board')return later(async()=>{inGame=true;seen={};await loadChars(d.cfg.players.map(p=>p.char));app.mirror(d.cfg)});
     if(d.k==='fx')return later(async()=>{

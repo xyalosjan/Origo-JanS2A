@@ -1,4 +1,4 @@
-import {cameras} from './camera.js?v=focus16';
+import {cameras} from './camera.js?v=forge18';
 import {wardrobe} from './wardrobe.js';
 import {Lounge} from './minigames/night.js';
 import {choosePool,cup,watchTable} from './cup.js';

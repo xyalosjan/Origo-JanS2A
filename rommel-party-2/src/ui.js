@@ -1,4 +1,4 @@
-import {lensName,demoCamera} from './camera.js?v=focus16';
+import {lensName,demoCamera} from './camera.js?v=forge18';
 import {awards} from './awards.js?v=velvet15';
 import {seatCount,mouseNames,mouseButtons} from './input.js';
 import {state as profile} from './save.js';
@@ -46,7 +46,7 @@ export function menu(h){
   </svg>
   <h1>Rømmel<br><span>Party 2</span></h1>
   <div class="ribbon">KUPPKVELD</div></div>
-  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 35 minispill</div>
+  <div class="showActions"><div class="eyebrow">1–8 spillere &nbsp; / &nbsp; 24 minispill</div>
   <h2>Hvem tar potten?</h2><p>Sats brikker på vennene dine, vinn jackpoten og samle flest kroner.</p>
   <button class="btn big" data-a="party">Til spillebordet <small>Lokalt · 2–8 plasser</small></button>
   <button class="btn big" data-a="online">Spill på nett <small>Opprett eller finn rom</small></button>
@@ -58,7 +58,7 @@ export function error(title,detail){
   screen(`<h2>${esc(title)}</h2><p>${detail}</p><button class="btn" onclick="location.reload()">Last inn på nytt</button>`,'err');
 }
 export function howto(back){
-  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker, 70 i gullrunder. Slå den markerte rivalen i dusørrunder for 30 ekstra. Finalepotten får 100 ekstra. Alle får 20, også tilskuerne. Ved treff får du innsatsen ganger oddsen, avrundet ned, og opptil 30 ekstra for treff på rad. Bom koster innsatsen.</li><li>Huset åpner med 25 brikker hver runde og legger halvparten av hver innsats (avrundet ned) i en ekstra jackpot. De som treffer deler den etter innsats. Ved null treff går potten videre til neste runde eller utløper i finalen. Brikkene har ingen pengeverdi.</li><li>Har du en krone kan du låne opptil 50 ved å dra forbi saldoen. Alt over 20 går til nedbetaling. I finalen innløses en krone ved behov, og du beholder resten av verdien.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
+  const s=screen(`<h2>Kuppkveld</h2><ul class="how"><li>Velg lokalt eller opprett et nettrom. Ledige plasser fylles av roboter.</li><li>Tipp på deg selv, en venn eller et lag. På delt skjerm tipper dere etter tur. Beveg musen for å se rundt. Andre ser hvor du ser, og innsatsen blir synlig straks du låser den. På nett har dere omtrent 22 sekunder. Du kan stå over.</li><li>Vinneren får 35 brikker, 70 i gullrunder. Slå den markerte rivalen i dusørrunder for 30 ekstra. Finalepotten får 100 ekstra. Alle får 20, også tilskuerne. Ved treff får du innsatsen ganger oddsen, avrundet ned, og opptil 30 ekstra for treff på rad. Bom koster innsatsen.</li><li>Huset åpner med 25 brikker hver runde og legger halvparten av hver innsats (avrundet ned) i en ekstra jackpot. De som treffer deler den etter innsats. Ved null treff går potten videre til neste runde eller utløper i finalen. Brikkene har ingen pengeverdi.</li><li>Har du en krone kan du låne opptil 50 ved å dra forbi saldoen. Alt over 20 går til nedbetaling. I finalen innløses en krone ved behov, og du beholder resten av verdien.</li><li>I lagkamp får førsteplass like mange poeng som antall spillere, deretter ett mindre per plass. Ved lik sum avgjør beste plassering.</li><li>Brikker blir automatisk til kroner. Flest kroner vinner, så brikker og antall treff.</li></ul><h2>Klassisk brett</h2><ul class="how">
   <li><b>Mål:</b> Flest pokaler når siste runde er ferdig. Gå til den gylne ruta med 3 nøkler for å kjøpe en.</li>
   <li><b>Tur:</b> Bruk eventuelt én gjenstand, kast terningen og gå. I veiskiller velger du retning.</li>
   <li><b>Ruter:</b> gul = nøkkel, oransje = gjenstand, brun = kiste, turkis = butikk, rød = fare, grønn = helse, lilla = duell.</li>
@@ -242,10 +242,10 @@ export function results(rank,{onAgain,onMenu}){
   bind(s,{again:onAgain,menu:onMenu});
 }
 const shelves=[
- ['Løp','roofs hammer wake zig bounce drift kiln'],
- ['Overlevelse','trail lava snow boxes bomb memory beam cross pendulum meteors'],
- ['Kamp','prism bankshot shooter lob spear boomerang take throne rim'],
- ['Sanking','keys kupp fyr chain chase skyloot catch paint risk']
+ ['Løp','roofs hammer wake drift kiln'],
+ ['Overlevelse','forge trail lava snow boxes bomb memory cross meteors'],
+ ['Kamp','prism bankshot shooter boomerang take'],
+ ['Sanking','keys kupp fyr skyloot paint']
 ];
 function recordLine(id){
  const s=profile.stats.arcade?.[id];
@@ -284,7 +284,7 @@ export function seriesTable(plan,round,table){
 }
 export function pickMinigame(list,onPick,onBack){
  const last=list.find(c=>c.id===profile.settings.lastPick);
- let active=last||list.find(c=>c.id==='roofs')||list[0],group='Alle';
+ let active=last||list.find(c=>c.id==='forge')||list[0],group='Alle';
  const s=screen(`<div class="catalog"><div class="row"><button data-return>‹ Tilbake</button><strong>Minispill</strong><button data-shuffle>Tilfeldig</button></div>
  <nav>${['Alle',...shelves.map(g=>g[0])].map(g=>'<button data-group="'+g+'">'+g+'</button>').join('')}</nav>
  <div class="library"></div></div>

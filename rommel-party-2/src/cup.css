@@ -325,3 +325,26 @@
  .demoCopy{padding:9px 100px 9px 12px;min-height:88px}
  #screen .demoCopy .launchPair .btn{padding:6px;font-size:13px}
 }
+
+/* Leave the clear middle of the table available for mouse look and picking. */
+.casino.pov .floor{display:flex;align-items:flex-end;justify-content:center;gap:5px;padding:0 0 5px;touch-action:none}
+#screen .casino.pov .floor button{position:static;transform:none;min-width:0;flex:1 1 0;max-width:180px;padding:6px;background:#1d1322ed;color:#fff5db;border:1px solid #aa8359;border-radius:10px;cursor:pointer}
+#screen .casino.pov .floor button[aria-pressed=true]{background:linear-gradient(#ffefb0,#e1a654);color:#261223;border-color:#fff4ca;box-shadow:0 0 14px #ffcb5f77}
+.casino.pov .floor button:focus-visible{outline:3px solid #8bead6}
+.casino.pov .floor button:disabled{cursor:default}
+.casino.pov .formline{min-height:26px}
+.casino.pov .wallet{max-width:38vw}
+#screen .casino.pov #lock{max-width:245px}
+@media(max-width:760px){
+ .casino.pov .floor{flex-wrap:wrap;align-content:flex-end;gap:3px}
+ #screen .casino.pov .floor button{flex-basis:22%;padding:4px;max-width:47%}
+ .casino.pov .formline,.casino.pov header small{display:none}
+ #screen .casino.pov #lock{max-width:100%}
+}
+@media(max-height:570px){
+ .casino.pov .potHero,.casino.pov .formline,#screen .casino.pov #gain,.casino.pov .eyebrow{display:none}
+ .casino.pov footer{flex-flow:row nowrap}
+ #screen .casino.pov .floor button{padding:3px}
+ .casino.pov .floor button small{display:none}
+ .casino.pov .felt{min-width:0}
+}

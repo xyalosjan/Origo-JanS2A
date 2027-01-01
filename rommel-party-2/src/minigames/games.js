@@ -1,5 +1,6 @@
-import {Roofs} from './roofs.js?v=focus16';
-import {Prism} from './prism.js?v=focus16';
+import {Smelteverket} from './forge.js?v=forge18';
+import {Roofs} from './roofs.js?v=forge18';
+import {Prism} from './prism.js?v=forge18';
 import {FEATURE} from './feature.js';
 import {NIGHT} from './night.js';
 import {Fyrvakt,Myntkupp} from './summit.js';
@@ -17,20 +18,20 @@ class Hammerloypa extends MiniGame{
   build(){
     this.arena('lava',{floor:-5,r:40});
     const cols=['#8a5b3f','#a06a45','#75503e','#96613c','#84584a'];
-    const P=(z,d,c,w=7,x=0,o)=>this.platform(x,0,z,w,d,cols[c%5],o);
+    const P=(z,d,c,w=9,x=0,o)=>this.platform(x,0,z,w,d,cols[c%5],o);
     P(3,9,0);P(-6,7,1);                                  // start, hammer 1
-    P(-13.5,5,2,3.2,0,{move:(q,t)=>q.x=Math.sin(t*1.1)*2.1});   // raft
+    P(-13.5,5,2,4.1,0,{move:(q,t)=>q.x=Math.sin(t*1.1)*2.1});   // raft
     P(-21,7,3);                                           // hammer 2
-    P(-28.4,5,4,2.2,-2.2);P(-28.4,5,4,2.2,2.2);           // split lanes
+    P(-28.4,5,4,3,-2.2);P(-28.4,5,4,3,2.2);           // split lanes
     P(-36,7,0);                                           // hammer 3
-    P(-43.2,4.6,2,3,0,{move:(q,t)=>q.x=Math.sin(t*1.4+2)*2.3});
+    P(-43.2,4.6,2,4.1,0,{move:(q,t)=>q.x=Math.sin(t*1.4+2)*2.3});
     P(-51,8,1);P(-62,11,3);                               // goal
     this.pads=[[0,-2.9],[-1.8,-33.2],[1.8,-48]];
     for(const [x,z] of this.pads){const m=prim(new THREE.BoxGeometry(1.6,.08,1.2),'#6ffff0',{emissive:1.4,shadow:false});m.position.set(x,.05,z);this.scene.add(m)}
     this.hammers=[[-6,0,1.7],[-21,2,2],[-36,4,2.3],[-51,1,2.1]].map(([z,ph,sp])=>{
       const g=new THREE.Group();g.position.set(0,3.6,z);const m=outline(model('p_hammer',1.25));g.add(m);this.scene.add(g);
-      for(const s of [-4.6,4.6]){const post=prim(new THREE.CylinderGeometry(.22,.3,8,10),'#8a5a34');post.position.set(s,0,z);this.scene.add(post)}
-      const bar=prim(new THREE.BoxGeometry(9.6,.35,.35),'#8a5a34');bar.position.set(0,3.9,z);this.scene.add(bar);
+      for(const s of [-5.3,5.3]){const post=prim(new THREE.CylinderGeometry(.22,.3,8,10),'#8a5a34');post.position.set(s,0,z);this.scene.add(post)}
+      const bar=prim(new THREE.BoxGeometry(11,.35,.35),'#8a5a34');bar.position.set(0,3.9,z);this.scene.add(bar);
       return{g,z,ph,sp,x:0,y:0};
     });
     this.checks=[3,-21,-36,-51];
@@ -38,11 +39,11 @@ class Hammerloypa extends MiniGame{
     for(const x of [-3,-1.5,0,1.5,3])this.prop('p_flag',x,0,-64,1.6);
     this.prop('p_goblet',0,0,-66,1.6);
     this.goal=-60;
-    for(let i=0;i<14;i++)for(let row=0;row<2;row++){
+    for(let i=0;i<18;i++)for(let row=0;row<2;row++){
       const mark=prim(new THREE.BoxGeometry(.5,.04,.45),(i+row)%2?'#ffefc1':'#30293a',{shadow:false});
-      mark.position.set(i*.5-3.25,.02,this.goal+.225-row*.45);this.scene.add(mark);
+      mark.position.set(i*.5-4.25,.02,this.goal+.225-row*.45);this.scene.add(mark);
     }
-    this.actors.forEach((a,i)=>{a.pos.set((i%4-1.5)*1.3,0,3+Math.floor(i/4)*1.6);a.check=0;a.yaw=Math.PI;a.toon.root.rotation.y=Math.PI});
+    this.actors.forEach((a,i)=>{a.pos.set((i-(this.actors.length-1)/2)*1.11,0,3.6);a.check=0;a.yaw=Math.PI;a.toon.root.rotation.y=Math.PI});
   }
   onAction(a){
     if(a.finished)return;
@@ -50,7 +51,7 @@ class Hammerloypa extends MiniGame{
     this.fx.burst(a.pos.clone(),[a.p.color,'#aaffff'],18,4,4);sfx('whoosh')
   }
   tally(a){return a.finished?'MÅL':Math.max(0,Math.ceil(a.pos.z-this.goal))+' m'}
-  onFall(a){const z=this.checks[a.check];a.pos.set((this.rand()-.5)*3,3,z);a.vel.set(0,0,0);a.invul=1.4;sfx('die');this.say('PLASK!','#8fe3ff',new V(a.pos.x,1,z),.8)}
+  onFall(a){const z=this.checks[a.check];a.pos.set((a.i%4-1.5)*1.65,3,z+.9+Math.floor(a.i/4)*1.3);a.vel.set(0,0,0);a.invul=1.4;sfx('die');this.say('PLASK!','#8fe3ff',new V(a.pos.x,1,z),.8)}
   rules(){
     for(const h of this.hammers){
       const ang=Math.sin(this.t*h.sp+h.ph)*1.15;h.g.rotation.z=ang;
@@ -78,8 +79,8 @@ class Hammerloypa extends MiniGame{
     const next=this.platforms.filter(p=>p.z<a.pos.z-1&&p.z+p.d/2<=a.pos.z+.2).sort((p,q)=>q.z-p.z)[0];
     const here=a.standing;
     if(next){
-      tx=next.w<3.5?next.x:clamp(a.pos.x,next.x-2,next.x+2);
-      if(next.w<2.5){const lanes=this.platforms.filter(p=>p.z===next.z);tx=(lanes[a.i%lanes.length]||next).x}
+      tx=next.w<4.5?next.x+(a.i%3-1)*.52:next.x+(a.i%4-1.5)*1.4;
+      if(next.w<3.5){const lanes=this.platforms.filter(p=>p.z===next.z);tx=(lanes[a.i%lanes.length]||next).x}
     }
     if(here){
       const edge=here.z-here.d/2;
@@ -102,7 +103,7 @@ class Hammerloypa extends MiniGame{
     let front=1e9,back=-1e9;for(const a of list){front=Math.min(front,a.pos.z);back=Math.max(back,a.pos.z)}
     if(!list.length){front=back=this.goal}
     const span=back-front,z=(front+back)/2+span*.12;
-    return{at:new V(0,0,z-2.1),off:new V(0,12.5+span*1.59,11+span*.48)};
+    return{at:new V(0,0,z-2.1),off:new V(0,14+span*1.59,11+span*.48)};
   }
   isOver(){
     const humans=this.actors.filter(a=>a.p.kind==='human');
@@ -116,14 +117,14 @@ class Hammerloypa extends MiniGame{
 class Snoballkrigen extends MiniGame{
   static id='snow';static title='Snøkulerull';static goal='Tre liv på isen. Dytt rivalene over kanten!';static controls='Styr og trykk handling for turbo. Turkise ringer lader den straks.';static time=60;
   build(){
-    this.arena('ice',{floor:-6,r:14});this.friction=2.1;
+    this.arena('ice',{floor:-6,r:17});this.friction=2.1;
     this.streams=[-1,1].map(sign=>{
      const m=prim(new THREE.TorusGeometry(.96,.09,8,32),'#64fff3',{emissive:1});m.rotation.x=Math.PI/2;
      this.scene.add(m);return m
     });
     ring(this.scene,'ice','pine',60,19,30,0,.8,1.8);ring(this.scene,'ice','mesa',22,21,27,-6,1.5,1.9);
-    this.floe=this.platform(0,0,0,19,19,'#4f86b4',{round:true,h:1,trim:'#e4f2ff'});this.rockSkirt=this.skirt(9.5,6);
-    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.lives=3;a.pos.set(Math.cos(g)*6.5,0,Math.sin(g)*6.5);a.yaw=Math.atan2(-a.pos.x,-a.pos.z);a.toon.root.rotation.y=a.yaw;
+    this.floe=this.platform(0,0,0,23,23,'#4f86b4',{round:true,h:1,trim:'#e4f2ff'});this.rockSkirt=this.skirt(11.5,6);
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.lives=3;a.pos.set(Math.cos(g)*8,0,Math.sin(g)*8);a.yaw=Math.atan2(-a.pos.x,-a.pos.z);a.toon.root.rotation.y=a.yaw;
       a.ball=prim(new THREE.IcosahedronGeometry(.82,1),'#c3d4e6',{flat:true,rough:.9});this.scene.add(a.ball);
       if(a.p.seat!=null){
         const arrow=a.pointer=new THREE.Group();
@@ -174,7 +175,7 @@ class Snoballkrigen extends MiniGame{
         a.boost=1.3;a.iceTime=this.t+2;a.cool=0;sfx('key');this.fx.burst(a.pos.clone(),['#6cffff'],10,3,4)
       }
     });
-    const shrink=clamp((this.t-8)/45,0,1),d=19-shrink*12;this.floe.w=this.floe.d=d;this.floe.mesh.scale.set(d/19,1,d/19);this.rockSkirt.scale.set(d/19,1,d/19);
+    const shrink=clamp((this.t-8)/45,0,1),d=23-shrink*16;this.floe.w=this.floe.d=d;this.floe.mesh.scale.set(d/23,1,d/23);this.rockSkirt.scale.set(d/23,1,d/23);
   }
   view(dt){
     super.view(dt);
@@ -200,7 +201,7 @@ class Snoballkrigen extends MiniGame{
     if(a.pos.distanceTo(t.pos)<4&&a.cool<=0&&Math.random()<this.skill*.35){a.yaw=Math.atan2(t.pos.x-a.pos.x,t.pos.z-a.pos.z);a.wish.act=true}
   }
   isOver(){return this.lastStanding(60)}
-  camTarget(){return{at:new V(0,0,.5),off:new V(0,23,12).multiplyScalar(.73+.27*this.floe.w/19)}}
+  camTarget(){return{at:new V(0,0,.5),off:new V(0,29,15).multiplyScalar(.54+.46*this.floe.w/23)}}
   describe(a){return `${a.lives} liv · ${a.score} utdytt`}
 }
 
@@ -209,11 +210,11 @@ const SYMBOLS=[['#e8274a','RØD','Trekant'],['#1f7fe0','BLÅ','Firkant'],['#2fae
 class Flisminnet extends MiniGame{
   static id='memory';static title='Flisminnet';static goal='Husk fargene – stå riktig når gulvet faller!';static controls='Feil flis faller ned. Dytt med handling.';static time=75;
   build(){
-    this.arena('lava',{floor:-5,r:13});
-    this.tiles=[];for(let i=0;i<5;i++)for(let j=0;j<5;j++){const P=this.platform((i-2)*2.7,0,(j-2)*2.7,2.5,2.5,'#8f7a6a');P.col=0;
+    this.arena('lava',{floor:-5,r:16});
+    this.tiles=[];for(let i=0;i<5;i++)for(let j=0;j<5;j++){const P=this.platform((i-2)*3.35,0,(j-2)*3.35,3.2,3.2,'#8f7a6a');P.col=0;
     P.icon=prim(new THREE.RingGeometry(.31,.53,3),'#fff2c9',{emissive:.34,shadow:false});P.icon.rotation.x=-Math.PI/2;P.icon.position.y=.35;P.icon.visible=false;P.mesh.add(P.icon);
     this.tiles.push(P)}
-    this.actors.forEach((a,i)=>a.pos.set((i%4-1.5)*2.4,0,i<4?-1.3:1.4));
+    this.actors.forEach((a,i)=>a.pos.set(((i%4)-2+(i%4>=2?1:0))*3.35,0,i<4?-3.35:3.35));
     this.round=0;this.phase='wait';this.left=1;
   }
   paint(show){
@@ -222,7 +223,7 @@ class Flisminnet extends MiniGame{
     P.mesh.material.color.set(show?s[0]:'#8f7a6a');P.mesh.material.emissive.set(show?s[0]:'#000');P.mesh.material.emissiveIntensity=show?.03:0}
   }
   rules(dt){
-    this.left-=dt;if(this.left>0)return;
+    this.fallTiles(dt);this.left-=dt;if(this.left>0)return;
     const speed=Math.max(.55,1-this.round*.08);
     if(this.phase==='wait'){
       // Six or seven of each colour, with a seeded shuffle shared by replays.
@@ -234,7 +235,7 @@ class Flisminnet extends MiniGame{
       }
       this.paint(true);this.phase='show';this.left=3.6*speed;this.say('HUSK!','#fff');sfx('reveal');
     }else if(this.phase==='show'){
-      this.paint(false);this.phase='hide';this.target=Math.floor(this.rand()*4);this.left=3.4*speed;
+      this.paint(false);this.phase='hide';this.target=Math.floor(this.rand()*4);this.left=3.9*speed;
       const s=SYMBOLS[this.target];this.say(`${s[1]} · ${s[2]}`,s[0],null,2);sfx('countdown');
       this.bots=new Map();
     }else if(this.phase==='hide'){
@@ -243,7 +244,7 @@ class Flisminnet extends MiniGame{
       for(const a of this.alive)if(a.standing&&!a.standing.on)a.grounded=false;
     }else{this.phase='wait';this.left=.7}
   }
-  onStep(dt){if(this.phase==='drop')for(const P of this.tiles)if(!P.on){P.fall+=dt;P.mesh.position.y-=P.fall*14*dt}else P.fall=0;else for(const P of this.tiles)P.fall=0}
+  fallTiles(dt){if(this.phase==='drop')for(const P of this.tiles)if(!P.on){P.fall+=dt;P.mesh.position.y-=P.fall*14*dt}else P.fall=0;else for(const P of this.tiles)P.fall=0}
   onAction(a){
     a.cool=1;a.toon.squash(-3);sfx('whoosh');
     for(const o of this.alive)if(o!==a&&a.pos.distanceTo(o.pos)<1.6){const d=o.pos.clone().sub(a.pos).normalize();this.knock(o,d.x*8,d.z*8,3,.25)}
@@ -262,20 +263,20 @@ class Flisminnet extends MiniGame{
     if(a.cool<=0&&this.alive.some(o=>o!==a&&a.pos.distanceTo(o.pos)<1.55)&&Math.random()<this.skill*.25)a.wish.act=true;
   }
   isOver(){return this.lastStanding(75)}
-  camTarget(){return{at:new V(0,0,0),off:new V(0,17,11)}}
+  camTarget(){return{at:new V(0,0,0),off:new V(0,22.5,14)}}
 }
 
 /* 4 · Collection: grab the falling keys and shove them out of rivals. */
 class Nokkelregnet extends MiniGame{
   static id='keys';static title='Nøkkelregnet';static goal='Samle flest nøkler på 40 sekunder!';static controls='Turkis ring gir magnet. Takle for å stjele.';static time=40;
   build(){
-    this.arena('canyon',{floor:-6,r:14});
-    this.platform(0,0,0,18,18,'#d29a5c',{round:true,h:1});this.skirt(9,6);
+    this.arena('canyon',{floor:-6,r:17});
+    this.platform(0,0,0,22,22,'#d29a5c',{round:true,h:1});this.skirt(11,6);
     for(const [x,z] of [[-4,-3],[4.5,2],[-2,5]]){const m=hero('mushroom',2.2);m.position.set(x,0,z);this.scene.add(m);this.solid(x,z,.8,m)}
-    ring(this.scene,'canyon','pebble',34,7.8,8.8,0,.8,1.5);ring(this.scene,'canyon','grass',18,7.6,8.6,0,.8,1.2);
+    ring(this.scene,'canyon','pebble',34,9.8,10.8,0,.8,1.5);ring(this.scene,'canyon','grass',18,9.6,10.6,0,.8,1.2);
     this.items=[];this.next=0;this.labels=[];
     this.magnet=prim(new THREE.TorusGeometry(1.14,.09,8,30),'#33ffd4',{emissive:1});this.magnet.rotation.x=-Math.PI/2;this.scene.add(this.magnet);
-    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*6,0,Math.sin(g)*6)});
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*8,0,Math.sin(g)*8)});
   }
   drop(x,z,y=9,vx=0,vz=0,gold=false){
     const m=outline(model(gold?'p_goblet':'p_key',gold?.8:1));m.position.set(x,y,z);this.scene.add(m);
@@ -300,10 +301,10 @@ class Nokkelregnet extends MiniGame{
   }
   rules(dt){
     for(const a of this.alive)if(a.tackleUntil>this.t)this.tackle(a);
-    this.magnet.position.set(5.7*Math.sin(this.t*.87),.1,5.7*Math.cos(this.t*.87));
+    this.magnet.position.set(7.1*Math.sin(this.t*.87),.1,7.1*Math.cos(this.t*.87));
     for(const a of this.alive)if(a.pos.distanceTo(this.magnet.position)<1.2)a.pull=this.t+1.65;
     this.next-=dt;
-    if(this.next<=0){this.next=Math.max(.3,1.1-this.t*.02)*(8/(4+this.actors.length));const g=this.rand()*6.283,r=Math.sqrt(this.rand())*7.5;this.drop(Math.cos(g)*r,Math.sin(g)*r)}
+    if(this.next<=0){this.next=Math.max(.3,1.1-this.t*.02)*(8/(4+this.actors.length));const g=this.rand()*6.283,r=Math.sqrt(this.rand())*9.6;this.drop(Math.cos(g)*r,Math.sin(g)*r)}
     if(!this.cup&&this.t>24){this.cup=true;this.drop(0,0,14,0,0,true);this.say('GULLPOKAL +5!','#ffe24a',null,1.6);sfx('goblet')}
     for(let i=this.items.length-1;i>=0;i--){
       const k=this.items[i],p=k.m.position;if(k.lock<=0&&p.y<2.7){
@@ -311,7 +312,7 @@ class Nokkelregnet extends MiniGame{
        if(magnet){p.x+=(magnet.pos.x-p.x)*dt*6;p.z+=(magnet.pos.z-p.z)*dt*6}
       }
       k.lock-=dt;k.vy-=18*dt;p.x+=k.vx*dt;p.z+=k.vz*dt;p.y+=k.vy*dt;
-      const over=Math.hypot(p.x,p.z)<9;
+      const over=Math.hypot(p.x,p.z)<11;
       if(p.y<.1&&over){p.y=.1;k.vy=k.vy<-4?-k.vy*.35:0;k.vx*=.9;k.vz*=.9}
       k.m.rotation.y+=dt*4;
       let gone=p.y<-5;
@@ -327,12 +328,12 @@ class Nokkelregnet extends MiniGame{
   }
   bot(a){
     let best=null,bd=1e9;
-    for(const k of this.items){const p=k.m.position;if(Math.hypot(p.x,p.z)>8.6)continue;const d=Math.hypot(p.x-a.pos.x,p.z-a.pos.z)/(k.value>1?4:1);if(d<bd){bd=d;best=p}}
+    for(const k of this.items){const p=k.m.position;if(Math.hypot(p.x,p.z)>10.6)continue;const d=Math.hypot(p.x-a.pos.x,p.z-a.pos.z)/(k.value>1?4:1);if(d<bd){bd=d;best=p}}
     if(best)this.steer(a,best.x,best.z);else this.steer(a,0,2);
     const rich=this.alive.find(o=>o!==a&&o.score>0&&a.pos.distanceTo(o.pos)<1.9);
     if(rich&&a.cool<=0&&Math.random()<this.skill*.4){this.steer(a,rich.pos.x,rich.pos.z);a.yaw=Math.atan2(rich.pos.x-a.pos.x,rich.pos.z-a.pos.z);a.wish.act=true}
   }
-  camTarget(){return{at:new V(0,0,0),off:new V(0,20,13.5)}}
+  camTarget(){return{at:new V(0,0,0),off:new V(0,27,17)}}
   rank(a){return a.score}
   describe(a){return `${a.score} nøkler`}
 }
@@ -341,13 +342,13 @@ class Nokkelregnet extends MiniGame{
 class Trollbomba extends MiniGame{
   static id='bomb';static title='Trollbomba';static goal='Bli kvitt bomba før den smeller!';static controls='Berør en rival når ringen blir oransje eller rød. Handling gir sprint!';static time=80;
   build(){
-    this.arena('cave',{floor:-5,r:13});
-    this.platform(0,0,0,16,16,'#5f7d55',{round:true,h:1,trim:'#8fe06a'});this.skirt(8,5);
-    for(let i=0;i<8;i++){const g=i/8*6.283,l=prim(new THREE.OctahedronGeometry(.35),'#b8ff6a',{emissive:2.2,shadow:false});l.position.set(Math.cos(g)*8.6,.8,Math.sin(g)*8.6);this.scene.add(l)}
+    this.arena('cave',{floor:-5,r:16});
+    this.platform(0,0,0,20,20,'#5f7d55',{round:true,h:1,trim:'#8fe06a'});this.skirt(10,5);
+    for(let i=0;i<8;i++){const g=i/8*6.283,l=prim(new THREE.OctahedronGeometry(.35),'#b8ff6a',{emissive:2.2,shadow:false});l.position.set(Math.cos(g)*10.6,.8,Math.sin(g)*10.6);this.scene.add(l)}
     for(let i=0;i<4;i++){const a=i/4*6.283+.8,x=Math.cos(a)*4,z=Math.sin(a)*4,m=hero('column',2.2);m.position.set(x,0,z);this.scene.add(m);this.solid(x,z,.55,m)}
-    const t=model('p_troll',2.6);t.position.set(0,-1.5,-10.5);this.scene.add(t);
+    const t=model('p_troll',2.6);t.position.set(0,-1.5,-12.5);this.scene.add(t);
     this.bomb=outline(model('p_bomb',1));this.bomb.visible=false;this.scene.add(this.bomb);
-    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*5.8,0,Math.sin(g)*5.8)});
+    this.actors.forEach((a,i)=>{const g=i/this.actors.length*6.283;a.pos.set(Math.cos(g)*7.1,0,Math.sin(g)*7.1)});
     this.holder=null;this.delay=1;
     this.wick=prim(new THREE.TorusGeometry(.73,.083,8,40),'#ffb330',{emissive:1.3});this.wick.visible=false;this.scene.add(this.wick);
     // Draw complete cross sections in order around the fuse.
@@ -407,16 +408,17 @@ class Trollbomba extends MiniGame{
     }
     let x=a.pos.x-h.pos.x,z=a.pos.z-h.pos.z;const d=Math.hypot(x,z)||1,r=Math.hypot(a.pos.x,a.pos.z);
     x/=d;z/=d;
-    if(r>5.5){const tx=-a.pos.z/r,tz=a.pos.x/r,s=Math.sign(x*tx+z*tz)||1;x=tx*s-a.pos.x/r*.5;z=tz*s-a.pos.z/r*.5}
+    if(r>7.4){const tx=-a.pos.z/r,tz=a.pos.x/r,s=Math.sign(x*tx+z*tz)||1;x=tx*s-a.pos.x/r*.5;z=tz*s-a.pos.z/r*.5}
     const l=Math.hypot(x,z);a.wish.x=x/l;a.wish.z=z/l;
     if(d<1.8&&Math.random()<this.skill*.6)a.wish.jump=true;
     else if(d<3.5&&r<4&&a.cool<=0&&Math.random()<this.skill*.32)a.wish.act=true;
   }
-  camTarget(){return{at:new V(0,0,0),off:new V(0,18.5,13)}}
+  camTarget(){return{at:new V(0,0,0),off:new V(0,25,16)}}
   isOver(){return this.lastStanding(80)}
 }
 
 Roofs.featured=true;
-export const GAMES=[Roofs,Prism,Skytestuen,Snoballkrigen,Lavaringen,Lysormene,Malekamp,Bombekrig,Hammerloypa,Flisminnet,Nokkelregnet,Trollbomba,Fyrvakt,Myntkupp,...FEATURE,...NIGHT];
+export const GAMES=[Smelteverket,Roofs,Prism,Skytestuen,Snoballkrigen,Lavaringen,Lysormene,Malekamp,Bombekrig,Hammerloypa,Flisminnet,Nokkelregnet,Trollbomba,Fyrvakt,Myntkupp,...FEATURE,...NIGHT];
 /** The random rotation on the board: the eight main games. The rest can still be picked in the menu. */
-export const ROTATION=[...GAMES.slice(0,8),...FEATURE];
+export const ROTATION=[...GAMES.slice(0,9),...FEATURE];
+
