@@ -350,3 +350,7 @@
 }
 
 body:has(#mghud:not([hidden])) #s2aBtn,body:has(.casino) #s2aBtn{display:none!important}
+
+/* A selected chip keeps the same pointer hit area. */
+#screen .casino.pov .stakes button[data-chips][aria-pressed=true]{transform:none;outline-offset:2px}
+#screen .casino.pov .stakes button[data-chips]{transition:outline-color .14s,border-color .14s}

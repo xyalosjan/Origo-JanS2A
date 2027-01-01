@@ -228,14 +228,29 @@ export function mountTable(root,e,view){
   space.onclick=ev=>{if(ev.target===space){const pick=sideAt(ev);(typeof pick==='number'?buttons[pick]:pick)?.click()}}
  }
  const panel=space.closest('.casino')||space;
+ // Keep angular velocity when switching targets. Exact critically damped
+ // spring solution, independent of frame rate and stable after long frames.
+ const panAxis={value:0,v:0},tiltAxis={value:.1,v:0};
+ function followAngle(axis,target,rate,dt){
+  const error=axis.value-target,k=axis.v+rate*error,decay=Math.exp(-rate*dt);
+  axis.v=(axis.v-rate*k*dt)*decay;
+  axis.value=target+(error+k*dt)*decay;
+  if(Math.abs(axis.value-target)<.00005&&Math.abs(axis.v)<.0005){axis.value=target;axis.v=0}
+  return axis.value
+ }
+ let atChips=false;
  function steer(ev){
   if(!pov||!viewport)return;
   const b=viewport;
   if(ev.target.closest('[data-chips],.stakes,input[type=range],.felt label')){
-   wishPitch=.71;
-   const index=stakeButtons.indexOf(ev.target.closest('[data-chips]'));
-   wishYaw=index<0?0:-.18*(index-(stakeButtons.length-1)/2);
+   const btn=ev.target.closest('[data-chips]');
+   // The small gaps between adjacent chips must not pull the gaze to center.
+   if(!btn&&ev.target.closest('.stakes'))return;
+   atChips=true;wishPitch=.71;
+   const index=stakeButtons.indexOf(btn);
+   wishYaw=index<0?0:-.155*(index-(stakeButtons.length-1)/2);
   }else if(space.contains(ev.target)&&!ev.target.closest('button')){
+   atChips=false;
    const x=clamp((ev.clientX-b.left)/b.width*2-1,-1,1),y=clamp((ev.clientY-b.top)/b.height*2-1,-1,1);
    wishYaw=-1.43*x*Math.abs(x);wishPitch=.1+y*(y>0?.63:.31);
   }
@@ -310,7 +325,7 @@ export function mountTable(root,e,view){
  }
  show.lock=()=>{
   if(!pov||locked)return;
-  locked=true;wishYaw=0;wishPitch=.34;renderBets();
+  locked=true;atChips=false;wishYaw=0;wishPitch=.34;renderBets();
  };
  function renderBets(){
   const bets={...preview},selected=choiceIndex;
@@ -375,14 +390,15 @@ export function mountTable(root,e,view){
   focus+=(closer-focus)*f;
   pan+=((!calm&&choice?choice.x*.24:0)-pan)*f;
   if(pov){
-   const k=calm?1:1-Math.exp(-dt*10);
-   yaw+=(wishYaw-yaw)*k;pitch+=(wishPitch-pitch)*k;
+   const rate=atChips?10.5:16;
+   yaw=calm?wishYaw:followAngle(panAxis,wishYaw,rate,dt);
+   pitch=calm?wishPitch:followAngle(tiltAxis,wishPitch,rate,dt);
    camera.position.copy(eye);
    camera.rotation.set(-pitch,mine.base+Math.PI+yaw,0,'YXZ');
    camera.fov=2*Math.atan(Math.max(.41*innerHeight/b.height,.65*innerHeight/b.width))*180/Math.PI;
    if(view.onPose&&elapsed>=nextPose){
-    nextPose=elapsed+1/12;
-    const pose={yaw:Math.round(yaw*100)/100,pitch:Math.round(pitch*100)/100};
+    nextPose=elapsed+1/18;
+    const pose={yaw:Math.round(yaw*500)/500,pitch:Math.round(pitch*500)/500};
     const key=pose.yaw+':'+pose.pitch;
     if(lastPose!==key){lastPose=key;view.onPose(pose)}
    }
