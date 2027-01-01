@@ -48,7 +48,7 @@ async function runMinigame(players,id,net,cupGame=false){
   });
   const multiShot=Cls.id==='shooter'&&seats.filter(s=>s!=null).length>1;
   const brief=multiShot?{title:Cls.title,goal:Cls.goal,controls:'Venstre og høyre snur figuren. Gå frem eller tilbake og bruk handling for å skyte.'}:{title:Cls.title,goal:Cls.goal,controls:(Cls.controls||'').replace(/hold venstre(klikk| museknapp)?/i,'hold handling')};
-  if(await ui.mgIntro(brief,players,list.map(p=>p.seat!=null?seatLabel(p.seat):p.kind==='human'?'På nett':'Robot'),auto,net?.ready,list.filter(p=>p.seat!=null))===false){
+  if(await ui.mgIntro(brief,players,list.map(p=>p.seat!=null?seatLabel(p.seat,Cls.id):p.kind==='human'?'På nett':'Robot'),auto,net?.ready,list.filter(p=>p.seat!=null))===false){
     director?.clean();off();net?.detach();setStage(view||menuView);game.dispose();mg=null;return;
   }
   ui.hideScreen();
@@ -57,6 +57,7 @@ async function runMinigame(players,id,net,cupGame=false){
   const bar=onFrame(()=>{ui.mgBar(game.actors,game);market?.()});
   for(const n of [3,2,1]){ui.count(n);sfx('countdown');await wait(.6)}
   ui.count('KJØR!');sfx('go');
+  $('tact').textContent=Cls.id==='forge'?'Dukk':'Handling';
   game.stage0='play';game.start();setCapture(true);$('touch').hidden=!(mobile&&list.some(p=>p.seat===0));
   await wait(.5);ui.count('');
   const tools=document.createElement('div');tools.className='clubTools';document.body.append(tools);

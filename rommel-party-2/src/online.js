@@ -300,7 +300,7 @@ export function createOnline(app){
       let off=null,last='';
       await app.runMinigame(d.players,d.id,{guest:true,ready:readyFor(d.n),id:d.id,seed:d.seed,skill:d.skill,
         attach(g){g.replay=q;game=g;const i={};
-          off=onFrame(()=>{if(g.stage0!=='play')return;read(0,i);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act,aim:i.aim},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
+          off=onFrame(()=>{if(g.stage0!=='play')return;read(0,i,d.id);const m={k:'in',x:i.x,z:i.z,j:+i.jump,a:+i.act,aim:i.aim},key=JSON.stringify(m);if(key!==last){last=key;net.send(m)}})},
         result(list){return new Promise(res=>{const done=()=>res(ends.get(d.n).map(r=>{const actor=game.actors.find(a=>a.p.id===r.id);return{actor,player:actor.p.ref,score:r.score}}));ends.has(d.n)?done():endWait.set(d.n,done)})},
         detach(){off?.();game=null;frames.delete(d.n);ends.delete(d.n);endWait.delete(d.n)}
       },d.cupGame);

@@ -1,4 +1,4 @@
-import {Smelteverket} from './forge.js?v=lens19';
+import {Smelteverket} from './forge.js?v=lines21';
 import {Roofs} from './roofs.js?v=forge18';
 import {Prism} from './prism.js?v=forge18';
 import {FEATURE} from './feature.js';

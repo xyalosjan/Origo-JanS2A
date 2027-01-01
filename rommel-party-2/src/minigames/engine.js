@@ -98,7 +98,7 @@ export class MiniGame{
       const human=a.p.kind==='human'&&a.p.seat!=null;
       if(this.done){a.input.x=a.input.z=0;a.input.jump=a.input.act=false}
       else if(net){const r=this.netIn[a.p.net]||{};a.input.aim=r.aim||null;a.input.x=r.x||0;a.input.z=r.z||0;a.input.jump=!!(r.jump||r.jl);a.input.act=!!(r.act||r.al);r.jl=r.al=false}
-      else if(human)read(a.p.seat,a.input);
+      else if(human)read(a.p.seat,a.input,this.constructor.id);
       else{
         a.think-=dt;
         if(a.think<=0){

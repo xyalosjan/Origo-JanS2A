@@ -61,16 +61,20 @@ export const setCapture=v=>{capture=v;held.clear();release();touch.x=touch.z=0;t
 export const touch={x:0,z:0,jump:false,act:false};
 const pads=()=>[...(navigator.getGamepads?.()||[])].filter(Boolean);
 export const seatCount=()=>Math.min(8,4+pads().length);
-let mixed=false,assigned=[];
+let mixed=false,assigned=[],soloKeys=true;
 export function configureSeats(people){
- mixed=people>4;
+ soloKeys=people<=1;mixed=people>4;
  assigned=pads().map(p=>p.index)
 }
-export function seatLabel(seat){
+export function seatLabel(seat,mode){
+ if(mode==='forge'){
+  if(seat===0){const [a,j]=mouseButtons();return 'Hopp: W / Space / '+mouseNames[j]+' · Dukk: S / '+(soloKeys?'Shift':'venstre Shift')+' / '+mouseNames[a]}
+  return ['','↑ / Enter hopp · ↓ / høyre Shift dukk','I / U hopp · K / O dukk','Num 8 / 0 hopp · Num 5 / 9 dukk'][seat]||'Kontroller '+(seat-3)+' · A hopp · X dukk'
+ }
  if(seat===0){const [a,j]=mouseButtons();return 'WASD · F / '+mouseNames[a]+' handling · Mellomrom / '+mouseNames[j]+' hopp'}
  return SEATS[seat]?.name||'Kontroller '+(seat-3)+' · A hopp · X handling'
 }
-export function read(seat,out){
+export function read(seat,out,mode){
   const s=SEATS[seat];let x=0,z=0,jump=false,act=false;
   if(s){x=(held.has(s.right)?1:0)-(held.has(s.left)?1:0);z=(held.has(s.down)?1:0)-(held.has(s.up)?1:0);jump=held.has(s.jump)||taps.has(s.jump);act=held.has(s.act)||taps.has(s.act);taps.delete(s.jump);taps.delete(s.act)}
   const g=mixed?(seat<4?null:pads().find(p=>p.index===assigned[seat-4])):pads()[seat];
@@ -82,6 +86,18 @@ export function read(seat,out){
   if(seat===0&&aim){
     if(g){const rx=g.axes[2]||0,ry=g.axes[3]||0;if(Math.hypot(rx,ry)>.2)turn(rx*.045,ry*.03)}
     out.aim=[Math.round(look.yaw*1000)/1000,Math.round(look.pitch*1000)/1000];
+  }
+  if(mode==='forge'){
+    if(s){
+      jump=jump||held.has(s.up)||taps.has(s.up);
+      act=act||held.has(s.down)||taps.has(s.down);
+      taps.delete(s.up);taps.delete(s.down);
+    }
+    if(seat===0){
+      act=act||held.has('ShiftLeft')||taps.has('ShiftLeft')||(soloKeys&&(held.has('ShiftRight')||taps.has('ShiftRight')));
+      taps.delete('ShiftLeft');if(soloKeys)taps.delete('ShiftRight');
+    }
+    x=z=0;
   }
   out.x=x;out.z=z;out.jump=jump;out.act=act;return out;
 }
