@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Solhavn · JanS2A</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#111729;color:#fff8ed;font:15px system-ui}#world{width:100%;height:100%;position:fixed;inset:0;touch-action:none;cursor:grab}button,a,input,select{font:inherit;color:inherit;border-radius:11px;border:1px solid #fee2ab45;background:#11182af2;padding:11px 15px;text-decoration:none;cursor:pointer}button:hover,a:hover,button:focus-visible{border-color:#ffdc94;background:#2d3550}b,h2{font-family:Georgia,serif}h2,p{margin:6px 0 13px}small{font:bold 11px system-ui;letter-spacing:2px;color:#ffda90;text-transform:uppercase}.glass,dialog{color:inherit;background:linear-gradient(120deg,#10182bf7,#1b1e33f5);border:1px solid #d3bb864d;border-radius:16px;box-shadow:0 8px 32px #07081955}header,footer,#prompt,#feed,#dot,#touch{position:fixed;display:flex;align-items:center;gap:8px}header{top:16px;left:16px;right:16px}header .glass{padding:11px 17px;display:flex;align-items:center;gap:14px}header b{font-size:21px}#status{color:#8cefdf;font-size:13px}footer,#prompt{left:50%;transform:translateX(-50%);white-space:nowrap}footer{bottom:18px;padding:9px 14px;font-size:13px;color:#ebe4d9;pointer-events:none}#prompt{bottom:86px;padding:10px;max-width:96vw}#prompt b{font-size:20px;margin:0 12px}#dot{pointer-events:none;top:50%;left:50%;transform:translate(-50%,-50%);height:6px;width:6px;border-radius:50%;background:white;box-shadow:0 0 3px black}#feed{left:18px;bottom:78px;flex-direction:column;align-items:start;pointer-events:none;max-width:min(315px,38vw);overflow-wrap:anywhere}#feed span{background:#0c1729dd;padding:6px 10px;border-radius:8px;max-width:100%}
+dialog{padding:24px;width:min(480px,94vw);max-height:88dvh}dialog::backdrop{background:#060c1b8a}#close{float:right}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:17px}.grid button{text-align:left;border-left:4px solid var(--c);min-height:65px}.gold,.gold:hover{background:#ffdc98;color:#211928;font-weight:bold}form{display:flex;gap:6px;margin-top:12px}input{width:100%;min-width:0}#log{max-height:40vh;overflow:auto;overflow-wrap:anywhere;line-height:1.7}#touch{display:none;bottom:16px;left:16px;right:16px;pointer-events:none}#touch button{pointer-events:auto;touch-action:none;user-select:none;width:52px;height:52px}#touch div{display:grid;grid-template-columns:repeat(3,52px)}[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:760px){footer{display:none}#touch{display:flex}#prompt{bottom:135px}#prompt b{font-size:15px;margin:0 4px}header{inset:6px 6px auto;gap:4px;flex-wrap:wrap}header b{display:none}header button,header a,header .glass,#prompt button,#prompt a{font-size:13px;padding:9px}#feed{bottom:205px}dialog{padding:16px}.grid button{font-size:14px}}
+#s2aBtn{top:auto!important;bottom:22px!important;right:18px!important;max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:1000px),(pointer:coarse){#s2aBtn{top:110px!important;bottom:auto!important;right:6px!important}} 
+body.clean header,body.clean footer,body.clean #dot,body.clean #wallet,body.clean #touch,body.clean #prompt,body.clean #s2aBtn,body.clean #feed{display:none!important}
+#wallet{position:fixed;left:16px;top:77px;padding:10px 16px;color:#ffdf98;font-weight:600;font-size:14px}
+dialog{width:min(540px,94vw)}#world{cursor:crosshair}
+#content p{line-height:1.45}#content select{min-width:60px}
+#content button{white-space:normal}#content .grid{margin-bottom:16px}
+@media(max-width:760px){#wallet{left:6px;top:93px;font-size:12px;padding:7px}header{justify-content:center}#prompt{flex-wrap:wrap;justify-content:center}header>span{display:none}header button,header a{padding:8px 6px}}
+</style>
+<body>
+<canvas id="world" aria-label="Solhavn i 3D"></canvas>
+<header><div class="glass"><b>Solhavn</b><span id="status">Kobler til …</span></div><span style="flex:1"></span><button id="map">Kart · M</button><button id="chat">Chat · T</button><button id="voice">Tale av · V</button><button id="profile">Profil</button><a href="./">Meny</a></header>
+<div id="wallet" class="glass"></div><div id="dot"></div><div id="feed"></div>
+<section id="prompt" class="glass" hidden><button class="gold" id="use" hidden></button><b id="title"></b><button id="rank">Toppliste</button><a class="gold" id="play" target="_blank" rel="noopener">Spill · E</a></section>
+<footer class="glass">WASD · Gå　 Shift · Løp　 Space · Hopp　 E · Bruk　 H · Skjul　 Esc · Mus</footer>
+<section id="touch"><div><span></span><button data-k="KeyW">▲</button><span></span><button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button></div><button style="margin-left:auto" data-k="Space">↑</button></section>
+<dialog id="panel"><button id="close" aria-label="Lukk">✕</button><small>JanS2A · Solhavn</small><h2 id="heading"></h2><div id="content"></div></dialog>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="rommel-party-2/vendor/peerjs/peerjs.min.js"></script><script defer src="auth.js"></script>
+<script type="module" src="solhavn.js?v=3"></script></body></html>

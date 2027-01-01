@@ -621,4 +621,4 @@ document.addEventListener('visibilitychange',()=>{if(!q.has("net")&&document.hid
 <script src="rooms.js?v=toggle2"></script><script>
 (()=>{let last=performance.now();function count(){const now=performance.now(),ms=now-last;last=now;if(ms>0&&ms<4000)try{localStorage.setItem('plaza.rally',(+localStorage.getItem('plaza.rally')||0)+Math.round(ms))}catch{}}
 setInterval(()=>{if(!document.hidden)count()},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)count();else last=performance.now()})})();
-</script></body></html>
+</script><script defer src="../rewards.js"></script></body></html>

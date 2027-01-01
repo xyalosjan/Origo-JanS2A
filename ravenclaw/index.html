@@ -3768,4 +3768,4 @@ function frame(now){
 }
 init();window.onresize=resize;setupCourt();if(restore())giftScreen();
  window.addEventListener('keydown',e=>{if(inside||exhibit||$('#info').open||e.repeat)return;if(e.code==='Escape'){chosen=-1;focus=null;ui()}if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('#menu').click()}if(phase==='build'&&/^[1-8]$/.test(e.key))buttons[+e.key-1].click()});requestAnimationFrame(frame)
-</script></html>
+</script><script defer src="../rewards.js"></script></html>
