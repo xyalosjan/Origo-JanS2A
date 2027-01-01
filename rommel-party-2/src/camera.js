@@ -19,7 +19,10 @@ function framing(game,a,slot,dt){
    off.set(0,water?4.45:4.3,water?9.2:8.05);
    fov=61+Math.min(6,velocity*.48)+(a.boost>0?4:0);
  }else if(id==='kiln'){
-   at.set(pos.x*.65,Math.max(game.floor+2.6,pos.y+1.75),0);off.set(0,1.5,12.6)
+   // Follow landings, absorbing the vertical bounce between rungs.
+   const base=a.score*game.rise;
+   at.set(pos.x*.54,base+3.05+T.MathUtils.clamp(pos.y-base,-3,3)*.19,0);
+   off.set(0,2.25,13.6);fov=54
  }else if(id==='prism'){
    at.set(.74*pos.x,1.6+.63*pos.y,0);off.set(0,2.6,13.5)
  }else if(id==='shooter'){
@@ -35,7 +38,7 @@ function framing(game,a,slot,dt){
    if(id==='clubhouse')off.set(0,3.5,6.4);
  }
  off.multiplyScalar(Math.min(1.8,Math.max(1,1.05/aspect)));
- const k=1-Math.exp(-dt*11);
+ const k=1-Math.exp(-dt*(id==='kiln'?6.5:11));
  if(slot.actor!==a||slot.focus.distanceToSquared(at)>144){slot.focus.copy(at);slot.actor=a;cam.fov=fov}
  slot.focus.lerp(at,k);
  cam.fov+=(fov-cam.fov)*(1-Math.exp(-dt*6));
@@ -57,7 +60,7 @@ export function cameras(game,hud){
  });
  let mode=spectator||shared.has(id)||locals.length>4?-1:0;
  let button;
- const distance=(id==='roofs'||id==='hammer')&&Number.isFinite(game.goal);
+ const distance=id==='kiln'||(id==='roofs'||id==='hammer')&&Number.isFinite(game.goal);
  const bar=distance?document.createElement('div'):null;
  const pins=bar?game.actors.map(a=>{
    const pin=document.createElement('i');pin.style.setProperty('--tone',a.p.color);
@@ -79,7 +82,7 @@ export function cameras(game,hud){
    if(bar){
      bar.hidden=game.done||game.stage0!=='play'||slots.length>1;
      if(!bar.hidden)game.actors.forEach((a,i)=>{
-       const fraction=a.finished?1:T.MathUtils.clamp((2-a.pos.z)/(2-game.goal),0,1);
+       const fraction=a.finished?1:id==='kiln'?a.score/game.top:T.MathUtils.clamp((2-a.pos.z)/(2-game.goal),0,1);
        pins[i].style.left=(100*fraction).toFixed(2)+'%';
      })
    }

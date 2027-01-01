@@ -112,7 +112,7 @@ export class MiniGame{
       this.physics(a,dt);
     }
     // bodies push each other
-    const L=this.alive;
+    const L=this.noBodyPush?[]:this.alive;
     for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
       const a=L[i],b=L[j],dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz);
       if(d<R*2&&d>.001&&Math.abs(a.pos.y-b.pos.y)<1.2){const k=(R*2-d)/2/d;a.pos.x-=dx*k;a.pos.z-=dz*k;b.pos.x+=dx*k;b.pos.z+=dz*k;this.onTouch?.(a,b)}
@@ -163,7 +163,7 @@ export class MiniGame{
     a.air=a.grounded?.12:Math.max(0,a.air-dt);                       // coyote time
     a.buffer=I.jump&&!this.noJump&&!a.jumpHeld?.12:Math.max(0,a.buffer-dt);        // jump buffer
     a.jumpHeld=I.jump;
-    if(a.buffer>0&&a.air>0&&a.stun<=0){a.vel.y=JUMP;a.grounded=false;a.air=a.buffer=0;a.toon.squash(4);sfx('step')}
+    if(a.buffer>0&&a.air>0&&a.stun<=0){a.vel.y=this.jumpSpeed??JUMP;a.grounded=false;a.air=a.buffer=0;a.toon.squash(4);sfx('step')}
     if(I.act&&!a.actHeld&&a.cool<=0&&a.stun<=0)this.onAction(a);
     a.actHeld=I.act;
     a.vel.y-=GRAV*dt;

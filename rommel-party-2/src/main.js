@@ -1,4 +1,4 @@
-import {cameras} from './camera.js?v=forge18';
+import {cameras} from './camera.js?v=climb22';
 import {wardrobe} from './wardrobe.js';
 import {Lounge} from './minigames/night.js';
 import {choosePool,cup,watchTable} from './cup.js';
@@ -57,7 +57,7 @@ async function runMinigame(players,id,net,cupGame=false){
   const bar=onFrame(()=>{ui.mgBar(game.actors,game);market?.()});
   for(const n of [3,2,1]){ui.count(n);sfx('countdown');await wait(.6)}
   ui.count('KJØR!');sfx('go');
-  $('tact').textContent=Cls.id==='forge'?'Dukk':'Handling';
+  $('tact').textContent=Cls.id==='forge'?'Dukk':Cls.id==='kiln'?'Hopp':'Handling';
   game.stage0='play';game.start();setCapture(true);$('touch').hidden=!(mobile&&list.some(p=>p.seat===0));
   await wait(.5);ui.count('');
   const tools=document.createElement('div');tools.className='clubTools';document.body.append(tools);

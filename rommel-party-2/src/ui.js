@@ -1,4 +1,4 @@
-import {lensName,demoCamera} from './camera.js?v=forge18';
+import {lensName,demoCamera} from './camera.js?v=climb22';
 import {awards} from './awards.js?v=velvet15';
 import {seatCount,mouseNames,mouseButtons} from './input.js';
 import {state as profile} from './save.js';

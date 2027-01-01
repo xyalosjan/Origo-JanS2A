@@ -67,6 +67,10 @@ export function configureSeats(people){
  assigned=pads().map(p=>p.index)
 }
 export function seatLabel(seat,mode){
+ if(mode==='kiln'){
+  if(seat===0)return 'A / D · W, Space eller museknapp for hopp';
+  return ['','← / → · ↑ eller Enter','J / L · I eller U','Num 4 / 6 · 8 eller 0'][seat]||'Kontroller '+(seat-3)+' · A hopp'
+ }
  if(mode==='forge'){
   if(seat===0){const [a,j]=mouseButtons();return 'Hopp: W / Space / '+mouseNames[j]+' · Dukk: S / '+(soloKeys?'Shift':'venstre Shift')+' / '+mouseNames[a]}
   return ['','↑ / Enter hopp · ↓ / høyre Shift dukk','I / U hopp · K / O dukk','Num 8 / 0 hopp · Num 5 / 9 dukk'][seat]||'Kontroller '+(seat-3)+' · A hopp · X dukk'
@@ -86,6 +90,10 @@ export function read(seat,out,mode){
   if(seat===0&&aim){
     if(g){const rx=g.axes[2]||0,ry=g.axes[3]||0;if(Math.hypot(rx,ry)>.2)turn(rx*.045,ry*.03)}
     out.aim=[Math.round(look.yaw*1000)/1000,Math.round(look.pitch*1000)/1000];
+  }
+  if(mode==='kiln'){
+    if(s){jump=jump||held.has(s.up)||taps.has(s.up);taps.delete(s.up)}
+    jump=jump||act;act=false;z=0;
   }
   if(mode==='forge'){
     if(s){

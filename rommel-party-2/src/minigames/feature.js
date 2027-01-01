@@ -24,23 +24,25 @@ function spark(g,a,text,c){
   g.fx.burst(p,[c,white],12,4,4);g.say(text,c,p,.8);sfx('key');
 }
 
-// A climbing race in a cutaway foundry. The camera follows the tide, never a single leader.
+// Race to the crown. Only landings advance a player, never collectibles.
 class Kiln extends MiniGame {
-  static id='kiln';static title='Smelteverket';static time=36;
-  static goal='Klatre før metallet stiger. Først til gull får +2.';
-  static controls='Styr sidelengs og hopp. Handling skyver rivaler. Gull gir fallskjold.';
+  static id='kiln';static title='Smelteverket';static time=40;
+  static goal='Først opp på kronen vinner. Ved slutt teller høyeste etasje.';
+  static controls='Styr med A / D. Hold W eller Space for å hoppe videre. Gull er sjekkpunkter.';
   build(){
-    world(this,'#441939');this.floor=-2;
-    this.pool=this.water('#ff4711',-2);this.pool.material.emissiveIntensity=.94;
+    world(this,'#321830');this.scene.fog.near=34;this.scene.fog.far=90;
+    this.rise=2.35;this.top=24;this.friction=30;this.jumpSpeed=11.75;this.noBodyPush=true;
+    this.floor=-1.6;
+    this.pool=this.water('#ff4711',this.floor);this.pool.material.emissiveIntensity=.94;
     this.gears=[];this.levels=[];this.vents=[];
     const s=this.scene;
     for(let i=-3;i<=3;i++){
-      box(s,'#391f39',i*5,21,-8,4.94,59,2);
-      box(s,'#9c4750',i*5-2,21,-6.6,.75,59,.8);
-      box(s,'#ff5325',i*5-2,21,-6.12,.12,59,.1,1.5);
-      for(let j=0;j<6;j++)box(s,'#672e40',i*5,9*j,-6.3,5,.38,1);
+      box(s,'#391f39',i*5,28,-8,4.94,76,2);
+      box(s,'#9c4750',i*5-2,28,-6.6,.75,76,.8);
+      box(s,'#ff5325',i*5-2,28,-6.12,.12,76,.1,1.5);
+      for(let j=0;j<8;j++)box(s,'#672e40',i*5,9*j,-6.3,5,.38,1);
     }
-    for(let i=0;i<10;i++){
+    for(let i=0;i<13;i++){
       const p=put(s,new T.Group(),(i%2?1:-1)*8,i*4.8,-3.9);
       this.gears.push(p);
       hoop(p,'#9a5745',0,0,0,2.5,.36);wheel(p,steel,0,0,0,.93,.9).rotation.x=PI/2;
@@ -51,69 +53,93 @@ class Kiln extends MiniGame {
         if(j%2===0)box(arm,steel,0,1.5,0,.48,2,.55);
       }
     }
-    for(let i=0;i<=36;i++){
-      const x=3*(2-abs(i%8-4)),y=i*1.2,w=i?4.6:19;
-      const move=i%4===2?(p,t)=>p.x=x+.82*sin(t*2+i):null;
-      const c=i%4===0?gold:move?mint:'#72a8ff';
-      const p=this.platform(i?x:0,y,0,w,4.3,steel,{h:.46,trim:c,move});
+    const path=[0,3.2,6,3,0,-3.2,-6,-3,0,3.5,.35,-3.1,-6,-2.8,.5,3.8,6,2.7,-.6,-3.8,-6,-2.65,.7,4,1];
+    for(let i=0;i<=this.top;i++){
+      const x=path[i],y=i*this.rise,save=i%4===0,w=!i?15:i===this.top?7:save?5.75:i<9?4.9:4.35;
+      const c=save?gold:mint;
+      const p=this.platform(x,y,0,w,3.8,steel,{h:.39,trim:c});
       p.level=i;this.levels.push(p);
-      box(p.mesh,c,0,-.08,2.17,w-.25,.1,.07,.8);
-      for(const sign of [-1,1])box(p.mesh,c,sign*.19,.25,0,.52,.06,.16,.55).rotation.y=sign*.58;
-      if(i%4===0)for(const side of [-1,1])box(p.mesh,'#835336',side*(w/2-.23),-.03,-.1,.24,.54,4.25);
-    }
-    this.limit=put(s,new T.Group(),0,8.3,0);
-    for(let x=-8;x<=8;x+=.8)box(this.limit,gold,x,0,-1.55,.48,.13,.08,.85).rotation.z=.54;
-    for(let i=0;i<20;i++)this.vents.push(wheel(s,'#ffac21',0,0,0,.24+i%4*.11,.1,1));
-    this.light=put(s,new T.PointLight(0xff5010,43,12),0,0,2);
-    this.actors.forEach((a,i)=>{a.pos.set(-3+(i%4-1.5)*1.56,0,i<4?.92:-.92);a.best=0});
-  }
-  control(a,x,z){return [x,clamp(z*.52-a.pos.z*.29,-.52,.52)]}
-  bot(a){
-    const n=a.standing?.level??a.target??0;
-    if(a.grounded)a.target=Math.min(n+1,36);
-    const p=this.levels[a.target||1];
-    a.wish.x=clamp((p.x-a.pos.x)*1.7,-1,1);
-    a.wish.jump=a.grounded&&!a.jumpHeld&&abs(a.pos.x-p.x)<3.8;
-    a.wish.act=this.actors.some(b=>b!==a&&b.pos.distanceTo(a.pos)<1.25);
-  }
-  onAction(a){
-    a.cool=1.65;this.fx.burst(a.pos,[mint,white],9,4,2);
-    for(const b of this.actors)if(a!==b&&a.pos.distanceTo(b.pos)<1.85)this.knock(b,Math.sign(b.pos.x-a.pos.x)*6,0,3,.23);
-  }
-  onStand(a,p){
-    if(p.level>a.best){
-      a.score+=p.level-a.best;a.best=p.level;
-      if(a.best%4===0){
-        const first=!p.claimed;p.claimed=true;
-        if(first)a.score+=2;
-        if(!a.guard){a.guard=true;this.fx.burst(a.pos.clone(),[mint],16,4,3)}
-        spark(this,a,first?'Først! +2':'Etasje '+a.best,gold);
+      box(p.mesh,c,0,-.04,1.91,w-.14,.07,.07,.9);
+      for(const side of [-1,1])box(p.mesh,save?'#a76839':'#576583',side*(w/2-.19),-.04,0,.25,.46,3.85);
+      // Lit chevrons indicate where to jump next.
+      if(i<this.top){
+        const dir=Math.sign(path[i+1]-x);
+        for(const side of [-1,1])box(p.mesh,white,dir*(w/2-.9),side*.078,1.96,.31,.075,.06,.85).rotation.z=-dir*side*.55;
       }
     }
+    const finish=this.levels[this.top];
+    this.crown=put(s,new T.Group(),finish.x,finish.y+2.5,-1.7);
+    hoop(this.crown,gold,0,0,-.1,1.65,.055,1);
+    box(this.crown,gold,0,-.43,0,1.96,.3,.2,1);
+    for(let i=-1;i<=1;i++)part(this.crown,new T.ConeGeometry(.51,i?1.05:1.55,4),gold,i*.68,i?.04:.26,0,.78);
+    box(this.crown,mint,0,-.32,.19,.31,.31,.15,1).rotation.z=PI/4;
+    for(let i=0;i<15;i++)this.vents.push(wheel(s,'#ffac21',0,0,0,.24+i%4*.11,.1,1));
+    this.light=put(s,new T.PointLight(0xff5010,43,12),0,0,2);
+    this.actors.forEach((a,i)=>{
+      a.bias=((i*3)%8-3.5)*.24;
+      a.pos.set((i%4-1.5)*1.1,0,a.p.seat!=null?1.25-.26*a.p.seat:(i%4-1.5)*.33+(i<4?.22:-.87));
+      if(a.p.seat!=null)a.ring.scale.setScalar(1.25);
+      a.check=0;a.launch=0;a.score=0;a.arrived=0;a.botDelay=.12+.08*(i%4);
+    });
+  }
+  control(a,x){return [x,0]}
+  physics(a,dt){
+    if(this.done){a.toon.update(dt);return}
+    if(a.grounded&&a.input.jump)a.jumpHeld=false;
+    // Stay on the same depth plane without drifting off the rear of a step.
+    a.vel.z=0;
+    super.physics(a,dt);
+    if(!a.grounded&&a.pos.y<a.score*this.rise-.08){
+      a.score=Math.max(0,Math.floor(a.pos.y/this.rise));
+    }
+  }
+  bot(a){
+    const current=a.standing?.level??a.launch,goal=this.levels[Math.min(current+1,this.top)];
+    const w=a.wish,dx=goal.x+a.bias-a.pos.x;
+    w.x=clamp(dx*1.75,-1,1);
+    if(a.grounded&&this.t<a.botDelay){w.x=0;return}
+    if(a.grounded&&abs(dx)<4.8)w.jump=true;
+  }
+  onStand(a,p){
+    if(a.launch!==p.level){
+      a.launch=p.level;a.arrived=this.t;
+      a.botDelay=this.t+.04+(1-this.skill)*(.24+Math.random()*.65+(a.i%4)*.13);
+      if(p.level===this.top){a.finished=this.t;this.fx.burst(a.pos,[mint,gold],25,4,4)}
+      else if(p.level%4===0&&p.level>a.check){
+        a.check=p.level;
+        if(a.p.seat!=null)spark(this,a,'Etasje '+p.level,gold)
+      }
+    }
+    a.score=p.level;
   }
   rescue(a){
-    const p=this.levels[clamp(Math.ceil((this.floor+1.15)/1.2),0,36)];
-    a.pos.set(p.x+(a.i%4-1.5)*1.04,p.y+.15,a.i<4?.92:-.92);
-    a.vel.set(0,0,0);a.target=p.level;a.best=Math.max(a.best,p.level);
-    if(a.guard){a.guard=false;this.say("REDDET",mint,a.pos.clone().setY(p.y+1),.8)}else a.score=Math.max(0,a.score-2);a.stun=0;a.invul=.65;a.grounded=false;a.standing=null;
-    sfx('hit');this.fx.burst(a.pos,[gold,red],20,4,5);
+    const p=this.levels[a.check];
+    a.pos.set(p.x,p.y,a.pos.z);a.vel.set(0,0,0);a.standing=p;a.grounded=true;
+    a.launch=a.score=p.level;a.arrived=this.t;a.air=a.buffer=0;a.toon.squash(-3);
+    this.fx.burst(a.pos,[gold,red],12,3,4);
+    if(a.p.seat!=null)sfx('hit')
   }
   onFall(a){this.rescue(a)}
   rules(dt){
-    this.floor=-2+.63*this.t+.009*this.t**2;
-    this.limit.position.y=this.floor+10.3;this.pool.position.y=this.floor;this.light.position.y=this.floor+.75;
+    this.pool.position.y=this.floor+.1*sin(this.t*2);
     this.gears.forEach((g,i)=>g.rotation.z=this.t*(i%2?.46:-.46));
     this.vents.forEach((p,i)=>p.position.set(9*sin(i*17),this.floor+.04+.1*sin(i+this.t*4),3*cos(i*7)));
+    this.crown.position.y=this.top*this.rise+2.5+.17*sin(this.t*3);
     for(const a of this.actors){
-      if(a.pos.y<this.floor)this.rescue(a);
-      // The upper steam line holds the leader until the next lift clears.
-      if(a.pos.y>this.floor+10.3&&a.vel.y>0)a.vel.y=0;
+      if(a.pos.y<this.levels[a.check].y-1.12)this.rescue(a);
     }
   }
-  camTarget(){return {at:new V(0,this.floor+5.4,0),off:offset(this,6,22,1.28)}}
-  describe(a){return a.score+' poeng · etasje '+a.best}
+  isOver(){return this.actors.some(a=>a.finished)||this.t>=Kiln.time}
+  rank(a){return a.score*100-a.arrived}
+  tally(a){return a.score+'/'+this.top}
+  describe(a){return a.finished?'Topp på '+a.finished.toFixed(1)+' s':'Etasje '+a.score+' / '+this.top}
+  camTarget(){
+    const group=this.actors.filter(a=>a.p.seat!=null),focus=group.length?group:this.actors;
+    const floors=focus.map(a=>a.score*this.rise),lo=Math.min(...floors),hi=Math.max(...floors);
+    const dist=Math.max(25,(hi-lo+11)*1.55);
+    return {at:new V(0,(hi+lo)/2+2.55,0),off:offset(this,3.2,dist,1.18)}
+  }
 }
-
 // A travelling course, rendered in the flotilla's frame to keep the whole couch in view.
 class Wake extends MiniGame {
   static id='wake';static title='Korallstrømmen';static time=39;
