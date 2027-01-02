@@ -1,0 +1,6 @@
+{
+  "name":"solhavn-arkaden","version":"1.0.0","private":true,"type":"module",
+  "scripts":{"dev":"vite","build":"vite build && vite build --mode integration && node standalone.mjs","preview":"vite preview","simulate":"node simulate.mjs","compress":"node compress.mjs"},
+  "dependencies":{"three":"0.170.0"},
+  "devDependencies":{"typescript":"5.8.3","vite":"6.4.1","@gltf-transform/core":"4.2.1","@gltf-transform/extensions":"4.2.1","@gltf-transform/functions":"4.2.1","draco3dgltf":"1.5.7"}
+}

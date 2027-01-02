@@ -14,7 +14,7 @@ dialog{width:min(540px,94vw)}#world{cursor:crosshair}
 @media(max-width:760px){#wallet{left:6px;top:93px;font-size:12px;padding:7px}header{justify-content:center}#prompt{flex-wrap:wrap;justify-content:center}header>span{display:none}header button,header a{padding:8px 6px}}
 
 body.playing header,body.playing footer,body.playing #wallet,body.playing #feed,body.playing #s2aBtn,body.playing #dot,body.playing #prompt,body.playing #touch{display:none!important}
-</style>
+</style><link rel="stylesheet" href="./arcade/display.css?v=6">
 <body>
 <canvas id="world" aria-label="Solhavn i 3D"></canvas>
 <header><div class="glass"><b>Solhavn</b><span id="status">Kobler til …</span></div><span style="flex:1"></span><button id="map">Kart · M</button><button id="chat">Chat · T</button><button id="voice">Tale av · V</button><button id="profile">Profil</button><a href="./">Meny</a></header>
@@ -25,4 +25,4 @@ body.playing header,body.playing footer,body.playing #wallet,body.playing #feed,
 <dialog id="panel"><button id="close" aria-label="Lukk">✕</button><small>JanS2A · Solhavn</small><h2 id="heading"></h2><div id="content"></div></dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="rommel-party-2/vendor/peerjs/peerjs.min.js"></script><script defer src="auth.js"></script>
-<script type="module" src="seafront.js?v=5"></script></body></html>
+<script type="module" src="seafront.js?v=6"></script></body></html>

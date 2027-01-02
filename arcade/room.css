@@ -1,0 +1,4 @@
+#sol-display{position:fixed;left:50%;top:50%;z-index:20000;isolation:isolate;transform:translate(-50%,-50%);overflow:hidden;background:#07101b;touch-action:manipulation;box-shadow:0 0 0 3px #181622,0 0 0 5px var(--edge,#b58444),0 0 32px #0008}
+#sol-display[hidden]{display:none!important}
+#sol-display :focus-visible{outline:3px solid #fff;outline-offset:-3px}
+body.in-arcade canvas#world{cursor:default}

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="nb"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Solhavn · Spillsal</title>
+<style>
+body{margin:0;background:#07101b;overflow:hidden;color:#ffedcb;font:15px system-ui}
+canvas{display:block;touch-action:none}
+nav{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:min(96vw,890px);gap:6px}
+nav button{font:600 14px system-ui;color:inherit;padding:11px 15px;border-radius:12px;background:#09172bee;border:1px solid var(--rim,#daa760);cursor:pointer}
+nav button:focus-visible,nav button:hover{background:#33495c}
+header{position:fixed;top:3%;left:3%;letter-spacing:.15em;font:700 1.1rem Georgia;text-shadow:0 1px 8px black}
+header span{display:block;font:13px system-ui;letter-spacing:normal;margin-top:6px}
+body.playing header,body.playing nav{display:none}
+</style><link rel="stylesheet" href="./display.css"></head>
+<body><header>SOLHAVN　/　SPILLSAL<span id="purse">Klargjør automater …</span></header><nav></nav><script type="module" src="./standalone.js"></script></body></html>

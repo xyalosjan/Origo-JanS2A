@@ -1,3 +1,4 @@
+import {machines} from './arcade/room.js?v=6';
 import {bank} from './economy.js?v=3';
 import {places} from './tables.js?v=5';
 import {nearby} from './nearby.js?v=3';
@@ -61,7 +62,7 @@ function map(){
  openPanel('map','Solhavn');
  if(view){
   const zones=node('div','');zones.className='grid';
-  for(const [label,x,z,yaw] of [['Fiskebrygga',0,20,Math.PI],['Fisketorget',-8.15,7.95,1.57],['Havnepuben',-16.4,5,1.57],['Kasinoet',16.4,5,-1.57],['Bålplassen',6.6,9,-1.57],['Portalrekken',0,-3,0]]){
+  for(const [label,x,z,yaw] of [['Fiskebrygga',0,20,Math.PI],['Fisketorget',-8.15,7.95,1.57],['Havnepuben',-16.4,5,1.57],['Spillsalen',34.47,5.45,0],['Kasinoet',16.4,5,-1.57],['Bålplassen',6.6,9,-1.57],['Portalrekken',0,-3,0]]){
    let btn=node('button',label,zones);btn.style.setProperty('--c','#fdd689');btn.onclick=()=>go(x,z,yaw)
   }
  }
@@ -100,7 +101,7 @@ function send(kind,msg){
  local?.postMessage(packet)
 }
 function receive(p){
- if(!p||typeof p.id!=='string'||p.id===session||p.id.length!==36||![p.x,p.y,p.z,p.yaw,p.ts].every(Number.isFinite)||Math.abs(p.x)>33||Math.abs(p.z)>27||Math.abs(p.y)>4||!games.some(g=>g.color===p.color))return;
+ if(!p||typeof p.id!=='string'||p.id===session||p.id.length!==36||![p.x,p.y,p.z,p.yaw,p.ts].every(Number.isFinite)||Math.abs(p.x)>43||Math.abs(p.z)>27||Math.abs(p.y)>4||!games.some(g=>g.color===p.color))return;
  let u=players.get(p.id);if(u&&u.ts>=p.ts)return;
  if(p.kind==='bye'){players.delete(p.id);refresh();return}
  if(!u&&players.size>=100)return;
@@ -146,6 +147,10 @@ function proximity(){
  const dist=(a,b)=>Math.hypot(x-a,z-b);
  function action(text,fn){label=text;task=fn;i=-1}
  if(chair)action('Reis deg',()=>sit(null));
+ else if(x>=27.45&&z>0&&z<10){
+  const n=view.arcade.nearest(x,z);
+  if(n>=0)action(machines[n].name+' · Sett deg',()=>{keys.clear();view.arcade.enter(n)})
+ }else if(x>25.5&&x<27.45&&Math.abs(z-5)<1.24)action('Spillsalen',()=>go(34.47,5.45,0))
  else if(z>=18)action('Fisk',()=>startGame('fish'));
  else if(dist(-10.65,7.95)<3.25)action('Selg fisk',()=>startGame('market'));
  else if(x>15.35&&x<27&&z>0&&z<10){
@@ -167,15 +172,16 @@ function proximity(){
 }
 $('use').onclick=()=>task?.();
 function look(x,y){pos.yaw-=x*.0025;pos.pitch=Math.min(1.32,Math.max(-1.3,pos.pitch-y*.0025))}
-function lock(){if(!view?.physical.active&&!panel.open&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)try{world.requestPointerLock?.()?.catch(()=>{})}catch{}}
+function lock(){if(!view?.arcade.active&&!view?.physical.active&&!panel.open&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)try{world.requestPointerLock?.()?.catch(()=>{})}catch{}}
 let drag;
 world.onpointerdown=e=>{if(e.pointerType==='mouse')lock();else{drag={id:e.pointerId,x:e.clientX,y:e.clientY};world.setPointerCapture(e.pointerId)}};
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement===world&&!view?.physical.active&&!panel.open)look(e.movementX,e.movementY)});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===world&&!view?.arcade.active&&!view?.physical.active&&!panel.open)look(e.movementX,e.movementY)});
 world.onpointermove=e=>{if(drag?.id!==e.pointerId)return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY};
 world.onpointerup=world.onpointercancel=()=>drag=null;
 for(let b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)};b.onlostpointercapture=()=>keys.delete(b.dataset.k)}
 document.addEventListener('keydown',e=>{
  if(e.code==='KeyV'&&voice.on()&&!e.target.closest('input,textarea')){voice.stop();return}if(panel.open||e.target.closest('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+ if(view?.arcade.active){if(e.code==='KeyQ')view.arcade.leave();return}
  if(view?.physical.active){
   e.preventDefault()
   if(e.code==='Escape'||e.code==='KeyQ')view.physical.leave()
@@ -194,12 +200,14 @@ document.addEventListener('keydown',e=>{
  keys.add(e.code)
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
-function clear(x,z){return Math.abs(x)<31.35&&z>-11.5&&z<25.65&&(z<15.65||Math.abs(x)<2.55)&&!view.port.solid(x,z)}
+function clear(x,z){const inside=x>=26.7&&x<41.53&&z>.47&&z<9.53&&(x<27.5?z>3.7&&z<6.3:z>3.12)
+ const outside=Math.abs(x)<31.35&&(x<26.7||z<-.22||z>10.22)
+ return (inside||outside)&&z>-11.5&&z<25.65&&(z<15.65||Math.abs(x)<2.55)&&!view.port.solid(x,z)}
 let last=performance.now(),vy=0,sent=0,prev='',walletTime=last;
 setInterval(()=>{let now=performance.now();bank.tick((now-walletTime)/1000);walletTime=now},1000);
 function tick(now){
  const dt=Math.max(0,Math.min(.07,(now-last)/1000));last=now;
- if(!panel.open&&!view.physical.active){
+ if(!panel.open&&!view.arcade.active&&!view.physical.active){
   const k=s=>Number(keys.has(s)),x=k('KeyD')-k('KeyA'),z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown')),v=dt*(k('ShiftLeft')?8:4.6)/Math.max(1,Math.hypot(x,z));
   pos.yaw+=(k('ArrowLeft')-k('ArrowRight'))*dt*2.2;
   if(!chair){
@@ -216,6 +224,7 @@ function tick(now){
 }
 records();connect();publicScores();
 try{
- const {createWorld}=await import('./quay-view.js?v=5');
- view=await createWorld(world,games,pos);view.qualityMode(pref.quality||'auto');refresh();requestAnimationFrame(tick)
+ const {createWorld}=await import('./quay-view.js?v=6');
+ view=await createWorld(world,games,pos);if(new URLSearchParams(location.search).has('sal'))go(34.47,5.45,0);view.qualityMode(pref.quality||'auto');refresh();requestAnimationFrame(tick)
 }catch(err){console.error(err);map()}
+

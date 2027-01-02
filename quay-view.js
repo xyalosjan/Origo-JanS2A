@@ -1,5 +1,7 @@
+import {gallery} from './arcade/room.js?v=6'
+import {bank} from './economy.js?v=3'
 import * as GL from './rommel-party-2/vendor/three.module.js';
-import {harbor} from './quay.js?v=5'
+import {harbor} from './quay.js?v=6'
 import {tables} from './tables.js?v=5'
 export async function createWorld(canvas,games,pos){let T=GL,gpu;if(navigator.gpu&&location.search.includes('gpu=1'))try{if(await navigator.gpu.requestAdapter()){T=await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js');gpu=new T.WebGPURenderer({canvas,antialias:true});await gpu.init()}}catch{T=GL;gpu=null}
  const r=gpu||new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(66,1,.04,190);
@@ -87,7 +89,8 @@ export async function createWorld(canvas,games,pos){let T=GL,gpu;if(navigator.gp
   let label=paint(512,96,c=>{c.fillStyle='#0d152ada';c.fillRect(0,0,512,96);c.fillStyle='#fff';c.font='bold 53px system-ui';c.textAlign='center';c.fillText(u.name,256,66,472)});
   let tag=new T.Sprite(new T.SpriteMaterial({map:label.map,depthWrite:false}));tag.scale.set(1.85,.35,1);tag.position.y=2.18;body.add(tag);label.dispose();return {body,tag,feet,key:u.name+u.color}
  }
- const physical=tables(T,scene,cam,canvas,pos);return {physical,board,port,gpu:!!gpu,qualityMode,render(dt,time,players){
+ const arcade=gallery(scene,cam,bank,new URL('./arcade/public/',import.meta.url).href)
+ const physical=tables(T,scene,cam,canvas,pos);return {arcade,physical,board,port,gpu:!!gpu,qualityMode,render(dt,time,players){
   if(quality==='auto'&&!document.hidden&&dt>0){samples++;total+=dt;if(total>3){let old=scale;if(samples/total<42)scale=Math.max(.65,scale-.15);if(samples/total>58)scale=Math.min(1.25,scale+.08);if(scale!==old)resize();samples=total=0}}
   port.animate(time);
   cam.position.set(pos.x,1.70+pos.y,pos.z);cam.rotation.set(pos.pitch,pos.yaw,0,'YXZ');
@@ -95,8 +98,8 @@ export async function createWorld(canvas,games,pos){let T=GL,gpu;if(navigator.gp
   for(let [id,u] of players){
    if(!actors.has(id))actors.set(id,actor(u));let {body,feet}=actors.get(id),k=1-Math.exp(-13*dt),d=u.yaw-body.rotation.y;
    let walk=Math.hypot(body.position.x-u.x,body.position.z-u.z)>.045;
-   body.position.lerp(u,k);body.rotation.y+=Math.atan2(sin(d),cos(d))*k;body.visible=!physical.active&&Math.hypot(pos.x-u.x,pos.z-u.z)>.55;feet[0].position.z=walk?.17*sin(time*13):0;feet[1].position.z=-feet[0].position.z;body.scale.y=u.y<0?.8:1;body.position.y=Math.max(0,body.position.y);if(u.y<0)for(let foot of feet)foot.position.z=-.34;
+   body.position.lerp(u,k);body.rotation.y+=Math.atan2(sin(d),cos(d))*k;body.visible=!arcade.active&&!physical.active&&Math.hypot(pos.x-u.x,pos.z-u.z)>.55;feet[0].position.z=walk?.17*sin(time*13):0;feet[1].position.z=-feet[0].position.z;body.scale.y=u.y<0?.8:1;body.position.y=Math.max(0,body.position.y);if(u.y<0)for(let foot of feet)foot.position.z=-.34;
   }
-  spins.forEach((o,i)=>{o.rotation.y=time;o.position.y=5.53+.1*sin(time*2+i)});dust.rotation.y=time*.01;physical.frame(time,dt);r.render(scene,cam)
+  spins.forEach((o,i)=>{o.rotation.y=time;o.position.y=5.53+.1*sin(time*2+i)});dust.rotation.y=time*.01;physical.frame(time,dt);arcade.frame(time,dt);r.render(scene,cam)
  }}
 }

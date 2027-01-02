@@ -59,9 +59,9 @@ export function harbor(T,scene){
    if(i%2===0){C(wood,x,.18,16,.146,1.62);C(iron,x,.93,16,.156,.12);wall(x,16,.18,.18)}
    if(i<12&&i%2===0)for(let k=0;k<4;k++)rod(dark,x+k*sign,.78-.22*sin(k*PI/4),16,x+(k+1)*sign,.78-.22*sin((k+1)*PI/4),16,.058)
   }
-  for(let j=0;j<16;j++)B(tile,32*sign,.19,j*2-15,.41,.52,1.96);
+  for(let j=0;j<16;j++)if(sign<0||j<7||j>13)B(tile,32*sign,.19,j*2-15,.41,.52,1.96);
   for(let j=-1;j<=3;j++){if(j!==1)post(sign*4,j*4.53)}
-  for(let j=0;j<8;j++){let z=-13+j*4;pine(sign*32.85,z,3+rnd()*4,-.4);put(ball,tile,sign*32.5,-.45,z,2,1.15,2.6)}
+  for(let j=0;j<8;j++){let z=-13+j*4,shift=sign>0&&z>=-1&&z<=11?11:0;pine(sign*32.85+shift,z,3+rnd()*4,-.4);put(ball,tile,sign*32.5+shift,-.45,z,2,1.15,2.6)}
  }
  B(0x675c5a,0,.28,-16,64,.56,.56);B(sand,0,.59,-16,64,.11,.66);
  for(let n=0;n<35;n++){let x=n*2-34;put(ball,tile,x,-1,-19,4,2,4);pine(x,-18-rnd()*4,3+rnd()*6)}
@@ -101,7 +101,14 @@ export function harbor(T,scene){
   for(let i=0;i<24;i++)B(i%3===1?0x9c603e:wood,X-5.75+i*.5,.08,5,.493,.04,10,0,0,0,gloss);
   B(rose,X,.103,5,11,.005,2.42);for(let j of [-1,1])B(gold,X,.107,5+j*1.09,11,.005,.051);
   for(let z of [0,10]){B(wallColor,X,2.1,z,12,.27+4,.31);wall(X,z,12,.31)}
-  B(wallColor,back,2.1,5,.35,4.2,10);wall(back,5,.35,10);
+  if(casino){
+   for(let z of [1.7,8.3]){
+    B(wallColor,back,2.1,z,.35,4.2,3.4);wall(back,z,.35,3.4)
+    B(gold,back,1.7,z<5?3.36:6.64,.42,3.4,.09)
+   }
+   B(wood,back,3.8,5,.39,.85,3.2)
+   B(gold,back,3.37,5,.42,.07,3.28)
+  }else{B(wallColor,back,2.1,5,.35,4.2,10);wall(back,5,.35,10);}
   for(let z of [1.7,8.3]){
    wall(F,z,.35,3.4);B(wallColor,F,2.06,z,.35,4.12,3.4);
    for(let side of [-1,1]){
@@ -258,3 +265,4 @@ export function harbor(T,scene){
  }
  return {animate,seats,solid:(x,z)=>walls.some(([X,Z,w,d])=>Math.abs(x-X)<w&&Math.abs(z-Z)<d)}
 }
+
